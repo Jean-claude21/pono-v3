@@ -53,8 +53,7 @@ export function Shell({
           <span className="ini" aria-hidden="true">
             {viewer.login.slice(0, 1).toUpperCase()}
           </span>
-          <b>{viewer.login}</b>
-          <span className="sp" />
+          <b title={viewer.login}>{viewer.login}</b>
           <button type="button" className="btn ghost" onClick={signOut}>
             {m.sign_out()}
           </button>

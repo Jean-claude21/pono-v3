@@ -98,7 +98,7 @@ export const legalEn: LegalPages = {
         id: 'donnees',
         title: 'The data Pono keeps',
         html: `<ul>
-<li><strong>Your GitHub account:</strong> its numeric id, your username, your display name and your primary verified e-mail address. Pono does not keep the token GitHub hands it at sign-in.</li>
+<li><strong>Your GitHub account:</strong> its numeric id, your username, your display name and, when GitHub shares it, your primary verified e-mail address. Pono does not keep the token GitHub hands it at sign-in.</li>
 <li><strong>Your acceptance of the terms:</strong> the accepted version and its date.</li>
 <li><strong>Your sessions:</strong> a fingerprint of each open session and its end date, never the session itself.</li>
 <li><strong>The journal:</strong> sign-ins and the acceptance of the terms, dated.</li>

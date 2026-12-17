@@ -26,3 +26,10 @@ preuves P1 à P10 et T3 sont dans `pono-strategie/v3/evolutions-v3.md` et dans `
   d'un outil et les pages légales, que la loi oblige à nommer les prestataires.
 - Chez Nettio, le bouton principal prend la couleur du texte ; l'accent ne sert qu'aux signaux.
   Lire la feuille entière avant d'affirmer où va l'accent.
+- Reconstruire la console (`pnpm check` lance `vite build`) pendant qu'elle tourne casse la page
+  ouverte : les anciens fichiers JavaScript disparaissent, la page reste inerte et un bouton
+  « inactif tant que la case n'est pas cochée » ne s'active jamais. Relancer la console après
+  chaque build local avant un essai par l'auteur.
+- Une application GitHub ne lit `/user/emails` qu'avec la permission « Email addresses » ; sans
+  elle, l'e-mail d'un profil masqué n'arrive pas. Les pages légales disent « quand GitHub la
+  communique ».

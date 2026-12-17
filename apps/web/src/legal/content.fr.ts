@@ -98,7 +98,7 @@ export const legalFr: LegalPages = {
         id: 'donnees',
         title: 'Les données que Pono garde',
         html: `<ul>
-<li><strong>Ton compte GitHub :</strong> son identifiant numérique, ton nom d’utilisateur, ton nom affiché et ton adresse e-mail principale vérifiée. Pono ne garde pas le jeton que GitHub lui remet à la connexion.</li>
+<li><strong>Ton compte GitHub :</strong> son identifiant numérique, ton nom d’utilisateur, ton nom affiché et, quand GitHub la communique, ton adresse e-mail principale vérifiée. Pono ne garde pas le jeton que GitHub lui remet à la connexion.</li>
 <li><strong>Ton acceptation des conditions :</strong> la version acceptée et sa date.</li>
 <li><strong>Tes sessions :</strong> une empreinte de chaque session ouverte et sa date de fin, jamais la session elle-même.</li>
 <li><strong>Le journal :</strong> les connexions et l’acceptation des conditions, datées.</li>
