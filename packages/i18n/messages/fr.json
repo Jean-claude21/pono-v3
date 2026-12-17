@@ -4,5 +4,14 @@
   "meta_description": "Pono apporte l'ingénierie à ceux qui construisent avec l'IA.",
   "home_title": "Pono",
   "home_tagline": "Tu décides dans ton chat, ton agent construit selon une méthode éprouvée, et rien ne part sans ta parole.",
-  "home_status": "Cette version est en construction."
+  "home_status": "Cette version est en construction.",
+  "nav_home": "Accueil",
+  "nav_label": "Navigation",
+  "language_label": "Langue",
+  "language_fr": "FR",
+  "language_en": "EN",
+  "theme_label": "Thème",
+  "theme_light": "Clair",
+  "theme_dark": "Sombre",
+  "theme_auto": "Auto"
 }

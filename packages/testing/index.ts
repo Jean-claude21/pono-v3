@@ -16,3 +16,4 @@ export function createFakeClock(start = new Date('2026-01-01T00:00:00Z')): FakeC
     },
   };
 }
+export { createTestDatabase, type TestDatabase } from './db.ts';

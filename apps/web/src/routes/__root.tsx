@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
 import { createRootRoute, HeadContent, Outlet, Scripts } from '@tanstack/react-router';
+import { IconSprite, THEME_BOOT_SCRIPT } from '@pono/design';
+import ponoCss from '@pono/design/pono.css?url';
+import shellCss from '@pono/design/pono-shell.css?url';
 import * as m from '@/paraglide/messages.js';
 import { getLocale } from '@/paraglide/runtime.js';
-import appCss from '@/styles/app.css?url';
 
 export const Route = createRootRoute({
   head: () => ({
@@ -12,7 +14,17 @@ export const Route = createRootRoute({
       { title: m.meta_title() },
       { name: 'description', content: m.meta_description() },
     ],
-    links: [{ rel: 'stylesheet', href: appCss }],
+    links: [
+      {
+        rel: 'preload',
+        href: '/fonts/inter-latin-wght-normal.woff2',
+        as: 'font',
+        type: 'font/woff2',
+        crossOrigin: 'anonymous',
+      },
+      { rel: 'stylesheet', href: ponoCss },
+      { rel: 'stylesheet', href: shellCss },
+    ],
   }),
   component: () => (
     <Document>
@@ -23,11 +35,14 @@ export const Route = createRootRoute({
 
 function Document({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <html lang={getLocale()}>
+    // The theme is set before paint by the boot script, so the server markup cannot know it.
+    <html lang={getLocale()} suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
         <HeadContent />
       </head>
       <body>
+        <IconSprite />
         {children}
         <Scripts />
       </body>
