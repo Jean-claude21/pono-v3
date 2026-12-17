@@ -1,9 +1,10 @@
 // Enforces the shape of the code (docs/ARCHITECTURE.md, D-006). Fails the CI when:
 //  1. a file imports another feature's internals (deep package path or relative path out of its feature);
 //  2. a feature's domain.ts imports anything but neighbouring domain files, zod or @pono/contracts;
-//  3. a provider's name appears outside packages/adapters/ and apps/server/src/main.ts;
+//  3. a provider's name appears outside packages/adapters/, apps/server/src/main.ts and the logos of packages/design/icons/;
 //  4. an adapter imports a feature;
-//  5. a feature lacks README.md (under 40 lines), index.ts, domain.ts or a package.json exposing only index.ts.
+//  5. a feature lacks README.md (under 40 lines), index.ts, domain.ts or a package.json exposing only index.ts;
+//  6. a migration creates a table without enabling and forcing row level security in the same file.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -42,6 +43,18 @@ function walk(directory) {
     return CODE.test(name) ? [path] : [];
   });
 }
+
+/** Every .sql file under a migrations/ directory. */
+function migrations(directory) {
+  if (!existsSync(directory)) return [];
+  return readdirSync(directory).flatMap((name) => {
+    const path = join(directory, name);
+    if (statSync(path).isDirectory()) return SKIP_DIRS.has(name) ? [] : migrations(path);
+    return name.endsWith('.sql') && basename(dirname(path)) === 'migrations' ? [path] : [];
+  });
+}
+
+const CREATE_TABLE = /create\s+table\s+(?:if\s+not\s+exists\s+)?(?:\w+\.)?"?(\w+)"?/gi;
 
 function imports(source) {
   return [...source.matchAll(IMPORT)].map((m) => m[1] ?? m[2] ?? m[3]);
@@ -99,6 +112,8 @@ export function checkArchitecture(root) {
     const ownFeature = featureOf(file);
     const isAdapter = path.startsWith('packages/adapters/');
     const isCompositionRoot = path === 'apps/server/src/main.ts';
+    // Tools are shown by their real logo; drawing a logo calls no provider.
+    const isLogo = path.startsWith('packages/design/icons/');
 
     for (const specifier of imports(code)) {
       // 1a. Deep import into another Pono package.
@@ -131,11 +146,25 @@ export function checkArchitecture(root) {
     }
 
     // 3. Provider names live only in adapters and the composition root.
-    if (!isAdapter && !isCompositionRoot) {
+    if (!isAdapter && !isCompositionRoot && !isLogo) {
       for (const provider of PROVIDERS) {
         if (new RegExp(`\\b${provider}\\b`, 'i').test(code)) {
           problems.push(`${path}: names provider "${provider}" outside packages/adapters/`);
         }
+      }
+    }
+  }
+  // 6. Row level security on every table, forced so the table owner obeys it too (D-004).
+  for (const file of ['features', 'packages'].flatMap((dir) => migrations(join(root, dir)))) {
+    const sql = readFileSync(file, 'utf8').replace(/--.*$/gm, '');
+    for (const [, table] of sql.matchAll(CREATE_TABLE)) {
+      for (const clause of ['enable', 'force']) {
+        const rule = new RegExp(
+          `alter\\s+table\\s+(?:\\w+\\.)?"?${table}"?\\s+${clause}\\s+row\\s+level\\s+security`,
+          'i',
+        );
+        if (!rule.test(sql))
+          problems.push(`${rel(file)}: table ${table} must ${clause} row level security`);
       }
     }
   }

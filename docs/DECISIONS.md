@@ -76,3 +76,29 @@ exécuté directement (tsx côté serveur, Vite côté console), sans étape de 
 chaque paquet expose ses sources par `exports`, ce qui interdit aussi les imports profonds.
 `/health` du serveur ne touche pas la base. CI : types, lint, format, architecture, textes, tests
 sur une vraie base Postgres, recherche de secrets.
+
+## D-010 — Design de la console : celui de Nettio, accent indigo (2026-12-17)
+
+L'auteur : « Pour le design, utilise celui de nettio avec la couleur que je te laisse proposer ».
+La console reprend **mot pour mot** la feuille de style validée de Nettio (maquette Yoji, arrondis
+de 2, 3 et 4 px, boutons inspirés de Porsche, thème clair, sombre ou automatique choisi par la
+personne), ses polices (Inter, Geist Mono, hébergées chez nous) et ses icônes d'interface. Seul
+l'accent change : **indigo** (`#4f46e5` en remplissage, texte blanc ; `#a5b4fc` en encre sur fond
+sombre, `#4338ca` sur fond clair). C'est la couleur d'action de la console v2 : il assure la
+continuité de Pono et se distingue du jaune de Nettio. Il est réservé aux actions.
+`packages/design/styles/pono.css` n'est pas reformaté, pour rester comparable ligne à ligne à celui
+de Nettio : l'écart tient en deux lignes. Les ajouts propres à Pono vont dans `pono-shell.css`. Pour
+la v3, cette décision remplace la règle v2 « rayon 0 ».
+
+## D-011 — Portée des données, RLS forcée, migrations (spec 002)
+
+Chaque requête vit dans une transaction à portée : `withAccount` (un compte) ou `withSystem` (Pono
+lui-même : boucles, webhooks, administration). Les politiques lisent `pono.account_id` et
+`pono.scope`. La RLS est **forcée** sur chaque table (le contrôle d'architecture le vérifie), si
+bien qu'un oubli de portée ne montre rien au lieu de tout montrer. Le journal est en ajout seul :
+des déclencheurs refusent la modification, la suppression et la troncature, y compris pour le
+propriétaire. Les migrations sont des fichiers `.sql` numérotés, appliqués une fois sous verrou et
+jamais modifiés ensuite (somme de contrôle). En production, le serveur refuse de démarrer si son
+rôle contourne la RLS (superutilisateur ou BYPASSRLS).
+**À vérifier au premier déploiement (005)** : si le rôle propriétaire de la base Neon a BYPASSRLS,
+créer un rôle d'application dédié, sans cet attribut.

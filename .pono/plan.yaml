@@ -39,7 +39,7 @@ phases:
         state: done
       - id: '002'
         name: 'platform'
-        state: todo
+        state: done
       - id: '003'
         name: 'accounts'
         state: todo

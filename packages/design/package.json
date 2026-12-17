@@ -1,0 +1,21 @@
+{
+  "name": "@pono/design",
+  "private": true,
+  "type": "module",
+  "description": "Pono's look (D-010): Nettio's validated stylesheet with Pono's indigo accent, its icons, and the theme rule.",
+  "exports": {
+    ".": "./index.ts",
+    "./pono.css": "./styles/pono.css",
+    "./pono-shell.css": "./styles/pono-shell.css"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "react": "^19.3.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.0",
+    "react": "^19.3.0"
+  }
+}

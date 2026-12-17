@@ -4,5 +4,14 @@
   "meta_description": "Pono brings engineering to people who build with AI.",
   "home_title": "Pono",
   "home_tagline": "You decide in your chat, your agent builds following a proven method, and nothing ships without your word.",
-  "home_status": "This version is under construction."
+  "home_status": "This version is under construction.",
+  "nav_home": "Home",
+  "nav_label": "Navigation",
+  "language_label": "Language",
+  "language_fr": "FR",
+  "language_en": "EN",
+  "theme_label": "Theme",
+  "theme_light": "Light",
+  "theme_dark": "Dark",
+  "theme_auto": "Auto"
 }

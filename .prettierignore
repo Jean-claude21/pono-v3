@@ -7,3 +7,6 @@ pnpm-lock.yaml
 apps/web/src/paraglide/
 apps/web/project.inlang/
 docs/schemas-v3.html
+
+# Verbatim copy of Nettio's stylesheet (D-010): kept diffable against nettio.css.
+packages/design/styles/pono.css

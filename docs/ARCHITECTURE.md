@@ -71,10 +71,22 @@ besoin (« petit d'abord »). `README.md`, `index.ts` et `domain.ts` sont toujou
 
 1. Une feature n'importe une autre que par son nom de paquet (`@pono/specs`), jamais ses fichiers.
 2. `domain.ts` n'importe que des fichiers voisins, `zod` et `@pono/contracts`.
-3. Un nom de fournisseur n'apparaît que dans `packages/adapters/` et `apps/server/src/main.ts`.
+3. Un nom de fournisseur n'apparaît que dans `packages/adapters/`, `apps/server/src/main.ts` et
+   les logos de `packages/design/icons/` (montrer un logo n'appelle aucun fournisseur).
 4. Un adaptateur n'importe aucune feature.
 5. Chaque feature a son `README.md` (moins de 40 lignes), son `index.ts` et son `domain.ts`.
 6. Aucun texte visible en dur dans `apps/web` (`pnpm check:strings`).
+7. Chaque table créée par une migration active **et force** la sécurité par ligne (RLS) dans le
+   même fichier.
+
+### Données et portée (D-011)
+
+Toute lecture ou écriture passe par `withAccount(db, compte, …)` ou `withSystem(db, …)` : une
+transaction qui fixe `pono.account_id` et `pono.scope`, lus par les politiques RLS. La RLS est
+forcée, donc le propriétaire des tables y obéit aussi ; hors de toute portée, une table ne montre
+rien. Le rôle du serveur ne doit pas contourner la RLS : la production refuse de démarrer sinon.
+Migrations : fichiers `.sql` numérotés dans le dossier `migrations/` du paquet ou de la feature,
+appliqués une fois par `pnpm migrate`, jamais modifiés après coup (somme de contrôle).
 
 ### Sens des dépendances
 
