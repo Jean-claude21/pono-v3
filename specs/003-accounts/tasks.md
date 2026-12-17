@@ -9,4 +9,4 @@
 - [x] T7 Écrans Connexion, Bienvenue, Accueil, Administration ; table des marques et logo GitHub
 - [x] T8 Pages légales fr et en, faits vérifiés
 - [x] T9 Tests (vraie base), parcours navigateur, captures, rapport
-- [ ] T10 Essai avec la vraie connexion GitHub (attend E9)
+- [x] T10 Essai avec la vraie connexion GitHub (E9, 17 décembre)
