@@ -1,0 +1,20 @@
+{
+  "name": "@pono/server",
+  "private": true,
+  "type": "module",
+  "description": "Pono's server: MCP connector, console API, webhooks and the orchestrator, in one process.",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=.env src/main.ts",
+    "start": "tsx src/main.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.3",
+    "@pono/contracts": "workspace:*",
+    "@pono/platform": "workspace:*",
+    "hono": "^4.13.12"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.15"
+  }
+}

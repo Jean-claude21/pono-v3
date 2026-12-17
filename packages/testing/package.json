@@ -1,0 +1,12 @@
+{
+  "name": "@pono/testing",
+  "private": true,
+  "type": "module",
+  "description": "Fakes of every port and contract suites, for tests only.",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}

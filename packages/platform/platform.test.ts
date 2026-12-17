@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest';
+import { AppError, ConfigError, createEventBus, loadConfig, toErrorBody } from './index.ts';
+
+describe('loadConfig', () => {
+  it('applies defaults', () => {
+    expect(loadConfig({})).toEqual({ NODE_ENV: 'development', PORT: 8787 });
+  });
+
+  it('names bad variables without echoing their values', () => {
+    try {
+      loadConfig({ PORT: 'secret-looking-value' });
+      expect.unreachable();
+    } catch (error) {
+      expect(error).toBeInstanceOf(ConfigError);
+      expect((error as ConfigError).variables).toEqual(['PORT']);
+      expect((error as Error).message).not.toContain('secret-looking-value');
+    }
+  });
+});
+
+describe('toErrorBody', () => {
+  it('keeps a known code and hides anything else', () => {
+    expect(toErrorBody(new AppError('spec.not_found', 404))).toEqual({
+      status: 404,
+      body: { error: { code: 'spec.not_found' } },
+    });
+    expect(toErrorBody(new Error('database password is wrong'))).toEqual({
+      status: 500,
+      body: { error: { code: 'internal' } },
+    });
+  });
+});
+
+describe('createEventBus', () => {
+  it('delivers in order and keeps going after a failing handler', async () => {
+    const seen: string[] = [];
+    const errors: string[] = [];
+    const bus = createEventBus<{ 'spec.validated': { id: string } }>((name) => errors.push(name));
+    bus.on('spec.validated', () => {
+      throw new Error('boom');
+    });
+    bus.on('spec.validated', ({ id }) => {
+      seen.push(id);
+    });
+    await bus.publish('spec.validated', { id: '001' });
+    expect(seen).toEqual(['001']);
+    expect(errors).toEqual(['spec.validated']);
+  });
+
+  it('stops delivering after unsubscribe', async () => {
+    const seen: number[] = [];
+    const bus = createEventBus<{ tick: number }>();
+    const off = bus.on('tick', (n) => {
+      seen.push(n);
+    });
+    await bus.publish('tick', 1);
+    off();
+    await bus.publish('tick', 2);
+    expect(seen).toEqual([1]);
+  });
+});

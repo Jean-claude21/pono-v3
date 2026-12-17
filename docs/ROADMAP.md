@@ -1,0 +1,109 @@
+# Feuille de route de Pono v3
+
+Validée le 17 décembre 2026. Chaque spec : branche `NNN-slug` tirée de `staging`, PR, CI verte,
+décision D-xxx, preuves. À la fin de chaque phase : bilan, leçons, feuille de route réajustée.
+La v2 reste en production, gelée, jusqu'à la bascule (034). Version lisible par les machines :
+`.pono/plan.yaml`.
+
+Légende : ✅ livrée · 🔨 en cours · ⏳ à faire · ⏸ attend l'auteur
+
+## Avant le code : les preuves restantes
+
+Elles ne bloquent que les specs qui en dépendent (indiquées entre parenthèses).
+
+| #   | Preuve                                                                | Bloque   | État           |
+| --- | --------------------------------------------------------------------- | -------- | -------------- |
+| E1  | T1 : abonnement de l'auteur branché de bout en bout                   | 004, 007 | ⏸              |
+| E2  | T2 : expiration du jeton et quotas                                    | 004, 007 | ⏳             |
+| E3  | T4 : injection et exfiltration                                        | 006      | ⏳             |
+| E4  | T5 : application GitHub (jeton d'une heure, un dépôt, aucun workflow) | 008      | ⏳             |
+| E5  | Base depuis le sandbox (5432 ou pilote HTTP) et branche Neon par spec | 008      | ⏳             |
+| E6  | Vérificateur séparé, essai à l'aveugle                                | 018      | ⏳             |
+| E7  | Structure validée et OK final de l'auteur                             | —        | ✅ 17 décembre |
+| E8  | Connecteur avec OAuth dans ChatGPT et claude.ai, écran compris        | 011      | ⏳             |
+
+## P0 · Socle : le tuyau tourne
+
+| Spec              | Contenu                                                                                                          | État |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------- | ---- |
+| 001 repo-skeleton | monorepo, `features/`, `packages/`, contrôles d'architecture, CI, branches protégées, documentation de référence | ✅   |
+| 002 platform      | config, journal en ajout seul, événements, base pg en TCP, RLS, migrations                                       | ⏳   |
+| 003 accounts      | connexion à la console, comptes, rôles, administration                                                           | ⏳   |
+| 004 keys          | coffre scellé, abonnement relié en un clic, quotas affichés                                                      | ⏳   |
+| 005 projects      | créer un projet : dépôt, sandbox, bases Neon, fiche ; relier les outils en un clic (MCP d'abord)                 | ⏳   |
+| 006 work-sandbox  | pause, arrêt, liste réseau, environnement construit, utilisateur séparé, aperçu                                  | ⏳   |
+| 007 work-agent    | pilote ACP (Claude Code, Codex), filtre des commandes, rejeu ignoré, reprise                                     | ⏳   |
+| 008 git           | miroir, bundles, contrôles, poussée, PR vers staging, branche Neon par spec                                      | ⏳   |
+| 009 specs         | cycle de vie d'une spec, décisions, file simple                                                                  | ⏳   |
+| 010 proofs        | capture par commit, `share_progress` par ACP, faits vérifiés, fil en direct, CI                                  | ⏳   |
+| 011 connector     | outils P0, OAuth, instructions, repli texte et image                                                             | ⏳   |
+| 012 chat-screens  | cadre des écrans MCP Apps, aperçu, fil du travail                                                                | ⏳   |
+| 013 monitoring    | erreurs et santé de Pono, minutes pour la personne, coûts en Administration                                      | ⏳   |
+
+Fin de P0 (J1) : une spec courte demandée depuis ChatGPT est construite, la PR vers staging a sa
+CI verte et les preuves arrivent dans le chat.
+
+## P1 · Méthode : l'ingénierie
+
+| Spec               | Contenu                                                                                         | État |
+| ------------------ | ----------------------------------------------------------------------------------------------- | ---- |
+| 014 plan-files     | `brief.md`, `plan.yaml`, `DECISIONS.md`, `LEARNINGS.md` lus et écrits par PR                    | ⏳   |
+| 015 scoping-skills | cadrage par type de projet (5 questions au plus), workflow choisi, fiche du projet pour le chat | ⏳   |
+| 016 roadmap        | feuille de route en Phases, Tableau, Calendrier, Jalons ; écran dans le chat                    | ⏳   |
+| 017 spec-authoring | spec, critères, `tasks.md` montrés avant le code ; écran « spec à valider »                     | ⏳   |
+| 018 quality-loop   | skill de design obligatoire, CI rouge → reprise, vérificateur séparé                            | ⏳   |
+| 019 plan-loop      | bilan, plan réajusté, décisions et leçons, spec suivante proposée                               | ⏳   |
+| 020 project-page   | page du projet : aperçu, fil, captures, « oui »                                                 | ⏳   |
+| 021 app-secrets    | secrets de l'application donnés dans la console, scellés                                        | ⏳   |
+| 022 import-project | importer un dépôt existant                                                                      | ⏳   |
+| 023 starters       | starters et fonctionnalités prêtes (connexion, e-mails, paiement, contact, pages légales)       | ⏳   |
+| 024 quality-bench  | applications de référence reconstruites et jugées à l'aveugle à chaque changement de skill      | ⏳   |
+
+Fin de P1 (J2) : une application à plusieurs rôles, une dizaine de specs enchaînées depuis
+ChatGPT, qualité tenue de la première à la dernière. Dès J2, Pono se construit avec Pono.
+
+## P2 · Production et bascule
+
+| Spec                   | Contenu                                                                       | État |
+| ---------------------- | ----------------------------------------------------------------------------- | ---- |
+| 025 release-staging    | porte 1 : fusion vers staging, déploiement, santé                             | ⏳   |
+| 026 release-production | porte 2 : contrôles fixes, migrations compatibles, retour arrière code + base | ⏳   |
+| 027 notifications      | e-mail, format unique À décider ; écran « À décider »                         | ⏳   |
+| 028 production-loop    | webhooks (CI, erreurs, santé) → signal → spec de correction proposée          | ⏳   |
+| 029 custom-domains     | domaine personnalisé de l'application                                         | ⏳   |
+| 030 handover           | reprendre son projet et partir (code, base, domaine)                          | ⏳   |
+| 031 data-protection    | sauvegardes, conservation du journal, export et suppression d'un compte       | ⏳   |
+| 032 billing            | offres, paiement, accès à Pono                                                | ⏳   |
+| 033 migrate-v2         | script unique de migration des données de la v2, essayé à blanc               | ⏳   |
+| 034 switchover         | bascule de pono.kete.digital sur l'OK de l'auteur, puis arrêt de la v2        | ⏸    |
+
+Fin de P2 (J3) : la v3 en production, la v2 arrêtée.
+
+## P3 · Autonomie
+
+| Spec                   | Contenu                                                                     | État |
+| ---------------------- | --------------------------------------------------------------------------- | ---- |
+| 035 autonomy-settings  | niveau par boucle, plages de travail autonome configurables, budget ; écran | ⏳   |
+| 036 rhythm-loop        | routines de l'assistant, déclenchement, résumé au moment choisi             | ⏳   |
+| 037 assistant-fallback | file jusqu'à la remise à zéro du quota, bascule vers un autre assistant     | ⏳   |
+| 038 parallel-specs     | specs indépendantes en parallèle                                            | ⏳   |
+| 039 project-members    | plusieurs personnes par projet, avec des rôles                              | ⏳   |
+| 040 operator-access    | accès de l'opérateur avec l'accord de la personne                           | ⏳   |
+
+Fin de P3 (J4) : une plage de travail autonome réelle livre des specs qui attendent le « oui ».
+
+## P4 · Objectifs
+
+| Spec              | Contenu                                                                 | État |
+| ----------------- | ----------------------------------------------------------------------- | ---- |
+| 041 measures      | catalogue de mesures (MCP d'abord), l'application expose ses mesures    | ⏳   |
+| 042 written-loops | boucle écrite en phrase, faisabilité en trois réponses, modèles ; écran | ⏳   |
+| 043 goals         | objectifs chiffrés, arrêt sur critères ou limite                        | ⏳   |
+| 044 derived-plan  | plan déduit des outils réellement utilisés                              | ⏳   |
+
+Fin de P4 (J5) : une boucle écrite par la personne produit une spec utile.
+
+## Essais à chaque fin de phase
+
+Connecteur et écrans essayés dans ChatGPT, claude.ai, Claude Code et Codex, avec critères
+enregistrés avant l'essai.

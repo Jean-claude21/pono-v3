@@ -1,0 +1,9 @@
+pnpm-lock.yaml
+.specify/
+.claude/
+**/routeTree.gen.ts
+**/.output/
+**/dist/
+apps/web/src/paraglide/
+apps/web/project.inlang/
+docs/schemas-v3.html

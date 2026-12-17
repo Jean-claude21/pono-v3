@@ -1,0 +1,184 @@
+# Pono v3 plan, read by Pono (and by people in docs/ROADMAP.md).
+version: 1
+project: pono-v3
+phases:
+  - id: before-code
+    title: 'Avant le code : les preuves restantes'
+    exit: 'Les preuves qui bloquent une spec sont réussies avant elle.'
+    specs:
+      - id: 'E1'
+        name: "T1 : abonnement de l'auteur branché de bout en bout"
+        state: waiting
+      - id: 'E2'
+        name: 'T2 : expiration du jeton et quotas'
+        state: todo
+      - id: 'E3'
+        name: 'T4 : injection et exfiltration'
+        state: todo
+      - id: 'E4'
+        name: 'T5 : application GitHub'
+        state: todo
+      - id: 'E5'
+        name: 'Base depuis le sandbox et branche Neon par spec'
+        state: todo
+      - id: 'E6'
+        name: "Vérificateur séparé, essai à l'aveugle"
+        state: todo
+      - id: 'E7'
+        name: 'Structure validée et OK final'
+        state: done
+      - id: 'E8'
+        name: 'Connecteur avec OAuth dans ChatGPT et claude.ai'
+        state: todo
+  - id: p0
+    title: 'P0 · Socle : le tuyau tourne'
+    exit: 'Une spec courte demandée depuis ChatGPT est construite, PR vers staging verte, preuves dans le chat.'
+    specs:
+      - id: '001'
+        name: 'repo-skeleton'
+        state: done
+      - id: '002'
+        name: 'platform'
+        state: todo
+      - id: '003'
+        name: 'accounts'
+        state: todo
+      - id: '004'
+        name: 'keys'
+        state: todo
+      - id: '005'
+        name: 'projects'
+        state: todo
+      - id: '006'
+        name: 'work-sandbox'
+        state: todo
+      - id: '007'
+        name: 'work-agent'
+        state: todo
+      - id: '008'
+        name: 'git'
+        state: todo
+      - id: '009'
+        name: 'specs'
+        state: todo
+      - id: '010'
+        name: 'proofs'
+        state: todo
+      - id: '011'
+        name: 'connector'
+        state: todo
+      - id: '012'
+        name: 'chat-screens'
+        state: todo
+      - id: '013'
+        name: 'monitoring'
+        state: todo
+  - id: p1
+    title: "P1 · Méthode : l'ingénierie"
+    exit: "Une application à plusieurs rôles, une dizaine de specs, qualité tenue (jugée à l'aveugle)."
+    specs:
+      - id: '014'
+        name: 'plan-files'
+        state: todo
+      - id: '015'
+        name: 'scoping-skills'
+        state: todo
+      - id: '016'
+        name: 'roadmap'
+        state: todo
+      - id: '017'
+        name: 'spec-authoring'
+        state: todo
+      - id: '018'
+        name: 'quality-loop'
+        state: todo
+      - id: '019'
+        name: 'plan-loop'
+        state: todo
+      - id: '020'
+        name: 'project-page'
+        state: todo
+      - id: '021'
+        name: 'app-secrets'
+        state: todo
+      - id: '022'
+        name: 'import-project'
+        state: todo
+      - id: '023'
+        name: 'starters'
+        state: todo
+      - id: '024'
+        name: 'quality-bench'
+        state: todo
+  - id: p2
+    title: 'P2 · Production et bascule'
+    exit: 'La v3 en production, la v2 arrêtée.'
+    specs:
+      - id: '025'
+        name: 'release-staging'
+        state: todo
+      - id: '026'
+        name: 'release-production'
+        state: todo
+      - id: '027'
+        name: 'notifications'
+        state: todo
+      - id: '028'
+        name: 'production-loop'
+        state: todo
+      - id: '029'
+        name: 'custom-domains'
+        state: todo
+      - id: '030'
+        name: 'handover'
+        state: todo
+      - id: '031'
+        name: 'data-protection'
+        state: todo
+      - id: '032'
+        name: 'billing'
+        state: todo
+      - id: '033'
+        name: 'migrate-v2'
+        state: todo
+      - id: '034'
+        name: 'switchover'
+        state: waiting
+  - id: p3
+    title: 'P3 · Autonomie'
+    exit: 'Une plage de travail autonome réelle livre des specs qui attendent le « oui ».'
+    specs:
+      - id: '035'
+        name: 'autonomy-settings'
+        state: todo
+      - id: '036'
+        name: 'rhythm-loop'
+        state: todo
+      - id: '037'
+        name: 'assistant-fallback'
+        state: todo
+      - id: '038'
+        name: 'parallel-specs'
+        state: todo
+      - id: '039'
+        name: 'project-members'
+        state: todo
+      - id: '040'
+        name: 'operator-access'
+        state: todo
+  - id: p4
+    title: 'P4 · Objectifs'
+    exit: 'Une boucle écrite par la personne produit une spec utile.'
+    specs:
+      - id: '041'
+        name: 'measures'
+        state: todo
+      - id: '042'
+        name: 'written-loops'
+        state: todo
+      - id: '043'
+        name: 'goals'
+        state: todo
+      - id: '044'
+        name: 'derived-plan'
+        state: todo
