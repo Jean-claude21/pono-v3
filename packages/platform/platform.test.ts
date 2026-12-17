@@ -3,7 +3,18 @@ import { AppError, ConfigError, createEventBus, loadConfig, toErrorBody } from '
 
 describe('loadConfig', () => {
   it('applies defaults', () => {
-    expect(loadConfig({})).toEqual({ NODE_ENV: 'development', PORT: 8787, LOG_LEVEL: 'info' });
+    expect(loadConfig({})).toMatchObject({
+      NODE_ENV: 'development',
+      PORT: 8787,
+      LOG_LEVEL: 'info',
+      PONO_PUBLIC_URL: 'http://localhost:3000',
+      PONO_ADMIN_LOGINS: [],
+      PONO_DEV_SIGN_IN: '0',
+    });
+    expect(loadConfig({ PONO_ADMIN_LOGINS: ' ada, bob ,' }).PONO_ADMIN_LOGINS).toEqual([
+      'ada',
+      'bob',
+    ]);
   });
 
   it('names bad variables without echoing their values', () => {

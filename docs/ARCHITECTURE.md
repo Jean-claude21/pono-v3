@@ -72,7 +72,8 @@ besoin (« petit d'abord »). `README.md`, `index.ts` et `domain.ts` sont toujou
 1. Une feature n'importe une autre que par son nom de paquet (`@pono/specs`), jamais ses fichiers.
 2. `domain.ts` n'importe que des fichiers voisins, `zod` et `@pono/contracts`.
 3. Un nom de fournisseur n'apparaît que dans `packages/adapters/`, `apps/server/src/main.ts` et
-   les logos de `packages/design/icons/` (montrer un logo n'appelle aucun fournisseur).
+   les logos de `packages/design/icons/` (montrer un logo n'appelle aucun fournisseur), et les pages
+   légales de `apps/web/src/legal/` (la loi demande d'y nommer les vrais prestataires).
 4. Un adaptateur n'importe aucune feature.
 5. Chaque feature a son `README.md` (moins de 40 lignes), son `index.ts` et son `domain.ts`.
 6. Aucun texte visible en dur dans `apps/web` (`pnpm check:strings`).

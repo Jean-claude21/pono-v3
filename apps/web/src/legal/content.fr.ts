@@ -1,0 +1,150 @@
+import type { LegalPages } from './content.ts';
+
+// The legal pages in French. Same pages and sections as content.en.ts.
+export const legalFr: LegalPages = {
+  notice: {
+    title: 'Mentions légales',
+    lead: 'Qui édite Pono, qui l’héberge, et comment nous joindre.',
+    sections: [
+      {
+        id: 'editeur',
+        title: 'Éditeur',
+        html: `<p>Pono est un service en ligne qui aide à construire des applications avec un agent d’intelligence artificielle. Il est édité par <strong>Kete</strong> (<a href="https://kete.digital">kete.digital</a>), activité exercée en indépendant.</p>
+<ul><li><strong>Contact :</strong> <a href="mailto:contact@kete.digital">contact@kete.digital</a></li></ul>`,
+      },
+      {
+        id: 'hebergement',
+        title: 'Hébergement',
+        html: `<ul>
+<li><strong>Serveur de l’application :</strong> Contabo GmbH, Aschauer Straße 32a, 81549 Munich, Allemagne.</li>
+<li><strong>Base de données :</strong> Neon, Inc. Les données sont stockées dans un centre de données situé à Francfort, en Allemagne (Union européenne).</li>
+</ul>`,
+      },
+      {
+        id: 'propriete',
+        title: 'Propriété intellectuelle',
+        html: `<p>Le nom Pono, les textes, l’interface et le code de Pono appartiennent à Kete. Toute reproduction sans accord écrit est interdite.</p>
+<p>Le code et les contenus de tes projets t’appartiennent. Voir les <a href="/legal/terms">conditions d’utilisation</a>.</p>`,
+      },
+      {
+        id: 'signaler',
+        title: 'Signaler un contenu ou une faille',
+        html: '<p>Pour signaler un contenu illicite ou une faille de sécurité, écris à <a href="mailto:contact@kete.digital">contact@kete.digital</a> en décrivant le problème. Merci de ne pas exploiter une faille au-delà de ce qui est nécessaire pour la démontrer.</p>',
+      },
+    ],
+  },
+  terms: {
+    title: 'Conditions d’utilisation',
+    lead: 'Les règles entre Kete, qui édite Pono, et toi qui l’utilises. Elles s’appliquent dès la création de ton compte.',
+    sections: [
+      {
+        id: 'definitions',
+        title: 'Définitions',
+        html: `<ul>
+<li><strong>Kete :</strong> l’activité indépendante qui édite et exploite Pono (voir les <a href="/legal/notice">mentions légales</a>).</li>
+<li><strong>Pono :</strong> le service en ligne, sa console et son connecteur pour les assistants d’intelligence artificielle.</li>
+<li><strong>Toi :</strong> la personne qui crée un compte Pono et accepte ces conditions.</li>
+</ul>`,
+      },
+      {
+        id: 'acces',
+        title: 'Accès au service',
+        html: `<p>On entre dans Pono avec un compte GitHub. Tu dois avoir l’âge requis par GitHub et par la loi de ton pays pour accepter ces conditions.</p>
+<p>Pono est en construction : la console ne propose aujourd’hui que la connexion et ton compte. Aucun paiement n’est demandé.</p>`,
+      },
+      {
+        id: 'compte',
+        title: 'Ton compte',
+        html: `<p>Ton compte est personnel. Tu gardes l’accès à ton compte GitHub, qui ouvre Pono. Si tu penses que quelqu’un d’autre y a accès, écris-nous sans attendre.</p>
+<p>Tu t’engages à ne pas utiliser Pono pour un usage illégal, pour nuire à d’autres personnes ou pour attaquer le service.</p>`,
+      },
+      {
+        id: 'contenus',
+        title: 'Tes projets et tes données',
+        html: '<p>Le code, les textes et les données de tes projets t’appartiennent. Kete ne s’en sert que pour faire fonctionner Pono pour toi. La <a href="/legal/privacy">politique de confidentialité</a> dit ce que Pono garde et pourquoi.</p>',
+      },
+      {
+        id: 'disponibilite',
+        title: 'Disponibilité et responsabilité',
+        html: '<p>Kete fait de son mieux pour que Pono fonctionne sans interruption, sans pouvoir le garantir. Kete répond des dommages directs causés par un manquement prouvé à ses obligations, et ne répond pas des dommages indirects.</p>',
+      },
+      {
+        id: 'fin',
+        title: 'Fin du compte',
+        html: '<p>Tu peux demander la suppression de ton compte à tout moment en écrivant à <a href="mailto:contact@kete.digital">contact@kete.digital</a>. Kete peut fermer un compte utilisé contre ces conditions, après t’avoir prévenu quand c’est possible.</p>',
+      },
+      {
+        id: 'modification',
+        title: 'Modification des conditions',
+        html: '<p>Kete peut faire évoluer ces conditions. La nouvelle version est datée et te sera présentée à ta prochaine connexion : tu l’acceptes pour continuer, ou tu demandes la suppression de ton compte.</p>',
+      },
+      {
+        id: 'droit',
+        title: 'Droit applicable et litiges',
+        html: '<p>Ces conditions sont régies par le droit du pays où Kete exerce son activité, sous réserve des règles impératives de ton pays. En cas de désaccord, nous cherchons d’abord une solution amiable pendant 30 jours.</p>',
+      },
+    ],
+  },
+  privacy: {
+    title: 'Politique de confidentialité',
+    lead: 'Ce que Pono garde sur toi, pourquoi, et à qui il le confie. Cette page décrit ce que Pono fait vraiment aujourd’hui.',
+    sections: [
+      {
+        id: 'responsable',
+        title: 'Qui est responsable de tes données',
+        html: '<p>Kete, qui édite Pono. Pour toute question sur tes données : <a href="mailto:contact@kete.digital">contact@kete.digital</a>.</p>',
+      },
+      {
+        id: 'donnees',
+        title: 'Les données que Pono garde',
+        html: `<ul>
+<li><strong>Ton compte GitHub :</strong> son identifiant numérique, ton nom d’utilisateur, ton nom affiché et ton adresse e-mail principale vérifiée. Pono ne garde pas le jeton que GitHub lui remet à la connexion.</li>
+<li><strong>Ton acceptation des conditions :</strong> la version acceptée et sa date.</li>
+<li><strong>Tes sessions :</strong> une empreinte de chaque session ouverte et sa date de fin, jamais la session elle-même.</li>
+<li><strong>Le journal :</strong> les connexions et l’acceptation des conditions, datées.</li>
+</ul>`,
+      },
+      {
+        id: 'pourquoi',
+        title: 'Pourquoi',
+        html: '<p>Pour t’ouvrir ton compte, le protéger et prouver ton accord aux conditions. Rien d’autre : pas de publicité, pas de revente, pas de mesure d’audience.</p>',
+      },
+      {
+        id: 'duree',
+        title: 'Combien de temps',
+        html: '<p>Ton compte et son journal tant que ton compte existe. Une session dure 30 jours au plus ; une session expirée est effacée à la connexion suivante de n’importe qui.</p>',
+      },
+      {
+        id: 'acces',
+        title: 'Qui y a accès',
+        html: `<ul>
+<li><strong>Contabo GmbH</strong> (Allemagne), qui héberge le serveur de Pono.</li>
+<li><strong>Neon, Inc.</strong>, qui héberge la base de données de Pono à Francfort (Allemagne).</li>
+<li><strong>GitHub, Inc.</strong>, chez qui tu te connectes : GitHub sait que tu utilises Pono.</li>
+</ul>
+<p>Dans Pono, chaque compte est isolé des autres par la base elle-même. Seuls les administrateurs de Pono voient la liste des comptes.</p>`,
+      },
+      {
+        id: 'cookies',
+        title: 'Cookies',
+        html: `<p>Pono n’utilise aucun cookie de mesure ni de publicité. Il dépose seulement :</p>
+<ul>
+<li><code>pono_session</code> : garde ta session ouverte, 30 jours.</li>
+<li><code>pono_oauth_state</code> : protège la connexion par GitHub, 10 minutes.</li>
+<li><code>pono_locale</code> : retient ta langue, 400 jours.</li>
+<li><code>pono_theme</code> : retient ton thème clair, sombre ou automatique, 1 an.</li>
+</ul>`,
+      },
+      {
+        id: 'droits',
+        title: 'Tes droits',
+        html: '<p>Tu peux obtenir une copie de tes données, les faire corriger ou faire supprimer ton compte en écrivant à <a href="mailto:contact@kete.digital">contact@kete.digital</a>. Tu peux aussi saisir l’autorité de protection des données de ton pays.</p>',
+      },
+      {
+        id: 'changements',
+        title: 'Changements de cette politique',
+        html: '<p>Cette page change quand Pono garde de nouvelles données ou confie des données à un nouveau prestataire. La date en haut de la page dit quand elle a changé.</p>',
+      },
+    ],
+  },
+};

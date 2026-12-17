@@ -13,3 +13,34 @@ export type DatabaseHealthResponse = z.infer<typeof DatabaseHealthResponse>;
 /** Every error body: a code the interface translates, never a raw message. */
 export const ErrorResponse = z.object({ error: z.object({ code: z.string() }) });
 export type ErrorResponse = z.infer<typeof ErrorResponse>;
+
+/** `GET /v1/me`: the signed-in person, as the console and the chat see them. */
+export const MeResponse = z.object({
+  id: z.string(),
+  login: z.string(),
+  name: z.string().nullable(),
+  role: z.enum(['member', 'admin']),
+  /** False until the current terms are accepted: the console then shows the welcome screen. */
+  termsAccepted: z.boolean(),
+});
+export type MeResponse = z.infer<typeof MeResponse>;
+
+/** `GET /auth/providers`: where a person can sign in, for the sign-in screen. */
+export const ProvidersResponse = z.object({ providers: z.array(z.string()) });
+export type ProvidersResponse = z.infer<typeof ProvidersResponse>;
+
+/** `GET /v1/admin/accounts`: every account, for administration. */
+export const AdminAccountsResponse = z.object({
+  accounts: z.array(
+    z.object({
+      id: z.string(),
+      login: z.string(),
+      name: z.string().nullable(),
+      email: z.string().nullable(),
+      role: z.enum(['member', 'admin']),
+      createdAt: z.string(),
+      termsAcceptedAt: z.string().nullable(),
+    }),
+  ),
+});
+export type AdminAccountsResponse = z.infer<typeof AdminAccountsResponse>;

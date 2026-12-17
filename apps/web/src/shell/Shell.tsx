@@ -1,10 +1,34 @@
 import type { ReactNode } from 'react';
-import { Icon } from '@pono/design';
+import { Icon, type IconName } from '@pono/design';
+import type { MeResponse } from '@pono/contracts';
+import { postJson } from '@/account/viewer.ts';
 import * as m from '@/paraglide/messages.js';
 import { Preferences } from './Preferences.tsx';
 
+interface NavItem {
+  to: string;
+  label: () => string;
+  icon: IconName;
+  admin?: boolean;
+}
+
+const NAV: NavItem[] = [
+  { to: '/', label: m.nav_home, icon: 'i-list' },
+  { to: '/admin', label: m.nav_admin, icon: 'i-shield', admin: true },
+];
+
 /** Nettio's window: the side navigation, then the page as one inset panel (D-010). */
-export function Shell({ title, children }: Readonly<{ title: string; children: ReactNode }>) {
+export function Shell({
+  title,
+  current,
+  viewer,
+  children,
+}: Readonly<{ title: string; current: string; viewer: MeResponse; children: ReactNode }>) {
+  async function signOut() {
+    await postJson('/auth/sign-out').catch(() => null);
+    window.location.href = '/sign-in';
+  }
+
   return (
     <div className="win">
       <aside className="side">
@@ -13,11 +37,28 @@ export function Shell({ title, children }: Readonly<{ title: string; children: R
           {m.meta_title()}
         </a>
         <nav className="nav" aria-label={m.nav_label()}>
-          <a className="ni on" href="/" aria-current="page">
-            <Icon name="i-list" />
-            {m.nav_home()}
-          </a>
+          {NAV.filter((item) => !item.admin || viewer.role === 'admin').map((item) => (
+            <a
+              key={item.to}
+              className={item.to === current ? 'ni on' : 'ni'}
+              href={item.to}
+              aria-current={item.to === current ? 'page' : undefined}
+            >
+              <Icon name={item.icon} />
+              {item.label()}
+            </a>
+          ))}
         </nav>
+        <div className="side-foot">
+          <span className="ini" aria-hidden="true">
+            {viewer.login.slice(0, 1).toUpperCase()}
+          </span>
+          <b>{viewer.login}</b>
+          <span className="sp" />
+          <button type="button" className="btn ghost" onClick={signOut}>
+            {m.sign_out()}
+          </button>
+        </div>
       </aside>
       <div className="frame">
         <div className="tabs">

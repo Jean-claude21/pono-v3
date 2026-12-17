@@ -42,7 +42,7 @@ phases:
         state: done
       - id: '003'
         name: 'accounts'
-        state: todo
+        state: done
       - id: '004'
         name: 'keys'
         state: todo
