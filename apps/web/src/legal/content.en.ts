@@ -1,0 +1,150 @@
+import type { LegalPages } from './content.ts';
+
+// The legal pages in English. Same pages and sections as content.fr.ts.
+export const legalEn: LegalPages = {
+  notice: {
+    title: 'Legal notice',
+    lead: 'Who publishes Pono, who hosts it, and how to reach us.',
+    sections: [
+      {
+        id: 'editeur',
+        title: 'Publisher',
+        html: `<p>Pono is an online service that helps build applications with an artificial intelligence agent. It is published by <strong>Kete</strong> (<a href="https://kete.digital">kete.digital</a>), an independent business.</p>
+<ul><li><strong>Contact:</strong> <a href="mailto:contact@kete.digital">contact@kete.digital</a></li></ul>`,
+      },
+      {
+        id: 'hebergement',
+        title: 'Hosting',
+        html: `<ul>
+<li><strong>Application server:</strong> Contabo GmbH, Aschauer Straße 32a, 81549 Munich, Germany.</li>
+<li><strong>Database:</strong> Neon, Inc. The data is stored in a data centre in Frankfurt, Germany (European Union).</li>
+</ul>`,
+      },
+      {
+        id: 'propriete',
+        title: 'Intellectual property',
+        html: `<p>The Pono name, texts, interface and code belong to Kete. Any reproduction without written consent is forbidden.</p>
+<p>The code and content of your projects belong to you. See the <a href="/legal/terms">terms of use</a>.</p>`,
+      },
+      {
+        id: 'signaler',
+        title: 'Report content or a vulnerability',
+        html: '<p>To report unlawful content or a security vulnerability, write to <a href="mailto:contact@kete.digital">contact@kete.digital</a> describing the problem. Please do not exploit a vulnerability beyond what is needed to show it.</p>',
+      },
+    ],
+  },
+  terms: {
+    title: 'Terms of use',
+    lead: 'The rules between Kete, which publishes Pono, and you who use it. They apply as soon as you create your account.',
+    sections: [
+      {
+        id: 'definitions',
+        title: 'Definitions',
+        html: `<ul>
+<li><strong>Kete:</strong> the independent business that publishes and runs Pono (see the <a href="/legal/notice">legal notice</a>).</li>
+<li><strong>Pono:</strong> the online service, its console and its connector for artificial intelligence assistants.</li>
+<li><strong>You:</strong> the person who creates a Pono account and accepts these terms.</li>
+</ul>`,
+      },
+      {
+        id: 'acces',
+        title: 'Access to the service',
+        html: `<p>You enter Pono with a GitHub account. You must be old enough under GitHub's rules and your country's law to accept these terms.</p>
+<p>Pono is under construction: today the console only offers sign-in and your account. No payment is asked.</p>`,
+      },
+      {
+        id: 'compte',
+        title: 'Your account',
+        html: `<p>Your account is personal. You keep control of the GitHub account that opens Pono. If you think someone else has access to it, write to us straight away.</p>
+<p>You agree not to use Pono for anything illegal, to harm other people, or to attack the service.</p>`,
+      },
+      {
+        id: 'contenus',
+        title: 'Your projects and your data',
+        html: '<p>The code, texts and data of your projects belong to you. Kete only uses them to run Pono for you. The <a href="/legal/privacy">privacy policy</a> says what Pono keeps and why.</p>',
+      },
+      {
+        id: 'disponibilite',
+        title: 'Availability and liability',
+        html: '<p>Kete does its best to keep Pono running without interruption, but cannot guarantee it. Kete is liable for direct damage caused by a proven breach of its obligations, and not for indirect damage.</p>',
+      },
+      {
+        id: 'fin',
+        title: 'Closing the account',
+        html: '<p>You can ask for your account to be deleted at any time by writing to <a href="mailto:contact@kete.digital">contact@kete.digital</a>. Kete may close an account used against these terms, after warning you when possible.</p>',
+      },
+      {
+        id: 'modification',
+        title: 'Changes to these terms',
+        html: '<p>Kete may change these terms. The new version is dated and shown to you at your next sign-in: you accept it to continue, or ask for your account to be deleted.</p>',
+      },
+      {
+        id: 'droit',
+        title: 'Governing law and disputes',
+        html: '<p>These terms are governed by the law of the country where Kete operates, subject to the mandatory rules of your country. In case of disagreement, we first look for an amicable solution for 30 days.</p>',
+      },
+    ],
+  },
+  privacy: {
+    title: 'Privacy policy',
+    lead: 'What Pono keeps about you, why, and who it entrusts it to. This page describes what Pono really does today.',
+    sections: [
+      {
+        id: 'responsable',
+        title: 'Who is responsible for your data',
+        html: '<p>Kete, which publishes Pono. For any question about your data: <a href="mailto:contact@kete.digital">contact@kete.digital</a>.</p>',
+      },
+      {
+        id: 'donnees',
+        title: 'The data Pono keeps',
+        html: `<ul>
+<li><strong>Your GitHub account:</strong> its numeric id, your username, your display name and your primary verified e-mail address. Pono does not keep the token GitHub hands it at sign-in.</li>
+<li><strong>Your acceptance of the terms:</strong> the accepted version and its date.</li>
+<li><strong>Your sessions:</strong> a fingerprint of each open session and its end date, never the session itself.</li>
+<li><strong>The journal:</strong> sign-ins and the acceptance of the terms, dated.</li>
+</ul>`,
+      },
+      {
+        id: 'pourquoi',
+        title: 'Why',
+        html: '<p>To open your account, protect it and prove your agreement to the terms. Nothing else: no advertising, no resale, no audience measurement.</p>',
+      },
+      {
+        id: 'duree',
+        title: 'How long',
+        html: "<p>Your account and its journal for as long as your account exists. A session lasts 30 days at most; an expired session is erased at anyone's next sign-in.</p>",
+      },
+      {
+        id: 'acces',
+        title: 'Who has access',
+        html: `<ul>
+<li><strong>Contabo GmbH</strong> (Germany), which hosts Pono's server.</li>
+<li><strong>Neon, Inc.</strong>, which hosts Pono's database in Frankfurt (Germany).</li>
+<li><strong>GitHub, Inc.</strong>, where you sign in: GitHub knows you use Pono.</li>
+</ul>
+<p>Inside Pono, the database itself keeps each account apart from the others. Only Pono's administrators see the list of accounts.</p>`,
+      },
+      {
+        id: 'cookies',
+        title: 'Cookies',
+        html: `<p>Pono uses no measurement or advertising cookie. It only sets:</p>
+<ul>
+<li><code>pono_session</code>: keeps your session open, 30 days.</li>
+<li><code>pono_oauth_state</code>: protects the sign-in with GitHub, 10 minutes.</li>
+<li><code>pono_locale</code>: remembers your language, 400 days.</li>
+<li><code>pono_theme</code>: remembers your light, dark or automatic theme, 1 year.</li>
+</ul>`,
+      },
+      {
+        id: 'droits',
+        title: 'Your rights',
+        html: '<p>You can get a copy of your data, have it corrected or have your account deleted by writing to <a href="mailto:contact@kete.digital">contact@kete.digital</a>. You can also turn to your country\'s data protection authority.</p>',
+      },
+      {
+        id: 'changements',
+        title: 'Changes to this policy',
+        html: '<p>This page changes when Pono keeps new data or entrusts data to a new provider. The date at the top of the page says when it changed.</p>',
+      },
+    ],
+  },
+};

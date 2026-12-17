@@ -11,34 +11,35 @@ Légende : ✅ livrée · 🔨 en cours · ⏳ à faire · ⏸ attend l'auteur
 
 Elles ne bloquent que les specs qui en dépendent (indiquées entre parenthèses).
 
-| #   | Preuve                                                                | Bloque   | État           |
-| --- | --------------------------------------------------------------------- | -------- | -------------- |
-| E1  | T1 : abonnement de l'auteur branché de bout en bout                   | 004, 007 | ⏸              |
-| E2  | T2 : expiration du jeton et quotas                                    | 004, 007 | ⏳             |
-| E3  | T4 : injection et exfiltration                                        | 006      | ⏳             |
-| E4  | T5 : application GitHub (jeton d'une heure, un dépôt, aucun workflow) | 008      | ⏳             |
-| E5  | Base depuis le sandbox (5432 ou pilote HTTP) et branche Neon par spec | 008      | ⏳             |
-| E6  | Vérificateur séparé, essai à l'aveugle                                | 018      | ⏳             |
-| E7  | Structure validée et OK final de l'auteur                             | —        | ✅ 17 décembre |
-| E8  | Connecteur avec OAuth dans ChatGPT et claude.ai, écran compris        | 011      | ⏳             |
+| #   | Preuve                                                                                                                          | Bloque                | État           |
+| --- | ------------------------------------------------------------------------------------------------------------------------------- | --------------------- | -------------- |
+| E1  | T1 : abonnement de l'auteur branché de bout en bout                                                                             | 004, 007              | ⏸              |
+| E2  | T2 : expiration du jeton et quotas                                                                                              | 004, 007              | ⏳             |
+| E3  | T4 : injection et exfiltration                                                                                                  | 006                   | ⏳             |
+| E4  | T5 : application GitHub (jeton d'une heure, un dépôt, aucun workflow)                                                           | 008                   | ⏳             |
+| E5  | Base depuis le sandbox (5432 ou pilote HTTP) et branche Neon par spec                                                           | 008                   | ⏳             |
+| E6  | Vérificateur séparé, essai à l'aveugle                                                                                          | 018                   | ⏳             |
+| E7  | Structure validée et OK final de l'auteur                                                                                       | —                     | ✅ 17 décembre |
+| E8  | Connecteur avec OAuth dans ChatGPT et claude.ai, écran compris                                                                  | 011                   | ⏳             |
+| E9  | Connexion GitHub réelle de la v3 : application GitHub (OAuth) avec l'adresse de retour de la v3, créée par l'auteur dans GitHub | 003 (essai réel), 008 | ⏳ auteur      |
 
 ## P0 · Socle : le tuyau tourne
 
-| Spec              | Contenu                                                                                                              | État |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------- | ---- |
-| 001 repo-skeleton | monorepo, `features/`, `packages/`, contrôles d'architecture, CI, branches protégées, documentation de référence     | ✅   |
-| 002 platform      | config, journal en ajout seul, événements, base pg en TCP, RLS forcée, migrations ; design de Nettio dans la console | ✅   |
-| 003 accounts      | connexion à la console, comptes, rôles, administration                                                               | ⏳   |
-| 004 keys          | coffre scellé, abonnement relié en un clic, quotas affichés                                                          | ⏳   |
-| 005 projects      | créer un projet : dépôt, sandbox, bases Neon, fiche ; relier les outils en un clic (MCP d'abord)                     | ⏳   |
-| 006 work-sandbox  | pause, arrêt, liste réseau, environnement construit, utilisateur séparé, aperçu                                      | ⏳   |
-| 007 work-agent    | pilote ACP (Claude Code, Codex), filtre des commandes, rejeu ignoré, reprise                                         | ⏳   |
-| 008 git           | miroir, bundles, contrôles, poussée, PR vers staging, branche Neon par spec                                          | ⏳   |
-| 009 specs         | cycle de vie d'une spec, décisions, file simple                                                                      | ⏳   |
-| 010 proofs        | capture par commit, `share_progress` par ACP, faits vérifiés, fil en direct, CI                                      | ⏳   |
-| 011 connector     | outils P0, OAuth, instructions, repli texte et image                                                                 | ⏳   |
-| 012 chat-screens  | cadre des écrans MCP Apps, aperçu, fil du travail                                                                    | ⏳   |
-| 013 monitoring    | erreurs et santé de Pono, minutes pour la personne, coûts en Administration                                          | ⏳   |
+| Spec              | Contenu                                                                                                              | État                        |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| 001 repo-skeleton | monorepo, `features/`, `packages/`, contrôles d'architecture, CI, branches protégées, documentation de référence     | ✅                          |
+| 002 platform      | config, journal en ajout seul, événements, base pg en TCP, RLS forcée, migrations ; design de Nettio dans la console | ✅                          |
+| 003 accounts      | connexion à la console, comptes, rôles, administration                                                               | ✅ (essai GitHub réel : E9) |
+| 004 keys          | coffre scellé, abonnement relié en un clic, quotas affichés                                                          | ⏳                          |
+| 005 projects      | créer un projet : dépôt, sandbox, bases Neon, fiche ; relier les outils en un clic (MCP d'abord)                     | ⏳                          |
+| 006 work-sandbox  | pause, arrêt, liste réseau, environnement construit, utilisateur séparé, aperçu                                      | ⏳                          |
+| 007 work-agent    | pilote ACP (Claude Code, Codex), filtre des commandes, rejeu ignoré, reprise                                         | ⏳                          |
+| 008 git           | miroir, bundles, contrôles, poussée, PR vers staging, branche Neon par spec                                          | ⏳                          |
+| 009 specs         | cycle de vie d'une spec, décisions, file simple                                                                      | ⏳                          |
+| 010 proofs        | capture par commit, `share_progress` par ACP, faits vérifiés, fil en direct, CI                                      | ⏳                          |
+| 011 connector     | outils P0, OAuth, instructions, repli texte et image                                                                 | ⏳                          |
+| 012 chat-screens  | cadre des écrans MCP Apps, aperçu, fil du travail                                                                    | ⏳                          |
+| 013 monitoring    | erreurs et santé de Pono, minutes pour la personne, coûts en Administration                                          | ⏳                          |
 
 Fin de P0 (J1) : une spec courte demandée depuis ChatGPT est construite, la PR vers staging a sa
 CI verte et les preuves arrivent dans le chat.

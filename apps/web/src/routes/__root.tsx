@@ -5,8 +5,11 @@ import ponoCss from '@pono/design/pono.css?url';
 import shellCss from '@pono/design/pono-shell.css?url';
 import * as m from '@/paraglide/messages.js';
 import { getLocale } from '@/paraglide/runtime.js';
+import { getViewer } from '@/account/viewer.ts';
 
 export const Route = createRootRoute({
+  // Who is there, once per navigation; screens decide where to send a visitor.
+  beforeLoad: async () => ({ viewer: await getViewer() }),
   head: () => ({
     meta: [
       { charSet: 'utf-8' },

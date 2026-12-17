@@ -1,0 +1,12 @@
+{
+  "name": "@pono/adapter-dev-identity",
+  "private": true,
+  "type": "module",
+  "description": "A local sign-in for development and tests: no provider, the code is the login. Never in production.",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}

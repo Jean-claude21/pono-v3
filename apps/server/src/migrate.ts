@@ -1,4 +1,6 @@
 // Applies pending migrations, then exits. Run before each start in every environment.
+// It connects as the tables' owner (DATABASE_OWNER_URL), or as DATABASE_URL when only one is set.
+import { ACCOUNTS_MIGRATIONS } from '@pono/accounts';
 import {
   createDatabase,
   createLogger,
@@ -9,14 +11,15 @@ import {
 
 const config = loadConfig(process.env);
 const log = createLogger(config.LOG_LEVEL);
-if (!config.DATABASE_URL) {
-  log.error('migrate needs DATABASE_URL');
+const url = config.DATABASE_OWNER_URL ?? config.DATABASE_URL;
+if (!url) {
+  log.error('migrate needs DATABASE_OWNER_URL or DATABASE_URL');
   process.exit(1);
 }
-const db = createDatabase(config.DATABASE_URL);
+const db = createDatabase(url);
 try {
-  // Each feature adds its source here, after the platform's, as it gains tables.
-  const applied = await runMigrations(db, [PLATFORM_MIGRATIONS]);
+  // The platform first; then each feature that owns tables.
+  const applied = await runMigrations(db, [PLATFORM_MIGRATIONS, ACCOUNTS_MIGRATIONS]);
   log.info('migrations applied', { count: applied.length, applied });
 } catch (error) {
   log.error('migration failed', { error });

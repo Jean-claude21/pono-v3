@@ -1,7 +1,7 @@
 // Enforces the shape of the code (docs/ARCHITECTURE.md, D-006). Fails the CI when:
 //  1. a file imports another feature's internals (deep package path or relative path out of its feature);
 //  2. a feature's domain.ts imports anything but neighbouring domain files, zod or @pono/contracts;
-//  3. a provider's name appears outside packages/adapters/, apps/server/src/main.ts and the logos of packages/design/icons/;
+//  3. a provider's name appears outside packages/adapters/, apps/server/src/main.ts the logos of packages/design/icons/ and the legal pages;
 //  4. an adapter imports a feature;
 //  5. a feature lacks README.md (under 40 lines), index.ts, domain.ts or a package.json exposing only index.ts;
 //  6. a migration creates a table without enabling and forcing row level security in the same file.
@@ -114,6 +114,8 @@ export function checkArchitecture(root) {
     const isCompositionRoot = path === 'apps/server/src/main.ts';
     // Tools are shown by their real logo; drawing a logo calls no provider.
     const isLogo = path.startsWith('packages/design/icons/');
+    // The law requires the legal pages to name the real hosts and providers.
+    const isLegal = path.startsWith('apps/web/src/legal/');
 
     for (const specifier of imports(code)) {
       // 1a. Deep import into another Pono package.
@@ -146,7 +148,7 @@ export function checkArchitecture(root) {
     }
 
     // 3. Provider names live only in adapters and the composition root.
-    if (!isAdapter && !isCompositionRoot && !isLogo) {
+    if (!isAdapter && !isCompositionRoot && !isLogo && !isLegal) {
       for (const provider of PROVIDERS) {
         if (new RegExp(`\\b${provider}\\b`, 'i').test(code)) {
           problems.push(`${path}: names provider "${provider}" outside packages/adapters/`);
