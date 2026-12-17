@@ -1,0 +1,35 @@
+/* A placeholder until the console's design system (spec 020, through Impeccable). */
+:root {
+  color-scheme: light dark;
+  --ink: #1c1b19;
+  --paper: #f8f6f2;
+}
+* {
+  box-sizing: border-box;
+  border-radius: 0;
+}
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font:
+    16px/1.55 system-ui,
+    sans-serif;
+}
+.home {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 18vh 1.5rem 4rem;
+}
+.home h1 {
+  font-size: 2rem;
+  margin: 0 0 1rem;
+}
+.tagline {
+  font-size: 1.25rem;
+  margin: 0 0 1.5rem;
+}
+.status {
+  color: #57534e;
+  margin: 0;
+}
