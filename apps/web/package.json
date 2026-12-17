@@ -14,7 +14,8 @@
     "@tanstack/react-start": "^1.169.2",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
-    "srvx": "0.11.22"
+    "srvx": "0.11.22",
+    "@pono/design": "workspace:*"
   },
   "devDependencies": {
     "@inlang/paraglide-js": "^2.25.4",

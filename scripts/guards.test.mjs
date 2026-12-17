@@ -115,6 +115,17 @@ describe('checkArchitecture', () => {
     });
     expect(checkArchitecture(root).join('\n')).toMatch(/an adapter imports feature @pono\/specs/);
   });
+  it('refuses a table without forced row level security', () => {
+    const root = repo({
+      'features/specs/migrations/0001_specs.sql':
+        'create table specs (id uuid);\nalter table specs enable row level security;\n',
+      'packages/platform/migrations/0001_platform.sql':
+        'create table if not exists journal (id int);\nalter table journal enable row level security;\nalter table journal force row level security;\n',
+    });
+    const problems = checkArchitecture(root).join('\n');
+    expect(problems).toMatch(/table specs must force row level security/);
+    expect(problems).not.toMatch(/journal/);
+  });
 });
 
 describe('checkStrings', () => {

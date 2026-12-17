@@ -3,7 +3,7 @@ import { AppError, ConfigError, createEventBus, loadConfig, toErrorBody } from '
 
 describe('loadConfig', () => {
   it('applies defaults', () => {
-    expect(loadConfig({})).toEqual({ NODE_ENV: 'development', PORT: 8787 });
+    expect(loadConfig({})).toEqual({ NODE_ENV: 'development', PORT: 8787, LOG_LEVEL: 'info' });
   });
 
   it('names bad variables without echoing their values', () => {
@@ -57,5 +57,37 @@ describe('createEventBus', () => {
     off();
     await bus.publish('tick', 2);
     expect(seen).toEqual([1]);
+  });
+});
+
+describe('logger', () => {
+  it('writes one JSON line, hides secrets and connection credentials (C7)', async () => {
+    const { createLogger } = await import('./logger.ts');
+    const lines: string[] = [];
+    const log = createLogger(
+      'info',
+      (line) => lines.push(line),
+      () => new Date(0),
+    );
+    log.debug('dropped');
+    log.info('connected to postgres://user:hunter2@db.example/app', {
+      token: 'abc',
+      nested: { apiKey: 'k', count: 2 },
+    });
+    expect(lines).toHaveLength(1);
+    const entry = JSON.parse(lines[0]!);
+    expect(entry).toMatchObject({
+      level: 'info',
+      token: '[redacted]',
+      nested: { apiKey: '[redacted]', count: 2 },
+    });
+    expect(lines[0]).not.toContain('hunter2');
+  });
+});
+
+describe('config', () => {
+  it('treats an empty DATABASE_URL as not configured', async () => {
+    const { loadConfig } = await import('./config.ts');
+    expect(loadConfig({ DATABASE_URL: '' }).DATABASE_URL).toBeUndefined();
   });
 });

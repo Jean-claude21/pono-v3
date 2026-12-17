@@ -1,0 +1,15 @@
+/* Pono's additions to Nettio's stylesheet (D-010). Nettio's file stays verbatim; anything Pono needs on top lives here. */
+
+/* On a phone the side navigation is hidden: the top bar carries the name, which leads home. */
+.brand-phone {
+  display: none;
+}
+@media (max-width: 760px) {
+  .brand-phone {
+    display: inline-flex;
+    align-items: center;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+}
