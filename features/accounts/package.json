@@ -1,0 +1,21 @@
+{
+  "name": "@pono/accounts",
+  "private": true,
+  "type": "module",
+  "description": "Who is there: accounts, sign-in through an identity provider, sessions, roles, accepted terms.",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@pono/contracts": "workspace:*",
+    "@pono/platform": "workspace:*",
+    "hono": "^4.13.12",
+    "zod": "^4.6.6"
+  },
+  "devDependencies": {
+    "@pono/testing": "workspace:*"
+  }
+}

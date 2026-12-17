@@ -1,6 +1,9 @@
 // Composition root: reads the configuration, wires adapters to ports, starts the server.
 // It is the only file outside packages/adapters/ allowed to name a provider.
 import { serve } from '@hono/node-server';
+import { accountsRoutes, type IdentityProvider } from '@pono/accounts';
+import { devIdentity } from '@pono/adapter-dev-identity';
+import { githubIdentity } from '@pono/adapter-github';
 import {
   bypassesRowLevelSecurity,
   createDatabase,
@@ -25,8 +28,36 @@ if (db && (await bypassesRowLevelSecurity(db))) {
   log.warn('the database role bypasses row level security (allowed outside production)');
 }
 
-const app = createApp(db ? { pingDatabase: () => pingDatabase(db) } : {});
+const providers: IdentityProvider[] = [];
+if (config.PONO_GITHUB_CLIENT_ID && config.PONO_GITHUB_CLIENT_SECRET) {
+  providers.push(
+    githubIdentity({
+      clientId: config.PONO_GITHUB_CLIENT_ID,
+      clientSecret: config.PONO_GITHUB_CLIENT_SECRET,
+    }),
+  );
+}
+if (config.PONO_DEV_SIGN_IN === '1' && config.NODE_ENV !== 'production') {
+  providers.push(devIdentity());
+}
+
+const app = createApp(
+  db
+    ? {
+        pingDatabase: () => pingDatabase(db),
+        features: [
+          accountsRoutes({
+            db,
+            providers,
+            adminLogins: config.PONO_ADMIN_LOGINS,
+            publicUrl: config.PONO_PUBLIC_URL,
+            log,
+          }),
+        ],
+      }
+    : {},
+);
 
 serve({ fetch: app.fetch, port: config.PORT, hostname: '0.0.0.0' }, ({ port }) => {
-  log.info('pono server listening', { port });
+  log.info('pono server listening', { port, providers: providers.map((p) => p.id) });
 });

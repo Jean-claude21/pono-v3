@@ -15,7 +15,8 @@
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "srvx": "0.11.22",
-    "@pono/design": "workspace:*"
+    "@pono/design": "workspace:*",
+    "@pono/contracts": "workspace:*"
   },
   "devDependencies": {
     "@inlang/paraglide-js": "^2.25.4",

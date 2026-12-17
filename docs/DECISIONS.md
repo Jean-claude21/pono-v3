@@ -85,7 +85,9 @@ de 2, 3 et 4 px, boutons inspirés de Porsche, thème clair, sombre ou automatiq
 personne), ses polices (Inter, Geist Mono, hébergées chez nous) et ses icônes d'interface. Seul
 l'accent change : **indigo** (`#4f46e5` en remplissage, texte blanc ; `#a5b4fc` en encre sur fond
 sombre, `#4338ca` sur fond clair). C'est la couleur d'action de la console v2 : il assure la
-continuité de Pono et se distingue du jaune de Nettio. Il est réservé aux actions.
+continuité de Pono et se distingue du jaune de Nettio. Comme chez Nettio, les boutons principaux
+prennent la couleur du texte (noir en clair, blanc en sombre, à la manière de Porsche) ; l'accent
+marque les signaux : compteurs, case cochée, ce qui attend la personne.
 `packages/design/styles/pono.css` n'est pas reformaté, pour rester comparable ligne à ligne à celui
 de Nettio : l'écart tient en deux lignes. Les ajouts propres à Pono vont dans `pono-shell.css`. Pour
 la v3, cette décision remplace la règle v2 « rayon 0 ».
@@ -102,3 +104,31 @@ jamais modifiés ensuite (somme de contrôle). En production, le serveur refuse 
 rôle contourne la RLS (superutilisateur ou BYPASSRLS).
 **À vérifier au premier déploiement (005)** : si le rôle propriétaire de la base Neon a BYPASSRLS,
 créer un rôle d'application dédié, sans cet attribut.
+
+## D-012 — `main` n'exige plus une branche à jour (2026-12-17)
+
+Avec l'option « à jour » sur `staging` et sur `main`, chaque mise en production créait sur `main`
+un commit de fusion absent de `staging` : la PR suivante `staging` → `main` comme la PR de retour
+`main` → `staging` restaient bloquées. L'option est retirée **sur `main` seulement** ; la PR et la
+CI « check » y restent obligatoires et les administrateurs y restent soumis. Rien n'est perdu : la
+CI d'une PR teste le résultat de la fusion avec la base. Les fusions vers `staging` gardent
+l'option.
+
+## D-013 — Comptes et connexion (spec 003)
+
+On entre par **GitHub** (choix de la v2, D-015 de la v2) : chaque projet vit dans un dépôt de la
+personne. Le fournisseur d'identité est un port ; GitHub et une connexion locale (développement
+seulement, `PONO_DEV_SIGN_IN=1`, jamais en production) sont des adaptateurs. Le jeton GitHub reçu à
+la connexion n'est pas gardé : l'accès aux dépôts viendra par l'application GitHub (008). Session :
+jeton aléatoire dans un cookie httpOnly, seule son empreinte SHA-256 est en base, 30 jours. Les
+POST exigent du JSON et, quand le navigateur l'indique, l'origine de la console. Conditions : case à
+cocher avec liens vers les vraies pages, bouton inactif tant qu'elle n'est pas cochée, acceptation
+datée sur le compte et dans le journal ; une nouvelle version des pages redemande l'accord. Rôle :
+`admin` pour les identifiants de `PONO_ADMIN_LOGINS`, relu à chaque connexion. Une personne ne peut
+modifier que les colonnes des conditions de son compte (déclencheur), jamais son rôle. La console
+relaie `/auth` et `/v1` vers le serveur : une seule origine, les mêmes cookies.
+Pages légales (mentions, conditions, confidentialité avec les cookies) en français et en anglais,
+faits vérifiés le 17 décembre : serveur chez Contabo GmbH (registre RIPE de l'adresse de
+pono.kete.digital, partagée avec Nettio et Firmo), base Neon à Francfort (aws-eu-central-1, API
+Neon). Chaque spec qui garde de nouvelles données ou ajoute un prestataire met ces pages à jour.
+L'essai avec la vraie connexion GitHub attend l'application GitHub de la v3 (E9, auteur).
