@@ -205,3 +205,59 @@ export const WorkDetailResponse = z.object({
   items: z.array(WorkItemResponse),
 });
 export type WorkDetailResponse = z.infer<typeof WorkDetailResponse>;
+
+/** A spec: one branch, one pull request, one path (spec 009). */
+const SpecWorkResponse = z.object({
+  id: z.string(),
+  state: z.string(),
+  summary: z.string().nullable(),
+  delivery: z
+    .object({ state: z.string(), prNumber: z.number().optional(), prUrl: z.string().optional() })
+    .passthrough()
+    .nullable(),
+  createdAt: z.string(),
+  endedAt: z.string().nullable(),
+});
+
+export const SpecResponse = z.object({
+  id: z.string(),
+  projectSlug: z.string(),
+  number: z.string(),
+  branch: z.string(),
+  title: z.string(),
+  request: z.string(),
+  criteria: z.array(z.string()),
+  agent: z.enum(['claude', 'codex']),
+  state: z.enum(['proposed', 'validated', 'in_progress', 'to_review', 'on_staging', 'abandoned']),
+  /** Where the person's word is awaited. */
+  gate: z.enum(['validate', 'review', 'stuck', 'queued']).nullable(),
+  prNumber: z.number().nullable(),
+  prUrl: z.string().nullable(),
+  failure: z.string().nullable(),
+  lastWork: SpecWorkResponse.nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type SpecResponse = z.infer<typeof SpecResponse>;
+
+export const SpecListResponse = z.object({
+  specs: z.array(SpecResponse),
+  agents: z.array(z.enum(['claude', 'codex'])),
+});
+export type SpecListResponse = z.infer<typeof SpecListResponse>;
+
+export const SpecDetailResponse = z.object({
+  spec: SpecResponse,
+  works: z.array(SpecWorkResponse),
+  decisions: z.array(
+    z.object({
+      gate: z.enum(['validate', 'review', 'stuck', 'queued']),
+      answer: z.enum(['yes', 'change', 'abandon']),
+      comment: z.string().nullable(),
+      actor: z.string(),
+      source: z.enum(['console', 'assistant']),
+      at: z.string(),
+    }),
+  ),
+});
+export type SpecDetailResponse = z.infer<typeof SpecDetailResponse>;

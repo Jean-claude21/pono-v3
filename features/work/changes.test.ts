@@ -47,6 +47,7 @@ describe('mirror, bundles, checks and push with real git (C4)', () => {
         pullRequest: async () => ({ number: 1, url: 'u', created: true }),
         verifyWebhook: () => true,
         closedPullRequest: () => null,
+        merge: async () => ({ merged: true as const }),
       },
       host: {
         base: { home, path: '' },

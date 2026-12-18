@@ -239,7 +239,10 @@ export function codeHostRoutes({ deps }: { deps: WorkDeps | undefined }): Hono {
       return c.json({ error: { code: 'invalid_signature' } }, 401);
     }
     const closed = code.closedPullRequest(body, c.req.raw.headers);
-    if (closed) await branchClosed(deps, closed);
+    if (closed) {
+      await branchClosed(deps, closed);
+      await deps.onPullRequestClosed?.(closed);
+    }
     return c.json({ ok: true });
   });
   return app;

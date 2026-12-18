@@ -105,6 +105,24 @@ export function githubApp(options: {
       );
       return { number: made.number, url: made.html_url, created: true };
     },
+    async merge(
+      token: string,
+      fullName: string,
+      number: number,
+    ): Promise<{ merged: true } | { merged: false; reason: string }> {
+      try {
+        await call('PUT', `/repos/${fullName}/pulls/${number}/merge`, `Bearer ${token}`, {
+          merge_method: 'squash',
+        });
+        return { merged: true };
+      } catch (error) {
+        const status = (error as { status?: number }).status;
+        // 405: the host's rules refuse it (required checks not green, reviews); 409: conflict.
+        if (status === 405) return { merged: false, reason: 'not_mergeable' };
+        if (status === 409) return { merged: false, reason: 'conflict' };
+        throw error;
+      }
+    },
     verifyWebhook(body: string, headers: Headers): boolean {
       const signature = headers.get('x-hub-signature-256');
       if (!signature?.startsWith('sha256=')) return false;
@@ -112,16 +130,21 @@ export function githubApp(options: {
       const given = Buffer.from(signature.slice(7), 'hex');
       return given.length === expected.length && timingSafeEqual(given, expected);
     },
-    closedPullRequest(body: string, headers: Headers): { fullName: string; branch: string } | null {
+    closedPullRequest(
+      body: string,
+      headers: Headers,
+    ): { fullName: string; branch: string; merged: boolean } | null {
       if (headers.get('x-github-event') !== 'pull_request') return null;
       const event = JSON.parse(body) as {
         action?: string;
         repository?: { full_name?: string };
-        pull_request?: { head?: { ref?: string } };
+        pull_request?: { head?: { ref?: string }; merged?: boolean };
       };
       const fullName = event.repository?.full_name;
       const branch = event.pull_request?.head?.ref;
-      return event.action === 'closed' && fullName && branch ? { fullName, branch } : null;
+      return event.action === 'closed' && fullName && branch
+        ? { fullName, branch, merged: event.pull_request?.merged === true }
+        : null;
     },
   };
 }

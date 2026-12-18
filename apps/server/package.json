@@ -23,7 +23,8 @@
     "@pono/work": "workspace:*",
     "@pono/adapter-agent37": "workspace:*",
     "@pono/adapter-anthropic": "workspace:*",
-    "@pono/adapter-openai": "workspace:*"
+    "@pono/adapter-openai": "workspace:*",
+    "@pono/specs": "workspace:*"
   },
   "devDependencies": {
     "tsx": "^4.23.15",

@@ -122,7 +122,16 @@ export interface CodeHost {
   /** Whether a webhook delivery really comes from the code host. */
   verifyWebhook(body: string, headers: Headers): boolean;
   /** A verified delivery saying a pull request was merged or closed, else `null`. */
-  closedPullRequest(body: string, headers: Headers): { fullName: string; branch: string } | null;
+  closedPullRequest(
+    body: string,
+    headers: Headers,
+  ): { fullName: string; branch: string; merged: boolean } | null;
+  /** Merges the pull request into its base; refused by the host when its rules say so. */
+  merge(
+    token: string,
+    fullName: string,
+    number: number,
+  ): Promise<{ merged: true } | { merged: false; reason: string }>;
 }
 
 /** Database branches of a project's staging database (one per code branch, spec 008, E5). */

@@ -117,8 +117,28 @@ describe('GitHub App code host (C3)', () => {
     expect(app.closedPullRequest(closed, h(good))).toEqual({
       fullName: 'me/shop',
       branch: '008-a',
+      merged: false,
     });
+    const merged = JSON.stringify({
+      action: 'closed',
+      repository: { full_name: 'me/shop' },
+      pull_request: { merged: true, head: { ref: '008-a' } },
+    });
+    expect(app.closedPullRequest(merged, h(good))?.merged).toBe(true);
     expect(app.closedPullRequest(closed, h(good, 'push'))).toBeNull();
     expect(app.closedPullRequest(JSON.stringify({ action: 'opened' }), h(good))).toBeNull();
+  });
+
+  it('merges a pull request, and says why the host refused', async () => {
+    const statuses = [200, 405, 409];
+    const app = githubApp({
+      appId: '1',
+      privateKey: pem,
+      webhookSecret: 'w',
+      fetch: async () => Response.json({ message: 'x' }, { status: statuses.shift()! }),
+    });
+    expect(await app.merge('t', 'me/shop', 3)).toEqual({ merged: true });
+    expect(await app.merge('t', 'me/shop', 3)).toEqual({ merged: false, reason: 'not_mergeable' });
+    expect(await app.merge('t', 'me/shop', 3)).toEqual({ merged: false, reason: 'conflict' });
   });
 });

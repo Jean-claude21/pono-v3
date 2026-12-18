@@ -50,6 +50,14 @@ export interface WorkDeps {
   relayUrl: string;
   /** Told why a sandbox failed (host status and path only, never a secret), for Pono's own logs. */
   onFailure?: (code: string, error: unknown) => void;
+  /** Told when a work has ended and its commits were delivered (specs follow their works). */
+  onWorkEnded?: (work: { id: string; specId: string | null }) => Promise<void>;
+  /** Told when the code host says a pull request was merged or closed. */
+  onPullRequestClosed?: (event: {
+    fullName: string;
+    branch: string;
+    merged: boolean;
+  }) => Promise<void>;
   /** Waits between two looks at a sandbox being created; tests pass a no-op. */
   pause?: (ms: number) => Promise<void>;
 }

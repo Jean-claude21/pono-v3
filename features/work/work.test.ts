@@ -875,10 +875,11 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
             };
           },
           verifyWebhook: (_body, headers) => headers.get('x-signature') === 'good',
+          merge: async () => ({ merged: true as const }),
           closedPullRequest: (body) => {
             const event = JSON.parse(body) as { action?: string; repo?: string; branch?: string };
             return event.action === 'closed' && event.repo && event.branch
-              ? { fullName: event.repo, branch: event.branch }
+              ? { fullName: event.repo, branch: event.branch, merged: false }
               : null;
           },
         },
