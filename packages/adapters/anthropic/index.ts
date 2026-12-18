@@ -35,6 +35,48 @@ export function claudeCodeRuntime(options: { fetch?: Fetch } = {}) {
   return {
     agent: 'claude' as const,
     packages: ['@agentclientprotocol/claude-agent-acp@0.118.1'],
+    adapter: 'claude-agent-acp',
+    modelPaths: ['/v1/messages', '/v1/messages/count_tokens'],
+    mode: 'acceptEdits',
+    files(): { path: string; content: string }[] {
+      return [];
+    },
+    readQuota(headers: Headers) {
+      return (['5h', '7d'] as const).flatMap((span) => {
+        const used = headers.get(`anthropic-ratelimit-unified-${span}-utilization`);
+        const reset = headers.get(`anthropic-ratelimit-unified-${span}-reset`);
+        if (used === null && reset === null) return [];
+        return [
+          {
+            window: span === '5h' ? 'five_hour' : 'seven_day',
+            usedPercent:
+              used === null || Number.isNaN(Number(used))
+                ? null
+                : Math.round(Number(used) * 1000) / 10,
+            resetsAt:
+              reset === null || Number.isNaN(Number(reset)) ? null : new Date(Number(reset) * 1000),
+          },
+        ];
+      });
+    },
+    refusal(status: number, headers: Headers) {
+      if (status === 401) return { kind: 'token' as const };
+      if (status !== 429 || headers.get('anthropic-ratelimit-unified-status') !== 'rejected')
+        return null;
+      const claim =
+        headers.get('anthropic-ratelimit-unified-representative-claim') === 'seven_day'
+          ? '7d'
+          : '5h';
+      const reset = Number(
+        headers.get('anthropic-ratelimit-unified-reset') ??
+          headers.get(`anthropic-ratelimit-unified-${claim}-reset`) ??
+          NaN,
+      );
+      return {
+        kind: 'quota' as const,
+        resetsAt: Number.isNaN(reset) ? null : new Date(reset * 1000),
+      };
+    },
     environment(pass: string, relayUrl: string): Record<string, string> {
       return {
         CLAUDE_CODE_OAUTH_TOKEN: pass,
@@ -48,13 +90,13 @@ export function claudeCodeRuntime(options: { fetch?: Fetch } = {}) {
       method: string;
       headers: Headers;
       body: ArrayBuffer | null;
-      token: string;
+      connection: string;
     }): Promise<Response> {
       const headers = new Headers();
       input.headers.forEach((value, name) => {
         if (!DROPPED_REQUEST.has(name.toLowerCase())) headers.set(name, value);
       });
-      headers.set('authorization', `Bearer ${input.token}`);
+      headers.set('authorization', `Bearer ${input.connection}`);
       const answer = await http(`${UPSTREAM}${input.pathAndQuery}`, {
         method: input.method,
         headers,

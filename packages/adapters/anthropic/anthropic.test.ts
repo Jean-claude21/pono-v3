@@ -38,7 +38,7 @@ describe('Claude Code runtime (C2, C6)', () => {
         'x-forwarded-for': '10.0.0.1',
       }),
       body: new TextEncoder().encode('{"a":1}').buffer,
-      token: 'real-token',
+      connection: 'real-token',
     });
     expect(seen[0]!.url).toBe('https://api.anthropic.com/v1/messages?beta=true');
     expect(seen[0]!.headers.get('authorization')).toBe('Bearer real-token');
@@ -49,5 +49,37 @@ describe('Claude Code runtime (C2, C6)', () => {
     expect(seen[0]!.body).toBe('{"a":1}');
     expect(answer.headers.get('content-encoding')).toBeNull();
     expect(await answer.text()).toBe('data: x\n\n');
+  });
+
+  it('reads both subscription windows from an answer (values as measured)', () => {
+    const quota = claudeCodeRuntime().readQuota(
+      new Headers({
+        'anthropic-ratelimit-unified-5h-utilization': '0.03',
+        'anthropic-ratelimit-unified-5h-reset': '1797000000',
+        'anthropic-ratelimit-unified-7d-utilization': '0.19',
+        'anthropic-ratelimit-unified-7d-reset': '1797400000',
+      }),
+    );
+    expect(quota).toEqual([
+      { window: 'five_hour', usedPercent: 3, resetsAt: new Date(1797000000 * 1000) },
+      { window: 'seven_day', usedPercent: 19, resetsAt: new Date(1797400000 * 1000) },
+    ]);
+    expect(claudeCodeRuntime().readQuota(new Headers())).toEqual([]);
+  });
+
+  it('tells a spent quota (with its reset) and a refused token apart from other answers', () => {
+    const runtime = claudeCodeRuntime();
+    const spent = new Headers({
+      'anthropic-ratelimit-unified-status': 'rejected',
+      'anthropic-ratelimit-unified-representative-claim': 'seven_day',
+      'anthropic-ratelimit-unified-7d-reset': '1797400000',
+    });
+    expect(runtime.refusal(429, spent)).toEqual({
+      kind: 'quota',
+      resetsAt: new Date(1797400000 * 1000),
+    });
+    expect(runtime.refusal(401, new Headers())).toEqual({ kind: 'token' });
+    expect(runtime.refusal(429, new Headers())).toBeNull(); // a short rate limit: the agent retries
+    expect(runtime.refusal(200, spent)).toBeNull();
   });
 });

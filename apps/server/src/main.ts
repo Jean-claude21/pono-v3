@@ -10,7 +10,7 @@ import { neonDatabases } from '@pono/adapter-neon';
 import { projectsRoutes, type ProjectsDeps } from '@pono/projects';
 import { agent37Sandboxes } from '@pono/adapter-agent37';
 import { claudeCodeRuntime } from '@pono/adapter-anthropic';
-import { relayRoutes, workRoutes, type WorkDeps } from '@pono/work';
+import { relayRoutes, resumeWorks, webSocketBridge, workRoutes, type WorkDeps } from '@pono/work';
 import {
   bypassesRowLevelSecurity,
   createDatabase,
@@ -82,6 +82,7 @@ const work: WorkDeps | undefined =
           region: config.PONO_SANDBOX_HOST_REGION,
           monthlyCapMicros: Math.round(config.PONO_SANDBOX_MONTHLY_CAP_USD * 1_000_000),
         }),
+        bridge: webSocketBridge(),
         runtimes: [claudeCodeRuntime()],
         onFailure: (code, error) =>
           log.warn('sandbox failed', {
@@ -118,4 +119,14 @@ const app = createApp(
 
 serve({ fetch: app.fetch, port: config.PORT, hostname: '0.0.0.0' }, ({ port }) => {
   log.info('pono server listening', { port, providers: providers.map((p) => p.id) });
+  // Works left running by the previous process are reattached once (no polling afterwards).
+  if (work) {
+    resumeWorks(work).then(
+      (resumed) => log.info('works resumed', resumed),
+      (error) =>
+        log.warn('works not resumed', {
+          reason: error instanceof Error ? error.message : 'unknown',
+        }),
+    );
+  }
 });

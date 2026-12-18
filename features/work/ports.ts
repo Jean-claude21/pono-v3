@@ -1,4 +1,4 @@
-import type { HostStatus } from './domain.ts';
+import type { HostStatus, ModelRefusal } from './domain.ts';
 
 /** Where a project's sandbox runs: Pono's own account at the host. */
 export interface SandboxHost {
@@ -21,6 +21,10 @@ export interface SandboxHost {
     command: string,
     timeoutMs?: number,
   ): Promise<{ exitCode: number; stdout: string; stderr: string }>;
+  /** Starts a long-running command in the background (the bridge). */
+  start(externalId: string, command: string, name: string): Promise<void>;
+  /** A public HTTPS address for a port of the sandbox (the bridge, protected by its key). */
+  publishPort(externalId: string, port: number): Promise<{ url: string }>;
   /** A signed link to a port of the sandbox, valid `ttlSeconds`. */
   previewLink(
     externalId: string,
@@ -29,22 +33,73 @@ export interface SandboxHost {
   ): Promise<{ url: string; expiresAt: Date }>;
 }
 
+/** A file the agent needs in the sandbox (its own configuration), never a secret. */
+export interface AgentFile {
+  path: string;
+  content: string;
+}
+
 /**
- * One agent as the sandbox runs it: what to install, the variables that point it at Pono's relay
- * with a pass, and how the relay reaches the model provider with the person's real token.
+ * One agent as the sandbox runs it: what to install, how to start its ACP adapter, the variables
+ * and files that point it at Pono's relay with a pass, and how the relay reaches the model
+ * provider with the person's real token.
  */
 export interface AgentRuntime {
   readonly agent: 'claude' | 'codex';
   /** Pinned npm packages installed when the environment is built. */
   readonly packages: readonly string[];
+  /** The ACP adapter's command, in `~/pono/node_modules/.bin`. */
+  readonly adapter: string;
+  /** Paths under the relay that are model calls; anything else is refused. */
+  readonly modelPaths: readonly string[];
+  /** The ACP session mode that lets the agent edit without asking (`null`: keep the default). */
+  readonly mode: string | null;
   /** The agent's own variables: the pass instead of a token, the relay instead of the provider. */
   environment(pass: string, relayUrl: string): Record<string, string>;
-  /** Sends one model call to the provider with the real token; the answer streams back as is. */
+  /** Configuration files the agent reads (paths relative to its home). */
+  files(relayUrl: string): AgentFile[];
+  /** Sends one model call to the provider with the real connection; the answer streams back. */
   forward(input: {
     pathAndQuery: string;
     method: string;
     headers: Headers;
     body: ArrayBuffer | null;
-    token: string;
+    connection: string;
   }): Promise<Response>;
+  /** The subscription's windows as the provider reported them on an answer. */
+  readQuota(
+    headers: Headers,
+  ): { window: string; usedPercent: number | null; resetsAt: Date | null }[];
+  /** Whether an answer means the quota is spent or the connection refused. */
+  refusal(status: number, headers: Headers): ModelRefusal | null;
+}
+
+/** A live link to the bridge in a sandbox. */
+export interface BridgeLink {
+  send(message: unknown): void;
+  close(): void;
+}
+
+/** Opens links to bridges; tests pass an in-memory one. */
+export interface BridgeConnector {
+  /** Resolves once open. `onEntry` gets every line from `since` on; `onClose` an unexpected drop. */
+  connect(input: {
+    url: string;
+    key: string;
+    since: number;
+    onEntry: (entry: BridgeEntry) => void;
+    onClose: () => void;
+  }): Promise<BridgeLink>;
+  /** The bridge's state, or `null` when it does not answer. */
+  health(url: string): Promise<{ seq: number; agent: string | null } | null>;
+}
+
+/** One numbered line the bridge kept. */
+export interface BridgeEntry {
+  seq: number;
+  at: number;
+  type: string;
+  msg?: unknown;
+  text?: string;
+  code?: number | null;
 }
