@@ -87,6 +87,9 @@ export function accountsRoutes(options: AccountsRoutesOptions): Hono<Env> {
     return found;
   };
   const redirectUri = (p: IdentityProvider) => `${publicUrl}/auth/callback/${p.id}`;
+  /** A console path to come back to, never another site; the consent screen keeps its request. */
+  const consolePath = (next: string) =>
+    /^\/(?!\/)[\w\-/]*$/.test(next) || /^\/connect\?r=[0-9a-f-]{36}$/.test(next) ? next : '';
 
   app.use('/auth/*', sameOrigin(publicUrl));
   app.use('/v1/*', sameOrigin(publicUrl));
@@ -98,7 +101,9 @@ export function accountsRoutes(options: AccountsRoutesOptions): Hono<Env> {
   app.get('/auth/sign-in/:provider', (c) => {
     const p = provider(c);
     const state = randomBytes(16).toString('base64url');
-    setCookie(c, STATE_COOKIE, state, { ...cookieBase, maxAge: 600 });
+    // Where to come back after signing in (the assistant's consent, spec 011): the console only.
+    const back = consolePath(c.req.query('next') ?? '');
+    setCookie(c, STATE_COOKIE, back ? `${state} ${back}` : state, { ...cookieBase, maxAge: 600 });
     return c.redirect(p.authorizeUrl(state, redirectUri(p), c.req.query('login')));
   });
 
@@ -111,8 +116,7 @@ export function accountsRoutes(options: AccountsRoutesOptions): Hono<Env> {
     const account = token ? await resolveSession(db, token) : null;
     const state = randomBytes(16).toString('base64url');
     // Where to come back to rides in the state cookie: a console path only, never another site.
-    const next = c.req.query('next') ?? '';
-    const back = /^\/(?!\/)[\w\-/]*$/.test(next) ? next : '';
+    const back = consolePath(c.req.query('next') ?? '');
     setCookie(c, STATE_COOKIE, back ? `${state} ${back}` : state, { ...cookieBase, maxAge: 600 });
     return c.redirect(granting.authorizeUrl(state, redirectUri(granting), account?.login));
   });

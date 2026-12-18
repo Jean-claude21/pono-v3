@@ -20,7 +20,7 @@ Elles ne bloquent que les specs qui en dépendent (indiquées entre parenthèses
 | E5  | Base depuis le sandbox (5432 ou pilote HTTP) et branche Neon par spec                                                           | 008                   | ✅ 18 décembre |
 | E6  | Vérificateur séparé, essai à l'aveugle                                                                                          | 018                   | ⏳             |
 | E7  | Structure validée et OK final de l'auteur                                                                                       | —                     | ✅ 17 décembre |
-| E8  | Connecteur avec OAuth dans ChatGPT et claude.ai, écran compris                                                                  | 011                   | ⏳             |
+| E8  | Connecteur avec OAuth dans ChatGPT et claude.ai, écran compris                                                                  | 011                   | ⏸              |
 | E9  | Connexion GitHub réelle de la v3 : application GitHub (OAuth) avec l'adresse de retour de la v3, créée par l'auteur dans GitHub | 003 (essai réel), 008 | ✅ 17 décembre |
 
 ## P0 · Socle : le tuyau tourne
@@ -37,7 +37,7 @@ Elles ne bloquent que les specs qui en dépendent (indiquées entre parenthèses
 | 008 git           | miroir, bundles, contrôles, poussée, PR vers staging, branche Neon par spec                                           | ✅   |
 | 009 specs         | cycle de vie d'une spec, décisions, file simple                                                                       | ✅   |
 | 010 proofs        | capture par commit, `share_progress` par ACP, faits vérifiés, fil en direct, CI                                       | ✅   |
-| 011 connector     | outils P0, OAuth, instructions, repli texte et image                                                                  | ⏳   |
+| 011 connector     | outils P0, OAuth, instructions, repli texte et image                                                                  | ✅   |
 | 012 chat-screens  | cadre des écrans MCP Apps, aperçu, fil du travail                                                                     | ⏳   |
 | 013 monitoring    | erreurs et santé de Pono, minutes pour la personne, coûts en Administration                                           | ⏳   |
 

@@ -327,3 +327,23 @@ d'une heure demande `checks` et `statuses` en lecture.
 
 Au déploiement : le serveur a besoin d'un Chromium (`PONO_BROWSER_PATH`) ; sans lui, les étapes
 n'ont pas d'image.
+
+## D-021 — Pono dans l'assistant : le connecteur (2026-12-18, spec 011)
+
+La personne fait tout depuis **son assistant** ; la console sert à relier son abonnement, à
+consentir et à voir le détail. Pono expose un **serveur MCP** (`/mcp`, HTTP, JSON-RPC) avec des
+instructions (cadrer avant de lancer, ne jamais dire « oui » à la place de la personne, montrer les
+captures, numéro de spec visible mais jamais exigé) et neuf outils : `list_projects`,
+`start_project`, `project_status`, `request_change` (la demande de la personne vaut sa parole :
+la spec part), `propose_spec` (attend son « oui »), `list_specs`, `decide` (seulement sur sa
+parole), `wait_progress` (attend une vraie étape, 50 s au plus, sur les événements du travail),
+`show_preview`. Réponses en texte, captures en images : un assistant sans écran voit quand même.
+
+**OAuth** : métadonnées publiées, inscription automatique du client, code avec PKCE S256, jeton
+d'une heure et jeton de renouvellement tournant (30 jours), tout gardé haché. Le consentement se
+donne dans la console (`/connect`) ; refuser renvoie `access_denied`. Les assistants reliés se
+voient et se déconnectent sur la page Agents ; la déconnexion coupe aussitôt. Les décisions prises
+par l'assistant sont gardées avec la source « assistant ».
+
+La console relaie `/oauth`, `/mcp` et `/.well-known` : l'adresse du connecteur est celle de la
+console. Les écrans dans le chat viennent avec 012.

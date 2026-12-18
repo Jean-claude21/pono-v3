@@ -11,8 +11,10 @@ const ERRORS: Record<string, () => string> = {
 };
 
 export const Route = createFileRoute('/sign-in')({
-  validateSearch: (search: Record<string, unknown>): { error?: string } =>
-    typeof search.error === 'string' ? { error: search.error } : {},
+  validateSearch: (search: Record<string, unknown>): { error?: string; next?: string } => ({
+    ...(typeof search.error === 'string' ? { error: search.error } : {}),
+    ...(typeof search.next === 'string' ? { next: search.next } : {}),
+  }),
   beforeLoad: ({ context }) => {
     if (context.viewer) throw redirect({ to: context.viewer.termsAccepted ? '/' : '/welcome' });
   },
@@ -23,7 +25,9 @@ export const Route = createFileRoute('/sign-in')({
 
 function SignIn() {
   const providers = Route.useLoaderData();
-  const { error } = Route.useSearch();
+  const { error, next } = Route.useSearch();
+  // Where to come back after signing in (the assistant's consent screen); the server checks it.
+  const back = next ? `next=${encodeURIComponent(next)}` : '';
   const [login, setLogin] = useState('');
 
   return (
@@ -36,7 +40,7 @@ function SignIn() {
       {providers
         .filter((id) => BRANDS[id])
         .map((id) => (
-          <a key={id} className="btn pri" href={`/auth/sign-in/${id}`}>
+          <a key={id} className="btn pri" href={`/auth/sign-in/${id}${back ? `?${back}` : ''}`}>
             <Icon name={BRANDS[id]!.icon} />
             {m.sign_in_with({ provider: BRANDS[id]!.name })}
           </a>
@@ -46,7 +50,7 @@ function SignIn() {
           className="entry-f"
           onSubmit={(event) => {
             event.preventDefault();
-            window.location.href = `/auth/sign-in/dev?login=${encodeURIComponent(login)}`;
+            window.location.href = `/auth/sign-in/dev?login=${encodeURIComponent(login)}${back ? `&${back}` : ''}`;
           }}
         >
           <div className="field">

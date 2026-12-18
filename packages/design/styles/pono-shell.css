@@ -722,3 +722,32 @@
 .ci.is-pending i {
   background: var(--orange);
 }
+
+/* Connector (011): the address to copy, the connected assistants. */
+.copy-row {
+  display: flex;
+  gap: 8px;
+}
+.copy-row .in-t {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--b2);
+  background: var(--bg);
+  font-size: 12.5px;
+}
+.assistant-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 12px 16px;
+}
+.assistant-row .projects-idea {
+  grid-column: 1 / -1;
+}
+.assistant-row .projects-idea {
+  white-space: normal;
+  overflow: visible;
+}

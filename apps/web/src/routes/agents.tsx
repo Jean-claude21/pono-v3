@@ -9,6 +9,17 @@ import { sendJson } from '@/account/viewer.ts';
 import * as m from '@/paraglide/messages.js';
 import { getLocale } from '@/paraglide/runtime.js';
 import { Shell } from '@/shell/Shell.tsx';
+import { AssistantsCard, type AssistantsList } from '@/account/AssistantsCard.tsx';
+
+/** The connector's address and the assistants connected (spec 011); `null` when unavailable. */
+const listAssistants = createServerFn({ method: 'GET' }).handler(async () => {
+  const response = await fetch(
+    `${process.env.PONO_API_URL ?? 'http://127.0.0.1:8787'}/v1/assistants`,
+    { headers: { cookie: getRequestHeader('cookie') ?? '' } },
+  );
+  if (!response.ok) return null;
+  return (await response.json()) as AssistantsList;
+});
 
 const listAgents = createServerFn({ method: 'GET' }).handler(async () => {
   const response = await fetch(`${process.env.PONO_API_URL ?? 'http://127.0.0.1:8787'}/v1/agents`, {
@@ -20,7 +31,10 @@ const listAgents = createServerFn({ method: 'GET' }).handler(async () => {
 
 export const Route = createFileRoute('/agents')({
   beforeLoad: ({ context }) => ({ viewer: requireMember(context.viewer) }),
-  loader: () => listAgents(),
+  loader: async () => {
+    const [agents, assistants] = await Promise.all([listAgents(), listAssistants()]);
+    return { agents, assistants };
+  },
   head: () => ({ meta: [{ title: `${m.nav_agents()} · ${m.meta_title()}` }] }),
   component: Agents,
 });
@@ -74,7 +88,7 @@ const WINDOW: Record<string, () => string> = {
 
 function Agents() {
   const { viewer } = Route.useRouteContext();
-  const agents = Route.useLoaderData();
+  const { agents, assistants } = Route.useLoaderData();
   return (
     <Shell title={m.nav_agents()} current="/agents" viewer={viewer}>
       <div className="thread">
@@ -86,6 +100,7 @@ function Agents() {
             ))}
           </div>
           <p className="st-note">{m.agents_safety()}</p>
+          {assistants ? <AssistantsCard list={assistants} /> : null}
         </div>
       </div>
     </Shell>
