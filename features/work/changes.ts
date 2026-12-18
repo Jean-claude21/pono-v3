@@ -171,7 +171,7 @@ export async function takeBack(
   if (!commits) return { state: 'nothing' };
   const made = await deps.host.run(
     externalId,
-    `cd ${dir} && git bundle create -q /tmp/pono-out.bundle ${base}..${branch} && wc -c < /tmp/pono-out.bundle`,
+    `cd ${dir} && git bundle create -q ~/pono/out.bundle ${base}..${branch} && wc -c < ~/pono/out.bundle`,
     120_000,
   );
   const bytes = Number(made.stdout.trim().split('\n').pop() ?? 0);
@@ -181,7 +181,7 @@ export async function takeBack(
   for (let at = 0; at < bytes; at += DOWNLOAD_CHUNK) {
     const part = await deps.host.run(
       externalId,
-      `tail -c +${at + 1} /tmp/pono-out.bundle | head -c ${DOWNLOAD_CHUNK} | base64 -w0`,
+      `tail -c +${at + 1} ~/pono/out.bundle | head -c ${DOWNLOAD_CHUNK} | base64 -w0`,
       120_000,
     );
     parts.push(Buffer.from(part.stdout.trim(), 'base64'));

@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { openConnection } from '@pono/keys';
+import { agentStatuses, openConnection } from '@pono/keys';
 import { findProject, type Project } from '@pono/projects';
 import { AppError, recordJournal, withAccount, withSystem, type Database } from '@pono/platform';
 import { issuePass, openSandbox, sandboxOf, type WorkDeps } from './application.ts';
@@ -48,6 +48,7 @@ export interface Work {
   endedAt: Date | null;
   branch: string | null;
   delivery: Delivered | null;
+  specId: string | null;
 }
 
 /** What became of a work's commits (spec 008). */
@@ -78,10 +79,11 @@ interface WorkRow {
   ended_at: Date | null;
   branch: string | null;
   delivery: Delivered | null;
+  spec_id: string | null;
 }
 
 const WORK_COLUMNS = `w.id, p.slug, w.agent, w.request, w.state, w.failure, w.stop_reason, w.summary,
-  w.resets_at, w.created_at, w.ended_at, w.branch, w.delivery`;
+  w.resets_at, w.created_at, w.ended_at, w.branch, w.delivery, w.spec_id`;
 
 const toWork = (row: WorkRow): Work => ({
   id: row.id,
@@ -97,6 +99,7 @@ const toWork = (row: WorkRow): Work => ({
   endedAt: row.ended_at,
   branch: row.branch,
   delivery: row.delivery,
+  specId: row.spec_id,
 });
 
 const BRIDGE_SOURCE = readFileSync(join(import.meta.dirname, 'bridge.cjs'));
@@ -371,7 +374,13 @@ class Session {
     for (const waiting of this.pending.values()) waiting.reject(new Error('work ended'));
     this.pending.clear();
     active.delete(this.work.id);
-    if (row) this.emit({ work: await readWork(this.deps.db, this.work.id) });
+    if (row) {
+      const ended = await readWork(this.deps.db, this.work.id);
+      this.emit({ work: ended });
+      await this.deps
+        .onWorkEnded?.({ id: ended.id, specId: ended.specId })
+        .catch((error) => this.deps.onFailure?.('work_ended_hook', error));
+    }
   }
 
   emit(event: { item?: WorkItem; work?: Work }) {
@@ -661,7 +670,13 @@ export async function startWork(
   person: Person,
   slug: string,
   input: unknown,
-  options: { branch?: string } = {},
+  options: {
+    branch?: string;
+    /** The spec this work builds (spec 009): its branch, and what the agent is told. */
+    spec?: { id: string; number: string; title: string; criteria: readonly string[] };
+    /** A follow-up work keeps the spec of the work it continues. */
+    specId?: string;
+  } = {},
 ): Promise<Work> {
   if (options.branch && !BRANCH_PATTERN.test(options.branch))
     throw new AppError('invalid_work', 400);
@@ -745,9 +760,18 @@ export async function startWork(
   const since = health?.seq ?? 0;
   const id = await withAccount(deps.db, person.id, async (c) => {
     const inserted = await c.query<{ id: string }>(
-      `insert into works (project_id, account_id, agent, request, state, base_seq, last_seq, branch, base_sha)
-       values ($1, $2, $3, $4, 'starting', $5, $5, $6, $7) returning id`,
-      [project.id, person.id, agent, prompt, since, branch, baseSha],
+      `insert into works (project_id, account_id, agent, request, state, base_seq, last_seq, branch, base_sha, spec_id)
+       values ($1, $2, $3, $4, 'starting', $5, $5, $6, $7, $8) returning id`,
+      [
+        project.id,
+        person.id,
+        agent,
+        prompt,
+        since,
+        branch,
+        baseSha,
+        options.spec?.id ?? options.specId ?? null,
+      ],
     );
     await recordJournal(c, {
       accountId: person.id,
@@ -775,6 +799,16 @@ export async function startWork(
     dir,
     prompt,
     notes: [
+      ...(options.spec
+        ? [
+            `This work builds spec ${options.spec.number}: ${options.spec.title}.`,
+            ...(options.spec.criteria.length
+              ? [
+                  `Its acceptance criteria: ${options.spec.criteria.map((c, i) => `(${i + 1}) ${c}`).join(' ')}`,
+                ]
+              : []),
+          ]
+        : []),
       ...(branch
         ? [`You are on the git branch ${branch}. Commit there; do not switch branches.`]
         : []),
@@ -854,7 +888,10 @@ export async function continueWork(
     person,
     work.projectSlug,
     { prompt, agent: work.agent },
-    work.branch ? { branch: work.branch } : {},
+    {
+      ...(work.branch ? { branch: work.branch } : {}),
+      ...(work.specId ? { specId: work.specId } : {}),
+    },
   );
 }
 
@@ -1060,4 +1097,85 @@ export function forgetSessions() {
     session.link?.close();
   }
   active.clear();
+}
+
+/** Merges a pull request of the project's repository with a one-hour token (spec 009, gate 1). */
+export async function mergePullRequest(
+  deps: WorkDeps,
+  projectId: string,
+  number: number,
+): Promise<{ merged: true } | { merged: false; reason: string }> {
+  const changes = deps.changes;
+  if (!changes) return { merged: false, reason: 'code_host_unconfigured' };
+  const { fullName } = await resourcesOf(deps.db, projectId);
+  if (!fullName) return { merged: false, reason: 'no_repository' };
+  const { token } = await changes.code.repositoryToken(fullName);
+  try {
+    return await changes.code.merge(token, fullName, number);
+  } finally {
+    await changes.code.revoke(token).catch(() => undefined);
+  }
+}
+
+/** The branch a new spec gets: the next number after the repository's and Pono's own. */
+export async function nextSpecBranch(
+  deps: WorkDeps,
+  projectId: string,
+  request: string,
+  taken: readonly string[] = [],
+): Promise<string> {
+  const used = await withSystem(deps.db, async (c) => {
+    const found = await c.query<{ branch: string }>(
+      'select distinct branch from works where project_id = $1 and branch is not null',
+      [projectId],
+    );
+    return found.rows.map((row) => row.branch);
+  });
+  let names: string[] = [];
+  const { fullName } = deps.changes ? await resourcesOf(deps.db, projectId) : { fullName: null };
+  if (deps.changes && fullName) {
+    const { token } = await deps.changes.code.repositoryToken(fullName);
+    try {
+      names = await namesIn(
+        await refreshMirror({ ...deps.changes, host: deps.host }, fullName, token),
+      );
+    } finally {
+      await deps.changes.code.revoke(token).catch(() => undefined);
+    }
+  }
+  return nextBranch([...names, ...used, ...taken], request);
+}
+
+/** Agents this person can launch: connected, and run by this server. */
+export async function launchableAgents(
+  deps: Pick<WorkDeps, 'db' | 'runtimes'>,
+  accountId: string,
+): Promise<('claude' | 'codex')[]> {
+  const run = new Set(deps.runtimes.map((r) => r.agent));
+  return (await agentStatuses(deps.db, accountId))
+    .filter((s) => s.connectedAt !== null && run.has(s.agent))
+    .map((s) => s.agent);
+}
+
+/** Whether an agent works on the project right now. */
+export async function projectBusy(deps: Pick<WorkDeps, 'db'>, projectId: string): Promise<boolean> {
+  return withSystem(deps.db, async (c) => {
+    const found = await c.query(
+      "select 1 from works where project_id = $1 and state in ('starting', 'running')",
+      [projectId],
+    );
+    return Boolean(found.rowCount);
+  });
+}
+
+/** The works of a spec, most recent first. */
+export async function worksOfSpec(db: Database, specId: string): Promise<Work[]> {
+  return withSystem(db, async (c) => {
+    const found = await c.query<WorkRow>(
+      `select ${WORK_COLUMNS} from works w join projects p on p.id = w.project_id
+       where w.spec_id = $1 order by w.created_at desc`,
+      [specId],
+    );
+    return found.rows.map(toWork);
+  });
 }

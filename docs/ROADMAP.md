@@ -35,7 +35,7 @@ Elles ne bloquent que les specs qui en dépendent (indiquées entre parenthèses
 | 006 work-sandbox  | pause, arrêt, liste réseau, environnement construit, relais du modèle (jeton hors du sandbox), aperçu                 | ✅   |
 | 007 work-agent    | pilote ACP (Claude Code, Codex), filtre des commandes, rejeu ignoré, reprise                                          | ✅   |
 | 008 git           | miroir, bundles, contrôles, poussée, PR vers staging, branche Neon par spec                                           | ✅   |
-| 009 specs         | cycle de vie d'une spec, décisions, file simple                                                                       | ⏳   |
+| 009 specs         | cycle de vie d'une spec, décisions, file simple                                                                       | ✅   |
 | 010 proofs        | capture par commit, `share_progress` par ACP, faits vérifiés, fil en direct, CI                                       | ⏳   |
 | 011 connector     | outils P0, OAuth, instructions, repli texte et image                                                                  | ⏳   |
 | 012 chat-screens  | cadre des écrans MCP Apps, aperçu, fil du travail                                                                     | ⏳   |

@@ -1,0 +1,99 @@
+import { Hono } from 'hono';
+import type { SpecDetailResponse, SpecListResponse, SpecResponse } from '@pono/contracts';
+import { requireSession, sameOrigin, type AccountEnv } from '@pono/accounts';
+import { AppError, type Database } from '@pono/platform';
+import {
+  decideSpec,
+  listSpecs,
+  moveFirst,
+  proposeSpec,
+  specOf,
+  type Spec,
+  type SpecsDeps,
+} from './application.ts';
+import type { SpecWork } from './ports.ts';
+
+export interface SpecsRoutesOptions {
+  db: Database;
+  deps: SpecsDeps | undefined;
+  publicUrl: string;
+}
+
+type DeliveryView = NonNullable<SpecResponse['lastWork']>['delivery'];
+
+const workView = (work: SpecWork) => ({
+  id: work.id,
+  state: work.state,
+  summary: work.summary,
+  // The work feature keeps the exact shape the contract describes.
+  delivery: work.delivery as DeliveryView,
+  createdAt: work.createdAt.toISOString(),
+  endedAt: work.endedAt?.toISOString() ?? null,
+});
+
+export const specView = (spec: Spec): SpecResponse => ({
+  id: spec.id,
+  projectSlug: spec.projectSlug,
+  number: spec.number,
+  branch: spec.branch,
+  title: spec.title,
+  request: spec.request,
+  criteria: spec.criteria,
+  agent: spec.agent,
+  state: spec.state,
+  gate: spec.gate,
+  prNumber: spec.prNumber,
+  prUrl: spec.prUrl,
+  failure: spec.failure,
+  lastWork: spec.lastWork ? workView(spec.lastWork) : null,
+  createdAt: spec.createdAt.toISOString(),
+  updatedAt: spec.updatedAt.toISOString(),
+});
+
+/** The console's specs (source « console »); the connector (011) calls the same use cases. */
+export function specsRoutes({ db, deps, publicUrl }: SpecsRoutesOptions): Hono<AccountEnv> {
+  const app = new Hono<AccountEnv>();
+  app.use('/v1/projects/:slug/specs', sameOrigin(publicUrl), requireSession(db, { terms: true }));
+  app.use('/v1/specs/*', sameOrigin(publicUrl), requireSession(db, { terms: true }));
+  const ready = (): SpecsDeps => {
+    if (!deps) throw new AppError('sandbox_unconfigured', 503);
+    return deps;
+  };
+
+  app.get('/v1/projects/:slug/specs', async (c) => {
+    const person = c.get('account');
+    const specs = await listSpecs(ready(), person, c.req.param('slug'));
+    return c.json<SpecListResponse>({
+      specs: specs.map(specView),
+      agents: await ready().work.agents(person.id),
+    });
+  });
+  app.post('/v1/projects/:slug/specs', async (c) => {
+    const input: unknown = await c.req.json().catch(() => null);
+    const spec = await proposeSpec(
+      ready(),
+      c.get('account'),
+      c.req.param('slug'),
+      input,
+      'console',
+    );
+    return c.json<SpecResponse>(specView(spec), 201);
+  });
+  app.get('/v1/specs/:id', async (c) => {
+    const detail = await specOf(ready(), c.get('account'), c.req.param('id'));
+    return c.json<SpecDetailResponse>({
+      spec: specView(detail.spec),
+      works: detail.works.map(workView),
+      decisions: detail.decisions.map((d) => ({ ...d, at: d.at.toISOString() })),
+    });
+  });
+  app.post('/v1/specs/:id/decide', async (c) => {
+    const input: unknown = await c.req.json().catch(() => null);
+    const spec = await decideSpec(ready(), c.get('account'), c.req.param('id'), input, 'console');
+    return c.json<SpecResponse>(specView(spec));
+  });
+  app.post('/v1/specs/:id/first', async (c) =>
+    c.json<SpecResponse>(specView(await moveFirst(ready(), c.get('account'), c.req.param('id')))),
+  );
+  return app;
+}

@@ -13,12 +13,20 @@ import { claudeCodeRuntime } from '@pono/adapter-anthropic';
 import { codexRuntime } from '@pono/adapter-openai';
 import {
   codeHostRoutes,
+  continueWork,
+  launchableAgents,
+  mergePullRequest,
+  nextSpecBranch,
+  projectBusy,
   relayRoutes,
   resumeWorks,
+  startWork,
   webSocketBridge,
   workRoutes,
+  worksOfSpec,
   type WorkDeps,
 } from '@pono/work';
+import { pullRequestClosed, specsRoutes, workEnded, type SpecsDeps } from '@pono/specs';
 import {
   bypassesRowLevelSecurity,
   createDatabase,
@@ -119,6 +127,42 @@ const work: WorkDeps | undefined =
     : undefined;
 if (!work) log.warn('sandboxes cannot be opened: vault or sandbox host missing');
 
+// Specs drive works (spec 009); works tell specs when they end and when a pull request closes.
+const specs: SpecsDeps | undefined =
+  db && work
+    ? {
+        db,
+        onFailure: (code, error) =>
+          log.warn('spec step failed', {
+            code,
+            reason: error instanceof Error ? error.message : 'unknown',
+          }),
+        work: {
+          nextBranch: (projectId, request, taken) =>
+            nextSpecBranch(work, projectId, request, taken),
+          agents: (accountId) => launchableAgents(work, accountId),
+          busy: (projectId) => projectBusy(work, projectId),
+          start: (person, slug, input, spec) =>
+            startWork(work, person, slug, input, { branch: spec.branch, spec }),
+          continue: (person, workId, prompt) => continueWork(work, person, workId, { prompt }),
+          merge: (projectId, number) => mergePullRequest(work, projectId, number),
+          works: async (specId) =>
+            (await worksOfSpec(db, specId)).map((w) => ({
+              id: w.id,
+              state: w.state,
+              summary: w.summary,
+              delivery: w.delivery,
+              createdAt: w.createdAt,
+              endedAt: w.endedAt,
+            })),
+        },
+      }
+    : undefined;
+if (work && specs) {
+  work.onWorkEnded = (ended) => workEnded(specs, ended);
+  work.onPullRequestClosed = (event) => pullRequestClosed(specs, event);
+}
+
 const app = createApp(
   db
     ? {
@@ -137,6 +181,7 @@ const app = createApp(
           workRoutes({ db, deps: work, publicUrl: config.PONO_PUBLIC_URL }),
           relayRoutes({ deps: work }),
           codeHostRoutes({ deps: work }),
+          specsRoutes({ db, deps: specs, publicUrl: config.PONO_PUBLIC_URL }),
         ],
       }
     : {},
