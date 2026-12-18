@@ -20,7 +20,7 @@ phases:
         state: done
       - id: 'E5'
         name: 'Base depuis le sandbox et branche Neon par spec'
-        state: todo
+        state: done
       - id: 'E6'
         name: "Vérificateur séparé, essai à l'aveugle"
         state: todo
@@ -57,7 +57,7 @@ phases:
         state: done
       - id: '008'
         name: 'git'
-        state: todo
+        state: done
       - id: '009'
         name: 'specs'
         state: todo

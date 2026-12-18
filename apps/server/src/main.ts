@@ -5,13 +5,20 @@ import { accountsRoutes, providerAccessToken, type IdentityProvider } from '@pon
 import { devIdentity } from '@pono/adapter-dev-identity';
 import { githubIdentity } from '@pono/adapter-github';
 import { keysRoutes } from '@pono/keys';
-import { githubRepositories } from '@pono/adapter-github';
-import { neonDatabases } from '@pono/adapter-neon';
+import { githubApp, githubRepositories } from '@pono/adapter-github';
+import { neonBranches, neonDatabases } from '@pono/adapter-neon';
 import { projectsRoutes, type ProjectsDeps } from '@pono/projects';
 import { agent37Sandboxes } from '@pono/adapter-agent37';
 import { claudeCodeRuntime } from '@pono/adapter-anthropic';
 import { codexRuntime } from '@pono/adapter-openai';
-import { relayRoutes, resumeWorks, webSocketBridge, workRoutes, type WorkDeps } from '@pono/work';
+import {
+  codeHostRoutes,
+  relayRoutes,
+  resumeWorks,
+  webSocketBridge,
+  workRoutes,
+  type WorkDeps,
+} from '@pono/work';
 import {
   bypassesRowLevelSecurity,
   createDatabase,
@@ -83,6 +90,23 @@ const work: WorkDeps | undefined =
           monthlyCapMicros: Math.round(config.PONO_SANDBOX_MONTHLY_CAP_USD * 1_000_000),
         }),
         bridge: webSocketBridge(),
+        ...(config.PONO_CODE_HOST_APP_ID &&
+        config.PONO_CODE_HOST_APP_KEY &&
+        config.PONO_CODE_HOST_WEBHOOK_SECRET
+          ? {
+              changes: {
+                mirrorsDir: config.PONO_MIRRORS_DIR,
+                code: githubApp({
+                  appId: config.PONO_CODE_HOST_APP_ID,
+                  privateKey: Buffer.from(config.PONO_CODE_HOST_APP_KEY, 'base64').toString('utf8'),
+                  webhookSecret: config.PONO_CODE_HOST_WEBHOOK_SECRET,
+                }),
+                ...(config.PONO_DATABASE_HOST_TOKEN
+                  ? { databases: neonBranches({ apiKey: config.PONO_DATABASE_HOST_TOKEN }) }
+                  : {}),
+              },
+            }
+          : {}),
         runtimes: [claudeCodeRuntime(), codexRuntime()],
         onFailure: (code, error) =>
           log.warn('sandbox failed', {
@@ -112,6 +136,7 @@ const app = createApp(
           projectsRoutes({ db, deps: projects, publicUrl: config.PONO_PUBLIC_URL }),
           workRoutes({ db, deps: work, publicUrl: config.PONO_PUBLIC_URL }),
           relayRoutes({ deps: work }),
+          codeHostRoutes({ deps: work }),
         ],
       }
     : {},

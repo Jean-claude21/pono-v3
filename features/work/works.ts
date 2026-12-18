@@ -15,6 +15,7 @@ import {
   instructions,
   LIVE_STATES,
   networkAllowList,
+  PACKAGE_REGISTRIES,
   NewWork,
   permissionAnswer,
   ReplayGuard,
@@ -25,6 +26,8 @@ import {
   type WorkState,
 } from './domain.ts';
 import type { AgentRuntime, BridgeEntry, BridgeLink } from './ports.ts';
+import { BRANCH_PATTERN, nextBranch, prTitle, type Refusal } from './git.ts';
+import { namesIn, pushChecked, refreshMirror, sendCode, takeBack } from './changes.ts';
 
 interface Person {
   id: string;
@@ -43,7 +46,17 @@ export interface Work {
   resetsAt: Date | null;
   createdAt: Date;
   endedAt: Date | null;
+  branch: string | null;
+  delivery: Delivered | null;
 }
+
+/** What became of a work's commits (spec 008). */
+export type Delivered =
+  | { state: 'delivering' }
+  | { state: 'nothing' }
+  | { state: 'failed'; reason: string }
+  | { state: 'refused'; refusals: Refusal[] }
+  | { state: 'pushed'; sha: string; prNumber: number; prUrl: string; commits: number };
 
 export interface WorkItem {
   seq: number;
@@ -63,10 +76,12 @@ interface WorkRow {
   resets_at: Date | null;
   created_at: Date;
   ended_at: Date | null;
+  branch: string | null;
+  delivery: Delivered | null;
 }
 
 const WORK_COLUMNS = `w.id, p.slug, w.agent, w.request, w.state, w.failure, w.stop_reason, w.summary,
-  w.resets_at, w.created_at, w.ended_at`;
+  w.resets_at, w.created_at, w.ended_at, w.branch, w.delivery`;
 
 const toWork = (row: WorkRow): Work => ({
   id: row.id,
@@ -80,6 +95,8 @@ const toWork = (row: WorkRow): Work => ({
   resetsAt: row.resets_at,
   createdAt: row.created_at,
   endedAt: row.ended_at,
+  branch: row.branch,
+  delivery: row.delivery,
 });
 
 const BRIDGE_SOURCE = readFileSync(join(import.meta.dirname, 'bridge.cjs'));
@@ -314,6 +331,13 @@ class Session {
     this.closed = true;
     this.ending = true;
     const summary = summaryOf(this.items) || null;
+    // The agent's commits go back to the repository before the work is said to be over.
+    // An agent that died leaves its sandbox, and its commits, in place: they are taken back too.
+    if (DELIVERED_STATES.includes(state) || detail.failure === 'agent_exited') {
+      await deliver(this.deps, this.work.id, summary, (work) => this.emit({ work })).catch(
+        (error) => this.deps.onFailure?.('delivery_failed', error),
+      );
+    }
     const row = await withSystem(this.deps.db, async (c) => {
       const updated = await c.query<{ request: string }>(
         `update works set state = $2, stop_reason = $3, failure = $4, resets_at = $5, summary = $6,
@@ -356,6 +380,216 @@ class Session {
 }
 
 const active = new Map<string, Session>();
+/** States after which the agent's commits are taken back (a failed work keeps them in the sandbox). */
+const DELIVERED_STATES: readonly WorkState[] = ['done', 'stopped', 'waiting_quota'];
+
+/** The project's repository and staging database, as 005 created them. */
+async function resourcesOf(
+  db: Database,
+  projectId: string,
+): Promise<{ fullName: string | null; stagingDatabase: string | null }> {
+  const rows = await withSystem(db, async (c) => {
+    const result = await c.query<{ step: string; external_id: string | null }>(
+      "select step, external_id from project_resources where project_id = $1 and step in ('repository', 'database_staging')",
+      [projectId],
+    );
+    return result.rows;
+  });
+  return {
+    fullName: rows.find((r) => r.step === 'repository')?.external_id ?? null,
+    stagingDatabase: rows.find((r) => r.step === 'database_staging')?.external_id ?? null,
+  };
+}
+
+async function setDelivery(db: Database, id: string, delivery: Delivered) {
+  await withSystem(db, (c) =>
+    c.query('update works set delivery = $2 where id = $1', [id, JSON.stringify(delivery)]),
+  );
+}
+
+/**
+ * Takes the agent's commits back from the sandbox, checks them on Pono's copy, pushes them with a
+ * one-hour token and opens (or finds) the pull request to staging. Never throws to the caller's
+ * flow: the outcome is kept on the work.
+ */
+export async function deliver(
+  deps: WorkDeps,
+  workId: string,
+  summary: string | null,
+  emit: (work: Work) => void = () => undefined,
+): Promise<Delivered | null> {
+  if (!deps.changes) return null;
+  const changes = { ...deps.changes, host: deps.host };
+  const row = await withSystem(deps.db, async (c) => {
+    const found = await c.query<{
+      project_id: string;
+      slug: string;
+      request: string;
+      branch: string | null;
+      base_sha: string | null;
+      external_id: string | null;
+      sealed: string | null;
+    }>(
+      `select w.project_id, p.slug, w.request, w.branch, w.base_sha, s.external_id, d.sealed
+       from works w join projects p on p.id = w.project_id
+       left join sandboxes s on s.project_id = w.project_id
+       left join branch_databases d on d.project_id = w.project_id and d.branch = w.branch and d.removed_at is null
+       where w.id = $1`,
+      [workId],
+    );
+    return found.rows[0];
+  });
+  if (!row?.branch || !row.base_sha || !row.external_id) return null;
+  const { fullName } = await resourcesOf(deps.db, row.project_id);
+  if (!fullName) return null;
+  await setDelivery(deps.db, workId, { state: 'delivering' });
+  emit(await readWork(deps.db, workId));
+  let token: string | null = null;
+  let outcome: Delivered;
+  try {
+    token = (await changes.code.repositoryToken(fullName)).token;
+    const mirror = await refreshMirror(changes, fullName, token);
+    const knownSecrets = row.sealed
+      ? [
+          decodeURIComponent(
+            new URL(deps.vault.open(row.sealed, `database:${row.project_id}`)).password,
+          ),
+        ]
+      : [];
+    const back = await takeBack(changes, {
+      externalId: row.external_id,
+      mirror,
+      dir: workDir(deps.host.base.home, row.slug),
+      branch: row.branch,
+      base: row.base_sha,
+      knownSecrets,
+    });
+    if (back.state === 'nothing') outcome = { state: 'nothing' };
+    else if (back.state === 'refused') outcome = { state: 'refused', refusals: back.refusals };
+    else {
+      await pushChecked(changes, { mirror, fullName, token, branch: row.branch, sha: back.sha });
+      const names = await namesIn(mirror);
+      const base = names.includes('staging') ? 'staging' : 'main';
+      const pr = await changes.code.pullRequest(token, fullName, {
+        head: row.branch,
+        base,
+        title: prTitle(row.request),
+        body: [
+          summary ?? '',
+          '',
+          '---',
+          `Pono: ${back.commits} commit(s) checked (no CI file, no secret, size under the limit) and pushed.`,
+        ].join('\n'),
+      });
+      outcome = {
+        state: 'pushed',
+        sha: back.sha,
+        prNumber: pr.number,
+        prUrl: pr.url,
+        commits: back.commits,
+      };
+    }
+  } catch (error) {
+    deps.onFailure?.('delivery_failed', error);
+    outcome = { state: 'failed', reason: error instanceof AppError ? error.code : 'git_failed' };
+  } finally {
+    if (token) await changes.code.revoke(token).catch(() => undefined);
+  }
+  await setDelivery(deps.db, workId, outcome);
+  emit(await readWork(deps.db, workId));
+  return outcome;
+}
+
+/** The database of a branch, created once (spec 008, E5); `null` without a staging database. */
+async function branchDatabase(
+  deps: WorkDeps,
+  project: { id: string; accountId: string },
+  branch: string,
+): Promise<{ host: string; uri: string } | null> {
+  const databases = deps.changes?.databases;
+  if (!databases) return null;
+  const { stagingDatabase } = await resourcesOf(deps.db, project.id);
+  if (!stagingDatabase) return null;
+  const context = `database:${project.id}`;
+  const known = await withSystem(deps.db, async (c) => {
+    const found = await c.query<{ host: string; sealed: string }>(
+      'select host, sealed from branch_databases where project_id = $1 and branch = $2 and removed_at is null',
+      [project.id, branch],
+    );
+    return found.rows[0];
+  });
+  if (known) return { host: known.host, uri: deps.vault.open(known.sealed, context) };
+  const live = await withSystem(deps.db, async (c) => {
+    const found = await c.query<{ n: number }>(
+      'select count(*)::int n from branch_databases where project_id = $1 and removed_at is null',
+      [project.id],
+    );
+    return found.rows[0]?.n ?? 0;
+  });
+  if (live >= MAX_BRANCH_DATABASES) throw new AppError('database_branches_full', 409);
+  const made = await databases.create(stagingDatabase, branch).catch((error: { code?: string }) => {
+    throw new AppError(
+      error.code === 'database_branches_full' ? 'database_branches_full' : 'database_failed',
+      502,
+    );
+  });
+  await withSystem(deps.db, (c) =>
+    c.query(
+      'insert into branch_databases (project_id, account_id, branch, external_id, host, sealed) values ($1, $2, $3, $4, $5, $6)',
+      [
+        project.id,
+        project.accountId,
+        branch,
+        made.id,
+        made.host,
+        deps.vault.seal(made.connectionUri, context),
+      ],
+    ),
+  );
+  return { host: made.host, uri: made.connectionUri };
+}
+
+/** Kete rule: ten branches at most in a staging database. */
+const MAX_BRANCH_DATABASES = 10;
+
+/** A pull request was merged or closed: its branch's database goes (webhook, never polling). */
+export async function branchClosed(
+  deps: WorkDeps,
+  input: { fullName: string; branch: string },
+): Promise<boolean> {
+  const databases = deps.changes?.databases;
+  if (!databases) return false;
+  const row = await withSystem(deps.db, async (c) => {
+    const found = await c.query<{
+      id: string;
+      external_id: string;
+      project_id: string;
+      account_id: string;
+      staging: string | null;
+    }>(
+      `select d.id, d.external_id, d.project_id, d.account_id,
+              (select external_id from project_resources where project_id = d.project_id and step = 'database_staging') staging
+       from branch_databases d
+       join project_resources r on r.project_id = d.project_id and r.step = 'repository' and r.external_id = $1
+       where d.branch = $2 and d.removed_at is null`,
+      [input.fullName, input.branch],
+    );
+    return found.rows[0];
+  });
+  if (!row?.staging) return false;
+  await databases.remove(row.staging, row.external_id);
+  await withSystem(deps.db, async (c) => {
+    await c.query('update branch_databases set removed_at = now() where id = $1', [row.id]);
+    await recordJournal(c, {
+      accountId: row.account_id,
+      actor: 'pono',
+      kind: 'database.branch_removed',
+      subject: input.branch,
+      data: { branch: input.branch },
+    });
+  });
+  return true;
+}
 const MAX_CONTINUATIONS = 3;
 
 // ── Use cases ───────────────────────────────────────────────────────────────────────────────────
@@ -427,7 +661,10 @@ export async function startWork(
   person: Person,
   slug: string,
   input: unknown,
+  options: { branch?: string } = {},
 ): Promise<Work> {
+  if (options.branch && !BRANCH_PATTERN.test(options.branch))
+    throw new AppError('invalid_work', 400);
   const parsed = NewWork.safeParse(input);
   if (!parsed.success) throw new AppError('invalid_work', 400);
   const { prompt, agent } = parsed.data;
@@ -449,17 +686,6 @@ export async function startWork(
   if (sandbox.state !== 'running' || !sandbox.externalId) {
     throw new AppError(sandbox.failure ?? 'sandbox_not_running', 409);
   }
-  // The relay's address can change (a new public address): the network list follows it.
-  const wanted = networkAllowList(deps.relayUrl);
-  if (wanted.join(',') !== sandbox.network.join(',')) {
-    await deps.host.setNetwork(sandbox.externalId, wanted);
-    await withSystem(deps.db, (c) =>
-      c.query('update sandboxes set network = $2, updated_at = now() where project_id = $1', [
-        project.id,
-        wanted,
-      ]),
-    );
-  }
   const bridge = await ensureBridge(deps, project, sandbox.externalId);
   // An agent added after the sandbox was built is installed now.
   const installed = await deps.host.run(
@@ -469,26 +695,66 @@ export async function startWork(
   );
   if (!installed.stdout.includes('agent-ready')) throw new AppError('environment_failed', 502);
   const dir = workDir(deps.host.base.home, project.slug);
-  await deps.host.run(
-    sandbox.externalId,
-    `mkdir -p ${dir} && cd ${dir} && (git rev-parse --git-dir >/dev/null 2>&1 || git init -q -b main) && git config user.name "Pono agent" && git config user.email agent@pono.invalid`,
-    60_000,
-  );
+  // The project's code on the work's branch, and that branch's own database (spec 008).
+  let branch: string | null = null;
+  let baseSha: string | null = null;
+  let database: { host: string; uri: string } | null = null;
+  const { fullName } = deps.changes ? await resourcesOf(deps.db, project.id) : { fullName: null };
+  if (deps.changes && fullName) {
+    const changes = { ...deps.changes, host: deps.host };
+    const { token } = await deps.changes.code.repositoryToken(fullName);
+    try {
+      const mirror = await refreshMirror(changes, fullName, token);
+      const used = await withSystem(deps.db, async (c) => {
+        const found = await c.query<{ branch: string }>(
+          'select distinct branch from works where project_id = $1 and branch is not null',
+          [project.id],
+        );
+        return found.rows.map((row) => row.branch);
+      });
+      branch = options.branch ?? nextBranch([...(await namesIn(mirror)), ...used], prompt);
+      baseSha = await sendCode(changes, { externalId: sandbox.externalId, mirror, dir, branch });
+    } finally {
+      await deps.changes.code.revoke(token).catch(() => undefined);
+    }
+    database = await branchDatabase(deps, { id: project.id, accountId: person.id }, branch);
+  } else {
+    await deps.host.run(
+      sandbox.externalId,
+      `mkdir -p ${dir} && cd ${dir} && (git rev-parse --git-dir >/dev/null 2>&1 || git init -q -b main) && git config user.name "Pono agent" && git config user.email agent@pono.invalid`,
+      60_000,
+    );
+  }
+  // The network list: the relay (its address can change), the package registry, and only this
+  // branch's database.
+  const wanted = networkAllowList(deps.relayUrl, [
+    ...PACKAGE_REGISTRIES,
+    ...(database ? [database.host] : []),
+  ]);
+  if (wanted.join(',') !== sandbox.network.join(',')) {
+    await deps.host.setNetwork(sandbox.externalId, wanted);
+    await withSystem(deps.db, (c) =>
+      c.query('update sandboxes set network = $2, updated_at = now() where project_id = $1', [
+        project.id,
+        wanted,
+      ]),
+    );
+  }
   const { environment } = await issuePass(deps, person, slug, agent);
   const health = await deps.bridge.health(bridge.url);
   const since = health?.seq ?? 0;
   const id = await withAccount(deps.db, person.id, async (c) => {
     const inserted = await c.query<{ id: string }>(
-      `insert into works (project_id, account_id, agent, request, state, base_seq, last_seq)
-       values ($1, $2, $3, $4, 'starting', $5, $5) returning id`,
-      [project.id, person.id, agent, prompt, since],
+      `insert into works (project_id, account_id, agent, request, state, base_seq, last_seq, branch, base_sha)
+       values ($1, $2, $3, $4, 'starting', $5, $5, $6, $7) returning id`,
+      [project.id, person.id, agent, prompt, since, branch, baseSha],
     );
     await recordJournal(c, {
       accountId: person.id,
       actor: person.login,
       kind: 'work.started',
       subject: project.slug,
-      data: { work: inserted.rows[0]!.id, agent },
+      data: { work: inserted.rows[0]!.id, agent, ...(branch ? { branch } : {}) },
     });
     return inserted.rows[0]!.id;
   });
@@ -501,10 +767,19 @@ export async function startWork(
   );
   active.set(id, session);
   void drive(session, {
-    env: agentEnvironment(deps.host.base, environment),
+    env: agentEnvironment(deps.host.base, {
+      ...environment,
+      ...(database ? { DATABASE_URL: database.uri } : {}),
+    }),
     files: runtime.files(deps.relayUrl),
     dir,
     prompt,
+    notes: [
+      ...(branch
+        ? [`You are on the git branch ${branch}. Commit there; do not switch branches.`]
+        : []),
+      ...(database && deps.changes?.databases ? [deps.changes.databases.agentHint] : []),
+    ],
   }).catch(async (error) => {
     deps.onFailure?.('work_failed', error);
     await session.finish('failed', {
@@ -521,6 +796,7 @@ async function drive(
     files: { path: string; content: string }[];
     dir: string;
     prompt: string;
+    notes: string[];
   },
 ) {
   await session.connect();
@@ -551,7 +827,7 @@ async function drive(
   );
   const prompt = session.request('session/prompt', {
     sessionId: created.sessionId,
-    prompt: [{ type: 'text', text: instructions(input.prompt, input.dir) }],
+    prompt: [{ type: 'text', text: instructions(input.prompt, input.dir, input.notes) }],
   });
   await withSystem(session.deps.db, (c) =>
     c.query('update works set prompt_rpc_id = $2 where id = $1', [
@@ -561,6 +837,25 @@ async function drive(
   );
   session.emit({ work: await readWork(session.deps.db, session.work.id) });
   await prompt.catch(() => undefined); // the end is handled when the answer arrives (promptEnded)
+}
+
+/** A new request on the branch of an ended work: same branch, same pull request (spec 008). */
+export async function continueWork(
+  deps: WorkDeps,
+  person: Person,
+  id: string,
+  input: unknown,
+): Promise<Work> {
+  const work = await workOf(deps, person, id);
+  if (LIVE_STATES.includes(work.state)) throw new AppError('work_busy', 409);
+  const prompt = (input as { prompt?: unknown } | null)?.prompt;
+  return startWork(
+    deps,
+    person,
+    work.projectSlug,
+    { prompt, agent: work.agent },
+    work.branch ? { branch: work.branch } : {},
+  );
 }
 
 /** Stops the agent of a running work; the work ends « stopped » when the agent confirms. */
