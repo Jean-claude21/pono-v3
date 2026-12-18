@@ -132,3 +132,26 @@ faits vérifiés le 17 décembre : serveur chez Contabo GmbH (registre RIPE de l
 pono.kete.digital, partagée avec Nettio et Firmo), base Neon à Francfort (aws-eu-central-1, API
 Neon). Chaque spec qui garde de nouvelles données ou ajoute un prestataire met ces pages à jour.
 L'essai avec la vraie connexion GitHub attend l'application GitHub de la v3 (E9, auteur).
+
+## D-014 — Agents reliés et coffre (spec 004)
+
+Pono fait travailler l'agent de la personne avec **son abonnement**, jamais avec une clé d'API
+facturée à l'usage : un jeton `sk-ant-api…` ou un fichier Codex qui porte `OPENAI_API_KEY` est
+refusé avec un message clair. Ce qui est accepté : le jeton d'abonnement de `claude setup-token`
+(`sk-ant-oat…`) et le fichier `~/.codex/auth.json` d'une connexion ChatGPT. La personne le
+colle dans la page **Agents** de la console ; aucun outil MCP ne touche aux connexions (comme D-106
+de la v2). La connexion en un clic, dans le sandbox même, viendra avec 006.
+
+La valeur est scellée dès réception par le coffre de `platform` (AES-256-GCM, clé
+`PONO_SECRETS_KEY` de 32 octets, format `v1:`), avec le compte et l'agent en données associées :
+copiée sur un autre compte, elle ne s'ouvre pas. Elle n'est jamais renvoyée par l'API ni écrite au
+journal. Seul `openConnection`, en portée système, l'ouvre : il est réservé au lanceur de travail
+(006). Le quota (part utilisée par fenêtre, remise à zéro) est rangé par ce lanceur après chaque
+travail (`recordQuota`) ; la console montre la dernière mesure ou « pas encore mesuré ».
+« Déconnecter partout » efface la connexion **et** ses quotas. Sans `PONO_SECRETS_KEY`, le
+serveur démarre mais refuse de relier (503 `vault_unconfigured`).
+
+La page de confidentialité décrit ces données ; chaque page légale a désormais sa propre date
+(confidentialité au 18 décembre), seule la date des conditions suit `TERMS_VERSION`.
+Sur téléphone, la barre du bas de Nettio (`.bnav`) remplace la navigation latérale cachée et porte
+la déconnexion, absente du téléphone depuis 003.

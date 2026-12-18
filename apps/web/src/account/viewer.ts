@@ -25,8 +25,17 @@ export const getProviders = createServerFn({ method: 'GET' }).handler(async () =
 
 /** A JSON call to the API from the browser, through the console's relay. */
 export async function postJson(path: string, body: unknown = {}): Promise<Response> {
+  return sendJson('POST', path, body);
+}
+
+/** Same-origin JSON request for the console's writes (the API refuses other origins). */
+export async function sendJson(
+  method: 'POST' | 'PUT' | 'DELETE',
+  path: string,
+  body: unknown = {},
+): Promise<Response> {
   return fetch(path, {
-    method: 'POST',
+    method,
     credentials: 'same-origin',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),

@@ -2,7 +2,7 @@ import { createFileRoute, notFound } from '@tanstack/react-router';
 import { legalEn } from '@/legal/content.en.ts';
 import { legalFr } from '@/legal/content.fr.ts';
 import {
-  LEGAL_DATE,
+  LEGAL_DATES,
   LEGAL_MAIL,
   LEGAL_ORDER,
   LEGAL_PATHS,
@@ -34,7 +34,7 @@ function LegalPage() {
   const locale = getLocale();
   const content = (locale === 'en' ? legalEn : legalFr)[key];
   const updated = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }).format(
-    new Date(`${LEGAL_DATE}T12:00:00Z`),
+    new Date(`${LEGAL_DATES[key]}T12:00:00Z`),
   );
   return (
     <Entry wide>

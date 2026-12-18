@@ -1,0 +1,55 @@
+{
+  "visitorLandsOn": "/sign-in",
+  "nav": ["Accueil", "Agents"],
+  "cards": ["Claude Code", "Codex"],
+  "logos": ["#l-claude", "#l-openai"],
+  "statesInitial": ["Pas relié", "Pas relié"],
+  "apiKeyError": "C’est une clé d’API facturée à l’usage : Pono ne l’accepte pas. Utilise la connexion par abonnement.",
+  "rowsAfterApiKey": "0",
+  "maskedType": "password",
+  "shownType": "text",
+  "claudeState": "Relié depuis le 18 déc. 2026, 12:18",
+  "quotaEmpty": "Quota pas encore mesuré : il s’affiche après ton premier travail.",
+  "claudeValueInPage": false,
+  "claudeValueInPageAfterReload": false,
+  "sealedPrefix": "v1:",
+  "quotas": ["Fenêtre de 5 heures", "Semaine"],
+  "quotaText": [
+    "38 % utilisésRepart à zéro le 18 déc. 2026, 16:00",
+    "61 % utilisésRepart à zéro le 22 déc. 2026, 09:00"
+  ],
+  "codexBadError": "Ce n’est pas le fichier de connexion de Codex. Lance codex login, puis copie tout le fichier auth.json.",
+  "codexState": "Relié depuis le 18 déc. 2026, 12:18",
+  "codexValueInPage": false,
+  "confirmLabel": "Confirmer la déconnexion",
+  "afterDisconnect": "Pas relié",
+  "rowsAfterDisconnect": "0",
+  "journal": "agent.connected:claude, agent.connected:codex, agent.disconnected:claude, agent.connected:claude, agent.connected:claude, agent.connected:codex, agent.disconnected:claude, agent.connected:claude, agent.connected:claude, agent.connected:codex, agent.disconnected:claude, agent.connected:claude, agent.connected:claude, agent.connected:codex, agent.disconnected:claude, agent.connected:claude, agent.connected:claude, agent.connected:codex, agent.disconnected:claude",
+  "journalHasValue": "0",
+  "phone": {
+    "overflow": 0,
+    "h1": "Agents"
+  },
+  "darkDesktop": {
+    "overflow": 0,
+    "h1": "Agents"
+  },
+  "darkPhone": {
+    "overflow": 0,
+    "h1": "Agents"
+  },
+  "english": {
+    "overflow": 0,
+    "h1": "Agents"
+  },
+  "englishTexts": [
+    "Pono works with your own subscription. Connect the agent you use; your work then draws on your subscription, never on a pay-per-use key.",
+    "Connected since Dec 18, 2026, 12:18 PM",
+    "Replace",
+    "Disconnect everywhere",
+    "Connected since Dec 18, 2026, 12:18 PM",
+    "Replace",
+    "Disconnect everywhere",
+    "What you paste is encrypted on arrival, never shown again, and only used to start your work. “Disconnect everywhere” erases it from Pono."
+  ]
+}

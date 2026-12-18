@@ -17,7 +17,7 @@ phases:
         state: todo
       - id: 'E4'
         name: 'T5 : application GitHub'
-        state: todo
+        state: done
       - id: 'E5'
         name: 'Base depuis le sandbox et branche Neon par spec'
         state: todo
@@ -45,7 +45,7 @@ phases:
         state: done
       - id: '004'
         name: 'keys'
-        state: todo
+        state: done
       - id: '005'
         name: 'projects'
         state: todo
