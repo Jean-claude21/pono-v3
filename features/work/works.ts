@@ -6,6 +6,7 @@ import { findProject, type Project } from '@pono/projects';
 import { AppError, recordJournal, withAccount, withSystem, type Database } from '@pono/platform';
 import { issuePass, openSandbox, sandboxOf, type WorkDeps } from './application.ts';
 import {
+  afterRefusal,
   agentEnvironment,
   BRIDGE_PACKAGES,
   BRIDGE_PORT,
@@ -13,6 +14,7 @@ import {
   feedItem,
   instructions,
   LIVE_STATES,
+  networkAllowList,
   NewWork,
   permissionAnswer,
   ReplayGuard,
@@ -99,6 +101,11 @@ class Session {
   nextId = Date.now();
   promptId: number | null = null;
   refusal: ModelRefusal | null = null;
+  /** The rule's last refusal, until the agent's turn ends. */
+  ruleRefused: { title: string; rule: string } | null = null;
+  /** The person asked to stop: a cancelled turn is not picked up again. */
+  personStopped = false;
+  continuations = 0;
   ending = false;
   closed = false;
   /** Lines are handled one at a time, in order: the end never overtakes the last message. */
@@ -211,6 +218,7 @@ class Session {
         const title = String(
           (msg.params?.toolCall as { title?: string } | undefined)?.title ?? '',
         ).slice(0, 300);
+        if (decision.decision === 'refused') this.ruleRefused = { title, rule: decision.rule };
         await this.keep(entry.seq, {
           kind: 'policy',
           title,
@@ -252,6 +260,39 @@ class Session {
 
   async promptEnded(result: { stopReason?: string } | null) {
     const stopReason = result?.stopReason ?? null;
+    const refused = this.ruleRefused;
+    this.ruleRefused = null;
+    // Some agents end their turn when a command is refused (Codex offers only « no, and tell me
+    // what to do differently »): Pono tells it and the work goes on, at most three times.
+    if (
+      stopReason === 'cancelled' &&
+      refused &&
+      !this.personStopped &&
+      !this.refusal &&
+      this.continuations < MAX_CONTINUATIONS
+    ) {
+      this.continuations += 1;
+      const sessionId = await withSystem(this.deps.db, async (c) => {
+        const found = await c.query<{ session_id: string | null }>(
+          'select session_id from works where id = $1',
+          [this.work.id],
+        );
+        return found.rows[0]?.session_id ?? null;
+      });
+      if (sessionId) {
+        void this.request('session/prompt', {
+          sessionId,
+          prompt: [{ type: 'text', text: afterRefusal(refused.title, refused.rule) }],
+        }).catch(() => undefined);
+        await withSystem(this.deps.db, (c) =>
+          c.query('update works set prompt_rpc_id = $2 where id = $1', [
+            this.work.id,
+            this.promptId,
+          ]),
+        );
+        return;
+      }
+    }
     if (this.refusal?.kind === 'quota') {
       await this.finish('waiting_quota', { stopReason, resetsAt: this.refusal.resetsAt });
     } else if (this.refusal?.kind === 'token') {
@@ -315,6 +356,7 @@ class Session {
 }
 
 const active = new Map<string, Session>();
+const MAX_CONTINUATIONS = 3;
 
 // ── Use cases ───────────────────────────────────────────────────────────────────────────────────
 
@@ -406,6 +448,17 @@ export async function startWork(
   if (sandbox.state !== 'running') sandbox = await openSandbox(deps, person, slug);
   if (sandbox.state !== 'running' || !sandbox.externalId) {
     throw new AppError(sandbox.failure ?? 'sandbox_not_running', 409);
+  }
+  // The relay's address can change (a new public address): the network list follows it.
+  const wanted = networkAllowList(deps.relayUrl);
+  if (wanted.join(',') !== sandbox.network.join(',')) {
+    await deps.host.setNetwork(sandbox.externalId, wanted);
+    await withSystem(deps.db, (c) =>
+      c.query('update sandboxes set network = $2, updated_at = now() where project_id = $1', [
+        project.id,
+        wanted,
+      ]),
+    );
   }
   const bridge = await ensureBridge(deps, project, sandbox.externalId);
   // An agent added after the sandbox was built is installed now.
@@ -515,6 +568,7 @@ export async function cancelWork(deps: WorkDeps, person: Person, id: string): Pr
   const work = await workOf(deps, person, id);
   const session = active.get(id);
   if (!session || !LIVE_STATES.includes(work.state)) throw new AppError('work_not_running', 409);
+  session.personStopped = true;
   const sessionId = await withSystem(deps.db, async (c) => {
     const result = await c.query<{ session_id: string | null }>(
       'select session_id from works where id = $1',

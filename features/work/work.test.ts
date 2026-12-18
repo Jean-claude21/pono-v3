@@ -167,7 +167,8 @@ function fakeBridge() {
   let agent: string | null = null;
   let link: { onEntry: (e: BridgeEntry) => void; onClose: () => void } | null = null;
   let promptId: number | null = null;
-  const state = { hang: false, healthy: true };
+  const state = { hang: false, healthy: true, cancelOnReject: false };
+  let prompts = 0;
   const emit = (entry: Omit<BridgeEntry, 'seq' | 'at'>) => {
     seq += 1;
     const full = { seq, at: Date.now(), ...entry } as BridgeEntry;
@@ -199,8 +200,18 @@ function fakeBridge() {
     else if (msg.method === 'session/new')
       out({ jsonrpc: '2.0', id: msg.id, result: { sessionId: 's1' } });
     else if (msg.method === 'session/set_mode') out({ jsonrpc: '2.0', id: msg.id, result: {} });
-    else if (msg.method === 'session/prompt') {
+    else if (msg.method === 'session/prompt' && prompts > 0 && state.cancelOnReject) {
+      // Told by Pono after a refusal: finishes without the command.
       promptId = msg.id ?? null;
+      prompts += 1;
+      update({
+        sessionUpdate: 'agent_message_chunk',
+        content: { type: 'text', text: 'Done without pushing.' },
+      });
+      finishPrompt('end_turn');
+    } else if (msg.method === 'session/prompt') {
+      promptId = msg.id ?? null;
+      prompts += 1;
       update({
         sessionUpdate: 'agent_thought_chunk',
         content: { type: 'text', text: 'Reading the folder.' },
@@ -228,6 +239,8 @@ function fakeBridge() {
         },
       });
     } else if (msg.id === 900 && !msg.method) {
+      const rejected = JSON.stringify(msg.result).includes('"no"');
+      if (state.cancelOnReject && rejected) return finishPrompt('cancelled');
       if (state.hang) return;
       update({
         sessionUpdate: 'agent_message_chunk',
@@ -260,6 +273,7 @@ function fakeBridge() {
   return {
     bridge,
     received,
+    resetPrompts: () => (prompts = 0),
     log,
     state,
     emit,
@@ -673,6 +687,21 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
     });
     expect(cancel.status).toBe(200);
     await reaches(ben.cookie, ben.work.id, 'stopped');
+  });
+
+  it('goes on when an agent ends its turn on a refused command, never after the person stops it (C9)', async () => {
+    agents.state.cancelOnReject = true;
+    agents.resetPrompts();
+    const lou = await started('lou', false);
+    await reaches(lou.cookie, lou.work.id, 'done');
+    const { work, items } = await workState(lou.cookie, lou.work.id);
+    expect(work.summary).toBe('Done without pushing.');
+    const told = agents.received.filter((m) => m.msg?.method === 'session/prompt').at(-1)!;
+    expect(JSON.stringify(told.msg!.params)).toContain(
+      "Pono's rule refused this command (git_push): git push origin main",
+    );
+    expect(items.filter((i) => i.item.kind === 'policy')).toHaveLength(1);
+    agents.state.cancelOnReject = false;
   });
 
   it('resumes after Pono restarts, and says why a work was cut (C4)', async () => {

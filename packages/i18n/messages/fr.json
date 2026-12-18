@@ -193,7 +193,7 @@
   "work_thought": "Réflexion",
   "work_policy_allowed": "Permis par la règle",
   "work_policy_refused": "Refusé par la règle",
-  "work_rule_git_push": "ne jamais pousser : Pono s’en charge",
+  "work_rule_git_push": "ne jamais pousser (Pono s’en charge)",
   "work_rule_external_fetch": "pas de téléchargement hors du registre npm",
   "work_rule_remove_outside": "pas de suppression hors du dossier du projet",
   "work_rule_workflows": "pas de modification de la CI",

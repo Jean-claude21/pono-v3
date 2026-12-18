@@ -570,3 +570,10 @@
 .wf-tool.is-refused > i {
   background: var(--red);
 }
+.work-feed .wf-cmd {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: pre-wrap;
+}

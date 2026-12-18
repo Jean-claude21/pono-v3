@@ -13,11 +13,17 @@ describe('Codex runtime', () => {
       PONO_PASS: 'pono-pass-abc',
       CODEX_HOME: '/home/node/.codex',
     });
-    const [config] = runtime.files('https://pono.test/relay/model/');
+    const [config, rules] = runtime.files('https://pono.test/relay/model/');
+    expect(rules).toEqual({
+      path: '.codex/rules/default.rules',
+      content: expect.stringContaining(
+        'prefix_rule(pattern = ["git", "push"], decision = "prompt"',
+      ),
+    });
     expect(config!.path).toBe('.codex/config.toml');
     expect(config!.content).toContain('base_url = "https://pono.test/relay/model/codex"');
     expect(config!.content).toContain('env_key = "PONO_PASS"');
-    expect(config!.content).toContain('approval_policy = "untrusted"');
+    expect(config!.content).toContain('approval_policy = "on-request"');
     expect(config!.content).not.toMatch(/real-access|refresh/);
   });
 

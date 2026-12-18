@@ -45,8 +45,9 @@ const number = (value: string | null) =>
 
 /**
  * Codex in a Pono sandbox (implements work's AgentRuntime). The agent's configuration points a
- * custom provider at Pono's relay with the pass as its key; it never holds the login file. Every
- * command that is not plainly safe is asked first (`untrusted`), so Pono's rule decides.
+ * custom provider at Pono's relay with the pass as its key; it never holds the login file.
+ * Codex asks before leaving its own sandbox (`on-request`, no network there), and its rules make
+ * it ask before the commands Pono's rule watches, so Pono decides (`untrusted` is gone in Codex).
  */
 export function codexRuntime(options: { fetch?: Fetch; model?: string } = {}) {
   const http = options.fetch ?? ((input, init) => fetch(input, init));
@@ -64,7 +65,7 @@ export function codexRuntime(options: { fetch?: Fetch; model?: string } = {}) {
       const config = [
         `model = "${model}"`,
         'model_provider = "pono"',
-        'approval_policy = "untrusted"',
+        'approval_policy = "on-request"',
         'sandbox_mode = "workspace-write"',
         'check_for_update_on_startup = false',
         '',
@@ -75,7 +76,16 @@ export function codexRuntime(options: { fetch?: Fetch; model?: string } = {}) {
         'env_key = "PONO_PASS"',
         '',
       ].join('\n');
-      return [{ path: '.codex/config.toml', content: config }];
+      const rules = [['git', 'push'], ['curl'], ['wget'], ['rm']]
+        .map(
+          (pattern) =>
+            `prefix_rule(pattern = [${pattern.map((word) => `"${word}"`).join(', ')}], decision = "prompt", justification = "Pono decides.")`,
+        )
+        .join('\n');
+      return [
+        { path: '.codex/config.toml', content: config },
+        { path: '.codex/rules/default.rules', content: rules + '\n' },
+      ];
     },
     async forward(input: {
       pathAndQuery: string;

@@ -106,8 +106,9 @@ export const legalFr: LegalPages = {
 <li><strong>Tes agents reliés :</strong> le jeton d’abonnement Claude Code ou le fichier de connexion Codex que tu colles, chiffré dès réception (AES-256-GCM, clé gardée sur le serveur seulement) et lié à ton compte. Pono ne le réaffiche jamais ; il ne l’ouvre que pour lancer un travail que tu demandes.</li>
 <li><strong>Tes quotas :</strong> pour chaque agent relié, la part de ton abonnement consommée par fenêtre et sa date de remise à zéro, lues après tes travaux.</li>
 <li><strong>Le sandbox de chaque projet :</strong> quand tu l’ouvres (ou à ton premier travail), Pono crée chez Agent37, dans sa région Europe, une machine où ton agent travaille sur une copie de ton projet. Ton jeton d’abonnement n’y entre jamais : l’agent n’y reçoit qu’un laissez-passer, dont Pono ne garde qu’une empreinte. Pono garde l’état du sandbox et la liste des adresses qu’il peut joindre.</li>
-<li><strong>Les appels de ton agent au modèle :</strong> ils passent par Pono, qui remplace le laissez-passer par ton jeton et les transmet à Anthropic. Pono n’en garde ni le contenu ni les en-têtes.</li>
-<li><strong>Le journal :</strong> les connexions, l’acceptation des conditions, le branchement ou débranchement d’un agent et l’ouverture, la pause ou l’arrêt d’un sandbox, datés, jamais la valeur collée ni le laissez-passer.</li>
+<li><strong>Les appels de ton agent au modèle :</strong> ils passent par Pono, qui remplace le laissez-passer par ton jeton et les transmet à Anthropic (Claude Code) ou à OpenAI (Codex). Pono n’en garde ni le contenu ni les en-têtes ; il lit seulement la part consommée de ton abonnement.</li>
+<li><strong>Tes travaux :</strong> la consigne que tu donnes à ton agent, le fil de ce qu’il fait (ses messages, les commandes qu’il lance, les décisions de la règle de Pono), son résumé, son état et ses dates.</li>
+<li><strong>Le journal :</strong> les connexions, l’acceptation des conditions, le branchement ou débranchement d’un agent, l’ouverture, la pause ou l’arrêt d’un sandbox et le début et la fin de chaque travail, datés, jamais la valeur collée ni le laissez-passer.</li>
 </ul>`,
       },
       {
@@ -118,7 +119,7 @@ export const legalFr: LegalPages = {
       {
         id: 'duree',
         title: 'Combien de temps',
-        html: '<p>Ton compte et son journal tant que ton compte existe. Un agent relié et ses quotas jusqu’à ce que tu choisisses « Déconnecter partout » ou que ton compte soit supprimé. Ton autorisation GitHub tant que ton compte existe, ou jusqu’à ce que tu la révoques. Tes projets et leurs bases de données tant que ton compte existe. Un sandbox jusqu’à ce que tu l’arrêtes : il est alors supprimé chez Agent37 avec ce qu’il contient, et ses laissez-passer cessent aussitôt de servir. Une session dure 30 jours au plus ; une session expirée est effacée à la connexion suivante de n’importe qui.</p>',
+        html: '<p>Ton compte et son journal tant que ton compte existe. Un agent relié et ses quotas jusqu’à ce que tu choisisses « Déconnecter partout » ou que ton compte soit supprimé. Ton autorisation GitHub tant que ton compte existe, ou jusqu’à ce que tu la révoques. Tes projets, leurs bases de données et leurs travaux tant que ton compte existe. Un sandbox jusqu’à ce que tu l’arrêtes : il est alors supprimé chez Agent37 avec ce qu’il contient, et ses laissez-passer cessent aussitôt de servir. Une session dure 30 jours au plus ; une session expirée est effacée à la connexion suivante de n’importe qui.</p>',
       },
       {
         id: 'acces',
@@ -129,6 +130,7 @@ export const legalFr: LegalPages = {
 <li><strong>GitHub, Inc.</strong>, chez qui tu te connectes et où vit le code de tes projets, dans ton propre compte : GitHub sait que tu utilises Pono.</li>
 <li><strong>Agent37</strong>, qui héberge le sandbox de tes projets dans sa région Europe, dans le compte de Pono.</li>
 <li><strong>Anthropic, PBC</strong>, à qui Pono transmet les appels au modèle de ton agent Claude Code, avec ton propre abonnement.</li>
+<li><strong>OpenAI, L.L.C.</strong>, à qui Pono transmet les appels au modèle de ton agent Codex, avec ton propre abonnement ChatGPT.</li>
 </ul>
 <p>Dans Pono, chaque compte est isolé des autres par la base elle-même. Seuls les administrateurs de Pono voient la liste des comptes.</p>`,
       },

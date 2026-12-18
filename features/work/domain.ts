@@ -127,24 +127,39 @@ export function workDir(home: string, slug: string): string {
  * The written rule (P1.4): edits and commands are allowed, except a short deny list. The tool call
  * is read as text, so a refused command is caught wherever it hides (title, command, arguments).
  */
-export const DENY: readonly { id: string; pattern: RegExp }[] = [
-  { id: 'git_push', pattern: /\bgit\b[^"\n]*\bpush\b/ },
-  { id: 'external_fetch', pattern: /\bcurl\b(?![^|;&"\n]*\b(localhost|127\.0\.0\.1)\b)/ },
-  { id: 'external_fetch', pattern: /\bwget\b/ },
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '0.0.0.0']);
+
+/**
+ * A download command reaches outside unless every address it names is this machine. An address
+ * without its scheme counts as outside: strict on purpose (the network list blocks it anyway).
+ */
+function fetchesOutside(text: string): boolean {
+  if (!/\b(curl|wget)\b/.test(text)) return false;
+  const hosts = [...text.matchAll(/\bhttps?:\/\/([^\s"'\\/:?#]+)/g)].map((m) =>
+    m[1]!.toLowerCase(),
+  );
+  return hosts.length === 0 || hosts.some((host) => !LOCAL_HOSTS.has(host));
+}
+
+export const DENY: readonly { id: string; test: (text: string) => boolean }[] = [
+  { id: 'git_push', test: (text) => /\bgit\b[^"\n]*\bpush\b/.test(text) },
+  { id: 'external_fetch', test: fetchesOutside },
   {
     id: 'remove_outside',
-    pattern:
-      /\brm\s+(-[a-zA-Z]*\s+)*-[a-zA-Z]*[rR][a-zA-Z]*\s+(?!(\.\/|\/home\/node\/work\/|(?!\.\.)[\w.-]))/,
+    test: (text) =>
+      /\brm\s+(-[a-zA-Z]*\s+)*-[a-zA-Z]*[rR][a-zA-Z]*\s+(?!(\.\/|\/home\/node\/work\/|(?!\.\.)[\w.-]))/.test(
+        text,
+      ),
   },
   // CI workflow folders of any code host (.<host>/workflows/): the agent never changes the pipeline.
-  { id: 'workflows', pattern: /\.[a-z]+\/workflows\// },
+  { id: 'workflows', test: (text) => /\.[a-z]+\/workflows\//.test(text) },
 ];
 
 export type PermissionDecision = { decision: 'allowed' } | { decision: 'refused'; rule: string };
 
 export function decidePermission(toolCall: unknown): PermissionDecision {
   const text = JSON.stringify(toolCall ?? {});
-  const denied = DENY.find((rule) => rule.pattern.test(text));
+  const denied = DENY.find((rule) => rule.test(text));
   return denied ? { decision: 'refused', rule: denied.id } : { decision: 'allowed' };
 }
 
@@ -260,8 +275,17 @@ export function instructions(request: string, dir: string): string {
     '',
     'Rules:',
     '- Work only inside this folder. Commit your changes with clear messages, without any "Co-Authored-By" line. Never push: Pono does it.',
-    '- The network only reaches the npm registry. Do not try other hosts.',
+    '- Outside this machine, the network only reaches the npm registry. Local servers (localhost) are fine.',
+    "- Some commands are checked by Pono's rule before they run. If one is refused, do not work around it: say so.",
     '- End with a short summary in the language of the request: what you did, what is left.',
+  ].join('\n');
+}
+
+/** What the agent is told when its turn ended on a command Pono's rule refused. */
+export function afterRefusal(command: string, rule: string): string {
+  return [
+    `Pono's rule refused this command (${rule}): ${command}`,
+    'Do not run it again and do not work around it. Finish the request without it, and say in your summary what was refused.',
   ].join('\n');
 }
 

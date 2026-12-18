@@ -12,7 +12,7 @@ function inline(text: string, key: string): ReactNode[] {
     const token = match[0];
     parts.push(
       token.startsWith('**') ? (
-        <strong key={`${key}-${i++}`}>{token.slice(2, -2)}</strong>
+        <strong key={`${key}-${i}`}>{inline(token.slice(2, -2), `${key}-${i++}`)}</strong>
       ) : (
         <code key={`${key}-${i++}`}>{token.slice(1, -1)}</code>
       ),

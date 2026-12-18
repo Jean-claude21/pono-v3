@@ -193,7 +193,7 @@
   "work_thought": "Thinking",
   "work_policy_allowed": "Allowed by the rule",
   "work_policy_refused": "Refused by the rule",
-  "work_rule_git_push": "never push: Pono does it",
+  "work_rule_git_push": "never push (Pono does it)",
   "work_rule_external_fetch": "no download outside the npm registry",
   "work_rule_remove_outside": "no deletion outside the project folder",
   "work_rule_workflows": "no change to the CI",

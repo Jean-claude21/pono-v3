@@ -149,7 +149,9 @@ function FeedLine({ line }: { line: Line }) {
         {time}
         <i aria-hidden="true" />
         <p>
-          <span className="mono">{line.title}</span>
+          <span className="mono wf-cmd" title={line.title}>
+            {line.title}
+          </span>
           {line.policy ? (
             <small
               className={line.policy.decision === 'refused' ? 'wf-rule is-refused' : 'wf-rule'}
