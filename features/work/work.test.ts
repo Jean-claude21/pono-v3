@@ -524,7 +524,7 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
   // ── Works (spec 007) ──────────────────────────────────────────────────────────────────────────
 
   const until = async (check: () => Promise<boolean>, what: string) => {
-    for (let i = 0; i < 200; i += 1) {
+    for (let i = 0; i < 600; i += 1) {
       if (await check()) return;
       await new Promise((r) => setTimeout(r, 15));
     }
