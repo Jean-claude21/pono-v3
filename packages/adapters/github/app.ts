@@ -1,0 +1,127 @@
+import { createHmac, createSign, timingSafeEqual } from 'node:crypto';
+
+export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
+
+const API = 'https://api.github.com';
+
+const b64url = (value: Buffer | string) =>
+  Buffer.from(value).toString('base64').replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+
+/**
+ * Pono's GitHub App (proof E4): one-hour installation tokens limited to one repository, with
+ * explicit permissions (contents and pull requests in write, nothing on workflows), revoked after
+ * use. Implements work's CodeHost.
+ */
+export function githubApp(options: {
+  appId: string;
+  /** PEM private key of the app. */
+  privateKey: string;
+  webhookSecret: string;
+  fetch?: Fetch;
+  now?: () => number;
+}) {
+  const http = options.fetch ?? ((input, init) => fetch(input, init));
+  const now = options.now ?? (() => Date.now());
+
+  function appJwt(): string {
+    const iat = Math.floor(now() / 1000) - 60;
+    const header = b64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+    const payload = b64url(JSON.stringify({ iat, exp: iat + 540, iss: options.appId }));
+    const signer = createSign('RSA-SHA256');
+    signer.update(`${header}.${payload}`);
+    return `${header}.${payload}.${b64url(signer.sign(options.privateKey))}`;
+  }
+
+  async function call<T>(method: string, path: string, auth: string, body?: unknown): Promise<T> {
+    const response = await http(`${API}${path}`, {
+      method,
+      headers: {
+        accept: 'application/vnd.github+json',
+        authorization: auth,
+        'x-github-api-version': '2022-11-28',
+        ...(body ? { 'content-type': 'application/json' } : {}),
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+    if (response.status === 204) return undefined as T;
+    const data = (await response.json().catch(() => ({}))) as T & { message?: string };
+    if (!response.ok) {
+      throw Object.assign(
+        new Error(`code host ${method} ${path.split('?')[0]}: ${response.status}`),
+        {
+          status: response.status,
+          code: 'code_host_failed',
+        },
+      );
+    }
+    return data;
+  }
+
+  return {
+    async repositoryToken(fullName: string): Promise<{ token: string; expiresAt: Date }> {
+      const [owner, repo] = fullName.split('/');
+      const installation = await call<{ id: number }>(
+        'GET',
+        `/repos/${owner}/${repo}/installation`,
+        `Bearer ${appJwt()}`,
+      );
+      const granted = await call<{ token: string; expires_at: string }>(
+        'POST',
+        `/app/installations/${installation.id}/access_tokens`,
+        `Bearer ${appJwt()}`,
+        {
+          repositories: [repo],
+          permissions: { contents: 'write', pull_requests: 'write', metadata: 'read' },
+        },
+      );
+      return { token: granted.token, expiresAt: new Date(granted.expires_at) };
+    },
+    async revoke(token: string): Promise<void> {
+      await call('DELETE', '/installation/token', `Bearer ${token}`).catch(() => undefined);
+    },
+    gitUrl(fullName: string): string {
+      return `https://github.com/${fullName}.git`;
+    },
+    gitAuthHeader(token: string): string {
+      return `AUTHORIZATION: basic ${Buffer.from(`x-access-token:${token}`).toString('base64')}`;
+    },
+    async pullRequest(
+      token: string,
+      fullName: string,
+      input: { head: string; base: string; title: string; body: string },
+    ): Promise<{ number: number; url: string; created: boolean }> {
+      const [owner] = fullName.split('/');
+      const open = await call<{ number: number; html_url: string }[]>(
+        'GET',
+        `/repos/${fullName}/pulls?state=open&head=${encodeURIComponent(`${owner}:${input.head}`)}&base=${encodeURIComponent(input.base)}`,
+        `Bearer ${token}`,
+      );
+      if (open[0]) return { number: open[0].number, url: open[0].html_url, created: false };
+      const made = await call<{ number: number; html_url: string }>(
+        'POST',
+        `/repos/${fullName}/pulls`,
+        `Bearer ${token}`,
+        { head: input.head, base: input.base, title: input.title, body: input.body },
+      );
+      return { number: made.number, url: made.html_url, created: true };
+    },
+    verifyWebhook(body: string, headers: Headers): boolean {
+      const signature = headers.get('x-hub-signature-256');
+      if (!signature?.startsWith('sha256=')) return false;
+      const expected = createHmac('sha256', options.webhookSecret).update(body).digest();
+      const given = Buffer.from(signature.slice(7), 'hex');
+      return given.length === expected.length && timingSafeEqual(given, expected);
+    },
+    closedPullRequest(body: string, headers: Headers): { fullName: string; branch: string } | null {
+      if (headers.get('x-github-event') !== 'pull_request') return null;
+      const event = JSON.parse(body) as {
+        action?: string;
+        repository?: { full_name?: string };
+        pull_request?: { head?: { ref?: string } };
+      };
+      const fullName = event.repository?.full_name;
+      const branch = event.pull_request?.head?.ref;
+      return event.action === 'closed' && fullName && branch ? { fullName, branch } : null;
+    },
+  };
+}

@@ -23,7 +23,9 @@ import {
 } from './application.ts';
 import { IDLE_MINUTES, isModelPath, LIVE_STATES, networkAllowList } from './domain.ts';
 import {
+  branchClosed,
   cancelWork,
+  continueWork,
   followWork,
   listWorks,
   refuseWorks,
@@ -110,6 +112,11 @@ export function workRoutes({ db, deps, publicUrl }: WorkRoutesOptions): Hono<Acc
     const items = await workItems({ db }, person, work.id);
     return c.json<WorkDetailResponse>({ work: workView(work), items: items.map(itemView) });
   });
+  app.post('/v1/works/:id/continue', async (c) => {
+    const input: unknown = await c.req.json().catch(() => null);
+    const work = await continueWork(ready(), c.get('account'), c.req.param('id'), input);
+    return c.json<WorkResponse>(workView(work), 202);
+  });
   app.post('/v1/works/:id/cancel', async (c) =>
     c.json<WorkResponse>(workView(await cancelWork(ready(), c.get('account'), c.req.param('id')))),
   );
@@ -167,6 +174,7 @@ export function workRoutes({ db, deps, publicUrl }: WorkRoutesOptions): Hono<Acc
 
 const workView = (work: Work): WorkResponse => ({
   ...work,
+  delivery: work.delivery,
   resetsAt: work.resetsAt?.toISOString() ?? null,
   createdAt: work.createdAt.toISOString(),
   endedAt: work.endedAt?.toISOString() ?? null,
@@ -214,6 +222,25 @@ export function relayRoutes({ deps }: { deps: WorkDeps | undefined }): Hono {
     const refusal = granted.runtime.refusal(answer.status, answer.headers);
     if (refusal) void refuseWorks(deps, granted, refusal).catch(() => undefined);
     return answer;
+  });
+  return app;
+}
+
+/**
+ * The code host's webhooks (spec 008): signed deliveries only, never polling. A merged or closed
+ * pull request removes its branch's database.
+ */
+export function codeHostRoutes({ deps }: { deps: WorkDeps | undefined }): Hono {
+  const app = new Hono();
+  app.post('/webhooks/code-host', async (c) => {
+    const code = deps?.changes?.code;
+    const body = await c.req.text();
+    if (!deps || !code || !code.verifyWebhook(body, c.req.raw.headers)) {
+      return c.json({ error: { code: 'invalid_signature' } }, 401);
+    }
+    const closed = code.closedPullRequest(body, c.req.raw.headers);
+    if (closed) await branchClosed(deps, closed);
+    return c.json({ ok: true });
   });
   return app;
 }

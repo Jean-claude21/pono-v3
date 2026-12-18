@@ -27,6 +27,13 @@ const Env = z.object({
   PONO_SANDBOX_MONTHLY_CAP_USD: z.coerce.number().positive().default(10),
   // The model relay's address as a sandbox reaches it; defaults to PONO_PUBLIC_URL + /relay/model.
   PONO_RELAY_URL: z.preprocess((v) => (v === '' ? undefined : v), z.url().optional()),
+  // The code host's app (spec 008, E4): one-hour tokens for one repository, signed webhooks.
+  PONO_CODE_HOST_APP_ID: optional,
+  // The app's PEM private key, base64-encoded on one line.
+  PONO_CODE_HOST_APP_KEY: optional,
+  PONO_CODE_HOST_WEBHOOK_SECRET: optional,
+  // Where Pono keeps the bare mirrors of the projects' repositories.
+  PONO_MIRRORS_DIR: z.string().default('./data/mirrors'),
   // Comma-separated logins that get the admin role at sign-in.
   PONO_ADMIN_LOGINS: z
     .string()

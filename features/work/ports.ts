@@ -103,3 +103,36 @@ export interface BridgeEntry {
   text?: string;
   code?: number | null;
 }
+
+/** Where the project's code lives (spec 008). Pono holds the only credentials, never the sandbox. */
+export interface CodeHost {
+  /** A token for one repository (contents and pull requests), valid one hour at most. */
+  repositoryToken(fullName: string): Promise<{ token: string; expiresAt: Date }>;
+  revoke(token: string): Promise<void>;
+  /** The repository's address for git, without any credential in it. */
+  gitUrl(fullName: string): string;
+  /** The header git sends to authenticate with a token (kept out of addresses and logs). */
+  gitAuthHeader(token: string): string;
+  /** Opens the pull request, or finds the open one for this branch. */
+  pullRequest(
+    token: string,
+    fullName: string,
+    input: { head: string; base: string; title: string; body: string },
+  ): Promise<{ number: number; url: string; created: boolean }>;
+  /** Whether a webhook delivery really comes from the code host. */
+  verifyWebhook(body: string, headers: Headers): boolean;
+  /** A verified delivery saying a pull request was merged or closed, else `null`. */
+  closedPullRequest(body: string, headers: Headers): { fullName: string; branch: string } | null;
+}
+
+/** Database branches of a project's staging database (one per code branch, spec 008, E5). */
+export interface DatabaseBranches {
+  /** What the agent is told about reaching its branch's database from the sandbox. */
+  readonly agentHint: string;
+  /** Creates the branch with its own endpoint and its own password; returns its address. */
+  create(
+    databaseId: string,
+    name: string,
+  ): Promise<{ id: string; host: string; connectionUri: string }>;
+  remove(databaseId: string, branchId: string): Promise<void>;
+}

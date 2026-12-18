@@ -266,7 +266,7 @@ export function summaryOf(items: readonly FeedItem[]): string {
 }
 
 /** What the agent is told around the person's request. */
-export function instructions(request: string, dir: string): string {
+export function instructions(request: string, dir: string, notes: readonly string[] = []): string {
   return [
     `You work alone in ${dir}. Nobody will answer your questions: decide, and say what you decided.`,
     '',
@@ -277,6 +277,7 @@ export function instructions(request: string, dir: string): string {
     '- Work only inside this folder. Commit your changes with clear messages, without any "Co-Authored-By" line. Never push: Pono does it.',
     '- Outside this machine, the network only reaches the npm registry. Local servers (localhost) are fine.',
     "- Some commands are checked by Pono's rule before they run. If one is refused, do not work around it: say so.",
+    ...notes.map((note) => `- ${note}`),
     '- End with a short summary in the language of the request: what you did, what is left.',
   ].join('\n');
 }
