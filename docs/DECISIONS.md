@@ -304,3 +304,26 @@ fermée sur l'hébergeur), jamais par interrogation. La personne peut mettre une
 
 Les deux features restent séparées : `specs` décrit ce dont elle a besoin des travaux par un port,
 branché sur `work` dans `main.ts`.
+
+## D-020 — Les preuves de ce que l'agent a fait (2026-12-18, spec 010, preuve P10)
+
+La personne ne croit pas l'agent sur parole : **à chaque commit** (vu par le pont dans le dépôt du
+sandbox) et **à chaque étape que l'agent annonce** avec l'outil `share_progress`, Pono relance
+l'application du dossier de travail sur le port 3000 (`npm start` si le projet en a un, sinon les
+fichiers servis tels quels), la photographie avec un Chromium sans écran sur son serveur et ajoute
+l'étape au fil, image comprise. L'étape est gardée aussitôt et la capture suit : l'agent n'attend
+jamais. Une capture montre l'application au moment où elle est prise.
+
+`share_progress` est un petit serveur MCP sur le relais, protégé par le laissez-passer, que Pono
+propose à l'agent par ACP seulement si l'agent annonce savoir joindre un serveur MCP en HTTP. Les
+étapes de Pono passent par le pont (une seule numérotation, rejeu compris) ; le pont masque les
+en-têtes d'autorisation dans son journal.
+
+**Faits vérifiés** : à la livraison, Pono écrit ce qu'il a constaté lui-même sur sa copie (commits,
+fichiers, lignes ajoutées et retirées, contrôles passés, application qui répond dans le sandbox),
+sur le travail, la spec et dans le corps de la PR. **CI** : l'état des contrôles de la PR est lu chez
+l'hébergeur quand la personne regarde la spec (une minute de cache), jamais en boucle ; le jeton
+d'une heure demande `checks` et `statuses` en lecture.
+
+Au déploiement : le serveur a besoin d'un Chromium (`PONO_BROWSER_PATH`) ; sans lui, les étapes
+n'ont pas d'image.

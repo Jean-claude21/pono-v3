@@ -71,7 +71,14 @@ export function githubApp(options: {
         `Bearer ${appJwt()}`,
         {
           repositories: [repo],
-          permissions: { contents: 'write', pull_requests: 'write', metadata: 'read' },
+          permissions: {
+            contents: 'write',
+            pull_requests: 'write',
+            metadata: 'read',
+            // Reading the pull request's checks (spec 010): read only.
+            checks: 'read',
+            statuses: 'read',
+          },
         },
       );
       return { token: granted.token, expiresAt: new Date(granted.expires_at) };
