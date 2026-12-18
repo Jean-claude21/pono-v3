@@ -61,7 +61,8 @@ describe('checks before pushing (C2)', () => {
       [`token = "ghs_${'d'.repeat(36)}"`, 'code_host_token'],
       ['-----BEGIN RSA PRIVATE KEY-----', 'private_key'],
       ['DATABASE_URL=postgres://app_owner:npg_secretvalue@db.example.test/db', 'database_url'],
-      ['key AKIAABCDEFGHIJKLMNOP', 'cloud_key'],
+      // Built in two parts: no complete fake key sits in the code (the secret scanner of the CI).
+      [`key ${'AKIA'}${'ABCDEFGHIJKLMNOP'}`, 'cloud_key'],
     ];
     for (const [line, rule] of samples) {
       const found = secretsIn(diff('src/a.ts', `+${line}`));
