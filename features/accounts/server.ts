@@ -19,7 +19,8 @@ export interface AccountsRoutesOptions {
   log: Logger;
 }
 
-type Env = { Variables: { account: Account } };
+export type AccountEnv = { Variables: { account: Account } };
+type Env = AccountEnv;
 
 function secure(publicUrl: string): boolean {
   return publicUrl.startsWith('https://');
@@ -29,7 +30,7 @@ function secure(publicUrl: string): boolean {
  * A POST with the session cookie must come from the console itself: JSON only (a cross-site form
  * cannot send it without a preflight) and, when the browser says where it comes from, our origin.
  */
-function sameOrigin(publicUrl: string): MiddlewareHandler {
+export function sameOrigin(publicUrl: string): MiddlewareHandler {
   const origin = new URL(publicUrl).origin;
   return async (c, next) => {
     if (c.req.method !== 'GET' && c.req.method !== 'HEAD') {
@@ -37,6 +38,24 @@ function sameOrigin(publicUrl: string): MiddlewareHandler {
       const json = c.req.header('content-type')?.startsWith('application/json');
       if (!json || (from && from !== origin)) throw new AppError('forbidden', 403);
     }
+    await next();
+  };
+}
+
+/**
+ * Lets a route through only with a live session; with `terms`, only once the person accepted the
+ * current terms. Puts the account in the context. Other features use it for their own routes.
+ */
+export function requireSession(
+  db: Database,
+  options: { terms?: boolean } = {},
+): MiddlewareHandler<Env> {
+  return async (c, next) => {
+    const token = getCookie(c, SESSION_COOKIE);
+    const account = token ? await resolveSession(db, token) : null;
+    if (!account) throw new AppError('unauthenticated', 401);
+    if (options.terms && needsTerms(account)) throw new AppError('terms_not_accepted', 403);
+    c.set('account', account);
     await next();
   };
 }
@@ -51,13 +70,7 @@ export function accountsRoutes(options: AccountsRoutesOptions): Hono<Env> {
     secure: secure(publicUrl),
   };
 
-  const requireAccount: MiddlewareHandler<Env> = async (c, next) => {
-    const token = getCookie(c, SESSION_COOKIE);
-    const account = token ? await resolveSession(db, token) : null;
-    if (!account) throw new AppError('unauthenticated', 401);
-    c.set('account', account);
-    await next();
-  };
+  const requireAccount = requireSession(db);
 
   const provider = (c: Context) => {
     const found = providers.find((p) => p.id === c.req.param('provider'));

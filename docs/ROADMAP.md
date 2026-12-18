@@ -13,10 +13,10 @@ Elles ne bloquent que les specs qui en dépendent (indiquées entre parenthèses
 
 | #   | Preuve                                                                                                                          | Bloque                | État           |
 | --- | ------------------------------------------------------------------------------------------------------------------------------- | --------------------- | -------------- |
-| E1  | T1 : abonnement de l'auteur branché de bout en bout                                                                             | 004, 007              | ⏸              |
+| E1  | T1 : abonnement de l'auteur branché de bout en bout (relier : 004 livré ; faire travailler : 007)                               | 007                   | ⏸              |
 | E2  | T2 : expiration du jeton et quotas                                                                                              | 004, 007              | ⏳             |
 | E3  | T4 : injection et exfiltration                                                                                                  | 006                   | ⏳             |
-| E4  | T5 : application GitHub (jeton d'une heure, un dépôt, aucun workflow)                                                           | 008                   | ⏳             |
+| E4  | T5 : application GitHub (jeton d'une heure, un dépôt, aucun workflow)                                                           | 008                   | ✅ 17 décembre |
 | E5  | Base depuis le sandbox (5432 ou pilote HTTP) et branche Neon par spec                                                           | 008                   | ⏳             |
 | E6  | Vérificateur séparé, essai à l'aveugle                                                                                          | 018                   | ⏳             |
 | E7  | Structure validée et OK final de l'auteur                                                                                       | —                     | ✅ 17 décembre |
@@ -30,7 +30,7 @@ Elles ne bloquent que les specs qui en dépendent (indiquées entre parenthèses
 | 001 repo-skeleton | monorepo, `features/`, `packages/`, contrôles d'architecture, CI, branches protégées, documentation de référence     | ✅   |
 | 002 platform      | config, journal en ajout seul, événements, base pg en TCP, RLS forcée, migrations ; design de Nettio dans la console | ✅   |
 | 003 accounts      | connexion à la console, comptes, rôles, administration                                                               | ✅   |
-| 004 keys          | coffre scellé, abonnement relié en un clic, quotas affichés                                                          | ⏳   |
+| 004 keys          | coffre scellé, abonnement relié par collage depuis la console, quotas affichés (en un clic dans le sandbox : 006)    | ✅   |
 | 005 projects      | créer un projet : dépôt, sandbox, bases Neon, fiche ; relier les outils en un clic (MCP d'abord)                     | ⏳   |
 | 006 work-sandbox  | pause, arrêt, liste réseau, environnement construit, utilisateur séparé, aperçu                                      | ⏳   |
 | 007 work-agent    | pilote ACP (Claude Code, Codex), filtre des commandes, rejeu ignoré, reprise                                         | ⏳   |

@@ -101,18 +101,20 @@ export const legalEn: LegalPages = {
 <li><strong>Your GitHub account:</strong> its numeric id, your username, your display name and, when GitHub shares it, your primary verified e-mail address. Pono does not keep the token GitHub hands it at sign-in.</li>
 <li><strong>Your acceptance of the terms:</strong> the accepted version and its date.</li>
 <li><strong>Your sessions:</strong> a fingerprint of each open session and its end date, never the session itself.</li>
-<li><strong>The journal:</strong> sign-ins and the acceptance of the terms, dated.</li>
+<li><strong>Your connected agents:</strong> the Claude Code subscription token or the Codex sign-in file you paste, encrypted on arrival (AES-256-GCM, key kept on the server only) and bound to your account. Pono never shows it again; it only opens it to start a piece of work you ask for.</li>
+<li><strong>Your quotas:</strong> for each connected agent, the share of your subscription used per window and when it resets, read after your work.</li>
+<li><strong>The journal:</strong> sign-ins, the acceptance of the terms and the connection or disconnection of an agent, dated, never the pasted value.</li>
 </ul>`,
       },
       {
         id: 'pourquoi',
         title: 'Why',
-        html: '<p>To open your account, protect it and prove your agreement to the terms. Nothing else: no advertising, no resale, no audience measurement.</p>',
+        html: '<p>To open your account, protect it, prove your agreement to the terms, run your agent on your subscription and show you what is left of it. Nothing else: no advertising, no resale, no audience measurement.</p>',
       },
       {
         id: 'duree',
         title: 'How long',
-        html: "<p>Your account and its journal for as long as your account exists. A session lasts 30 days at most; an expired session is erased at anyone's next sign-in.</p>",
+        html: "<p>Your account and its journal for as long as your account exists. A connected agent and its quotas until you choose “Disconnect everywhere” or your account is deleted. A session lasts 30 days at most; an expired session is erased at anyone's next sign-in.</p>",
       },
       {
         id: 'acces',

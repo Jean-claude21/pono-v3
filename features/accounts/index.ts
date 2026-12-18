@@ -10,7 +10,14 @@ export {
   signIn,
   signOut,
 } from './application.ts';
-export { accountsRoutes, SESSION_COOKIE, type AccountsRoutesOptions } from './server.ts';
+export {
+  accountsRoutes,
+  requireSession,
+  sameOrigin,
+  SESSION_COOKIE,
+  type AccountEnv,
+  type AccountsRoutesOptions,
+} from './server.ts';
 export const ACCOUNTS_MIGRATIONS: MigrationSource = {
   scope: 'accounts',
   dir: join(import.meta.dirname, 'migrations'),

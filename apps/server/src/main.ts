@@ -4,10 +4,12 @@ import { serve } from '@hono/node-server';
 import { accountsRoutes, type IdentityProvider } from '@pono/accounts';
 import { devIdentity } from '@pono/adapter-dev-identity';
 import { githubIdentity } from '@pono/adapter-github';
+import { keysRoutes } from '@pono/keys';
 import {
   bypassesRowLevelSecurity,
   createDatabase,
   createLogger,
+  createVault,
   loadConfig,
   pingDatabase,
 } from '@pono/platform';
@@ -27,6 +29,10 @@ if (db && (await bypassesRowLevelSecurity(db))) {
   }
   log.warn('the database role bypasses row level security (allowed outside production)');
 }
+
+// The vault seals agent connections; without its key, connecting an agent is refused.
+const vault = config.PONO_SECRETS_KEY ? createVault(config.PONO_SECRETS_KEY) : undefined;
+if (!vault) log.warn('PONO_SECRETS_KEY is not set: agents cannot be connected');
 
 const providers: IdentityProvider[] = [];
 if (config.PONO_GITHUB_CLIENT_ID && config.PONO_GITHUB_CLIENT_SECRET) {
@@ -53,6 +59,7 @@ const app = createApp(
             publicUrl: config.PONO_PUBLIC_URL,
             log,
           }),
+          keysRoutes({ db, vault, publicUrl: config.PONO_PUBLIC_URL }),
         ],
       }
     : {},

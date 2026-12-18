@@ -44,3 +44,22 @@ export const AdminAccountsResponse = z.object({
   ),
 });
 export type AdminAccountsResponse = z.infer<typeof AdminAccountsResponse>;
+
+/** `GET /v1/agents`: each agent the person can connect, its state and last quotas; never a token. */
+export const AgentsResponse = z.object({
+  agents: z.array(
+    z.object({
+      agent: z.enum(['claude', 'codex']),
+      connectedAt: z.string().nullable(),
+      quotas: z.array(
+        z.object({
+          window: z.string(),
+          usedPercent: z.number().nullable(),
+          resetsAt: z.string().nullable(),
+          observedAt: z.string(),
+        }),
+      ),
+    }),
+  ),
+});
+export type AgentsResponse = z.infer<typeof AgentsResponse>;

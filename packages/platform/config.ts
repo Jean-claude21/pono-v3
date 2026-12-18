@@ -13,6 +13,8 @@ const Env = z.object({
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
   // The console's public address: identity providers come back there.
   PONO_PUBLIC_URL: z.url().default('http://localhost:3000'),
+  // 32 random bytes in base64: seals agent connections and secrets (the vault).
+  PONO_SECRETS_KEY: optional,
   PONO_GITHUB_CLIENT_ID: optional,
   PONO_GITHUB_CLIENT_SECRET: optional,
   // Comma-separated logins that get the admin role at sign-in.

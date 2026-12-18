@@ -21,7 +21,14 @@ export const LEGAL_PATHS: Record<LegalKey, string> = {
   privacy: '/legal/privacy',
 };
 
-/** The date of the pages; equal to the terms version an account accepts (TERMS_VERSION). */
-export const LEGAL_DATE = '2026-12-17';
+/**
+ * The date each page last changed. The terms' date equals the version an account accepts
+ * (TERMS_VERSION): changing the terms means a new version to accept, the other pages do not.
+ */
+export const LEGAL_DATES: Record<LegalKey, string> = {
+  notice: '2026-12-17',
+  terms: '2026-12-17',
+  privacy: '2026-12-18',
+};
 
 export const LEGAL_MAIL = 'contact@kete.digital';

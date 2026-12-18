@@ -1,0 +1,22 @@
+{
+  "name": "@pono/keys",
+  "private": true,
+  "type": "module",
+  "description": "The person's agent connections (Claude, Codex), sealed in Pono's vault, and the last known quota of each.",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@pono/accounts": "workspace:*",
+    "@pono/contracts": "workspace:*",
+    "@pono/platform": "workspace:*",
+    "hono": "^4.13.12",
+    "zod": "^4.6.6"
+  },
+  "devDependencies": {
+    "@pono/testing": "workspace:*"
+  }
+}
