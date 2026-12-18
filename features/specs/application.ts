@@ -286,13 +286,14 @@ export async function moveFirst(deps: SpecsDeps, person: Person, id: string): Pr
 }
 
 /**
- * The queue: when nothing is being built on the project, the first validated spec starts. Called on
+ * The queue: one spec at a time, from start to staging. When none is being built or reviewed, the
+ * first validated one starts (so it starts from a staging that holds the previous one). Called on
  * events only (a launch, a validation, a decision, the end of a work), never on a timer.
  */
 export async function pump(deps: SpecsDeps, projectId: string): Promise<void> {
   const blocking = await withSystem(deps.db, async (c) => {
     const found = await c.query(
-      "select 1 from specs where project_id = $1 and state = 'in_progress'",
+      "select 1 from specs where project_id = $1 and state in ('in_progress', 'to_review')",
       [projectId],
     );
     return found.rowCount;

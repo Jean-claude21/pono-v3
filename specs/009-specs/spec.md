@@ -21,8 +21,7 @@ demandes attendent dans une **file** et partent l'une après l'autre, sans qu'el
      l'exige et n'est pas verte : la raison est gardée) → sur staging ; « retour » + texte →
      l'agent reprend la même branche, même PR → en cours ; « abandonner ».
      Seule la personne fait passer une spec sur staging.
-3. **File** : une seule spec en cours par projet ; la suivante validée démarre à la fin de la
-   précédente (à la fin d'un travail, à une validation, à un « oui ») : par événement, jamais par
+3. **File** : une seule spec à la fois par projet, du départ à staging ; la suivante validée démarre quand la précédente est sur staging ou abandonnée (elle part ainsi d'un staging qui la contient) (à la fin d'un travail, à une validation, à un « oui ») : par événement, jamais par
    interrogation. La personne peut mettre une spec en tête.
 4. **Lien avec les travaux** : un travail appartient à sa spec (branche `NNN-slug` de la spec) ; la
    consigne de l'agent contient le numéro, le titre, la demande et les critères. Commits poussés et

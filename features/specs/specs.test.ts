@@ -237,14 +237,17 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
     expect([b.state, c.state]).toEqual(['validated', 'validated']);
     expect(b.gate).toBe('queued');
     await json<S>(call(ben.cookie, `/v1/specs/${c.id}/first`, {}));
-    // The first work ends with a pull request: to review, and the queue moves on to « Legal ».
+    // The first work ends with a pull request: to review; the queue waits for the person's word.
     const startedBefore = work.started.length;
     await workEnded(deps, work.end(a.lastWork!.id, 7));
+    expect(work.started.length).toBe(startedBefore);
+    // « Yes »: on staging, and the queue moves on to « Legal » (put first).
+    await json<S>(call(ben.cookie, `/v1/specs/${a.id}/decide`, { answer: 'yes' }));
     expect(work.started.length).toBe(startedBefore + 1);
     expect(work.started.at(-1)!.branch).toBe(c.branch);
     const list = await json<{ specs: S[] }>(call(ben.cookie, '/v1/projects/blog/specs'));
     const by = (id: string) => list.specs.find((s) => s.id === id)!;
-    expect(by(a.id)).toMatchObject({ state: 'to_review', gate: 'review', prNumber: 7 });
+    expect(by(a.id)).toMatchObject({ state: 'on_staging', prNumber: 7 });
     expect(by(c.id).state).toBe('in_progress');
     expect(by(b.id).state).toBe('validated');
   });
@@ -282,7 +285,7 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
     work.answerMerge({ merged: true });
     const merged = await json<S>(call(cy.cookie, `/v1/specs/${s.id}/decide`, { answer: 'yes' }));
     expect(merged).toMatchObject({ state: 'on_staging', gate: null, failure: null });
-    expect(work.merges).toEqual([3, 3]);
+    expect(work.merges.slice(-2)).toEqual([3, 3]);
   });
 
   it('follows the code host: merged → on staging, closed → abandoned (C6)', async () => {
@@ -294,8 +297,12 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
     const b = await json<S>(
       call(dee.cookie, '/v1/projects/shoe/specs', { request: 'Shoe sizes', launch: true }),
     );
-    await workEnded(deps, work.end(b.lastWork!.id, 2));
+    expect(b.state).toBe('validated');
+    // Merged on the code host: on staging, and the queue starts the next one.
     await pullRequestClosed(deps, { fullName: 'me/shoe', branch: a.branch, merged: true });
+    expect(work.started.at(-1)!.branch).toBe(b.branch);
+    const bWork = [...work.works.values()].find((w) => w.specId === b.id)!;
+    await workEnded(deps, work.end(bWork.id, 2));
     await pullRequestClosed(deps, { fullName: 'me/shoe', branch: b.branch, merged: false });
     await pullRequestClosed(deps, { fullName: 'me/other', branch: a.branch, merged: false });
     const list = await json<{ specs: S[] }>(call(dee.cookie, '/v1/projects/shoe/specs'));
