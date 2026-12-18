@@ -19,7 +19,10 @@
     "@pono/adapter-dev-identity": "workspace:*",
     "@pono/keys": "workspace:*",
     "@pono/projects": "workspace:*",
-    "@pono/adapter-neon": "workspace:*"
+    "@pono/adapter-neon": "workspace:*",
+    "@pono/work": "workspace:*",
+    "@pono/adapter-agent37": "workspace:*",
+    "@pono/adapter-anthropic": "workspace:*"
   },
   "devDependencies": {
     "tsx": "^4.23.15",

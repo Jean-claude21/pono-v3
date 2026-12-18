@@ -1,0 +1,45 @@
+{
+  "date": "2026-12-18",
+  "project": "/projects/atelier-sandbox-006 (author's account, real repository and Neon databases)",
+  "none": "Pas encore créé",
+  "network": [
+    "<relay tunnel host> · Pono, relais du modèle",
+    "registry.npmjs.org · Registre npm, pour les paquets"
+  ],
+  "preparing": "En préparation",
+  "openSeconds": 12,
+  "pausedAfterReload": "En pause",
+  "resumeSeconds": 2,
+  "previewWhenNothingListens": "Rien n’écoute encore sur le port de l’application (3000). L’aperçu sera disponible quand ton application tournera.",
+  "previewHost": "<sandbox id>-3000.agent37.app",
+  "previewText": "Atelier sandbox 006 / Application servie depuis le sandbox, port 3000.",
+  "afterStop": {
+    "cardState": "Arrêté",
+    "sandboxAtHost": 404,
+    "passesRevoked": "1 of 1",
+    "relayWithOldPass": "401 agent_disconnected"
+  },
+  "overflow": {
+    "nonePhone": 0,
+    "runningPhone": 0,
+    "runningDark": 0,
+    "runningEn": 0,
+    "agents": 0,
+    "agentsPhone": 0
+  },
+  "cleanup": {
+    "repository": 404,
+    "neonProjects": "deleted",
+    "projectRow": "deleted",
+    "journalHasSecret": false
+  },
+  "journal": [
+    "project.created",
+    "project.ready",
+    "sandbox.failed",
+    "sandbox.opened",
+    "sandbox.paused",
+    "sandbox.resumed",
+    "sandbox.stopped"
+  ]
+}

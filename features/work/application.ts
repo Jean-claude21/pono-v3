@@ -1,0 +1,311 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { openConnection } from '@pono/keys';
+import { findProject, type Project } from '@pono/projects';
+import {
+  AppError,
+  recordJournal,
+  withAccount,
+  withSystem,
+  type Database,
+  type Scoped,
+  type Vault,
+} from '@pono/platform';
+import {
+  IDLE_MINUTES,
+  networkAllowList,
+  PASS_PREFIX,
+  PassShape,
+  prepareCommand,
+  PREVIEW_PORT,
+  PREVIEW_TTL_SECONDS,
+  sandboxName,
+  stateFromHost,
+  type HostStatus,
+  type SandboxState,
+} from './domain.ts';
+import type { AgentRuntime, SandboxHost } from './ports.ts';
+
+export interface WorkDeps {
+  db: Database;
+  vault: Vault;
+  host: SandboxHost;
+  runtimes: readonly AgentRuntime[];
+  /** The relay's public address, as the sandbox reaches it (`…/relay/model`). */
+  relayUrl: string;
+  /** Told why a sandbox failed (host status and path only, never a secret), for Pono's own logs. */
+  onFailure?: (code: string, error: unknown) => void;
+  /** Waits between two looks at a sandbox being created; tests pass a no-op. */
+  pause?: (ms: number) => Promise<void>;
+}
+
+interface Person {
+  id: string;
+  login: string;
+}
+
+export interface Sandbox {
+  state: SandboxState;
+  externalId: string | null;
+  failure: string | null;
+  network: string[];
+}
+
+interface SandboxRow {
+  external_id: string | null;
+  state: Exclude<SandboxState, 'none'>;
+  failure: string | null;
+  network: string[];
+}
+
+const NONE: Sandbox = { state: 'none', externalId: null, failure: null, network: [] };
+
+const toSandbox = (row: SandboxRow): Sandbox => ({
+  state: row.state,
+  externalId: row.external_id,
+  failure: row.failure,
+  network: row.network,
+});
+
+async function readRow(c: Scoped, projectId: string): Promise<Sandbox> {
+  const result = await c.query<SandboxRow>(
+    'select external_id, state, failure, network from sandboxes where project_id = $1',
+    [projectId],
+  );
+  return result.rows[0] ? toSandbox(result.rows[0]) : NONE;
+}
+
+async function save(
+  db: Database,
+  person: Person,
+  project: Project,
+  patch: {
+    state: Exclude<SandboxState, 'none'>;
+    externalId?: string | null;
+    failure?: string | null;
+    network?: string[];
+  },
+  journal?: { kind: string; data?: Record<string, unknown> },
+): Promise<void> {
+  await withAccount(db, person.id, async (c) => {
+    await c.query(
+      `insert into sandboxes (project_id, account_id, external_id, state, failure, network)
+       values ($1, $2, $3, $4, $5, coalesce($6::text[], '{}'::text[]))
+       on conflict (project_id) do update set
+         state = excluded.state,
+         external_id = case when $7::boolean then excluded.external_id else sandboxes.external_id end,
+         failure = excluded.failure,
+         network = coalesce($6::text[], sandboxes.network),
+         updated_at = now()`,
+      [
+        project.id,
+        person.id,
+        patch.externalId ?? null,
+        patch.state,
+        patch.failure ?? null,
+        patch.network ?? null,
+        patch.externalId !== undefined,
+      ],
+    );
+    if (journal) {
+      await recordJournal(c, {
+        accountId: person.id,
+        actor: person.login,
+        kind: journal.kind,
+        subject: project.slug,
+        ...(journal.data ? { data: journal.data } : {}),
+      });
+    }
+  });
+}
+
+/**
+ * The sandbox as it is now. The host pauses a sandbox by itself after a while without activity,
+ * so a running one is checked with the host before being shown.
+ */
+export async function sandboxOf(deps: WorkDeps, person: Person, slug: string): Promise<Sandbox> {
+  const project = await findProject(deps.db, person.id, slug);
+  const sandbox = await withAccount(deps.db, person.id, (c) => readRow(c, project.id));
+  if (sandbox.state !== 'running' || !sandbox.externalId) return sandbox;
+  const status = await deps.host.status(sandbox.externalId).catch(() => 'running' as const);
+  const now = status === null ? 'failed' : stateFromHost(status);
+  if (now === sandbox.state) return sandbox;
+  await save(deps.db, person, project, {
+    state: now,
+    failure: status === null ? 'sandbox_gone' : null,
+  });
+  return { ...sandbox, state: now, failure: status === null ? 'sandbox_gone' : null };
+}
+
+/** Opens the project's sandbox: creates and prepares it the first time, wakes it afterwards. */
+export async function openSandbox(deps: WorkDeps, person: Person, slug: string): Promise<Sandbox> {
+  const project = await findProject(deps.db, person.id, slug);
+  const current = await withAccount(deps.db, person.id, (c) => readRow(c, project.id));
+  if (current.externalId && (current.state === 'running' || current.state === 'paused')) {
+    try {
+      await deps.host.wake(current.externalId);
+      await save(deps.db, person, project, { state: 'running' }, { kind: 'sandbox.resumed' });
+      return sandboxOf(deps, person, slug);
+    } catch {
+      // Gone at the host: created again below.
+    }
+  }
+  if (current.state === 'preparing') throw new AppError('sandbox_busy', 409);
+  return create(deps, person, project);
+}
+
+async function create(deps: WorkDeps, person: Person, project: Project): Promise<Sandbox> {
+  const network = networkAllowList(deps.relayUrl);
+  await save(deps.db, person, project, { state: 'preparing', externalId: null, network });
+  let externalId: string | null = null;
+  try {
+    const created = await deps.host.create({
+      name: sandboxName(project.slug, project.id),
+      metadata: { project: project.id },
+      idleMinutes: IDLE_MINUTES,
+    });
+    externalId = created.externalId;
+    await save(deps.db, person, project, { state: 'preparing', externalId });
+    await untilRunning(deps, externalId, created.status);
+    await deps.host.setNetwork(externalId, network);
+    const packages = deps.runtimes.flatMap((runtime) => runtime.packages);
+    const built = await deps.host.run(externalId, prepareCommand(packages), 300_000);
+    if (built.exitCode !== 0 || !built.stdout.includes('pono-ready')) {
+      throw new AppError('environment_failed', 502);
+    }
+    await save(
+      deps.db,
+      person,
+      project,
+      { state: 'running', network },
+      { kind: 'sandbox.opened', data: { network } },
+    );
+  } catch (error) {
+    const code = error instanceof AppError ? error.code : 'host_failed';
+    deps.onFailure?.(code, error);
+    await save(
+      deps.db,
+      person,
+      project,
+      { state: 'failed', failure: code },
+      { kind: 'sandbox.failed', data: { code } },
+    );
+  }
+  return withAccount(deps.db, person.id, (c) => readRow(c, project.id));
+}
+
+async function untilRunning(deps: WorkDeps, externalId: string, first: HostStatus) {
+  const pause = deps.pause ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
+  let status: HostStatus | null = first;
+  for (let i = 0; status !== 'running' && i < 60; i += 1) {
+    if (status === 'failed' || status === null) throw new AppError('host_failed', 502);
+    if (status === 'sleeping' || status === 'stopped') await deps.host.wake(externalId);
+    await pause(2000);
+    status = await deps.host.status(externalId);
+  }
+  if (status !== 'running') throw new AppError('host_failed', 502);
+}
+
+export async function pauseSandbox(deps: WorkDeps, person: Person, slug: string): Promise<Sandbox> {
+  const project = await findProject(deps.db, person.id, slug);
+  const current = await withAccount(deps.db, person.id, (c) => readRow(c, project.id));
+  if (current.state !== 'running' || !current.externalId)
+    throw new AppError('sandbox_not_running', 409);
+  await deps.host.sleep(current.externalId);
+  await save(deps.db, person, project, { state: 'paused' }, { kind: 'sandbox.paused' });
+  return { ...current, state: 'paused' };
+}
+
+/** Deletes the sandbox at the host and revokes its passes; the next work creates a new one. */
+export async function stopSandbox(deps: WorkDeps, person: Person, slug: string): Promise<Sandbox> {
+  const project = await findProject(deps.db, person.id, slug);
+  const current = await withAccount(deps.db, person.id, (c) => readRow(c, project.id));
+  if (current.state === 'none' || current.state === 'stopped') return current;
+  if (current.state === 'preparing') throw new AppError('sandbox_busy', 409);
+  if (current.externalId) await deps.host.destroy(current.externalId);
+  await withAccount(deps.db, person.id, (c) =>
+    c.query(
+      'update model_passes set revoked_at = now() where project_id = $1 and revoked_at is null',
+      [project.id],
+    ),
+  );
+  await save(
+    deps.db,
+    person,
+    project,
+    { state: 'stopped', externalId: null, failure: null },
+    { kind: 'sandbox.stopped' },
+  );
+  return withAccount(deps.db, person.id, (c) => readRow(c, project.id));
+}
+
+/** A signed link to the application in the sandbox; refused while nothing listens on its port. */
+export async function previewSandbox(
+  deps: WorkDeps,
+  person: Person,
+  slug: string,
+): Promise<{ url: string; expiresAt: Date }> {
+  const sandbox = await sandboxOf(deps, person, slug);
+  if (sandbox.state !== 'running' || !sandbox.externalId)
+    throw new AppError('sandbox_not_running', 409);
+  const probe = await deps.host.run(
+    sandbox.externalId,
+    `curl -s -o /dev/null -m 5 -w '%{http_code}' http://127.0.0.1:${PREVIEW_PORT}/ || true`,
+    20_000,
+  );
+  if (!/^[1-5]\d\d$/.test(probe.stdout.trim())) throw new AppError('preview_unavailable', 409);
+  return deps.host.previewLink(sandbox.externalId, PREVIEW_PORT, PREVIEW_TTL_SECONDS);
+}
+
+export const passHash = (pass: string) => createHash('sha256').update(pass).digest('hex');
+
+/**
+ * A new pass for an agent of a running sandbox. Returned once, kept only as its hash; the launcher
+ * (007) puts it in the agent's environment instead of the person's token.
+ */
+export async function issuePass(
+  deps: WorkDeps,
+  person: Person,
+  slug: string,
+  agent: AgentRuntime['agent'],
+): Promise<{ pass: string; environment: Record<string, string> }> {
+  const runtime = deps.runtimes.find((r) => r.agent === agent);
+  if (!runtime) throw new AppError('agent_unavailable', 409);
+  const project = await findProject(deps.db, person.id, slug);
+  const sandbox = await withAccount(deps.db, person.id, (c) => readRow(c, project.id));
+  if (sandbox.state !== 'running') throw new AppError('sandbox_not_running', 409);
+  const pass = PASS_PREFIX + randomBytes(32).toString('base64url');
+  await withAccount(deps.db, person.id, (c) =>
+    c.query(
+      'insert into model_passes (project_id, account_id, agent, pass_hash) values ($1, $2, $3, $4)',
+      [project.id, person.id, agent, passHash(pass)],
+    ),
+  );
+  return { pass, environment: runtime.environment(pass, deps.relayUrl) };
+}
+
+/**
+ * What the relay needs for a pass: the runtime and the person's real token. `null` (refused) when
+ * the pass is unknown or revoked, the sandbox is not open, or the person disconnected the agent.
+ */
+export async function authorizePass(
+  deps: Pick<WorkDeps, 'db' | 'vault' | 'runtimes'>,
+  pass: string,
+): Promise<{ runtime: AgentRuntime; token: string } | null> {
+  if (!PassShape.safeParse(pass).success) return null;
+  const row = await withSystem(deps.db, async (c) => {
+    const result = await c.query<{ account_id: string; agent: 'claude' | 'codex' }>(
+      `select p.account_id, p.agent from model_passes p
+       join sandboxes s on s.project_id = p.project_id
+       where p.pass_hash = $1 and p.revoked_at is null and s.state in ('running', 'paused')`,
+      [passHash(pass)],
+    );
+    return result.rows[0] ?? null;
+  });
+  if (!row) return null;
+  const runtime = deps.runtimes.find((r) => r.agent === row.agent);
+  if (!runtime) return null;
+  const token = await openConnection(deps.db, deps.vault, row.account_id, row.agent).catch(
+    () => null,
+  );
+  return token ? { runtime, token } : null;
+}

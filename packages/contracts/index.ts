@@ -102,3 +102,17 @@ export const ProjectSheetResponse = z.object({
   ),
 });
 export type ProjectSheetResponse = z.infer<typeof ProjectSheetResponse>;
+
+/** The project's sandbox, as the sheet shows it (spec 006). `none`: created at the first work. */
+export const SandboxResponse = z.object({
+  state: z.enum(['none', 'preparing', 'running', 'paused', 'stopped', 'failed']),
+  failure: z.string().nullable(),
+  /** Host names the agent can reach; everything else is blocked. */
+  network: z.array(z.string()),
+  idleMinutes: z.number().int(),
+});
+export type SandboxResponse = z.infer<typeof SandboxResponse>;
+
+/** A signed link to the application running in the sandbox. */
+export const PreviewResponse = z.object({ url: z.string(), expiresAt: z.string() });
+export type PreviewResponse = z.infer<typeof PreviewResponse>;

@@ -1,0 +1,12 @@
+{
+  "name": "@pono/adapter-agent37",
+  "private": true,
+  "type": "module",
+  "description": "Agent37 for Pono: the projects' sandboxes, on Pono's own workspace key.",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}

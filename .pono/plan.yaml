@@ -14,7 +14,7 @@ phases:
         state: todo
       - id: 'E3'
         name: 'T4 : injection et exfiltration'
-        state: todo
+        state: done
       - id: 'E4'
         name: 'T5 : application GitHub'
         state: done
@@ -51,7 +51,7 @@ phases:
         state: done
       - id: '006'
         name: 'work-sandbox'
-        state: todo
+        state: done
       - id: '007'
         name: 'work-agent'
         state: todo

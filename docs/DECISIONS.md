@@ -102,7 +102,7 @@ des déclencheurs refusent la modification, la suppression et la troncature, y c
 propriétaire. Les migrations sont des fichiers `.sql` numérotés, appliqués une fois sous verrou et
 jamais modifiés ensuite (somme de contrôle). En production, le serveur refuse de démarrer si son
 rôle contourne la RLS (superutilisateur ou BYPASSRLS).
-**À vérifier au premier déploiement (005)** : si le rôle propriétaire de la base Neon a BYPASSRLS,
+**À vérifier au premier déploiement de la v3 (pas encore planifié)** : si le rôle propriétaire de la base Neon a BYPASSRLS,
 créer un rôle d'application dédié, sans cet attribut.
 
 ## D-012 — `main` n'exige plus une branche à jour (2026-12-17)
@@ -182,9 +182,36 @@ publié : Pono hébergera alors les données des clients de nos clients.
 production → base de staging. Chaque étape réussie est gardée ; « Reprendre » continue à
 l'étape en échec sans rien refaire. Un nom déjà pris sur GitHub arrête tout avant la moindre
 création : le projet est oublié et la personne choisit un autre nom. La création se fait dans la
-requête (une trentaine de secondes) : aucune file ni interrogation de la base.
+requête (13 s mesurées) : aucune file ni interrogation de la base.
 
 Hors de 005 : le **sandbox** est créé au premier travail (006), qui porte son cycle de vie ;
 relier Pono à l'assistant en un clic est le connecteur (011) ; supprimer un projet vient avec la
 reprise du projet (030). Les requêtes filtrent aussi par compte en plus de la RLS (défense en
 profondeur : un rôle qui contournerait la RLS ne montrerait toujours rien d'autre).
+
+## D-016 — Le sandbox du projet et le relais du modèle (2026-12-18, spec 006, preuve E3)
+
+**Le jeton d'abonnement n'entre jamais dans le sandbox.** L'agent reçoit un **laissez-passer**
+(`pono-pass-…`, un par sandbox et agent, gardé seulement haché) et l'adresse du **relais** de Pono
+(`/relay/model`). Le relais n'accepte que les chemins d'appel au modèle, reconnaît le
+laissez-passer, ouvre la connexion de la personne (D-014) et transmet en continu ; il n'écrit
+jamais d'en-tête ni de corps. Laissez-passer révoqué, sandbox arrêté ou agent déconnecté : refus
+immédiat (`agent_disconnected`). Preuve E3 : un agent entièrement compromis n'a rien trouvé à voler.
+Ce relais **remplace l'utilisateur Unix séparé** de l'architecture : l'hébergeur ne donne pas root,
+ni sur conteneur ni sur machine virtuelle ; l'utilisateur séparé reviendra si une image le permet.
+Codex rejoint le relais quand son essai est fait (007) ; d'ici là, seul Claude Code tourne.
+
+**Liste réseau** : le relais et le registre npm, rien d'autre. Ni GitHub (bundles, P4), ni
+fournisseur du modèle (relais). Risque restant écrit (rapport E3) : le registre npm accepte aussi
+des publications ; un registre en lecture seule viendra avant l'ouverture au public.
+
+**Cycle de vie** : un sandbox par projet, créé au premier travail (ou par « Ouvrir » sur la fiche),
+dans le compte de Pono chez l'hébergeur actuel, **région Europe** (machine virtuelle : l'Europe
+n'offre que ce type), 2 vCPU, 4 Go, plafond mensuel (10 USD par défaut). Environnement construit à
+la main : dossiers de travail et adaptateur ACP épinglé (installés en moins d'une minute, 12 s
+mesurées). Pause automatique après 15 minutes sans activité, pause et reprise à la main, **arrêt =
+suppression** (recréé au prochain travail, laissez-passer révoqués). Aperçu : lien signé d'une
+heure vers le port 3000, refusé tant que rien n'écoute.
+
+Remplace « en un clic dans le sandbox » de 004 : le jeton collé dans la console sert au relais,
+il n'y a rien à relier dans le sandbox.
