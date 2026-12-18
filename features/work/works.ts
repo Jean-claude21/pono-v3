@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { agentStatuses, openConnection } from '@pono/keys';
@@ -16,6 +16,7 @@ import {
   LIVE_STATES,
   networkAllowList,
   PACKAGE_REGISTRIES,
+  PREVIEW_PORT,
   NewWork,
   permissionAnswer,
   ReplayGuard,
@@ -28,6 +29,8 @@ import {
 import type { AgentRuntime, BridgeEntry, BridgeLink } from './ports.ts';
 import { BRANCH_PATTERN, nextBranch, prTitle, type Refusal } from './git.ts';
 import { namesIn, pushChecked, refreshMirror, sendCode, takeBack } from './changes.ts';
+import { photograph } from './previews.ts';
+import { SHARE_PROGRESS_NOTE } from './domain.ts';
 
 interface Person {
   id: string;
@@ -57,7 +60,15 @@ export type Delivered =
   | { state: 'nothing' }
   | { state: 'failed'; reason: string }
   | { state: 'refused'; refusals: Refusal[] }
-  | { state: 'pushed'; sha: string; prNumber: number; prUrl: string; commits: number };
+  | {
+      state: 'pushed';
+      sha: string;
+      prNumber: number;
+      prUrl: string;
+      commits: number;
+      /** What Pono checked itself (spec 010). */
+      facts?: { files: number; insertions: number; deletions: number; preview: number | null };
+    };
 
 export interface WorkItem {
   seq: number;
@@ -109,7 +120,7 @@ const sleep = (deps: WorkDeps) =>
 
 // ── Live sessions, in this process only ────────────────────────────────────────────────────────
 
-type Listener = (event: { item?: WorkItem; work?: Work }) => void;
+type Listener = (event: { item?: WorkItem; work?: Work; capture?: string }) => void;
 
 /** One work being driven: its link to the bridge, its pending requests and its listeners. */
 class Session {
@@ -139,6 +150,8 @@ class Session {
       projectId: string;
       slug: string;
       agent: 'claude' | 'codex';
+      /** The sandbox at the host, for the previews (spec 010). */
+      externalId?: string | null;
     },
     readonly runtime: AgentRuntime,
     readonly bridge: { url: string; key: string },
@@ -205,6 +218,8 @@ class Session {
     if (item) {
       this.items.push(item);
       await this.keep(entry.seq, item);
+      // A commit or a shared step: the application is photographed, without holding the agent.
+      if (item.kind === 'step') void this.captureLater(item.key);
     }
     if (entry.type === 'exit' && !this.ending) {
       await this.finish('interrupted', { failure: 'agent_exited' });
@@ -260,6 +275,31 @@ class Session {
         });
       }
     }
+  }
+
+  /** Captures are taken one at a time per work, after the step they show is kept. */
+  private shots: Promise<void> = Promise.resolve();
+  captureLater(key: string): Promise<void> {
+    const externalId = this.work.externalId;
+    if (!this.deps.camera || !externalId) return Promise.resolve();
+    this.shots = this.shots
+      .then(async () => {
+        const shot = await photograph(this.deps, {
+          externalId,
+          dir: workDir(this.deps.host.base.home, this.work.slug),
+        });
+        if (!shot) return;
+        await withSystem(this.deps.db, (c) =>
+          c.query(
+            `insert into captures (work_id, account_id, key, mime, bytes) values ($1, $2, $3, $4, $5)
+             on conflict (work_id, key) do nothing`,
+            [this.work.id, this.work.accountId, key, shot.mime, shot.bytes],
+          ),
+        );
+        this.emit({ capture: key });
+      })
+      .catch((error) => this.deps.onFailure?.('capture_failed', error));
+    return this.shots;
   }
 
   async keep(seq: number, item: FeedItem) {
@@ -383,7 +423,7 @@ class Session {
     }
   }
 
-  emit(event: { item?: WorkItem; work?: Work }) {
+  emit(event: { item?: WorkItem; work?: Work; capture?: string }) {
     for (const listener of this.listeners) listener(event);
   }
 }
@@ -477,6 +517,16 @@ export async function deliver(
     else if (back.state === 'refused') outcome = { state: 'refused', refusals: back.refusals };
     else {
       await pushChecked(changes, { mirror, fullName, token, branch: row.branch, sha: back.sha });
+      // Does the application answer in the sandbox? Asked once, at delivery.
+      const probe = await deps.host
+        .run(
+          row.external_id,
+          `curl -s -o /dev/null -m 5 -w '%{http_code}' http://127.0.0.1:${PREVIEW_PORT}/ || true`,
+          20_000,
+        )
+        .catch(() => ({ stdout: '' }));
+      const preview = Number(probe.stdout.trim()) || null;
+      const facts = { ...back.stats, preview };
       const names = await namesIn(mirror);
       const base = names.includes('staging') ? 'staging' : 'main';
       const pr = await changes.code.pullRequest(token, fullName, {
@@ -487,7 +537,12 @@ export async function deliver(
           summary ?? '',
           '',
           '---',
-          `Pono: ${back.commits} commit(s) checked (no CI file, no secret, size under the limit) and pushed.`,
+          'Checked by Pono:',
+          `- ${back.commits} commit(s), ${facts.files} file(s), +${facts.insertions} / -${facts.deletions} lines`,
+          '- no CI file, no secret, size under the limit',
+          preview
+            ? `- the application answers in the sandbox (HTTP ${preview})`
+            : '- the application was not running in the sandbox',
         ].join('\n'),
       });
       outcome = {
@@ -496,6 +551,7 @@ export async function deliver(
         prNumber: pr.number,
         prUrl: pr.url,
         commits: back.commits,
+        facts,
       };
     }
   } catch (error) {
@@ -755,7 +811,7 @@ export async function startWork(
       ]),
     );
   }
-  const { environment } = await issuePass(deps, person, slug, agent);
+  const { pass, environment } = await issuePass(deps, person, slug, agent);
   const health = await deps.bridge.health(bridge.url);
   const since = health?.seq ?? 0;
   const id = await withAccount(deps.db, person.id, async (c) => {
@@ -784,7 +840,14 @@ export async function startWork(
   });
   const session = new Session(
     deps,
-    { id, accountId: person.id, projectId: project.id, slug: project.slug, agent },
+    {
+      id,
+      accountId: person.id,
+      projectId: project.id,
+      slug: project.slug,
+      agent,
+      externalId: sandbox.externalId,
+    },
     runtime,
     bridge,
     since,
@@ -798,6 +861,10 @@ export async function startWork(
     files: runtime.files(deps.relayUrl),
     dir,
     prompt,
+    tools: {
+      url: deps.relayUrl.replace(/\/model\/?$/, '/mcp'),
+      pass,
+    },
     notes: [
       ...(options.spec
         ? [
@@ -831,6 +898,8 @@ async function drive(
     dir: string;
     prompt: string;
     notes: string[];
+    /** Pono's tools for the agent (share_progress), when the agent can reach an HTTP MCP server. */
+    tools: { url: string; pass: string };
   },
 ) {
   await session.connect();
@@ -841,11 +910,23 @@ async function drive(
     files: input.files,
     cwd: input.dir,
   });
-  await session.request('initialize', {
+  const ready = (await session.request('initialize', {
     protocolVersion: 1,
     clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
-  });
-  const created = (await session.request('session/new', { cwd: input.dir, mcpServers: [] })) as {
+  })) as { agentCapabilities?: { mcpCapabilities?: { http?: boolean } } } | undefined;
+  const withTools = ready?.agentCapabilities?.mcpCapabilities?.http === true;
+  const mcpServers = withTools
+    ? [
+        {
+          type: 'http',
+          name: 'pono',
+          url: input.tools.url,
+          headers: [{ name: 'Authorization', value: `Bearer ${input.tools.pass}` }],
+        },
+      ]
+    : [];
+  const notes = withTools ? [...input.notes, SHARE_PROGRESS_NOTE] : input.notes;
+  const created = (await session.request('session/new', { cwd: input.dir, mcpServers })) as {
     sessionId: string;
   };
   if (session.runtime.mode) {
@@ -861,7 +942,7 @@ async function drive(
   );
   const prompt = session.request('session/prompt', {
     sessionId: created.sessionId,
-    prompt: [{ type: 'text', text: instructions(input.prompt, input.dir, input.notes) }],
+    prompt: [{ type: 'text', text: instructions(input.prompt, input.dir, notes) }],
   });
   await withSystem(session.deps.db, (c) =>
     c.query('update works set prompt_rpc_id = $2 where id = $1', [
@@ -1178,4 +1259,72 @@ export async function worksOfSpec(db: Database, specId: string): Promise<Work[]>
     );
     return found.rows.map(toWork);
   });
+}
+
+/**
+ * The agent's step, said with Pono's share_progress tool (spec 010): written in the feed through the
+ * bridge (one numbering), then photographed. Answered to the agent in one sentence.
+ */
+export async function shareProgress(projectId: string, message: string): Promise<string> {
+  const session = [...active.values()].find((s) => s.work.projectId === projectId && !s.closed);
+  if (!session?.link) return 'No work is running for this project: nothing was shown.';
+  session.link.send({ type: 'note', key: randomUUID(), text: message.slice(0, 500) });
+  return 'Shown to the person, with a capture of the application as it is now.';
+}
+
+/** The keys of the captures already taken for a work. */
+export async function captureKeys(db: Database, workId: string): Promise<string[]> {
+  return withSystem(db, async (c) => {
+    const found = await c.query<{ key: string }>('select key from captures where work_id = $1', [
+      workId,
+    ]);
+    return found.rows.map((row) => row.key);
+  });
+}
+
+/** One capture of the person's work; another account's is « not found ». */
+export async function captureOf(
+  db: Database,
+  person: Person,
+  workId: string,
+  key: string,
+): Promise<{ mime: string; bytes: Buffer }> {
+  await workOf({ db }, person, workId);
+  const row = await withAccount(db, person.id, async (c) => {
+    const found = await c.query<{ mime: string; bytes: Buffer }>(
+      'select mime, bytes from captures where work_id = $1 and key = $2 and account_id = $3',
+      [workId, key, person.id],
+    );
+    return found.rows[0];
+  });
+  if (!row) throw new AppError('not_found', 404);
+  return row;
+}
+
+type Checks = { state: 'none' | 'pending' | 'success' | 'failure'; url: string | null };
+const checkCache = new Map<string, { at: number; value: Checks }>();
+
+/**
+ * The state of a pull request's checks, read at the code host when someone looks (spec 010), kept
+ * one minute: never read on a timer.
+ */
+export async function pullRequestChecks(
+  deps: WorkDeps,
+  projectId: string,
+  number: number,
+): Promise<Checks> {
+  const key = `${projectId}#${number}`;
+  const cached = checkCache.get(key);
+  if (cached && Date.now() - cached.at < 60_000) return cached.value;
+  const changes = deps.changes;
+  const { fullName } = changes ? await resourcesOf(deps.db, projectId) : { fullName: null };
+  if (!changes || !fullName) return { state: 'none', url: null };
+  const { token } = await changes.code.repositoryToken(fullName);
+  try {
+    const value = await changes.code.checks(token, fullName, number);
+    checkCache.set(key, { at: Date.now(), value });
+    return value;
+  } finally {
+    await changes.code.revoke(token).catch(() => undefined);
+  }
 }

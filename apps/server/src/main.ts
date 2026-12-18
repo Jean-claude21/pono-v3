@@ -11,6 +11,7 @@ import { projectsRoutes, type ProjectsDeps } from '@pono/projects';
 import { agent37Sandboxes } from '@pono/adapter-agent37';
 import { claudeCodeRuntime } from '@pono/adapter-anthropic';
 import { codexRuntime } from '@pono/adapter-openai';
+import { browserCamera } from '@pono/adapter-browser';
 import {
   codeHostRoutes,
   continueWork,
@@ -18,6 +19,7 @@ import {
   mergePullRequest,
   nextSpecBranch,
   projectBusy,
+  pullRequestChecks,
   relayRoutes,
   resumeWorks,
   startWork,
@@ -98,6 +100,9 @@ const work: WorkDeps | undefined =
           monthlyCapMicros: Math.round(config.PONO_SANDBOX_MONTHLY_CAP_USD * 1_000_000),
         }),
         bridge: webSocketBridge(),
+        ...(config.PONO_BROWSER_PATH
+          ? { camera: browserCamera({ executablePath: config.PONO_BROWSER_PATH }) }
+          : {}),
         ...(config.PONO_CODE_HOST_APP_ID &&
         config.PONO_CODE_HOST_APP_KEY &&
         config.PONO_CODE_HOST_WEBHOOK_SECRET
@@ -146,6 +151,7 @@ const specs: SpecsDeps | undefined =
             startWork(work, person, slug, input, { branch: spec.branch, spec }),
           continue: (person, workId, prompt) => continueWork(work, person, workId, { prompt }),
           merge: (projectId, number) => mergePullRequest(work, projectId, number),
+          checks: (projectId, number) => pullRequestChecks(work, projectId, number),
           works: async (specId) =>
             (await worksOfSpec(db, specId)).map((w) => ({
               id: w.id,

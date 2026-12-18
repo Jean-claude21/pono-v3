@@ -9,6 +9,7 @@ import { sendJson } from '@/account/viewer.ts';
 import * as m from '@/paraglide/messages.js';
 import { Shell } from '@/shell/Shell.tsx';
 import { Markdown } from '@/works/Markdown.tsx';
+import { Facts } from '@/works/Facts.tsx';
 import {
   dateTime,
   WORK_STATE_LABEL,
@@ -58,7 +59,8 @@ const DECISION_LABEL = (gate: string, answer: string) =>
 
 function SpecPage() {
   const { viewer } = Route.useRouteContext();
-  const { spec, works, decisions } = Route.useLoaderData();
+  const { spec, works, decisions, checks } = Route.useLoaderData();
+  const delivered = spec.lastWork?.delivery?.state === 'pushed' ? spec.lastWork.delivery : null;
   const router = useRouter();
   const [busy, setBusy] = useState<null | string>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -149,6 +151,39 @@ function SpecPage() {
                       <a className="lnk" href={spec.prUrl} target="_blank" rel="noreferrer">
                         {m.spec_pr({ number: String(spec.prNumber) })}
                       </a>
+                    </dd>
+                  </div>
+                ) : null}
+                {delivered?.facts ? (
+                  <div>
+                    <dt>{m.work_facts()}</dt>
+                    <dd>
+                      <Facts delivery={delivered} />
+                    </dd>
+                  </div>
+                ) : null}
+                {checks ? (
+                  <div>
+                    <dt>{m.spec_ci()}</dt>
+                    <dd>
+                      <span className={`ci is-${checks.state}`}>
+                        <i aria-hidden="true" />
+                        {checks.state === 'none'
+                          ? m.spec_ci_none()
+                          : checks.state === 'pending'
+                            ? m.spec_ci_pending()
+                            : checks.state === 'success'
+                              ? m.spec_ci_success()
+                              : m.spec_ci_failure()}
+                      </span>
+                      {checks.url ? (
+                        <>
+                          {' '}
+                          <a className="lnk" href={checks.url} target="_blank" rel="noreferrer">
+                            {m.spec_ci_open()}
+                          </a>
+                        </>
+                      ) : null}
                     </dd>
                   </div>
                 ) : null}

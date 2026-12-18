@@ -431,7 +431,12 @@ export async function specOf(
   deps: SpecsDeps,
   person: Person,
   id: string,
-): Promise<{ spec: Spec; works: SpecWork[]; decisions: DecisionRecord[] }> {
+): Promise<{
+  spec: Spec;
+  works: SpecWork[];
+  decisions: DecisionRecord[];
+  checks: { state: 'none' | 'pending' | 'success' | 'failure'; url: string | null } | null;
+}> {
   const row = await ownRow(deps, person, id);
   const decisions = await withAccount(deps.db, person.id, async (c) => {
     const found = await c.query<DecisionRecord>(
@@ -441,5 +446,9 @@ export async function specOf(
     );
     return found.rows;
   });
-  return { spec: await toSpec(deps, row), works: await deps.work.works(id), decisions };
+  // Read at the code host now that someone looks; a failure there never hides the spec.
+  const checks = row.pr_number
+    ? await deps.work.checks(row.project_id, row.pr_number).catch(() => null)
+    : null;
+  return { spec: await toSpec(deps, row), works: await deps.work.works(id), decisions, checks };
 }
