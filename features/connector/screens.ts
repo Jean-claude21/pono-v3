@@ -56,12 +56,14 @@ let lang='fr',id=0;const pending={};
 const t=(k,v)=>{let s=(TEXTS[lang]||TEXTS.fr)[k]||k;for(const [a,b] of Object.entries(v||{}))s=s.split('{'+a+'}').join(String(b));return s;};
 const send=(m)=>window.parent.postMessage(Object.assign({jsonrpc:'2.0'},m),'*');
 const request=(method,params)=>new Promise((r)=>{const i=++id;pending[i]=r;send({id:i,method,params});});
+// The agent writes markdown; the screen shows plain text (no bold stars, no code ticks).
+const plain=(v)=>String(v==null?'':v).replace(/\\*\\*|__|\\x60/g,'').replace(/^#{1,6}\\s+/gm,'');
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;};
 const resize=()=>send({method:'ui/notifications/size-changed',params:{width:document.body.scrollWidth,height:document.body.scrollHeight}});
 const STATE={proposed:'wait',validated:'wait',in_progress:'',to_review:'wait',on_staging:'ok',abandoned:'idle'};
 function stateTag(state){const s=el('span','st '+(STATE[state]??''));s.append(el('i'));s.append(t('screen_state_'+state));return s;}
 function head(data){const top=el('div','top');if(data.spec){top.append(el('span','no',data.spec.number));}top.append(el('b',null,data.spec?data.spec.title:data.project.name));if(data.spec)top.append(stateTag(data.spec.state));return top;}
-function stepsOf(steps){const ul=el('ul','steps');for(const s of steps){if(!s.image)continue;const li=el('li');const f=el('figure');const img=el('img');img.src=s.image;img.alt=t('screen_capture_alt',{text:s.text});f.append(img,el('figcaption',null,s.text));li.append(f);ul.append(li);}return ul;}
+function stepsOf(steps){const ul=el('ul','steps');for(const s of steps){if(!s.image)continue;const li=el('li');const f=el('figure');const img=el('img');img.src=s.image;img.alt=t('screen_capture_alt',{text:s.text});f.append(img,el('figcaption',null,plain(s.text)));li.append(f);ul.append(li);}return ul;}
 const open=(url)=>request('ui/open-link',{url});
 let current=null;
 window.addEventListener('message',(e)=>{const m=e.data;if(!m||m.jsonrpc!=='2.0')return;
@@ -87,7 +89,7 @@ function render(d){
   const steps=el('div','sec');steps.append(el('h2',null,t('screen_steps')));
   if(d.steps.some((s)=>s.image))steps.append(stepsOf(d.steps));else steps.append(el('p','mute',t(d.spec?'screen_no_steps':'screen_no_spec')));
   app.append(steps);
-  if(d.summary){const s=el('div','sec');s.append(el('h2',null,t('screen_summary')),el('p','txt',d.summary));app.append(s);}
+  if(d.summary){const s=el('div','sec');s.append(el('h2',null,t('screen_summary')),el('p','txt',plain(d.summary)));app.append(s);}
   if(d.spec){
     const box=el('div','sec');const acts=el('div','acts');
     if(d.spec.prUrl){const a=el('a',null,t('screen_pr',{number:d.spec.prNumber}));a.href=d.spec.prUrl;a.onclick=(e)=>{e.preventDefault();open(d.spec.prUrl);};acts.append(a);}

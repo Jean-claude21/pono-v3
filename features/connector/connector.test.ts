@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { Script } from 'node:vm';
 import { Hono } from 'hono';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ACCOUNTS_MIGRATIONS, signIn } from '@pono/accounts';
@@ -412,6 +413,10 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
       };
       const html = read.result.contents[0]!.text;
       expect(html).toContain('ui/initialize');
+      // The screen's script compiles as it is served (a broken escape once left a screen blank).
+      const script = /<script>([\s\S]*)<\/script>/.exec(html)![1]!;
+      expect(() => new Script(script)).not.toThrow();
+      expect(script).toContain('replace(/\\*\\*|');
       expect(html).toContain('Oui, sur staging');
       expect(html).toContain('Yes, to staging');
       // Nothing from outside, no token.

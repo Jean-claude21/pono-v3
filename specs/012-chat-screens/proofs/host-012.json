@@ -1,0 +1,72 @@
+{
+  "calls": [
+    {
+      "screen": "65-screen-yes-clicked",
+      "method": "tools/call",
+      "params": {
+        "name": "decide",
+        "arguments": {
+          "project": "essai-011",
+          "spec": "001",
+          "answer": "yes"
+        }
+      }
+    }
+  ],
+  "links": [],
+  "progress": {
+    "size": {
+      "width": 720,
+      "client": 720,
+      "height": 606
+    },
+    "shown": "001\nCrée une page index.html sobre pour la boulangerie : un titre, une phra…\nÀ relire\nCe que l’agent a fait\nAdd a simple bakery index page with three breads and prices\nLa page d'accueil de la boulangerie est visible : un titre, une phrase de bienvenue et trois pains avec leurs prix.\nRésumé de l’agent\n\nJ'ai créé `index.html`, une page sobre pour la boulangerie, et je l'ai commitée sur la branche `0",
+    "images": 2
+  },
+  "progressDark": {
+    "size": {
+      "width": 720,
+      "client": 720,
+      "height": 606
+    },
+    "shown": "001\nCrée une page index.html sobre pour la boulangerie : un titre, une phra…\nÀ relire\nCe que l’agent a fait\nAdd a simple bakery index page with three breads and prices\nLa page d'accueil de la boulangerie est visible : un titre, une phrase de bienvenue et trois pains avec leurs prix.\nRésumé de l’agent\n\nJ'ai créé `index.html`, une page sobre pour la boulangerie, et je l'ai commitée sur la branche `0",
+    "images": 2
+  },
+  "progressEn": {
+    "size": {
+      "width": 720,
+      "client": 720,
+      "height": 606
+    },
+    "shown": "001\nCrée une page index.html sobre pour la boulangerie : un titre, une phra…\nTo review\nWhat the agent did\nAdd a simple bakery index page with three breads and prices\nLa page d'accueil de la boulangerie est visible : un titre, une phrase de bienvenue et trois pains avec leurs prix.\nAgent’s summary\n\nJ'ai créé `index.html`, une page sobre pour la boulangerie, et je l'ai commitée sur la branche `001-c",
+    "images": 2
+  },
+  "progressPhone": {
+    "size": {
+      "width": 720,
+      "client": 720,
+      "height": 606
+    },
+    "shown": "001\nCrée une page index.html sobre pour la boulangerie : un titre, une phra…\nÀ relire\nCe que l’agent a fait\nAdd a simple bakery index page with three breads and prices\nLa page d'accueil de la boulangerie est visible : un titre, une phrase de bienvenue et trois pains avec leurs prix.\nRésumé de l’agent\n\nJ'ai créé `index.html`, une page sobre pour la boulangerie, et je l'ai commitée sur la branche `0",
+    "images": 2
+  },
+  "preview": {
+    "size": {
+      "width": 720,
+      "client": 720,
+      "height": 369
+    },
+    "shown": "001\nCrée une page index.html sobre pour la boulangerie : un titre, une phra…\nÀ relire\n\nL’application ne tourne pas en ce moment : voici ses dernières captures.\n\nCe que l’agent a fait\nAdd a simple bakery index page with three breads and prices\nLa page d'accueil de la boulangerie est visible : un titre, une phrase de bienvenue et trois pains avec leurs prix.\nPage de la spec",
+    "images": 2
+  },
+  "decide": {
+    "size": {
+      "width": 720,
+      "client": 720,
+      "height": 606
+    },
+    "shown": "001\nCrée une page index.html sobre pour la boulangerie : un titre, une phra…\nÀ relire\nCe que l’agent a fait\nAdd a simple bakery index page with three breads and prices\nLa page d'accueil de la boulangerie est visible : un titre, une phrase de bienvenue et trois pains avec leurs prix.\nRésumé de l’agent\n\nJ'ai créé `index.html`, une page sobre pour la boulangerie, et je l'ai commitée sur la branche `0",
+    "images": 2
+  },
+  "after": "Essai 011 (essai-011): ready.\nNo agent working now.\nSpec 001 « Crée une page index.html sobre pour la boulangerie : un titre, une phra… »: on staging — PR #1: https://github.com/Jean-claude21/essai-011/pull/1"
+}
