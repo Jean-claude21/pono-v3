@@ -102,3 +102,22 @@ describe('config', () => {
     expect(loadConfig({ DATABASE_URL: '' }).DATABASE_URL).toBeUndefined();
   });
 });
+
+describe('vault', () => {
+  it('seals and opens, and refuses another context, a tampered value or a wrong key (004 C1)', async () => {
+    const { createVault } = await import('./vault.ts');
+    const { randomBytes } = await import('node:crypto');
+    const key = randomBytes(32).toString('base64');
+    const vault = createVault(key);
+    const sealed = vault.seal('sk-secret', 'account-a:claude');
+    expect(sealed).not.toContain('sk-secret');
+    expect(vault.open(sealed, 'account-a:claude')).toBe('sk-secret');
+    expect(() => vault.open(sealed, 'account-b:claude')).toThrow();
+    const tampered = sealed.slice(0, -4) + (sealed.endsWith('AAAA') ? 'BBBB' : 'AAAA');
+    expect(() => vault.open(tampered, 'account-a:claude')).toThrow();
+    expect(() =>
+      createVault(randomBytes(32).toString('base64')).open(sealed, 'account-a:claude'),
+    ).toThrow();
+    expect(() => createVault('short')).toThrow(/32 bytes/);
+  });
+});

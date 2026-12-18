@@ -101,18 +101,20 @@ export const legalFr: LegalPages = {
 <li><strong>Ton compte GitHub :</strong> son identifiant numérique, ton nom d’utilisateur, ton nom affiché et, quand GitHub la communique, ton adresse e-mail principale vérifiée. Pono ne garde pas le jeton que GitHub lui remet à la connexion.</li>
 <li><strong>Ton acceptation des conditions :</strong> la version acceptée et sa date.</li>
 <li><strong>Tes sessions :</strong> une empreinte de chaque session ouverte et sa date de fin, jamais la session elle-même.</li>
-<li><strong>Le journal :</strong> les connexions et l’acceptation des conditions, datées.</li>
+<li><strong>Tes agents reliés :</strong> le jeton d’abonnement Claude Code ou le fichier de connexion Codex que tu colles, chiffré dès réception (AES-256-GCM, clé gardée sur le serveur seulement) et lié à ton compte. Pono ne le réaffiche jamais ; il ne l’ouvre que pour lancer un travail que tu demandes.</li>
+<li><strong>Tes quotas :</strong> pour chaque agent relié, la part de ton abonnement consommée par fenêtre et sa date de remise à zéro, lues après tes travaux.</li>
+<li><strong>Le journal :</strong> les connexions, l’acceptation des conditions et le branchement ou débranchement d’un agent, datés, jamais la valeur collée.</li>
 </ul>`,
       },
       {
         id: 'pourquoi',
         title: 'Pourquoi',
-        html: '<p>Pour t’ouvrir ton compte, le protéger et prouver ton accord aux conditions. Rien d’autre : pas de publicité, pas de revente, pas de mesure d’audience.</p>',
+        html: '<p>Pour t’ouvrir ton compte, le protéger, prouver ton accord aux conditions, faire travailler ton agent avec ton abonnement et te montrer ce qu’il en reste. Rien d’autre : pas de publicité, pas de revente, pas de mesure d’audience.</p>',
       },
       {
         id: 'duree',
         title: 'Combien de temps',
-        html: '<p>Ton compte et son journal tant que ton compte existe. Une session dure 30 jours au plus ; une session expirée est effacée à la connexion suivante de n’importe qui.</p>',
+        html: '<p>Ton compte et son journal tant que ton compte existe. Un agent relié et ses quotas jusqu’à ce que tu choisisses « Déconnecter partout » ou que ton compte soit supprimé. Une session dure 30 jours au plus ; une session expirée est effacée à la connexion suivante de n’importe qui.</p>',
       },
       {
         id: 'acces',

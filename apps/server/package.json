@@ -16,7 +16,8 @@
     "hono": "^4.13.12",
     "@pono/accounts": "workspace:*",
     "@pono/adapter-github": "workspace:*",
-    "@pono/adapter-dev-identity": "workspace:*"
+    "@pono/adapter-dev-identity": "workspace:*",
+    "@pono/keys": "workspace:*"
   },
   "devDependencies": {
     "tsx": "^4.23.15",
