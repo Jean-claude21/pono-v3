@@ -3,6 +3,7 @@
 import { ACCOUNTS_MIGRATIONS } from '@pono/accounts';
 import { KEYS_MIGRATIONS } from '@pono/keys';
 import { PROJECTS_MIGRATIONS } from '@pono/projects';
+import { WORK_MIGRATIONS } from '@pono/work';
 import {
   createDatabase,
   createLogger,
@@ -26,6 +27,7 @@ try {
     ACCOUNTS_MIGRATIONS,
     KEYS_MIGRATIONS,
     PROJECTS_MIGRATIONS,
+    WORK_MIGRATIONS,
   ]);
   log.info('migrations applied', { count: applied.length, applied });
 } catch (error) {

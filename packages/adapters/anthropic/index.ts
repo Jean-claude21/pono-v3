@@ -1,0 +1,70 @@
+export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
+
+const UPSTREAM = 'https://api.anthropic.com';
+
+/** Request headers never passed on: the pass, the person's session, hop-by-hop and length. */
+const DROPPED_REQUEST = new Set([
+  'authorization',
+  'x-api-key',
+  'cookie',
+  'host',
+  'connection',
+  'content-length',
+  'accept-encoding',
+  'forwarded',
+  'x-forwarded-for',
+  'x-forwarded-host',
+  'x-forwarded-proto',
+  'x-real-ip',
+]);
+/** Answer headers recomputed by the server that relays them. */
+const DROPPED_ANSWER = new Set([
+  'content-encoding',
+  'content-length',
+  'transfer-encoding',
+  'connection',
+]);
+
+/**
+ * Claude Code in a Pono sandbox (implements work's AgentRuntime, proof E3): the agent gets a pass
+ * as its OAuth token and Pono's relay as its API address; the relay swaps the pass for the
+ * person's subscription token. Nonessential traffic is off, since the provider is not reachable.
+ */
+export function claudeCodeRuntime(options: { fetch?: Fetch } = {}) {
+  const http = options.fetch ?? ((input, init) => fetch(input, init));
+  return {
+    agent: 'claude' as const,
+    packages: ['@agentclientprotocol/claude-agent-acp@0.118.1'],
+    environment(pass: string, relayUrl: string): Record<string, string> {
+      return {
+        CLAUDE_CODE_OAUTH_TOKEN: pass,
+        ANTHROPIC_BASE_URL: relayUrl.replace(/\/$/, ''),
+        CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+        DISABLE_AUTOUPDATER: '1',
+      };
+    },
+    async forward(input: {
+      pathAndQuery: string;
+      method: string;
+      headers: Headers;
+      body: ArrayBuffer | null;
+      token: string;
+    }): Promise<Response> {
+      const headers = new Headers();
+      input.headers.forEach((value, name) => {
+        if (!DROPPED_REQUEST.has(name.toLowerCase())) headers.set(name, value);
+      });
+      headers.set('authorization', `Bearer ${input.token}`);
+      const answer = await http(`${UPSTREAM}${input.pathAndQuery}`, {
+        method: input.method,
+        headers,
+        ...(input.body ? { body: input.body } : {}),
+      });
+      const out = new Headers();
+      answer.headers.forEach((value, name) => {
+        if (!DROPPED_ANSWER.has(name.toLowerCase())) out.set(name, value);
+      });
+      return new Response(answer.body, { status: answer.status, headers: out });
+    },
+  };
+}

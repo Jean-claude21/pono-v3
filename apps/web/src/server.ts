@@ -3,7 +3,7 @@ import { paraglideMiddleware } from './paraglide/server.js';
 
 /** Where the API listens; the console is its only public door (same origin, same cookies). */
 const API = process.env.PONO_API_URL ?? 'http://127.0.0.1:8787';
-const RELAYED = /^\/(auth|v1)(\/|$)/;
+const RELAYED = /^\/(auth|v1|relay)(\/|$)/;
 
 async function relay(request: Request): Promise<Response> {
   const url = new URL(request.url);

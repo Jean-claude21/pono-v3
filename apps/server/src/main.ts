@@ -8,6 +8,9 @@ import { keysRoutes } from '@pono/keys';
 import { githubRepositories } from '@pono/adapter-github';
 import { neonDatabases } from '@pono/adapter-neon';
 import { projectsRoutes, type ProjectsDeps } from '@pono/projects';
+import { agent37Sandboxes } from '@pono/adapter-agent37';
+import { claudeCodeRuntime } from '@pono/adapter-anthropic';
+import { relayRoutes, workRoutes, type WorkDeps } from '@pono/work';
 import {
   bypassesRowLevelSecurity,
   createDatabase,
@@ -67,6 +70,30 @@ const projects: ProjectsDeps | undefined =
     : undefined;
 if (!projects) log.warn('projects cannot be created: vault, GitHub or database host missing');
 
+// Sandboxes need the vault (the relay opens the person's connection) and the sandbox host (D-016).
+// Codex joins the runtimes once its relay is proven (007).
+const work: WorkDeps | undefined =
+  db && vault && config.PONO_SANDBOX_HOST_TOKEN
+    ? {
+        db,
+        vault,
+        host: agent37Sandboxes({
+          apiKey: config.PONO_SANDBOX_HOST_TOKEN,
+          region: config.PONO_SANDBOX_HOST_REGION,
+          monthlyCapMicros: Math.round(config.PONO_SANDBOX_MONTHLY_CAP_USD * 1_000_000),
+        }),
+        runtimes: [claudeCodeRuntime()],
+        onFailure: (code, error) =>
+          log.warn('sandbox failed', {
+            code,
+            reason: error instanceof Error ? error.message : 'unknown',
+          }),
+        relayUrl:
+          config.PONO_RELAY_URL ?? `${config.PONO_PUBLIC_URL.replace(/\/$/, '')}/relay/model`,
+      }
+    : undefined;
+if (!work) log.warn('sandboxes cannot be opened: vault or sandbox host missing');
+
 const app = createApp(
   db
     ? {
@@ -82,6 +109,8 @@ const app = createApp(
           }),
           keysRoutes({ db, vault, publicUrl: config.PONO_PUBLIC_URL }),
           projectsRoutes({ db, deps: projects, publicUrl: config.PONO_PUBLIC_URL }),
+          workRoutes({ db, deps: work, publicUrl: config.PONO_PUBLIC_URL }),
+          relayRoutes({ deps: work }),
         ],
       }
     : {},

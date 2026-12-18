@@ -17,8 +17,11 @@ export class GithubRepositoryError extends Error {
  * Repositories in the person's account, acting with their own user token (a GitHub App user
  * authorization with the « Administration » permission). Implements the projects' RepositoryHost.
  */
-export function githubRepositories(options: { fetch?: Fetch } = {}) {
+export function githubRepositories(
+  options: { fetch?: Fetch; pause?: (ms: number) => Promise<void> } = {},
+) {
   const http = options.fetch ?? ((input, init) => fetch(input, init));
+  const pause = options.pause ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const call = async (token: string, method: string, path: string, body?: unknown) => {
     const response = await http(`${API}${path}`, {
       method,
@@ -36,6 +39,22 @@ export function githubRepositories(options: { fetch?: Fetch } = {}) {
       status: response.status,
       data: text ? (JSON.parse(text) as Record<string, unknown>) : {},
     };
+  };
+  /**
+   * A fresh repository is eventually consistent: right after its first commit, Git data reads and
+   * writes can answer 404 or 409 for a few seconds (seen 2026-12-18). Those are asked again.
+   */
+  const settled = async (token: string, method: string, path: string, body?: unknown) => {
+    let answer = await call(token, method, path, body);
+    for (
+      let i = 0;
+      i < 6 && (answer.status === 404 || answer.status === 409 || answer.status >= 500);
+      i += 1
+    ) {
+      await pause(1500);
+      answer = await call(token, method, path, body);
+    }
+    return answer;
   };
   const fail = (what: string, status: number, data: Record<string, unknown>) =>
     new GithubRepositoryError(
@@ -80,12 +99,13 @@ export function githubRepositories(options: { fetch?: Fetch } = {}) {
       }
       if (rest.length === 0) return;
       // The other files in one commit, built from Git objects.
-      const ref = await call(token, 'GET', `/repos/${fullName}/git/ref/heads/main`);
+      const ref = await settled(token, 'GET', `/repos/${fullName}/git/ref/heads/main`);
       if (ref.status !== 200) throw fail('read main ref', ref.status, ref.data);
       const parent = String((ref.data.object as { sha: string }).sha);
-      const commit = await call(token, 'GET', `/repos/${fullName}/git/commits/${parent}`);
+      const commit = await settled(token, 'GET', `/repos/${fullName}/git/commits/${parent}`);
+      if (commit.status !== 200) throw fail('read main commit', commit.status, commit.data);
       const baseTree = String((commit.data.tree as { sha: string }).sha);
-      const tree = await call(token, 'POST', `/repos/${fullName}/git/trees`, {
+      const tree = await settled(token, 'POST', `/repos/${fullName}/git/trees`, {
         base_tree: baseTree,
         tree: rest.map((file) => ({
           path: file.path,
@@ -96,13 +116,13 @@ export function githubRepositories(options: { fetch?: Fetch } = {}) {
       });
       if (tree.status !== 201) throw fail('write tree', tree.status, tree.data);
       if (tree.data.sha === baseTree) return; // already there: a resumed seed adds nothing
-      const created = await call(token, 'POST', `/repos/${fullName}/git/commits`, {
+      const created = await settled(token, 'POST', `/repos/${fullName}/git/commits`, {
         message: 'Add the brief, the roadmap and the ignore list',
         tree: tree.data.sha,
         parents: [parent],
       });
       if (created.status !== 201) throw fail('write commit', created.status, created.data);
-      const moved = await call(token, 'PATCH', `/repos/${fullName}/git/refs/heads/main`, {
+      const moved = await settled(token, 'PATCH', `/repos/${fullName}/git/refs/heads/main`, {
         sha: created.data.sha,
       });
       if (moved.status !== 200) throw fail('move main', moved.status, moved.data);
@@ -111,7 +131,7 @@ export function githubRepositories(options: { fetch?: Fetch } = {}) {
     async branch(token: string, fullName: string, branch: string) {
       const found = await call(token, 'GET', `/repos/${fullName}/git/ref/heads/${branch}`);
       if (found.status === 200) return;
-      const main = await call(token, 'GET', `/repos/${fullName}/git/ref/heads/main`);
+      const main = await settled(token, 'GET', `/repos/${fullName}/git/ref/heads/main`);
       if (main.status !== 200) throw fail('read main ref', main.status, main.data);
       const created = await call(token, 'POST', `/repos/${fullName}/git/refs`, {
         ref: `refs/heads/${branch}`,

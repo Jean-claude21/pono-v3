@@ -1,0 +1,12 @@
+{
+  "name": "@pono/adapter-anthropic",
+  "private": true,
+  "type": "module",
+  "description": "Claude Code for Pono: how the agent runs in the sandbox with a pass, and how the relay reaches the model with the person's subscription.",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}

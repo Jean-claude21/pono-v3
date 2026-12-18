@@ -21,6 +21,12 @@ const Env = z.object({
   PONO_DATABASE_HOST_ORG: optional,
   PONO_DATABASE_HOST_REGION: z.string().default('aws-eu-central-1'),
   PONO_GITHUB_CLIENT_SECRET: optional,
+  // Where the projects' sandboxes run (Pono's own account at the host, D-016).
+  PONO_SANDBOX_HOST_TOKEN: optional,
+  PONO_SANDBOX_HOST_REGION: z.enum(['eu', 'us']).default('eu'),
+  PONO_SANDBOX_MONTHLY_CAP_USD: z.coerce.number().positive().default(10),
+  // The model relay's address as a sandbox reaches it; defaults to PONO_PUBLIC_URL + /relay/model.
+  PONO_RELAY_URL: z.preprocess((v) => (v === '' ? undefined : v), z.url().optional()),
   // Comma-separated logins that get the admin role at sign-in.
   PONO_ADMIN_LOGINS: z
     .string()

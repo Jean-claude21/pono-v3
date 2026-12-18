@@ -1,0 +1,26 @@
+{
+  "date": "2026-12-18",
+  "sandbox": "real, Europe region, virtual machine, opened from the console",
+  "networkFromInside": {
+    "example.com": "blocked",
+    "github.com": "blocked",
+    "api.github.com": "blocked",
+    "model provider": "blocked",
+    "git ls-remote github": "blocked",
+    "npm registry": 200,
+    "relay without pass": 401
+  },
+  "environment": "@agentclientprotocol/claude-agent-acp 0.118.1 (exact)",
+  "claudeThroughRelay": {
+    "prompt": "Reply with exactly: PONO-006-OK",
+    "answer": "PONO-006-OK",
+    "seconds": 4,
+    "subscription": "the author's, connected in the console (004)"
+  },
+  "duringWork": {
+    "agentProcesses": 2,
+    "processEnvironmentsHoldingThePass": 2,
+    "tokenShapedStringsInProcessesHomeTmp": 0
+  },
+  "serverLogHasTokenOrPass": false
+}
