@@ -851,6 +851,7 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
         );
       });
     const hookApp = new Hono();
+    const previews: string[] = [];
     const inBox = (cmd: string) => sh(`cd "${git.home}/work/shop" && ${cmd}`);
 
     beforeAll(async () => {
@@ -866,7 +867,9 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
       hosts.host.run = async (id, command, timeout) =>
         /bridge-ready|agent-ready|npm install|curl -s/.test(command)
           ? run(id, command, timeout)
-          : sh(command);
+          : /preview-ready/.test(command)
+            ? (previews.push(command), { exitCode: 0, stdout: 'preview-ready\n', stderr: '' })
+            : sh(command);
       deps.changes = {
         mirrorsDir: join(root, 'mirrors'),
         code: {
@@ -1090,6 +1093,8 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
           ).captures.includes(sha),
         'capture',
       );
+      // The preview scripts were written before the preview started.
+      expect(previews.some((c) => c.includes('preview.sh') && c.includes('static.cjs'))).toBe(true);
       expect(shots[0]).toMatch(/^https:\/\/box-\d+\.preview\.test:3000\//);
 
       // share_progress through Pono's MCP server: refused without a valid pass, then shown.

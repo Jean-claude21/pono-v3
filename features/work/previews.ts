@@ -59,6 +59,13 @@ export async function photograph(
   input: { externalId: string; dir: string },
 ): Promise<{ bytes: Buffer; mime: string; status: number } | null> {
   if (!deps.camera) return null;
+  // The scripts are written before each start: a sandbox made before 010 has none.
+  const installed = await deps.host.run(
+    input.externalId,
+    `${previewInstall()} && echo preview-ready`,
+    60_000,
+  );
+  if (!installed.stdout.includes('preview-ready')) return null;
   await deps.host.start(
     input.externalId,
     `sh ~/pono/preview.sh ${input.dir}`,
