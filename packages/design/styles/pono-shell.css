@@ -161,3 +161,120 @@
     padding-bottom: 72px;
   }
 }
+
+/* Projects (005): a list of rows, the creation form and the project sheet. */
+.projects-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.projects-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 20px;
+}
+.projects {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--b1);
+  background: var(--section);
+}
+.projects li + li {
+  border-top: 1px solid var(--b1);
+}
+.projects a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  padding: 14px 16px;
+}
+.projects a:hover {
+  background: var(--sec);
+}
+.projects-name {
+  font-size: 14px;
+  font-weight: 600;
+}
+.projects-idea {
+  grid-column: 1 / -1;
+  color: var(--text-3);
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.state.bad i {
+  background: var(--red);
+}
+.project-plan {
+  font-size: 12.5px;
+  color: var(--text-2);
+  line-height: 1.5;
+}
+.project-plan ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  list-style: disc;
+}
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+}
+.sheet > div {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr);
+  gap: 10px;
+  font-size: 13px;
+}
+.sheet dt {
+  color: var(--text-3);
+}
+.sheet dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.sheet a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+@media (max-width: 560px) {
+  .sheet > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}
+.steps-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  list-style: none;
+  font-size: 13px;
+  color: var(--text-3);
+}
+.steps-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.steps-list li.done {
+  color: var(--text);
+}
+.steps-list li.done .ico {
+  color: var(--green);
+}
+.steps-list li.failed {
+  color: var(--red);
+}
+.col > .box + .box,
+.col > .projects-head + .box {
+  margin-top: 0;
+}

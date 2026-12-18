@@ -14,6 +14,7 @@ interface NavItem {
 
 const NAV: NavItem[] = [
   { to: '/', label: m.nav_home, icon: 'i-list' },
+  { to: '/projects', label: m.nav_projects, icon: 'i-box' },
   { to: '/agents', label: m.nav_agents, icon: 'i-plug' },
   { to: '/admin', label: m.nav_admin, icon: 'i-shield', admin: true },
 ];

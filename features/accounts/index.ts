@@ -5,6 +5,8 @@ export type { IdentityProvider } from './ports.ts';
 export {
   acceptTerms,
   hashToken,
+  keepGrant,
+  providerAccessToken,
   listAccounts,
   resolveSession,
   signIn,

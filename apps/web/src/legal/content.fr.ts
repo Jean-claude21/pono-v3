@@ -98,7 +98,9 @@ export const legalFr: LegalPages = {
         id: 'donnees',
         title: 'Les données que Pono garde',
         html: `<ul>
-<li><strong>Ton compte GitHub :</strong> son identifiant numérique, ton nom d’utilisateur, ton nom affiché et, quand GitHub la communique, ton adresse e-mail principale vérifiée. Pono ne garde pas le jeton que GitHub lui remet à la connexion.</li>
+<li><strong>Ton compte GitHub :</strong> son identifiant numérique, ton nom d’utilisateur, ton nom affiché et, quand GitHub la communique, ton adresse e-mail principale vérifiée. </li>
+<li><strong>Ton autorisation GitHub :</strong> le jeton que GitHub remet à Pono à la connexion, chiffré (AES-256-GCM) et lié à ton compte. Pono s’en sert seulement pour créer le dépôt d’un nouveau projet dans ton compte GitHub, et le renouvelle quand il expire. Tu peux le révoquer à tout moment dans les réglages de GitHub (applications autorisées).</li>
+<li><strong>Tes projets :</strong> leur nom, l’idée que tu écris, l’adresse du dépôt créé dans ton compte GitHub et les étapes de leur création. Pour chaque projet, Pono crée une base de données de production et une de staging dans son propre compte chez Neon (Francfort) ; leurs adresses de connexion sont chiffrées et jamais affichées.</li>
 <li><strong>Ton acceptation des conditions :</strong> la version acceptée et sa date.</li>
 <li><strong>Tes sessions :</strong> une empreinte de chaque session ouverte et sa date de fin, jamais la session elle-même.</li>
 <li><strong>Tes agents reliés :</strong> le jeton d’abonnement Claude Code ou le fichier de connexion Codex que tu colles, chiffré dès réception (AES-256-GCM, clé gardée sur le serveur seulement) et lié à ton compte. Pono ne le réaffiche jamais ; il ne l’ouvre que pour lancer un travail que tu demandes.</li>
@@ -109,20 +111,20 @@ export const legalFr: LegalPages = {
       {
         id: 'pourquoi',
         title: 'Pourquoi',
-        html: '<p>Pour t’ouvrir ton compte, le protéger, prouver ton accord aux conditions, faire travailler ton agent avec ton abonnement et te montrer ce qu’il en reste. Rien d’autre : pas de publicité, pas de revente, pas de mesure d’audience.</p>',
+        html: '<p>Pour t’ouvrir ton compte, le protéger, prouver ton accord aux conditions, créer tes projets (dépôt et bases de données), faire travailler ton agent avec ton abonnement et te montrer ce qu’il en reste. Rien d’autre : pas de publicité, pas de revente, pas de mesure d’audience.</p>',
       },
       {
         id: 'duree',
         title: 'Combien de temps',
-        html: '<p>Ton compte et son journal tant que ton compte existe. Un agent relié et ses quotas jusqu’à ce que tu choisisses « Déconnecter partout » ou que ton compte soit supprimé. Une session dure 30 jours au plus ; une session expirée est effacée à la connexion suivante de n’importe qui.</p>',
+        html: '<p>Ton compte et son journal tant que ton compte existe. Un agent relié et ses quotas jusqu’à ce que tu choisisses « Déconnecter partout » ou que ton compte soit supprimé. Ton autorisation GitHub tant que ton compte existe, ou jusqu’à ce que tu la révoques. Tes projets et leurs bases de données tant que ton compte existe. Une session dure 30 jours au plus ; une session expirée est effacée à la connexion suivante de n’importe qui.</p>',
       },
       {
         id: 'acces',
         title: 'Qui y a accès',
         html: `<ul>
 <li><strong>Contabo GmbH</strong> (Allemagne), qui héberge le serveur de Pono.</li>
-<li><strong>Neon, Inc.</strong>, qui héberge la base de données de Pono à Francfort (Allemagne).</li>
-<li><strong>GitHub, Inc.</strong>, chez qui tu te connectes : GitHub sait que tu utilises Pono.</li>
+<li><strong>Neon, Inc.</strong>, qui héberge la base de données de Pono et celles de tes projets à Francfort (Allemagne).</li>
+<li><strong>GitHub, Inc.</strong>, chez qui tu te connectes et où vit le code de tes projets, dans ton propre compte : GitHub sait que tu utilises Pono.</li>
 </ul>
 <p>Dans Pono, chaque compte est isolé des autres par la base elle-même. Seuls les administrateurs de Pono voient la liste des comptes.</p>`,
       },

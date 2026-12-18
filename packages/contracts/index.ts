@@ -63,3 +63,42 @@ export const AgentsResponse = z.object({
   ),
 });
 export type AgentsResponse = z.infer<typeof AgentsResponse>;
+
+const ProjectState = z.enum(['creating', 'ready', 'failed']);
+const ProjectStep = z.enum([
+  'repository',
+  'seed',
+  'staging_branch',
+  'protection',
+  'database_production',
+  'database_staging',
+]);
+
+export const ProjectSummary = z.object({
+  slug: z.string(),
+  name: z.string(),
+  idea: z.string(),
+  state: ProjectState,
+  failedStep: ProjectStep.nullable(),
+  failure: z.string().nullable(),
+  createdAt: z.string(),
+});
+export type ProjectSummary = z.infer<typeof ProjectSummary>;
+
+export const ProjectsResponse = z.object({ projects: z.array(ProjectSummary) });
+export type ProjectsResponse = z.infer<typeof ProjectsResponse>;
+
+/** The project sheet: what the project owns. Database addresses are never part of it. */
+export const ProjectSheetResponse = z.object({
+  project: ProjectSummary,
+  steps: z.array(
+    z.object({
+      step: ProjectStep,
+      done: z.boolean(),
+      externalId: z.string().nullable(),
+      url: z.string().nullable(),
+      detail: z.string().nullable(),
+    }),
+  ),
+});
+export type ProjectSheetResponse = z.infer<typeof ProjectSheetResponse>;

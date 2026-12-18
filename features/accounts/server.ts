@@ -2,8 +2,15 @@ import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { randomBytes } from 'node:crypto';
 import type { AdminAccountsResponse, MeResponse, ProvidersResponse } from '@pono/contracts';
-import { AppError, type Database, type Logger } from '@pono/platform';
-import { acceptTerms, listAccounts, resolveSession, signIn, signOut } from './application.ts';
+import { AppError, type Database, type Logger, type Vault } from '@pono/platform';
+import {
+  acceptTerms,
+  keepGrant,
+  listAccounts,
+  resolveSession,
+  signIn,
+  signOut,
+} from './application.ts';
 import { needsTerms, SESSION_DAYS, type Account } from './domain.ts';
 import type { IdentityProvider } from './ports.ts';
 
@@ -17,6 +24,8 @@ export interface AccountsRoutesOptions {
   /** The console's public address: the provider comes back there, and POSTs must come from it. */
   publicUrl: string;
   log: Logger;
+  /** Seals the provider's grant (D-015); without it, the grant is dropped. */
+  vault?: Vault | undefined;
 }
 
 export type AccountEnv = { Variables: { account: Account } };
@@ -61,7 +70,7 @@ export function requireSession(
 }
 
 export function accountsRoutes(options: AccountsRoutesOptions): Hono<Env> {
-  const { db, providers, adminLogins, publicUrl, log } = options;
+  const { db, providers, adminLogins, publicUrl, log, vault } = options;
   const app = new Hono<Env>();
   const cookieBase = {
     path: '/',
@@ -93,9 +102,24 @@ export function accountsRoutes(options: AccountsRoutesOptions): Hono<Env> {
     return c.redirect(p.authorizeUrl(state, redirectUri(p), c.req.query('login')));
   });
 
+  // Signing in again to renew what the provider lets Pono do (D-015): the provider that grants,
+  // with the person's login suggested. The console links here without naming any provider.
+  app.get('/auth/reconnect', async (c) => {
+    const granting = providers.find((p) => p.refresh) ?? providers[0];
+    if (!granting) return c.redirect('/sign-in');
+    const token = getCookie(c, SESSION_COOKIE);
+    const account = token ? await resolveSession(db, token) : null;
+    const state = randomBytes(16).toString('base64url');
+    // Where to come back to rides in the state cookie: a console path only, never another site.
+    const next = c.req.query('next') ?? '';
+    const back = /^\/(?!\/)[\w\-/]*$/.test(next) ? next : '';
+    setCookie(c, STATE_COOKIE, back ? `${state} ${back}` : state, { ...cookieBase, maxAge: 600 });
+    return c.redirect(granting.authorizeUrl(state, redirectUri(granting), account?.login));
+  });
+
   app.get('/auth/callback/:provider', async (c) => {
     const p = provider(c);
-    const expected = getCookie(c, STATE_COOKIE);
+    const [expected, back] = (getCookie(c, STATE_COOKIE) ?? '').split(' ');
     deleteCookie(c, STATE_COOKIE, { path: '/' });
     const code = c.req.query('code');
     if (!expected || c.req.query('state') !== expected || !code) {
@@ -109,8 +133,9 @@ export function accountsRoutes(options: AccountsRoutesOptions): Hono<Env> {
       return c.redirect('/sign-in?error=provider');
     }
     const { token, account } = await signIn(db, identity, { adminLogins });
+    if (identity.grant && vault) await keepGrant(db, vault, account.id, p.id, identity.grant);
     setCookie(c, SESSION_COOKIE, token, { ...cookieBase, maxAge: SESSION_DAYS * 24 * 60 * 60 });
-    return c.redirect(needsTerms(account) ? '/welcome' : '/');
+    return c.redirect(needsTerms(account) ? '/welcome' : back || '/');
   });
 
   app.post('/auth/sign-out', async (c) => {

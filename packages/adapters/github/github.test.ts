@@ -25,7 +25,12 @@ describe('githubIdentity', () => {
 
   it('reads the profile, then the primary verified e-mail when the profile hides it', async () => {
     const { fetch } = fakeGithub({
-      'https://github.com/login/oauth/access_token': { access_token: 't' },
+      'https://github.com/login/oauth/access_token': {
+        access_token: 't',
+        expires_in: 28800,
+        refresh_token: 'r',
+        refresh_token_expires_in: 15811200,
+      },
       'https://api.github.com/user': { id: 42, login: 'ada', name: 'Ada', email: null },
       'https://api.github.com/user/emails': [
         { email: 'old@example.com', primary: false, verified: true },
@@ -36,13 +41,29 @@ describe('githubIdentity', () => {
       'code',
       'https://p/cb',
     );
-    expect(person).toEqual({
+    expect(person).toMatchObject({
       provider: 'github',
       subject: '42',
       login: 'ada',
       name: 'Ada',
       email: 'ada@example.com',
+      grant: { accessToken: 't', refreshToken: 'r' },
     });
+    const hours = (person.grant.accessExpiresAt!.getTime() - Date.now()) / 3_600_000;
+    expect(Math.round(hours)).toBe(8);
+  });
+
+  it('renews a grant with its refresh token (005 C6)', async () => {
+    const { fetch } = fakeGithub({
+      'https://github.com/login/oauth/access_token': {
+        access_token: 't2',
+        expires_in: 28800,
+        refresh_token: 'r2',
+        refresh_token_expires_in: 15811200,
+      },
+    });
+    const grant = await githubIdentity({ clientId: 'c', clientSecret: 's', fetch }).refresh('r');
+    expect(grant).toMatchObject({ accessToken: 't2', refreshToken: 'r2' });
   });
 
   it('fails when GitHub refuses the code', async () => {
