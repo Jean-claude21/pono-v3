@@ -305,5 +305,22 @@
   "spec_ci_pending": "Running",
   "spec_ci_success": "Green",
   "spec_ci_failure": "Red: send the spec back to the agent with what fails",
-  "spec_ci_open": "See the checks"
+  "spec_ci_open": "See the checks",
+  "connect_title": "Connect your assistant to Pono",
+  "connect_intro": "{client} asks to use Pono on your behalf: see your projects, launch your requests, show you your agent’s work and pass on your decisions.",
+  "connect_word": "It never decides for you: every « yes » comes from your words, and Pono keeps where it came from.",
+  "connect_back": "You will then go back to {host}. You can disconnect it at any time from the Agents page.",
+  "connect_allow": "Allow",
+  "connect_deny": "Refuse",
+  "connect_expired": "This request expired or was already answered. Start the connection again from your assistant.",
+  "assistants_title": "Connected assistants",
+  "assistants_intro": "To do everything from your assistant (ChatGPT, claude.ai, Claude Code, Codex), add this address as a connector, then accept here when Pono asks.",
+  "assistants_url": "Connector address",
+  "assistants_copy": "Copy",
+  "assistants_copied": "Copied",
+  "assistants_empty": "No assistant connected yet.",
+  "assistants_since": "Connected on {date}",
+  "assistants_last": "last used on {date}",
+  "assistants_disconnect": "Disconnect",
+  "assistants_disconnect_confirm": "Confirm disconnection"
 }

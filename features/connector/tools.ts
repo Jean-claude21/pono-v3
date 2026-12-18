@@ -1,0 +1,252 @@
+import { createProject, listProjects, type ProjectsDeps } from '@pono/projects';
+import { decideSpec, listSpecs, proposeSpec, type SpecsDeps } from '@pono/specs';
+import {
+  captureKeys,
+  captureOf,
+  followWork,
+  listWorks,
+  previewSandbox,
+  workItems,
+  type Work,
+  type WorkDeps,
+} from '@pono/work';
+import { AppError, type Database } from '@pono/platform';
+
+export interface ConnectorDeps {
+  db: Database;
+  projects?: ProjectsDeps | undefined;
+  specs?: SpecsDeps | undefined;
+  work?: WorkDeps | undefined;
+}
+
+interface Person {
+  id: string;
+  login: string;
+}
+
+import { INSTRUCTIONS, specLine, TOOLS } from './domain.ts';
+
+export { INSTRUCTIONS, TOOLS };
+
+type Content = { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string };
+export interface ToolResult {
+  content: Content[];
+  isError?: boolean;
+}
+
+const text = (value: string): ToolResult => ({ content: [{ type: 'text', text: value }] });
+
+async function projectOf(deps: ConnectorDeps, person: Person, name: unknown) {
+  const wanted = String(name ?? '')
+    .trim()
+    .toLowerCase();
+  const projects = await listProjects(deps.db, person.id);
+  const found =
+    projects.find((p) => p.slug === wanted) ??
+    projects.find((p) => p.name.toLowerCase() === wanted) ??
+    projects.find((p) => p.name.toLowerCase().includes(wanted) && wanted.length >= 3);
+  if (!found) throw new AppError('project_not_found', 404);
+  return found;
+}
+
+function need<T>(value: T | undefined, code: string): T {
+  if (!value) throw new AppError(code, 503);
+  return value;
+}
+
+async function latestCapture(
+  deps: ConnectorDeps,
+  person: Person,
+  work: Work | undefined,
+): Promise<Content[]> {
+  if (!work) return [];
+  const keys = await captureKeys(deps.db, work.id);
+  const key = keys.at(-1);
+  if (!key) return [];
+  const shot = await captureOf(deps.db, person, work.id, key);
+  return [{ type: 'image', data: Buffer.from(shot.bytes).toString('base64'), mimeType: shot.mime }];
+}
+
+const clip = (value: string, max: number) =>
+  value.length > max ? `${value.slice(0, max - 1)}…` : value;
+
+/** Runs a tool for the person; Pono's refusals come back as readable errors, never thrown. */
+export async function callTool(
+  deps: ConnectorDeps,
+  person: Person,
+  name: string,
+  args: Record<string, unknown>,
+): Promise<ToolResult> {
+  try {
+    switch (name) {
+      case 'list_projects': {
+        const projects = await listProjects(deps.db, person.id);
+        if (!projects.length)
+          return text('No project yet. Offer to create one with start_project.');
+        const lines = [];
+        for (const p of projects) {
+          const specs =
+            deps.specs && p.state === 'ready' ? await listSpecs(deps.specs, person, p.slug) : [];
+          const waiting = specs.filter(
+            (s) => s.gate === 'validate' || s.gate === 'review' || s.gate === 'stuck',
+          );
+          lines.push(
+            `${p.name} (${p.slug}): ${p.state}${waiting.length ? ` — waiting for the person: ${waiting.map((s) => s.number).join(', ')}` : ''}`,
+          );
+        }
+        return text(lines.join('\n'));
+      }
+      case 'start_project': {
+        const project = await createProject(need(deps.projects, 'projects_unconfigured'), person, {
+          name: args.name,
+          idea: args.idea,
+        });
+        return text(
+          project.state === 'ready'
+            ? `Project « ${project.name} » is ready (${project.slug}): repository, production and staging databases. Next: frame the first change, then request_change.`
+            : `Project « ${project.name} » stopped at ${project.failedStep}: ${project.failure}.`,
+        );
+      }
+      case 'project_status':
+      case 'list_specs': {
+        const project = await projectOf(deps, person, args.project);
+        const specs = await listSpecs(need(deps.specs, 'specs_unconfigured'), person, project.slug);
+        const works = deps.work ? await listWorks({ db: deps.db }, person, project.slug) : [];
+        const live = works.find((w) => w.state === 'starting' || w.state === 'running');
+        const lines = [
+          `${project.name} (${project.slug}): ${project.state}.`,
+          live
+            ? `The agent is working now (since ${live.createdAt.toISOString()}).`
+            : 'No agent working now.',
+          ...(specs.length ? specs.map(specLine) : ['No spec yet.']),
+        ];
+        return text(lines.join('\n'));
+      }
+      case 'request_change':
+      case 'propose_spec': {
+        const project = await projectOf(deps, person, args.project);
+        const spec = await proposeSpec(
+          need(deps.specs, 'specs_unconfigured'),
+          person,
+          project.slug,
+          {
+            request: args.request,
+            ...(Array.isArray(args.criteria) ? { criteria: args.criteria } : {}),
+            launch: name === 'request_change',
+          },
+          'assistant',
+        );
+        return text(
+          `${specLine(spec)}.\n${
+            name === 'request_change'
+              ? spec.state === 'in_progress'
+                ? 'The agent started. Use wait_progress to follow it.'
+                : 'It waits for the spec in progress to reach staging.'
+              : 'Ask the person if they want it; their « yes » goes through decide.'
+          }`,
+        );
+      }
+      case 'decide': {
+        const project = await projectOf(deps, person, args.project);
+        const specs = await listSpecs(need(deps.specs, 'specs_unconfigured'), person, project.slug);
+        const wanted = String(args.spec ?? '')
+          .trim()
+          .toLowerCase();
+        const spec =
+          specs.find((s) => s.number === wanted.padStart(3, '0')) ??
+          specs.find((s) => s.title.toLowerCase().includes(wanted) && wanted.length >= 3);
+        if (!spec) throw new AppError('spec_not_found', 404);
+        const decided = await decideSpec(
+          need(deps.specs, 'specs_unconfigured'),
+          person,
+          spec.id,
+          { answer: args.answer, ...(args.comment ? { comment: args.comment } : {}) },
+          'assistant',
+        );
+        return text(`${specLine(decided)}.`);
+      }
+      case 'wait_progress': {
+        const project = await projectOf(deps, person, args.project);
+        need(deps.work, 'sandbox_unconfigured');
+        const cursor = Number(args.cursor ?? 0) || 0;
+        const seconds = Math.min(50, Math.max(1, Number(args.seconds ?? 50) || 50));
+        const works = await listWorks({ db: deps.db }, person, project.slug);
+        const latest = works[0];
+        const live =
+          latest && (latest.state === 'starting' || latest.state === 'running')
+            ? latest
+            : undefined;
+        const fresh = async () =>
+          latest
+            ? (await workItems({ db: deps.db }, person, latest.id)).filter((i) => i.seq > cursor)
+            : [];
+        // Waits on the work's own events (in memory), never by reading the database in a loop.
+        if (live && !(await fresh()).length) {
+          await new Promise<void>((resolve) => {
+            const stop = followWork(live.id, () => {
+              stop();
+              resolve();
+            });
+            setTimeout(() => {
+              stop();
+              resolve();
+            }, seconds * 1000);
+          });
+        }
+        const items = await fresh();
+        const now = latest
+          ? (await listWorks({ db: deps.db }, person, project.slug))[0]
+          : undefined;
+        const said = items
+          .filter((i) => i.item.kind === 'message')
+          .map((i) => (i.item as { text: string }).text)
+          .join('');
+        const steps = items
+          .filter((i) => i.item.kind === 'step')
+          .map((i) => `- ${(i.item as { text: string }).text}`);
+        const lines = [
+          now
+            ? `Work: ${now.state}${now.delivery?.state === 'pushed' ? ` — PR #${now.delivery.prNumber}: ${now.delivery.prUrl}` : ''}.`
+            : 'No work yet.',
+          ...(steps.length ? ['Steps:', ...steps] : []),
+          ...(said.trim() ? [`The agent says: ${clip(said.trim(), 1500)}`] : []),
+          ...(now?.summary && now.state !== 'running'
+            ? [`Summary: ${clip(now.summary, 1500)}`]
+            : []),
+          `cursor: ${items.at(-1)?.seq ?? cursor}`,
+        ];
+        return {
+          content: [
+            { type: 'text', text: lines.join('\n') },
+            ...(await latestCapture(deps, person, now)),
+          ],
+        };
+      }
+      case 'show_preview': {
+        const project = await projectOf(deps, person, args.project);
+        const work = need(deps.work, 'sandbox_unconfigured');
+        const works = await listWorks({ db: deps.db }, person, project.slug);
+        const link = await previewSandbox(work, person, project.slug).catch(
+          (error: AppError) => error,
+        );
+        const lines =
+          link instanceof Error
+            ? [
+                `No live preview now (${link.message}). The latest capture follows, if there is one.`,
+              ]
+            : [`Preview (valid one hour): ${link.url}`];
+        return {
+          content: [
+            { type: 'text', text: lines.join('\n') },
+            ...(await latestCapture(deps, person, works[0])),
+          ],
+        };
+      }
+      default:
+        return { content: [{ type: 'text', text: `Unknown tool ${name}.` }], isError: true };
+    }
+  } catch (error) {
+    const code = error instanceof AppError ? error.code : 'unexpected';
+    return { content: [{ type: 'text', text: `Pono refused: ${code}.` }], isError: true };
+  }
+}

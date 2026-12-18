@@ -1275,9 +1275,10 @@ export async function shareProgress(projectId: string, message: string): Promise
 /** The keys of the captures already taken for a work. */
 export async function captureKeys(db: Database, workId: string): Promise<string[]> {
   return withSystem(db, async (c) => {
-    const found = await c.query<{ key: string }>('select key from captures where work_id = $1', [
-      workId,
-    ]);
+    const found = await c.query<{ key: string }>(
+      'select key from captures where work_id = $1 order by created_at',
+      [workId],
+    );
     return found.rows.map((row) => row.key);
   });
 }

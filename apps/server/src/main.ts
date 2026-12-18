@@ -29,6 +29,7 @@ import {
   type WorkDeps,
 } from '@pono/work';
 import { pullRequestClosed, specsRoutes, workEnded, type SpecsDeps } from '@pono/specs';
+import { connectorRoutes } from '@pono/connector';
 import {
   bypassesRowLevelSecurity,
   createDatabase,
@@ -188,6 +189,10 @@ const app = createApp(
           relayRoutes({ deps: work }),
           codeHostRoutes({ deps: work }),
           specsRoutes({ db, deps: specs, publicUrl: config.PONO_PUBLIC_URL }),
+          connectorRoutes({
+            deps: { db, projects, specs, work },
+            publicUrl: config.PONO_PUBLIC_URL,
+          }),
         ],
       }
     : {},
