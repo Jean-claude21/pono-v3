@@ -1,0 +1,38 @@
+import type { ProjectSummary } from '@pono/contracts';
+import * as m from '@/paraglide/messages.js';
+
+type Step = NonNullable<ProjectSummary['failedStep']>;
+
+export const STATE_LABEL: Record<ProjectSummary['state'], () => string> = {
+  creating: m.project_state_creating,
+  ready: m.project_state_ready,
+  failed: m.project_state_failed,
+};
+
+export const STEP_LABEL: Record<Step, () => string> = {
+  repository: m.project_step_repository,
+  seed: m.project_step_seed,
+  staging_branch: m.project_step_staging_branch,
+  protection: m.project_step_protection,
+  database_production: m.project_step_database_production,
+  database_staging: m.project_step_database_staging,
+};
+
+/** Error codes the API answers with, in the person's words. */
+export const PROJECT_PROBLEM: Record<string, () => string> = {
+  repository_exists: m.project_error_repository_exists,
+  project_exists: m.project_error_project_exists,
+  reconnect_required: m.project_error_reconnect,
+  hosts_unconfigured: m.project_error_unconfigured,
+  invalid_project: m.project_error_invalid,
+  host_failed: m.project_error_host_failed,
+};
+
+/** Database regions as people know them. */
+export const REGION_LABEL: Record<string, () => string> = {
+  'aws-eu-central-1': m.region_frankfurt,
+};
+
+export function stateClass(state: ProjectSummary['state']): string {
+  return state === 'ready' ? 'state ok' : state === 'failed' ? 'state bad' : 'state';
+}

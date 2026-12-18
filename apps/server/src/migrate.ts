@@ -2,6 +2,7 @@
 // It connects as the tables' owner (DATABASE_OWNER_URL), or as DATABASE_URL when only one is set.
 import { ACCOUNTS_MIGRATIONS } from '@pono/accounts';
 import { KEYS_MIGRATIONS } from '@pono/keys';
+import { PROJECTS_MIGRATIONS } from '@pono/projects';
 import {
   createDatabase,
   createLogger,
@@ -24,6 +25,7 @@ try {
     PLATFORM_MIGRATIONS,
     ACCOUNTS_MIGRATIONS,
     KEYS_MIGRATIONS,
+    PROJECTS_MIGRATIONS,
   ]);
   log.info('migrations applied', { count: applied.length, applied });
 } catch (error) {

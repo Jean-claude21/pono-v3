@@ -1,0 +1,27 @@
+{
+  "busyLabel": "Création en cours…",
+  "seconds": 13,
+  "url": "/projects/pono-v3-e2e-74c9",
+  "state": "Prêt",
+  "sheet": [
+    "Dépôt : Jean-claude21/pono-v3-e2e-74c9",
+    "Branches : main (production), staging",
+    "Protection : main et staging n’acceptent que des PR",
+    "Base de production : Prête · Francfort",
+    "Base de staging : Prête · Francfort"
+  ],
+  "steps": [
+    "is-done Dépôt",
+    "is-done Brief et feuille de route",
+    "is-done Branche staging",
+    "is-done Protection des branches",
+    "is-done Base de production",
+    "is-done Base de staging"
+  ],
+  "overflow": {
+    "readyPhone": 0,
+    "readyDark": 0,
+    "readyEn": 0,
+    "listPhone": 0
+  }
+}

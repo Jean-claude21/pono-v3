@@ -17,7 +17,9 @@
     "@pono/accounts": "workspace:*",
     "@pono/adapter-github": "workspace:*",
     "@pono/adapter-dev-identity": "workspace:*",
-    "@pono/keys": "workspace:*"
+    "@pono/keys": "workspace:*",
+    "@pono/projects": "workspace:*",
+    "@pono/adapter-neon": "workspace:*"
   },
   "devDependencies": {
     "tsx": "^4.23.15",

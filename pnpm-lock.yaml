@@ -47,6 +47,9 @@ importers:
       '@pono/adapter-github':
         specifier: workspace:*
         version: link:../../packages/adapters/github
+      '@pono/adapter-neon':
+        specifier: workspace:*
+        version: link:../../packages/adapters/neon
       '@pono/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -56,6 +59,9 @@ importers:
       '@pono/platform':
         specifier: workspace:*
         version: link:../../packages/platform
+      '@pono/projects':
+        specifier: workspace:*
+        version: link:../../features/projects
       hono:
         specifier: ^4.13.12
         version: 4.13.27
@@ -157,9 +163,40 @@ importers:
         specifier: workspace:*
         version: link:../../packages/testing
 
+  features/projects:
+    dependencies:
+      '@pono/accounts':
+        specifier: workspace:*
+        version: link:../accounts
+      '@pono/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@pono/platform':
+        specifier: workspace:*
+        version: link:../../packages/platform
+      hono:
+        specifier: ^4.13.12
+        version: 4.13.27
+      zod:
+        specifier: ^4.6.6
+        version: 4.6.7
+    devDependencies:
+      '@pono/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
+
   packages/adapters/dev-identity: {}
 
   packages/adapters/github: {}
+
+  packages/adapters/neon:
+    devDependencies:
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
+      pg:
+        specifier: ^8.23.0
+        version: 8.23.1
 
   packages/contracts:
     dependencies:

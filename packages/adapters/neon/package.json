@@ -1,0 +1,16 @@
+{
+  "name": "@pono/adapter-neon",
+  "private": true,
+  "type": "module",
+  "description": "Neon for Pono: the projects' production and staging databases, in Pono's organization.",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "pg": "^8.23.0",
+    "@types/pg": "^8.23.1"
+  }
+}

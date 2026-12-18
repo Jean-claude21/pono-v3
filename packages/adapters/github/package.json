@@ -2,7 +2,7 @@
   "name": "@pono/adapter-github",
   "private": true,
   "type": "module",
-  "description": "GitHub for Pono: sign-in (OAuth). Repositories and pushes come with spec 008.",
+  "description": "GitHub for Pono: sign-in (GitHub App user authorization) and repositories in the person's account. Pushes come with spec 008.",
   "exports": {
     ".": "./index.ts"
   },

@@ -1,6 +1,17 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { recordJournal, withAccount, withSystem, type Database, type Scoped } from '@pono/platform';
 import {
+  AppError,
+  recordJournal,
+  withAccount,
+  withSystem,
+  type Database,
+  type Scoped,
+  type Vault,
+} from '@pono/platform';
+import {
+  Grant,
+  grantContext,
+  grantIsFresh,
   Identity,
   roleFor,
   sessionExpiry,
@@ -148,5 +159,63 @@ export async function listAccounts(db: Database): Promise<(Account & { createdAt
       `select ${COLUMNS}, created_at from accounts order by created_at desc`,
     );
     return result.rows.map((row) => ({ ...toAccount(row), createdAt: row.created_at }));
+  });
+}
+
+/** Keeps (or replaces) the provider's grant for this account, sealed. The value is never logged. */
+export async function keepGrant(
+  db: Database,
+  vault: Vault,
+  accountId: string,
+  provider: string,
+  grant: Grant,
+): Promise<void> {
+  const sealed = vault.seal(JSON.stringify(Grant.parse(grant)), grantContext(accountId, provider));
+  await withSystem(db, (c) =>
+    c.query(
+      `insert into account_grants (account_id, provider, sealed) values ($1, $2, $3)
+       on conflict (account_id, provider) do update set sealed = excluded.sealed, updated_at = now()`,
+      [accountId, provider, sealed],
+    ),
+  );
+}
+
+/**
+ * A usable access token for acting as the person at this provider, renewed first when it expires
+ * (the renewed grant replaces the old one, under a row lock so two uses never race the rotation).
+ * No grant, or one that cannot be renewed: `reconnect_required`, the person signs in again.
+ */
+export async function providerAccessToken(
+  db: Database,
+  vault: Vault,
+  provider: { id: string; refresh?: (refreshToken: string) => Promise<Grant> },
+  accountId: string,
+  now: Date = new Date(),
+): Promise<string> {
+  return withAccount(db, accountId, async (c) => {
+    const row = await c.query<{ sealed: string }>(
+      'select sealed from account_grants where account_id = $1 and provider = $2 for update',
+      [accountId, provider.id],
+    );
+    if (row.rowCount === 0) throw new AppError('reconnect_required', 409);
+    const context = grantContext(accountId, provider.id);
+    const grant = Grant.parse(JSON.parse(vault.open(row.rows[0]!.sealed, context)));
+    if (grantIsFresh(grant, now)) return grant.accessToken;
+    const usable =
+      grant.refreshToken &&
+      provider.refresh &&
+      (grant.refreshExpiresAt === null || grant.refreshExpiresAt > now);
+    if (!usable) throw new AppError('reconnect_required', 409);
+    let renewed: Grant;
+    try {
+      renewed = Grant.parse(await provider.refresh!(grant.refreshToken!));
+    } catch {
+      throw new AppError('reconnect_required', 409);
+    }
+    await c.query(
+      'update account_grants set sealed = $3, updated_at = now() where account_id = $1 and provider = $2',
+      [accountId, provider.id, vault.seal(JSON.stringify(renewed), context)],
+    );
+    return renewed.accessToken;
   });
 }

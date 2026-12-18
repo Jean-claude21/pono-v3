@@ -31,7 +31,7 @@ Elles ne bloquent que les specs qui en dépendent (indiquées entre parenthèses
 | 002 platform      | config, journal en ajout seul, événements, base pg en TCP, RLS forcée, migrations ; design de Nettio dans la console | ✅   |
 | 003 accounts      | connexion à la console, comptes, rôles, administration                                                               | ✅   |
 | 004 keys          | coffre scellé, abonnement relié par collage depuis la console, quotas affichés (en un clic dans le sandbox : 006)    | ✅   |
-| 005 projects      | créer un projet : dépôt, sandbox, bases Neon, fiche ; relier les outils en un clic (MCP d'abord)                     | ⏳   |
+| 005 projects      | créer un projet : dépôt, bases Neon, fiche (sandbox : 006 ; relier l'assistant en un clic : 011)                     | ✅   |
 | 006 work-sandbox  | pause, arrêt, liste réseau, environnement construit, utilisateur séparé, aperçu                                      | ⏳   |
 | 007 work-agent    | pilote ACP (Claude Code, Codex), filtre des commandes, rejeu ignoré, reprise                                         | ⏳   |
 | 008 git           | miroir, bundles, contrôles, poussée, PR vers staging, branche Neon par spec                                          | ⏳   |

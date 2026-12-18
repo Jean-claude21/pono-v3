@@ -10,4 +10,4 @@
 - [x] T8 Barre du bas sur téléphone (navigation et déconnexion)
 - [x] T9 Confidentialité mise à jour, date par page
 - [x] T10 Tests (vraie base), parcours navigateur, captures, rapport
-- [ ] T11 E1, premier temps : l'auteur relie son vrai abonnement depuis la console
+- [x] T11 E1, premier temps : l'auteur relie son vrai abonnement depuis la console (18 décembre)
