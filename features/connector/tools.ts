@@ -14,6 +14,8 @@ import { AppError, type Database } from '@pono/platform';
 
 export interface ConnectorDeps {
   db: Database;
+  /** The console's public address, for the links the screens open. */
+  publicUrl?: string | undefined;
   projects?: ProjectsDeps | undefined;
   specs?: SpecsDeps | undefined;
   work?: WorkDeps | undefined;
@@ -32,9 +34,59 @@ type Content = { type: 'text'; text: string } | { type: 'image'; data: string; m
 export interface ToolResult {
   content: Content[];
   isError?: boolean;
+  /** What Pono's screen in the chat shows (spec 012). */
+  structuredContent?: Record<string, unknown>;
 }
 
 const text = (value: string): ToolResult => ({ content: [{ type: 'text', text: value }] });
+
+/** What the screens show: the spec the person cares about now, the last steps with their captures. */
+async function screenData(
+  deps: ConnectorDeps,
+  person: Person,
+  project: { name: string; slug: string },
+  screen: 'progress' | 'preview',
+  extra: Record<string, unknown> = {},
+): Promise<Record<string, unknown>> {
+  const specs = deps.specs ? await listSpecs(deps.specs, person, project.slug) : [];
+  const spec =
+    specs.find((s) => s.gate === 'review' || s.gate === 'stuck' || s.gate === 'validate') ??
+    specs.find((s) => s.state === 'in_progress') ??
+    specs[0];
+  const works = deps.work ? await listWorks({ db: deps.db }, person, project.slug) : [];
+  const work = works[0];
+  const ready = work ? new Set(await captureKeys(deps.db, work.id)) : new Set<string>();
+  const items = work ? await workItems({ db: deps.db }, person, work.id) : [];
+  const steps = [];
+  for (const i of items.filter((x) => x.item.kind === 'step').slice(-6)) {
+    const step = i.item as { key: string; text: string };
+    let image: string | null = null;
+    if (ready.has(step.key)) {
+      const shot = await captureOf(deps.db, person, work!.id, step.key);
+      image = `data:${shot.mime};base64,${Buffer.from(shot.bytes).toString('base64')}`;
+    }
+    steps.push({ text: step.text, image });
+  }
+  const base = (deps.publicUrl ?? '').replace(/\/$/, '');
+  return {
+    screen,
+    project: { name: project.name, slug: project.slug },
+    spec: spec
+      ? {
+          number: spec.number,
+          title: spec.title,
+          state: spec.state,
+          gate: spec.gate,
+          prNumber: spec.prNumber,
+          prUrl: spec.prUrl,
+        }
+      : null,
+    summary: work?.summary && work.state !== 'running' ? clip(work.summary, 1200) : null,
+    steps,
+    links: spec && base ? { spec: `${base}/projects/${project.slug}/specs/${spec.id}` } : {},
+    ...extra,
+  };
+}
 
 async function projectOf(deps: ConnectorDeps, person: Person, name: unknown) {
   const wanted = String(name ?? '')
@@ -120,7 +172,12 @@ export async function callTool(
             : 'No agent working now.',
           ...(specs.length ? specs.map(specLine) : ['No spec yet.']),
         ];
-        return text(lines.join('\n'));
+        return name === 'project_status'
+          ? {
+              ...text(lines.join('\n')),
+              structuredContent: await screenData(deps, person, project, 'progress'),
+            }
+          : text(lines.join('\n'));
       }
       case 'request_change':
       case 'propose_spec': {
@@ -232,6 +289,7 @@ export async function callTool(
             { type: 'text', text: lines.join('\n') },
             ...(await latestCapture(deps, person, now)),
           ],
+          structuredContent: await screenData(deps, person, project, 'progress'),
         };
       }
       case 'show_preview': {
@@ -252,6 +310,9 @@ export async function callTool(
             { type: 'text', text: lines.join('\n') },
             ...(await latestCapture(deps, person, works[0])),
           ],
+          structuredContent: await screenData(deps, person, project, 'preview', {
+            preview: link instanceof Error ? null : link.url,
+          }),
         };
       }
       default:

@@ -347,3 +347,18 @@ par l'assistant sont gardées avec la source « assistant ».
 
 La console relaie `/oauth`, `/mcp` et `/.well-known` : l'adresse du connecteur est celle de la
 console. Les écrans dans le chat viennent avec 012.
+
+## D-022 — Les écrans de Pono dans le chat (2026-12-18, spec 012)
+
+Deux écrans MCP Apps, servis par le connecteur (`ui://pono/progress` et `ui://pono/preview`, type
+`text/html;profile=mcp-app`) : le **fil du travail** (spec et état, étapes avec captures, résumé de
+l'agent, PR, et la porte « Oui, sur staging » ou « Retour ») et l'**aperçu** (l'application en direct,
+ses dernières captures). `project_status` et `wait_progress` y renvoient le premier, `show_preview`
+le second ; leurs données arrivent par `structuredContent`, en plus du texte et des images qui
+restent le repli des assistants sans écran.
+
+Le clic de la personne dans l'écran vaut sa parole : l'écran appelle `decide` par l'assistant, et la
+décision est gardée avec la source « assistant ». Les écrans ne chargent rien d'extérieur, ne portent
+aucun jeton, suivent le thème et la langue que l'assistant leur donne ; leurs textes viennent des mêmes
+messages que la console. Seul le domaine des aperçus est autorisé en cadre, donné par l'adaptateur de
+l'hébergeur.

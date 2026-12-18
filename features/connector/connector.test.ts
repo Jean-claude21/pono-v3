@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { Script } from 'node:vm';
 import { Hono } from 'hono';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ACCOUNTS_MIGRATIONS, signIn } from '@pono/accounts';
@@ -73,7 +74,7 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
     const work = {
       db,
       vault: createVault(randomBytes(32).toString('base64')),
-      host: { base: { home: '/home/node', path: '' } },
+      host: { base: { home: '/home/node', path: '' }, previewOrigins: ['https://*.preview.test'] },
       runtimes: [],
       relayUrl: 'https://pono.test/relay/model',
       bridge: {},
@@ -383,5 +384,74 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
     const preview = await call(tokens.access_token, 'show_preview', { project: 'garden' });
     expect(preview.content[0]!.text).toContain('No live preview now');
     expect(preview.content[1]!.type).toBe('image');
+  });
+
+  it('serves its two chat screens, safe and in both languages (012: C1, C2, C5)', async () => {
+    const fay = await person('fay', 'flowers');
+    const { tokens } = await connect(fay.cookie);
+    const init = (await (
+      await mcp(tokens.access_token, 'initialize', { protocolVersion: '2025-06-18' })
+    ).json()) as {
+      result: { capabilities: Record<string, unknown> };
+    };
+    expect(init.result.capabilities).toHaveProperty('resources');
+    const listed = (await (await mcp(tokens.access_token, 'resources/list')).json()) as {
+      result: { resources: { uri: string; mimeType: string }[] };
+    };
+    expect(listed.result.resources).toEqual([
+      { uri: 'ui://pono/progress', name: 'Pono: work', mimeType: 'text/html;profile=mcp-app' },
+      { uri: 'ui://pono/preview', name: 'Pono: preview', mimeType: 'text/html;profile=mcp-app' },
+    ]);
+    for (const uri of ['ui://pono/progress', 'ui://pono/preview']) {
+      const read = (await (await mcp(tokens.access_token, 'resources/read', { uri })).json()) as {
+        result: {
+          contents: {
+            text: string;
+            _meta: { ui: { csp: { frameDomains: string[]; resourceDomains: string[] } } };
+          }[];
+        };
+      };
+      const html = read.result.contents[0]!.text;
+      expect(html).toContain('ui/initialize');
+      // The screen's script compiles as it is served (a broken escape once left a screen blank).
+      const script = /<script>([\s\S]*)<\/script>/.exec(html)![1]!;
+      expect(() => new Script(script)).not.toThrow();
+      expect(script).toContain('replace(/\\*\\*|');
+      expect(html).toContain('Oui, sur staging');
+      expect(html).toContain('Yes, to staging');
+      // Nothing from outside, no token.
+      expect(html).not.toMatch(/<(script|link|img)[^>]+(src|href)="https?:/);
+      expect(html).not.toMatch(/pono-at-|pono-pass-|pono-rt-/);
+      expect(read.result.contents[0]!._meta.ui.csp.resourceDomains).toEqual([]);
+      expect(read.result.contents[0]!._meta.ui.csp.frameDomains).toEqual(
+        uri.endsWith('preview') ? ['https://*.preview.test'] : [],
+      );
+    }
+    const tools = (await (await mcp(tokens.access_token, 'tools/list')).json()) as {
+      result: { tools: { name: string; _meta?: { ui?: { resourceUri: string } } }[] };
+    };
+    const screens = Object.fromEntries(
+      tools.result.tools.filter((x) => x._meta).map((x) => [x.name, x._meta!.ui!.resourceUri]),
+    );
+    expect(screens).toEqual({
+      project_status: 'ui://pono/progress',
+      wait_progress: 'ui://pono/progress',
+      show_preview: 'ui://pono/preview',
+    });
+    // The tool gives the screen its data.
+    const status = (
+      (await (
+        await mcp(tokens.access_token, 'tools/call', {
+          name: 'project_status',
+          arguments: { project: 'flowers' },
+        })
+      ).json()) as { result: { structuredContent: Record<string, unknown> } }
+    ).result;
+    expect(status.structuredContent).toMatchObject({
+      screen: 'progress',
+      project: { name: 'flowers', slug: 'flowers' },
+      spec: null,
+      steps: [],
+    });
   });
 });
