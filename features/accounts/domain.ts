@@ -46,3 +46,27 @@ export function roleFor(login: string, adminLogins: readonly string[]): Role {
 export function sessionExpiry(now: Date): Date {
   return new Date(now.getTime() + SESSION_DAYS * 24 * 60 * 60 * 1000);
 }
+
+/**
+ * What a provider hands over besides the identity, when it lets Pono act for the person (GitHub:
+ * a user authorization, to create repositories in their account, D-015). Kept sealed, never shown.
+ */
+export const Grant = z.object({
+  accessToken: z.string().min(1),
+  accessExpiresAt: z.coerce.date().nullable(),
+  refreshToken: z.string().min(1).nullable(),
+  refreshExpiresAt: z.coerce.date().nullable(),
+});
+export type Grant = z.infer<typeof Grant>;
+
+/** A grant is used as is while it has more than five minutes left; then it is renewed first. */
+export function grantIsFresh(grant: Pick<Grant, 'accessExpiresAt'>, now: Date): boolean {
+  return (
+    grant.accessExpiresAt === null || grant.accessExpiresAt.getTime() - now.getTime() > 5 * 60_000
+  );
+}
+
+/** The vault context of a grant: bound to its account and provider. */
+export function grantContext(accountId: string, provider: string): string {
+  return `grant:${accountId}:${provider}`;
+}

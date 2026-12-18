@@ -1,10 +1,37 @@
-/** What a sign-in yields; the same shape as the accounts feature's Identity. */
+/** What a sign-in yields; the same shape as the accounts feature's Identity and Grant. */
 export interface GithubIdentity {
   provider: 'github';
   subject: string;
   login: string;
   name: string | null;
   email: string | null;
+  grant: GithubGrant;
+}
+
+/** A GitHub App user authorization: an access token (8 hours) and its refresh token (6 months). */
+export interface GithubGrant {
+  accessToken: string;
+  accessExpiresAt: Date | null;
+  refreshToken: string | null;
+  refreshExpiresAt: Date | null;
+}
+
+interface TokenResponse {
+  access_token?: string;
+  expires_in?: number;
+  refresh_token?: string;
+  refresh_token_expires_in?: number;
+  error?: string;
+}
+
+function toGrant(token: TokenResponse, now: number): GithubGrant {
+  const at = (seconds: number | undefined) => (seconds ? new Date(now + seconds * 1000) : null);
+  return {
+    accessToken: token.access_token!,
+    accessExpiresAt: at(token.expires_in),
+    refreshToken: token.refresh_token ?? null,
+    refreshExpiresAt: at(token.refresh_token_expires_in),
+  };
 }
 
 export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
@@ -14,8 +41,8 @@ const TOKEN = 'https://github.com/login/oauth/access_token';
 const API = 'https://api.github.com';
 
 /**
- * Sign-in with GitHub (an OAuth app, or a GitHub App's user authorization). Only the identity is
- * read: the access token is dropped once the profile and primary e-mail are known.
+ * Sign-in with GitHub (a GitHub App's user authorization). Yields the identity and the grant, which
+ * Pono keeps sealed to create repositories in the person's account (D-015).
  */
 export function githubIdentity(options: { clientId: string; clientSecret: string; fetch?: Fetch }) {
   const http = options.fetch ?? ((input, init) => fetch(input, init));
@@ -43,7 +70,7 @@ export function githubIdentity(options: { clientId: string; clientSecret: string
           redirect_uri: redirectUri,
         }),
       });
-      const token = (await tokenResponse.json()) as { access_token?: string; error?: string };
+      const token = (await tokenResponse.json()) as TokenResponse;
       if (!token.access_token)
         throw new Error(`GitHub refused the code: ${token.error ?? 'no token'}`);
       const headers = {
@@ -78,7 +105,26 @@ export function githubIdentity(options: { clientId: string; clientSecret: string
         login: user.login,
         name: user.name,
         email,
+        grant: toGrant(token, Date.now()),
       };
+    },
+    async refresh(refreshToken: string): Promise<GithubGrant> {
+      const response = await http(TOKEN, {
+        method: 'POST',
+        headers: { accept: 'application/json', 'content-type': 'application/json' },
+        body: JSON.stringify({
+          client_id: options.clientId,
+          client_secret: options.clientSecret,
+          grant_type: 'refresh_token',
+          refresh_token: refreshToken,
+        }),
+      });
+      const token = (await response.json()) as TokenResponse;
+      if (!token.access_token)
+        throw new Error(`GitHub refused the refresh: ${token.error ?? 'no token'}`);
+      return toGrant(token, Date.now());
     },
   };
 }
+
+export { githubRepositories, GithubRepositoryError } from './repositories.ts';

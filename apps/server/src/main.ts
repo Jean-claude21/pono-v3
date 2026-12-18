@@ -1,10 +1,13 @@
 // Composition root: reads the configuration, wires adapters to ports, starts the server.
 // It is the only file outside packages/adapters/ allowed to name a provider.
 import { serve } from '@hono/node-server';
-import { accountsRoutes, type IdentityProvider } from '@pono/accounts';
+import { accountsRoutes, providerAccessToken, type IdentityProvider } from '@pono/accounts';
 import { devIdentity } from '@pono/adapter-dev-identity';
 import { githubIdentity } from '@pono/adapter-github';
 import { keysRoutes } from '@pono/keys';
+import { githubRepositories } from '@pono/adapter-github';
+import { neonDatabases } from '@pono/adapter-neon';
+import { projectsRoutes, type ProjectsDeps } from '@pono/projects';
 import {
   bypassesRowLevelSecurity,
   createDatabase,
@@ -35,17 +38,34 @@ const vault = config.PONO_SECRETS_KEY ? createVault(config.PONO_SECRETS_KEY) : u
 if (!vault) log.warn('PONO_SECRETS_KEY is not set: agents cannot be connected');
 
 const providers: IdentityProvider[] = [];
-if (config.PONO_GITHUB_CLIENT_ID && config.PONO_GITHUB_CLIENT_SECRET) {
-  providers.push(
-    githubIdentity({
-      clientId: config.PONO_GITHUB_CLIENT_ID,
-      clientSecret: config.PONO_GITHUB_CLIENT_SECRET,
-    }),
-  );
-}
+const github =
+  config.PONO_GITHUB_CLIENT_ID && config.PONO_GITHUB_CLIENT_SECRET
+    ? githubIdentity({
+        clientId: config.PONO_GITHUB_CLIENT_ID,
+        clientSecret: config.PONO_GITHUB_CLIENT_SECRET,
+      })
+    : undefined;
+if (github) providers.push(github);
 if (config.PONO_DEV_SIGN_IN === '1' && config.NODE_ENV !== 'production') {
   providers.push(devIdentity());
 }
+
+// Projects need the vault, the person's GitHub grant and Pono's database host (D-015).
+const projects: ProjectsDeps | undefined =
+  db && vault && github && config.PONO_DATABASE_HOST_TOKEN && config.PONO_DATABASE_HOST_ORG
+    ? {
+        db,
+        vault,
+        repositories: githubRepositories(),
+        databases: neonDatabases({
+          apiKey: config.PONO_DATABASE_HOST_TOKEN,
+          orgId: config.PONO_DATABASE_HOST_ORG,
+          region: config.PONO_DATABASE_HOST_REGION,
+        }),
+        repositoryToken: (accountId) => providerAccessToken(db, vault, github, accountId),
+      }
+    : undefined;
+if (!projects) log.warn('projects cannot be created: vault, GitHub or database host missing');
 
 const app = createApp(
   db
@@ -58,8 +78,10 @@ const app = createApp(
             adminLogins: config.PONO_ADMIN_LOGINS,
             publicUrl: config.PONO_PUBLIC_URL,
             log,
+            vault,
           }),
           keysRoutes({ db, vault, publicUrl: config.PONO_PUBLIC_URL }),
+          projectsRoutes({ db, deps: projects, publicUrl: config.PONO_PUBLIC_URL }),
         ],
       }
     : {},

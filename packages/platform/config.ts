@@ -16,6 +16,10 @@ const Env = z.object({
   // 32 random bytes in base64: seals agent connections and secrets (the vault).
   PONO_SECRETS_KEY: optional,
   PONO_GITHUB_CLIENT_ID: optional,
+  // Where the projects' databases are created (Pono's own account at the host, D-015).
+  PONO_DATABASE_HOST_TOKEN: optional,
+  PONO_DATABASE_HOST_ORG: optional,
+  PONO_DATABASE_HOST_REGION: z.string().default('aws-eu-central-1'),
   PONO_GITHUB_CLIENT_SECRET: optional,
   // Comma-separated logins that get the admin role at sign-in.
   PONO_ADMIN_LOGINS: z

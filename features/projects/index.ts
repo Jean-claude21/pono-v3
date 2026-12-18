@@ -1,0 +1,19 @@
+import { join } from 'node:path';
+import type { MigrationSource } from '@pono/platform';
+export * from './domain.ts';
+export { HostError, type DatabaseHost, type RepositoryHost } from './ports.ts';
+export {
+  createProject,
+  findProject,
+  listProjects,
+  resources,
+  resumeProject,
+  type Project,
+  type ProjectResource,
+  type ProjectsDeps,
+} from './application.ts';
+export { projectsRoutes, type ProjectsRoutesOptions } from './server.ts';
+export const PROJECTS_MIGRATIONS: MigrationSource = {
+  scope: 'projects',
+  dir: join(import.meta.dirname, 'migrations'),
+};

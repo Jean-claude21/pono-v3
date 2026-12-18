@@ -1,0 +1,16 @@
+{
+  "nav": ["Accueil", "Projets", "Agents"],
+  "empty": "Pas encore de projet. Crée le premier : Pono prépare son dépôt et ses bases de données.",
+  "submitDisabledEmpty": true,
+  "planLine": "un dépôt privé « cafe-des-arts » dans ton compte GitHub, avec un brief et une feuille de route vide ;",
+  "sheetState": "À reprendre",
+  "sheetError": "L’étape « Dépôt » n’a pas abouti. Pono doit pouvoir créer des dépôts dans ton compte GitHub : reconnecte-toi une fois, puis reprends.",
+  "reconnectHref": "/auth/reconnect?next=%2Fprojects%2Fcafe-des-arts",
+  "actions": ["Se reconnecter avec GitHub", "Reprendre"],
+  "overflow": {
+    "listPhone": 0,
+    "sheetPhone": 0,
+    "newPhoneDark": 0,
+    "listEn": 0
+  }
+}

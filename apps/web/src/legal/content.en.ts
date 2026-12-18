@@ -98,7 +98,9 @@ export const legalEn: LegalPages = {
         id: 'donnees',
         title: 'The data Pono keeps',
         html: `<ul>
-<li><strong>Your GitHub account:</strong> its numeric id, your username, your display name and, when GitHub shares it, your primary verified e-mail address. Pono does not keep the token GitHub hands it at sign-in.</li>
+<li><strong>Your GitHub account:</strong> its numeric id, your username, your display name and, when GitHub shares it, your primary verified e-mail address. </li>
+<li><strong>Your GitHub authorization:</strong> the token GitHub hands Pono at sign-in, encrypted (AES-256-GCM) and bound to your account. Pono only uses it to create a new project's repository in your GitHub account, and renews it when it expires. You can revoke it at any time in GitHub's settings (authorized applications).</li>
+<li><strong>Your projects:</strong> their name, the idea you write, the address of the repository created in your GitHub account and the steps of their creation. For each project, Pono creates a production database and a staging one in its own Neon account (Frankfurt); their connection addresses are encrypted and never shown.</li>
 <li><strong>Your acceptance of the terms:</strong> the accepted version and its date.</li>
 <li><strong>Your sessions:</strong> a fingerprint of each open session and its end date, never the session itself.</li>
 <li><strong>Your connected agents:</strong> the Claude Code subscription token or the Codex sign-in file you paste, encrypted on arrival (AES-256-GCM, key kept on the server only) and bound to your account. Pono never shows it again; it only opens it to start a piece of work you ask for.</li>
@@ -109,20 +111,20 @@ export const legalEn: LegalPages = {
       {
         id: 'pourquoi',
         title: 'Why',
-        html: '<p>To open your account, protect it, prove your agreement to the terms, run your agent on your subscription and show you what is left of it. Nothing else: no advertising, no resale, no audience measurement.</p>',
+        html: '<p>To open your account, protect it, prove your agreement to the terms, create your projects (repository and databases), run your agent on your subscription and show you what is left of it. Nothing else: no advertising, no resale, no audience measurement.</p>',
       },
       {
         id: 'duree',
         title: 'How long',
-        html: "<p>Your account and its journal for as long as your account exists. A connected agent and its quotas until you choose “Disconnect everywhere” or your account is deleted. A session lasts 30 days at most; an expired session is erased at anyone's next sign-in.</p>",
+        html: "<p>Your account and its journal for as long as your account exists. A connected agent and its quotas until you choose “Disconnect everywhere” or your account is deleted. Your GitHub authorization for as long as your account exists, or until you revoke it. Your projects and their databases for as long as your account exists. A session lasts 30 days at most; an expired session is erased at anyone's next sign-in.</p>",
       },
       {
         id: 'acces',
         title: 'Who has access',
         html: `<ul>
 <li><strong>Contabo GmbH</strong> (Germany), which hosts Pono's server.</li>
-<li><strong>Neon, Inc.</strong>, which hosts Pono's database in Frankfurt (Germany).</li>
-<li><strong>GitHub, Inc.</strong>, where you sign in: GitHub knows you use Pono.</li>
+<li><strong>Neon, Inc.</strong>, which hosts Pono's database and your projects' databases in Frankfurt (Germany).</li>
+<li><strong>GitHub, Inc.</strong>, where you sign in and where your projects' code lives, in your own account: GitHub knows you use Pono.</li>
 </ul>
 <p>Inside Pono, the database itself keeps each account apart from the others. Only Pono's administrators see the list of accounts.</p>`,
       },

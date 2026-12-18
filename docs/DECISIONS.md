@@ -155,3 +155,36 @@ La page de confidentialité décrit ces données ; chaque page légale a désorm
 (confidentialité au 18 décembre), seule la date des conditions suit `TERMS_VERSION`.
 Sur téléphone, la barre du bas de Nettio (`.bnav`) remplace la navigation latérale cachée et porte
 la déconnexion, absente du téléphone depuis 003.
+
+## D-015 — Créer un projet : dépôt de la personne, bases de Pono (spec 005)
+
+**Le dépôt appartient à la personne** : il est créé dans son compte GitHub, privé, avec `README.md`,
+`brief.md`, `.pono/plan.yaml` (feuille de route vide) et `.gitignore`, puis la branche `staging`.
+Créer un dépôt dans un compte personnel exige un jeton **de la personne** (un jeton
+d'installation ne le peut pas), et le chat devra créer un projet sans passer par le navigateur
+(`start_project`, 011). Pono **garde donc l'autorisation GitHub** rendue à la connexion, chiffrée
+dans le coffre et liée au compte, et la renouvelle quand elle expire (8 h, jeton de renouvellement
+de 6 mois, renouvelé sous verrou de ligne). Cela remplace « le jeton GitHub n'est pas gardé » de
+D-013. Elle ne sert qu'à créer les dépôts ; sans elle, `reconnect_required` et la console propose
+de se reconnecter, puis ramène sur la page quittée (chemin interne seulement, porté par le cookie
+d'état déjà déclaré). L'application GitHub doit avoir la permission « Administration » en écriture.
+La protection de `main` et `staging` (PR obligatoire) est tentée ; un compte gratuit ne peut pas
+protéger un dépôt privé : la fiche le dit, et Pono reste la seule porte (aucune clé GitHub dans le
+sandbox, D-002).
+
+**Les bases appartiennent à Pono** : deux projets Neon par projet (production, staging), dans
+l'organisation Kete, Postgres 17, 0,25 CU, Francfort, avec une clé d'organisation dédiée. Leurs
+adresses de connexion sont scellées (contexte projet et étape) et jamais affichées. Avant la
+première mise en production d'une application (025), l'accord de traitement des données (DPA) est
+publié : Pono hébergera alors les données des clients de nos clients.
+
+**Création en étapes reprenables** : dépôt → fichiers → `staging` → protection → base de
+production → base de staging. Chaque étape réussie est gardée ; « Reprendre » continue à
+l'étape en échec sans rien refaire. Un nom déjà pris sur GitHub arrête tout avant la moindre
+création : le projet est oublié et la personne choisit un autre nom. La création se fait dans la
+requête (une trentaine de secondes) : aucune file ni interrogation de la base.
+
+Hors de 005 : le **sandbox** est créé au premier travail (006), qui porte son cycle de vie ;
+relier Pono à l'assistant en un clic est le connecteur (011) ; supprimer un projet vient avec la
+reprise du projet (030). Les requêtes filtrent aussi par compte en plus de la RLS (défense en
+profondeur : un rôle qui contournerait la RLS ne montrerait toujours rien d'autre).
