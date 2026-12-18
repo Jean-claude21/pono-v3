@@ -17,3 +17,4 @@ apps/web/project.inlang/.meta.json
 apps/web/project.inlang/README.md
 .claude/skills/
 .agents/
+data/

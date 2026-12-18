@@ -1,4 +1,8 @@
+import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Hono } from 'hono';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ACCOUNTS_MIGRATIONS, signIn } from '@pono/accounts';
@@ -19,6 +23,7 @@ import {
   relayRoutes,
   WORK_MIGRATIONS,
   workRoutes,
+  codeHostRoutes,
   forgetSessions,
   resumeWorks,
   type AgentRuntime,
@@ -815,5 +820,244 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
       body: JSON.stringify({ prompt: 'Add a README', agent: 'claude' }),
     });
     expect(foreign.status).toBe(403);
+  });
+  // ── Code and database per branch (spec 008) ──────────────────────────────────────────────────
+
+  describe('code, push and database per branch', () => {
+    const git = {
+      remote: '',
+      home: '',
+      prs: [] as { head: string; base: string; title: string }[],
+      revoked: 0,
+    };
+    const dbs = { created: [] as string[], removed: [] as string[] };
+    const sh = (cmd: string) =>
+      new Promise<{ exitCode: number; stdout: string; stderr: string }>((resolve) => {
+        execFile(
+          'bash',
+          ['-c', cmd],
+          { env: { ...process.env, HOME: git.home } },
+          (error, stdout, stderr) =>
+            resolve({ exitCode: error ? 1 : 0, stdout: String(stdout), stderr: String(stderr) }),
+        );
+      });
+    const hookApp = new Hono();
+    const inBox = (cmd: string) => sh(`cd "${git.home}/work/shop" && ${cmd}`);
+
+    beforeAll(async () => {
+      const root = (await mkdtemp(join(tmpdir(), 'pono-008-'))).replace(/\\/g, '/');
+      git.remote = `${root}/remote.git`;
+      git.home = `${root}/home`;
+      await sh(
+        `mkdir -p "${git.home}/pono" && git init -q --bare "${git.remote}" && git init -q "${root}/seed" && cd "${root}/seed" && git config user.name t && git config user.email t@t && echo hi > README.md && git add . && git commit -qm first && git branch -M main && git push -q "${git.remote}" main && git push -q "${git.remote}" main:staging`,
+      );
+      // The sandbox is a real folder: git runs there; the bridge and agent steps stay canned.
+      const run = hosts.host.run;
+      Object.assign(hosts.host, { base: { home: git.home, path: '/usr/bin' } });
+      hosts.host.run = async (id, command, timeout) =>
+        /bridge-ready|agent-ready|npm install|curl -s/.test(command)
+          ? run(id, command, timeout)
+          : sh(command);
+      deps.changes = {
+        mirrorsDir: join(root, 'mirrors'),
+        code: {
+          repositoryToken: async () => ({ token: 'one-hour', expiresAt: new Date() }),
+          revoke: async () => void (git.revoked += 1),
+          gitUrl: () => git.remote,
+          gitAuthHeader: () => 'X-Test: 1',
+          pullRequest: async (_t, _f, input) => {
+            const known = git.prs.findIndex((p) => p.head === input.head);
+            if (known < 0) git.prs.push(input);
+            return {
+              number: known < 0 ? git.prs.length : known + 1,
+              url: `https://code.test/pr/${known < 0 ? git.prs.length : known + 1}`,
+              created: known < 0,
+            };
+          },
+          verifyWebhook: (_body, headers) => headers.get('x-signature') === 'good',
+          closedPullRequest: (body) => {
+            const event = JSON.parse(body) as { action?: string; repo?: string; branch?: string };
+            return event.action === 'closed' && event.repo && event.branch
+              ? { fullName: event.repo, branch: event.branch }
+              : null;
+          },
+        },
+        databases: {
+          agentHint: 'Use the WebSocket driver.',
+          create: async (_db, name) => {
+            dbs.created.push(name);
+            const n = dbs.created.length;
+            return {
+              id: `br-${n}`,
+              host: `ep-${n}.db.test`,
+              connectionUri: `postgres://app:pw${n}-secretvalue@ep-${n}.db.test/app`,
+            };
+          },
+          remove: async (_db, id) => void dbs.removed.push(id),
+        },
+      };
+      hookApp.route('/', codeHostRoutes({ deps }));
+    });
+
+    async function project(login: string) {
+      const who = await person(login);
+      await connectAgent(db, vault, who.account, 'claude', REAL);
+      const p = await db.query('select id from projects where account_id = $1', [who.account.id]);
+      await db.query(
+        `insert into project_resources (project_id, account_id, step, external_id) values ($1, $2, 'repository', $3), ($1, $2, 'database_staging', 'db-1')`,
+        [p.rows[0].id, who.account.id, `me/${login}-shop`],
+      );
+      return { ...who, projectId: p.rows[0].id as string };
+    }
+    const lastStart = () => [...agents.received].reverse().find((m) => m.type === 'start')!;
+    const finishWith = async (who: { cookie: string }, id: string, cmd: string) => {
+      await until(
+        async () => (await workState(who.cookie, id)).items.some((i) => i.item.kind === 'policy'),
+        'agent',
+      );
+      if (cmd) await inBox(cmd);
+      agents.finishPrompt('end_turn');
+      await until(async () => (await workState(who.cookie, id)).work.state === 'done', 'done');
+      return (await workState(who.cookie, id)).work as WorkAnswer & {
+        branch: string;
+        delivery: Record<string, unknown>;
+      };
+    };
+    const send2 = (cookie: string, path: string, body: unknown) =>
+      app.request(path, {
+        method: 'POST',
+        headers: { cookie, origin: PUBLIC, 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+
+    it('works on a branch of the real code, pushes checked commits and opens the PR; continue keeps it (C5, C6)', async () => {
+      agents.state.hang = true;
+      const max = await project('max');
+      const res = await launch(max.cookie, { prompt: 'Add a contact page', agent: 'claude' });
+      expect(res.status).toBe(202);
+      const first = (await res.json()) as WorkAnswer & { branch: string };
+      expect(first.branch).toBe('001-add-contact-page');
+      expect((await inBox('git branch --show-current')).stdout.trim()).toBe('001-add-contact-page');
+      const start = lastStart();
+      expect(start.env!.DATABASE_URL).toBe('postgres://app:pw1-secretvalue@ep-1.db.test/app');
+      expect(
+        (await db.query('select network from sandboxes where project_id = $1', [max.projectId]))
+          .rows[0].network,
+      ).toContain('ep-1.db.test');
+      const told = agents.received.filter((m) => m.msg?.method === 'session/prompt').at(-1)!;
+      expect(JSON.stringify(told.msg!.params)).toContain('001-add-contact-page');
+      expect(JSON.stringify(told.msg!.params)).toContain('Use the WebSocket driver.');
+
+      const done = await finishWith(
+        max,
+        first.id,
+        'echo contact > contact.html && git add . && git commit -qm contact',
+      );
+      expect(done.delivery).toMatchObject({
+        state: 'pushed',
+        prNumber: 1,
+        prUrl: 'https://code.test/pr/1',
+        commits: 1,
+      });
+      expect(
+        (await sh(`git -C "${git.remote}" rev-parse 001-add-contact-page`)).stdout.trim(),
+      ).toBe((done.delivery as { sha: string }).sha);
+      expect(git.prs[0]).toMatchObject({
+        head: '001-add-contact-page',
+        base: 'staging',
+        title: 'Add a contact page',
+      });
+      expect(git.revoked).toBeGreaterThanOrEqual(2);
+
+      // Continue: same branch, same database, same PR.
+      const again = await send2(max.cookie, `/v1/works/${first.id}/continue`, {
+        prompt: 'Fix the contact title',
+      });
+      expect(again.status).toBe(202);
+      const second = (await again.json()) as WorkAnswer & { branch: string };
+      expect(second.branch).toBe('001-add-contact-page');
+      expect(dbs.created).toEqual(['001-add-contact-page']);
+      const next = await finishWith(
+        max,
+        second.id,
+        'echo title >> contact.html && git commit -qam title',
+      );
+      expect(next.delivery).toMatchObject({ state: 'pushed', prNumber: 1, commits: 1 });
+      expect(git.prs).toHaveLength(1);
+
+      // Nothing new: nothing pushed.
+      const idle = (await (
+        await send2(max.cookie, `/v1/works/${second.id}/continue`, { prompt: 'Only look around' })
+      ).json()) as WorkAnswer;
+      expect((await finishWith(max, idle.id, '')).delivery).toEqual({ state: 'nothing' });
+    }, 60_000);
+
+    it('refuses CI files and secrets, keeps the reasons, pushes nothing (C5, C2)', async () => {
+      const ned = await project('ned');
+      const work = (await (
+        await launch(ned.cookie, { prompt: 'Change the pipeline', agent: 'claude' })
+      ).json()) as WorkAnswer & { branch: string };
+      const before = (
+        await sh(`git -C "${git.remote}" rev-parse --verify -q ${work.branch} || echo none`)
+      ).stdout.trim();
+      const done = await finishWith(
+        ned,
+        work.id,
+        `mkdir -p .gitea/workflows && echo x > .gitea/workflows/ci.yml && echo "password=pw2-secretvalue" > cfg.txt && git add . && git commit -qm bad`,
+      );
+      expect(done.delivery).toEqual({
+        state: 'refused',
+        refusals: [
+          { rule: 'ci', path: '.gitea/workflows/ci.yml' },
+          { rule: 'secret', path: 'cfg.txt', kind: 'known_secret' },
+        ],
+      });
+      expect(
+        (
+          await sh(`git -C "${git.remote}" rev-parse --verify -q ${work.branch} || echo none`)
+        ).stdout.trim(),
+      ).toBe(before);
+      const kept = JSON.stringify([
+        (await db.query('select * from works')).rows,
+        (await db.query('select * from journal')).rows,
+        (await db.query('select * from branch_databases')).rows,
+      ]);
+      expect(kept).not.toMatch(/pw\d-secretvalue|one-hour/);
+    }, 60_000);
+
+    it('keeps ten database branches at most per project (C6)', async () => {
+      const ola = await project('ola');
+      for (let i = 0; i < 10; i += 1) {
+        await db.query(
+          "insert into branch_databases (project_id, account_id, branch, external_id, host, sealed) values ($1, $2, $3, 'x', 'h', 's')",
+          [ola.projectId, ola.account.id, `09${i}-x`],
+        );
+      }
+      const res = await launch(ola.cookie, { prompt: 'One more branch', agent: 'claude' });
+      expect(res.status).toBe(409);
+      expect(await res.json()).toEqual({ error: { code: 'database_branches_full' } });
+    });
+
+    it('removes the database of a closed pull request, only on a signed delivery (C7)', async () => {
+      const hook = (body: unknown, signature: string) =>
+        hookApp.request('/webhooks/code-host', {
+          method: 'POST',
+          headers: { 'x-signature': signature, 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+      const closed = { action: 'closed', repo: 'me/max-shop', branch: '001-add-contact-page' };
+      expect((await hook(closed, 'bad')).status).toBe(401);
+      expect(dbs.removed).toEqual([]);
+      expect((await hook({ action: 'opened' }, 'good')).status).toBe(200);
+      expect(dbs.removed).toEqual([]);
+      expect((await hook(closed, 'good')).status).toBe(200);
+      expect(dbs.removed).toEqual(['br-1']);
+      const row = await db.query(
+        "select removed_at from branch_databases where branch = '001-add-contact-page'",
+      );
+      expect(row.rows[0].removed_at).not.toBeNull();
+      expect((await hook(closed, 'good')).status).toBe(200);
+      expect(dbs.removed).toEqual(['br-1']);
+    });
   });
 });

@@ -136,6 +136,12 @@ export function WorksCard({ slug, initial }: { slug: string; initial: WorkListRe
                     <span className="projects-idea">
                       <Icon name={BRANDS[work.agent]!.icon} />
                       {BRANDS[work.agent]!.name} · {dateTime(work.createdAt)}
+                      {work.branch ? (
+                        <>
+                          {' · '}
+                          <span className="mono">{work.branch}</span>
+                        </>
+                      ) : null}
                     </span>
                   </a>
                 </li>

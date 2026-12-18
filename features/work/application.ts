@@ -23,7 +23,13 @@ import {
   type HostStatus,
   type SandboxState,
 } from './domain.ts';
-import type { AgentRuntime, BridgeConnector, SandboxHost } from './ports.ts';
+import type {
+  AgentRuntime,
+  BridgeConnector,
+  CodeHost,
+  DatabaseBranches,
+  SandboxHost,
+} from './ports.ts';
 import { interruptProjectWorks } from './works.ts';
 
 export interface WorkDeps {
@@ -32,6 +38,13 @@ export interface WorkDeps {
   host: SandboxHost;
   /** Links to the bridge that runs the agent in a sandbox. */
   bridge: BridgeConnector;
+  /** The project's code (spec 008): absent, the agent works in an empty folder. */
+  changes?: {
+    mirrorsDir: string;
+    code: CodeHost;
+    /** Absent: no database branch is given to the agent. */
+    databases?: DatabaseBranches;
+  };
   runtimes: readonly AgentRuntime[];
   /** The relay's public address, as the sandbox reaches it (`…/relay/model`). */
   relayUrl: string;

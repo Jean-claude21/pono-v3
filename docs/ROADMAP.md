@@ -17,7 +17,7 @@ Elles ne bloquent que les specs qui en dépendent (indiquées entre parenthèses
 | E2  | T2 : expiration du jeton et quotas                                                                                              | 004, 007              | ✅ 18 décembre |
 | E3  | T4 : injection et exfiltration                                                                                                  | 006                   | ✅ 18 décembre |
 | E4  | T5 : application GitHub (jeton d'une heure, un dépôt, aucun workflow)                                                           | 008                   | ✅ 17 décembre |
-| E5  | Base depuis le sandbox (5432 ou pilote HTTP) et branche Neon par spec                                                           | 008                   | ⏳             |
+| E5  | Base depuis le sandbox (5432 ou pilote HTTP) et branche Neon par spec                                                           | 008                   | ✅ 18 décembre |
 | E6  | Vérificateur séparé, essai à l'aveugle                                                                                          | 018                   | ⏳             |
 | E7  | Structure validée et OK final de l'auteur                                                                                       | —                     | ✅ 17 décembre |
 | E8  | Connecteur avec OAuth dans ChatGPT et claude.ai, écran compris                                                                  | 011                   | ⏳             |
@@ -34,7 +34,7 @@ Elles ne bloquent que les specs qui en dépendent (indiquées entre parenthèses
 | 005 projects      | créer un projet : dépôt, bases Neon, fiche (sandbox : 006 ; relier l'assistant en un clic : 011)                      | ✅   |
 | 006 work-sandbox  | pause, arrêt, liste réseau, environnement construit, relais du modèle (jeton hors du sandbox), aperçu                 | ✅   |
 | 007 work-agent    | pilote ACP (Claude Code, Codex), filtre des commandes, rejeu ignoré, reprise                                          | ✅   |
-| 008 git           | miroir, bundles, contrôles, poussée, PR vers staging, branche Neon par spec                                           | ⏳   |
+| 008 git           | miroir, bundles, contrôles, poussée, PR vers staging, branche Neon par spec                                           | ✅   |
 | 009 specs         | cycle de vie d'une spec, décisions, file simple                                                                       | ⏳   |
 | 010 proofs        | capture par commit, `share_progress` par ACP, faits vérifiés, fil en direct, CI                                       | ⏳   |
 | 011 connector     | outils P0, OAuth, instructions, repli texte et image                                                                  | ⏳   |

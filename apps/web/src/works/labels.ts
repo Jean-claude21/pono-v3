@@ -45,6 +45,9 @@ export const WORK_PROBLEM: Record<string, () => string> = {
   sandbox_unconfigured: m.sandbox_error_unconfigured,
   environment_failed: m.sandbox_error_environment,
   bridge_unreachable: m.work_failure_bridge_unreachable,
+  database_branches_full: m.works_error_branches_full,
+  database_failed: m.works_error_database,
+  git_failed: m.works_error_git,
   host_failed: m.project_error_host_failed,
 };
 
@@ -84,3 +87,16 @@ export function duration(fromIso: string, toIso: string | null): string {
     unitDisplay: 'short',
   }).format(unit === 'minute' ? Math.round(seconds / 60) : seconds);
 }
+
+/** The kinds of secret the push checks name. */
+export const SECRET_LABEL: Record<string, () => string> = {
+  model_token: m.secret_model_token,
+  pono_pass: m.secret_pono_pass,
+  code_host_token: m.secret_code_host_token,
+  private_key: m.secret_private_key,
+  database_url: m.secret_database_url,
+  cloud_key: m.secret_cloud_key,
+  chat_token: m.secret_chat_token,
+  jwt: m.secret_jwt,
+  known_secret: m.secret_known_secret,
+};

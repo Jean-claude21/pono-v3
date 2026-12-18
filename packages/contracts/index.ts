@@ -138,6 +138,33 @@ export const WorkResponse = z.object({
   resetsAt: z.string().nullable(),
   createdAt: z.string(),
   endedAt: z.string().nullable(),
+  /** The git branch the work runs on (spec 008). */
+  branch: z.string().nullable(),
+  /** What became of the agent's commits. */
+  delivery: z
+    .discriminatedUnion('state', [
+      z.object({ state: z.literal('delivering') }),
+      z.object({ state: z.literal('nothing') }),
+      z.object({ state: z.literal('failed'), reason: z.string() }),
+      z.object({
+        state: z.literal('refused'),
+        refusals: z.array(
+          z.union([
+            z.object({ rule: z.literal('ci'), path: z.string() }),
+            z.object({ rule: z.literal('secret'), path: z.string(), kind: z.string() }),
+            z.object({ rule: z.literal('size'), bytes: z.number() }),
+          ]),
+        ),
+      }),
+      z.object({
+        state: z.literal('pushed'),
+        sha: z.string(),
+        prNumber: z.number(),
+        prUrl: z.string(),
+        commits: z.number(),
+      }),
+    ])
+    .nullable(),
 });
 export type WorkResponse = z.infer<typeof WorkResponse>;
 

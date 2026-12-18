@@ -1,0 +1,124 @@
+import { createHmac, generateKeyPairSync } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import { githubApp } from './app.ts';
+
+const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const pem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
+
+describe('GitHub App code host (C3)', () => {
+  it('asks a token for one repository with explicit permissions, and revokes it', async () => {
+    const calls: { url: string; method: string; auth: string; body: unknown }[] = [];
+    const app = githubApp({
+      appId: '42',
+      privateKey: pem,
+      webhookSecret: 'w',
+      fetch: async (url, init) => {
+        calls.push({
+          url,
+          method: init?.method ?? 'GET',
+          auth: String((init?.headers as Record<string, string>).authorization),
+          body: init?.body ? JSON.parse(String(init.body)) : null,
+        });
+        if (url.endsWith('/installation')) return Response.json({ id: 7 });
+        if (url.endsWith('/access_tokens'))
+          return Response.json(
+            { token: 'ghs_x', expires_at: '2027-01-01T01:00:00Z' },
+            { status: 201 },
+          );
+        return new Response(null, { status: 204 });
+      },
+    });
+    expect(await app.repositoryToken('me/shop')).toEqual({
+      token: 'ghs_x',
+      expiresAt: new Date('2027-01-01T01:00:00Z'),
+    });
+    expect(calls[0]!.url).toBe('https://api.github.com/repos/me/shop/installation');
+    expect(calls[0]!.auth).toMatch(/^Bearer [\w-]+\.[\w-]+\.[\w-]+$/);
+    const jwt = JSON.parse(Buffer.from(calls[0]!.auth.split('.')[1]!, 'base64url').toString());
+    expect(jwt.iss).toBe('42');
+    expect(jwt.exp - jwt.iat).toBeLessThanOrEqual(600);
+    expect(calls[1]!.body).toEqual({
+      repositories: ['shop'],
+      permissions: { contents: 'write', pull_requests: 'write', metadata: 'read' },
+    });
+    await app.revoke('ghs_x');
+    expect(calls[2]).toMatchObject({
+      url: 'https://api.github.com/installation/token',
+      method: 'DELETE',
+      auth: 'Bearer ghs_x',
+    });
+  });
+
+  it('keeps the token out of the address and of errors', async () => {
+    const app = githubApp({
+      appId: '1',
+      privateKey: pem,
+      webhookSecret: 'w',
+      fetch: async () => Response.json({ message: 'Bad credentials ghs_secret' }, { status: 401 }),
+    });
+    expect(app.gitUrl('me/shop')).toBe('https://github.com/me/shop.git');
+    expect(app.gitAuthHeader('ghs_secret')).toMatch(/^AUTHORIZATION: basic /);
+    const error = await app
+      .pullRequest('ghs_secret', 'me/shop', {
+        head: '001-a',
+        base: 'staging',
+        title: 't',
+        body: 'b',
+      })
+      .catch((e: Error) => e);
+    expect(String((error as Error).message)).not.toContain('ghs_secret');
+  });
+
+  it('finds the open pull request or opens one', async () => {
+    let open: unknown[] = [];
+    const app = githubApp({
+      appId: '1',
+      privateKey: pem,
+      webhookSecret: 'w',
+      fetch: async (url, init) =>
+        (init?.method ?? 'GET') === 'GET'
+          ? Response.json(open)
+          : Response.json({ number: 3, html_url: 'https://x/3' }, { status: 201 }),
+    });
+    expect(
+      await app.pullRequest('t', 'me/shop', {
+        head: '001-a',
+        base: 'staging',
+        title: 't',
+        body: 'b',
+      }),
+    ).toEqual({ number: 3, url: 'https://x/3', created: true });
+    open = [{ number: 3, html_url: 'https://x/3' }];
+    expect(
+      await app.pullRequest('t', 'me/shop', {
+        head: '001-a',
+        base: 'staging',
+        title: 't',
+        body: 'b',
+      }),
+    ).toEqual({ number: 3, url: 'https://x/3', created: false });
+  });
+
+  it('verifies webhook signatures', () => {
+    const app = githubApp({ appId: '1', privateKey: pem, webhookSecret: 'secret' });
+    const body = '{"action":"closed"}';
+    const good = `sha256=${createHmac('sha256', 'secret').update(body).digest('hex')}`;
+    const h = (sig: string | null, event = 'pull_request') =>
+      new Headers({ ...(sig ? { 'x-hub-signature-256': sig } : {}), 'x-github-event': event });
+    expect(app.verifyWebhook(body, h(good))).toBe(true);
+    expect(app.verifyWebhook(body + ' ', h(good))).toBe(false);
+    expect(app.verifyWebhook(body, h('sha256=00'))).toBe(false);
+    expect(app.verifyWebhook(body, h(null))).toBe(false);
+    const closed = JSON.stringify({
+      action: 'closed',
+      repository: { full_name: 'me/shop' },
+      pull_request: { head: { ref: '008-a' } },
+    });
+    expect(app.closedPullRequest(closed, h(good))).toEqual({
+      fullName: 'me/shop',
+      branch: '008-a',
+    });
+    expect(app.closedPullRequest(closed, h(good, 'push'))).toBeNull();
+    expect(app.closedPullRequest(JSON.stringify({ action: 'opened' }), h(good))).toBeNull();
+  });
+});

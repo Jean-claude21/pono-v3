@@ -2,6 +2,8 @@ import { join } from 'node:path';
 import type { MigrationSource } from '@pono/platform';
 export * from './domain.ts';
 export type {
+  CodeHost,
+  DatabaseBranches,
   AgentFile,
   AgentRuntime,
   BridgeConnector,
@@ -24,17 +26,21 @@ export {
 } from './application.ts';
 export {
   cancelWork,
+  continueWork,
+  deliver,
   forgetSessions,
   listWorks,
   resumeWorks,
   startWork,
   workItems,
   workOf,
+  type Delivered,
   type Work,
   type WorkItem,
 } from './works.ts';
+export * from './git.ts';
 export { webSocketBridge } from './bridge-client.ts';
-export { relayRoutes, workRoutes, type WorkRoutesOptions } from './server.ts';
+export { codeHostRoutes, relayRoutes, workRoutes, type WorkRoutesOptions } from './server.ts';
 export const WORK_MIGRATIONS: MigrationSource = {
   scope: 'work',
   dir: join(import.meta.dirname, 'migrations'),

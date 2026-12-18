@@ -133,4 +133,7 @@ Le jeton d'abonnement n'entre jamais dans le sandbox : l'agent n'a qu'un laissez
 relais de Pono échange contre le vrai jeton (D-016, preuve E3). Environnement de l'agent construit
 à la main, liste réseau (relais et registre de paquets seulement), commandes
 refusées (`git push`, `curl` externe, `.github/workflows`). Le sandbox ne reçoit que la base de la
-branche de sa spec, jamais celle de production.
+branche de sa spec, jamais celle de production : une branche Neon du projet de staging, avec son
+propre mot de passe, jointe par WebSocket sur 443 (le port 5432 est fermé), son seul hôte dans la
+liste réseau (D-018, preuve E5). Pono contrôle les commits (CI, secrets, taille) sur sa propre copie
+avant de les pousser avec un jeton d'une heure limité au dépôt.
