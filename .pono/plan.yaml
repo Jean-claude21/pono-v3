@@ -72,7 +72,7 @@ phases:
         state: done
       - id: '013'
         name: 'monitoring'
-        state: todo
+        state: done
   - id: p1
     title: "P1 · Méthode : l'ingénierie"
     exit: "Une application à plusieurs rôles, une dizaine de specs, qualité tenue (jugée à l'aveugle)."

@@ -52,6 +52,37 @@ export function neonDatabases(options: {
       }
       return { id: data.project.id, connectionUri: uri, region: data.project.region_id };
     },
+    /** What a database consumed this period, as the host measures it (spec 013). */
+    async usage(
+      id: string,
+    ): Promise<{ computeHours: number; storageGb: number; periodEnd: Date | null }> {
+      const [p, b] = await Promise.all([
+        http(`${API}/projects/${id}`, { headers }).then(
+          (r) =>
+            r.json() as Promise<{
+              project?: { compute_time_seconds?: number; quota_reset_at?: string | null };
+            }>,
+        ),
+        http(`${API}/projects/${id}/branches`, { headers }).then(
+          (r) =>
+            r.json() as Promise<{
+              branches?: { logical_size?: number }[];
+            }>,
+        ),
+      ]);
+      const round = (v: number) => Math.round(v * 1000) / 1000;
+      const bytes = (b.branches ?? []).reduce((sum, x) => sum + (x.logical_size ?? 0), 0);
+      return {
+        computeHours: round((p.project?.compute_time_seconds ?? 0) / 3600),
+        storageGb: round(bytes / 1024 ** 3),
+        periodEnd: p.project?.quota_reset_at ? new Date(p.project.quota_reset_at) : null,
+      };
+    },
+    /** Whether the host answers with this key (spec 013, health). */
+    async check(): Promise<void> {
+      const response = await http(`${API}/projects?limit=1&org_id=${options.orgId}`, { headers });
+      if (!response.ok) throw new Error(`database host: ${response.status}`);
+    },
     async delete(id: string): Promise<void> {
       const response = await http(`${API}/projects/${id}`, { method: 'DELETE', headers });
       if (response.status !== 200 && response.status !== 404) {

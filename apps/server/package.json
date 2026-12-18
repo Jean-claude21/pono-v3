@@ -26,7 +26,8 @@
     "@pono/adapter-openai": "workspace:*",
     "@pono/specs": "workspace:*",
     "@pono/adapter-browser": "workspace:*",
-    "@pono/connector": "workspace:*"
+    "@pono/connector": "workspace:*",
+    "@pono/monitoring": "workspace:*"
   },
   "devDependencies": {
     "tsx": "^4.23.15",

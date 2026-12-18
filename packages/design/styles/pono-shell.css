@@ -751,3 +751,44 @@
   white-space: normal;
   overflow: visible;
 }
+/* Administration: monitoring (spec 013). */
+.col > section + section {
+  margin-top: 22px;
+}
+.muted {
+  color: var(--text-3);
+}
+.facts.health li {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.facts.health .ci b {
+  font-weight: 500;
+  color: var(--text);
+}
+.poster td.sample {
+  color: var(--text-2);
+  word-break: break-word;
+  max-width: 36ch;
+}
+.cap {
+  height: 6px;
+  margin-top: 8px;
+  background: var(--b1);
+}
+.cap i {
+  display: block;
+  height: 100%;
+  background: var(--acc-fill);
+}
+.cap i.is-high {
+  background: var(--orange);
+}
+.done.spaced {
+  margin-bottom: 14px;
+}
+@media (max-width: 760px) {
+  .col > section .poster {
+    overflow-x: auto;
+  }
+}

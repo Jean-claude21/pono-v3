@@ -19,6 +19,7 @@ export {
   passHash,
   pauseSandbox,
   previewSandbox,
+  sandboxInstances,
   sandboxOf,
   stopSandbox,
   type PassGrant,

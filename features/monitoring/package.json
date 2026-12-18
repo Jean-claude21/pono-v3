@@ -1,0 +1,24 @@
+{
+  "name": "@pono/monitoring",
+  "private": true,
+  "type": "module",
+  "description": "Pono's health and errors, the people's minutes, and what Pono's resources cost (admin only).",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@pono/accounts": "workspace:*",
+    "@pono/contracts": "workspace:*",
+    "@pono/platform": "workspace:*",
+    "hono": "^4.13.12"
+  },
+  "devDependencies": {
+    "@pono/testing": "workspace:*",
+    "@pono/projects": "workspace:*",
+    "@pono/keys": "workspace:*",
+    "@pono/work": "workspace:*"
+  }
+}

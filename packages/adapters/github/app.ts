@@ -58,6 +58,10 @@ export function githubApp(options: {
   }
 
   return {
+    /** Whether the code host knows the app with its key (spec 013, health). */
+    async check(): Promise<void> {
+      await call('GET', '/app', `Bearer ${appJwt()}`);
+    },
     async repositoryToken(fullName: string): Promise<{ token: string; expiresAt: Date }> {
       const [owner, repo] = fullName.split('/');
       const installation = await call<{ id: number }>(
