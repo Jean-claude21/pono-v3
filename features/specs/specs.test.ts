@@ -95,6 +95,8 @@ function fakeWork() {
         return make(spec.id, projectOfSlug.get(slug)!, spec.branch, input.prompt);
       },
       continue: async (_person: unknown, workId: string, prompt: string) => {
+        // Preparing a work takes seconds in real life (mirror, bundle): a race window.
+        await new Promise((resolve) => setTimeout(resolve, 150));
         const before = works.get(workId)!;
         started.push({ slug: 'continue', branch: before.branch, specId: before.specId, prompt });
         return make(before.specId, before.projectBusy, before.branch, prompt);
@@ -286,6 +288,32 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
     const merged = await json<S>(call(cy.cookie, `/v1/specs/${s.id}/decide`, { answer: 'yes' }));
     expect(merged).toMatchObject({ state: 'on_staging', gate: null, failure: null });
     expect(work.merges.slice(-2)).toEqual([3, 3]);
+  });
+
+  it('lets only one of two simultaneous decisions pass (C5, found in the real run)', async () => {
+    const gil = await person('gil', 'race');
+    const s = await json<S>(
+      call(gil.cookie, '/v1/projects/race/specs', { request: 'Race page', launch: true }),
+    );
+    await workEnded(deps, work.end(s.lastWork!.id, 9));
+    const merges = work.merges.length;
+    const [change, yes] = await Promise.all([
+      call(gil.cookie, `/v1/specs/${s.id}/decide`, { answer: 'change', comment: 'One more thing' }),
+      call(gil.cookie, `/v1/specs/${s.id}/decide`, { answer: 'yes' }),
+    ]);
+    expect([change.status, yes.status].sort()).toEqual([200, 409]);
+    const after = (await json<{ spec: S }>(call(gil.cookie, `/v1/specs/${s.id}`))).spec;
+    if (change.status === 200) {
+      expect(after.state).toBe('in_progress');
+      expect(work.merges.length).toBe(merges);
+    } else {
+      expect(after.state).toBe('on_staging');
+    }
+    const decided = await db.query(
+      "select count(*)::int n from decisions where spec_id = $1 and gate = 'review'",
+      [s.id],
+    );
+    expect(decided.rows[0].n).toBe(1);
   });
 
   it('follows the code host: merged → on staging, closed → abandoned (C6)', async () => {

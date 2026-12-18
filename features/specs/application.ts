@@ -63,10 +63,11 @@ interface SpecRow {
   failure: string | null;
   created_at: Date;
   updated_at: Date;
+  version: number;
 }
 
 const COLUMNS = `s.id, s.project_id, s.account_id, p.slug, s.number, s.branch, s.title, s.request,
-  s.criteria, s.agent, s.state, s.position, s.pr_number, s.pr_url, s.failure, s.created_at, s.updated_at`;
+  s.criteria, s.agent, s.state, s.position, s.pr_number, s.pr_url, s.failure, s.created_at, s.updated_at, s.version`;
 
 async function toSpec(deps: SpecsDeps, row: SpecRow): Promise<Spec> {
   const works = await deps.work.works(row.id);
@@ -126,7 +127,7 @@ async function setState(
   await withSystem(db, (c) =>
     c.query(
       `update specs set state = coalesce($2, state), failure = $3,
-         pr_number = coalesce($4, pr_number), pr_url = coalesce($5, pr_url), updated_at = now()
+         pr_number = coalesce($4, pr_number), pr_url = coalesce($5, pr_url), updated_at = now(), version = version + 1
        where id = $1`,
       [id, patch.state ?? null, patch.failure ?? null, patch.prNumber ?? null, patch.prUrl ?? null],
     ),
@@ -228,9 +229,29 @@ export async function decideSpec(
   const current = await toSpec(deps, row);
   const effect = effectOf(current.gate, answer as Answer);
   if (!effect || !current.gate) throw new AppError('decision_not_allowed', 409);
+  if (effect === 'continue' && !current.lastWork) throw new AppError('decision_not_allowed', 409);
   if (effect === 'continue' && (await deps.work.busy(row.project_id))) {
     throw new AppError('work_busy', 409);
   }
+  // The state moves before any long step, and only if nobody moved it since it was read: two
+  // decisions on the same spec (a double click, the assistant and the console) never both pass.
+  const target: SpecState =
+    effect === 'abandon'
+      ? 'abandoned'
+      : effect === 'queue'
+        ? 'validated'
+        : effect === 'continue'
+          ? 'in_progress'
+          : 'on_staging';
+  const claimed = await withSystem(deps.db, async (c) => {
+    const updated = await c.query(
+      `update specs set state = $2, failure = null, updated_at = now(), version = version + 1
+       where id = $1 and state = $3 and version = $4`,
+      [id, target, row.state, row.version],
+    );
+    return updated.rowCount === 1;
+  });
+  if (!claimed) throw new AppError('decision_not_allowed', 409);
   await withAccount(deps.db, person.id, (c) =>
     c.query(
       `insert into decisions (spec_id, account_id, gate, answer, comment, actor, source)
@@ -239,26 +260,31 @@ export async function decideSpec(
     ),
   );
   if (effect === 'abandon') {
-    await setState(deps.db, id, { state: 'abandoned' });
     await journal(deps.db, row, person.login, 'spec.abandoned', { source });
   } else if (effect === 'queue') {
-    await setState(deps.db, id, { state: 'validated' });
     await journal(deps.db, row, person.login, 'spec.validated', { source });
   } else if (effect === 'continue') {
-    const last = current.lastWork;
-    if (!last) throw new AppError('decision_not_allowed', 409);
-    await deps.work.continue(person, last.id, comment!);
-    await setState(deps.db, id, { state: 'in_progress' });
+    try {
+      await deps.work.continue(person, current.lastWork!.id, comment!);
+    } catch (error) {
+      await setState(deps.db, id, {
+        state: row.state,
+        failure: (error as { code?: string }).code ?? 'start_failed',
+      });
+      throw error;
+    }
     await journal(deps.db, row, person.login, 'spec.changes_requested', { source });
   } else if (effect === 'merge') {
     const merged = row.pr_number
-      ? await deps.work.merge(row.project_id, row.pr_number)
+      ? await deps.work
+          .merge(row.project_id, row.pr_number)
+          .catch(() => ({ merged: false, reason: 'merge_failed' }) as const)
       : ({ merged: false, reason: 'no_pull_request' } as const);
     if (merged.merged) {
-      await setState(deps.db, id, { state: 'on_staging' });
       await journal(deps.db, row, person.login, 'spec.on_staging', { source });
     } else {
-      await setState(deps.db, id, { failure: merged.reason });
+      // Back to review, with the reason the code host gave.
+      await setState(deps.db, id, { state: 'to_review', failure: merged.reason });
       await journal(deps.db, row, person.login, 'spec.merge_refused', {
         source,
         code: merged.reason,
@@ -277,7 +303,7 @@ export async function moveFirst(deps: SpecsDeps, person: Person, id: string): Pr
   await withSystem(deps.db, (c) =>
     c.query(
       `update specs set position = (select min(position) from specs where project_id = $2) - 1,
-         updated_at = now() where id = $1`,
+         updated_at = now(), version = version + 1 where id = $1`,
       [id, row.project_id],
     ),
   );
