@@ -958,7 +958,15 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
         (await db.query('select network from sandboxes where project_id = $1', [max.projectId]))
           .rows[0].network,
       ).toContain('ep-1.db.test');
-      const told = agents.received.filter((m) => m.msg?.method === 'session/prompt').at(-1)!;
+      // The prompt reaches the agent a moment after the launch answers: wait for this work's one.
+      const prompted = () =>
+        agents.received.filter(
+          (m) =>
+            m.msg?.method === 'session/prompt' &&
+            JSON.stringify(m.msg.params).includes('001-add-contact-page'),
+        );
+      await until(async () => prompted().length > 0, 'the prompt');
+      const told = prompted().at(-1)!;
       expect(JSON.stringify(told.msg!.params)).toContain('001-add-contact-page');
       expect(JSON.stringify(told.msg!.params)).toContain('Use the WebSocket driver.');
 

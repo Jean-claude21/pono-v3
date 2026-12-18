@@ -1,0 +1,387 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { Hono } from 'hono';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ACCOUNTS_MIGRATIONS, signIn } from '@pono/accounts';
+import { KEYS_MIGRATIONS } from '@pono/keys';
+import { PROJECTS_MIGRATIONS } from '@pono/projects';
+import { SPECS_MIGRATIONS, workEnded, type SpecsDeps, type SpecWork } from '@pono/specs';
+import { WORK_MIGRATIONS, type WorkDeps } from '@pono/work';
+import {
+  createDatabase,
+  createVault,
+  PLATFORM_MIGRATIONS,
+  runMigrations,
+  toErrorBody,
+  type Database,
+} from '@pono/platform';
+import { createTestDatabase, type TestDatabase } from '@pono/testing';
+import { CONNECTOR_MIGRATIONS, connectorRoutes } from './index.ts';
+
+const adminUrl = process.env.PONO_TEST_DATABASE_URL;
+const PUBLIC = 'https://console.test';
+const BACK = 'https://assistant.test/callback';
+const pkce = (verifier: string) => createHash('sha256').update(verifier).digest('base64url');
+
+describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
+  let test: TestDatabase;
+  let db: Database;
+  let app: Hono;
+  const ended: string[] = [];
+  const works = new Map<string, SpecWork & { specId: string }>();
+
+  beforeAll(async () => {
+    test = await createTestDatabase(adminUrl!);
+    db = createDatabase(test.url);
+    await runMigrations(db, [
+      PLATFORM_MIGRATIONS,
+      ACCOUNTS_MIGRATIONS,
+      KEYS_MIGRATIONS,
+      PROJECTS_MIGRATIONS,
+      WORK_MIGRATIONS,
+      SPECS_MIGRATIONS,
+      CONNECTOR_MIGRATIONS,
+    ]);
+    let n = 0;
+    const specs: SpecsDeps = {
+      db,
+      work: {
+        nextBranch: async (_p, request, taken) =>
+          `${String(taken.length + 1).padStart(3, '0')}-${request.split(' ')[0]!.toLowerCase()}`,
+        agents: async () => ['claude'],
+        busy: async () => false,
+        start: async (_person, _slug, _input, spec) => {
+          n += 1;
+          const id = `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+          works.set(id, {
+            id,
+            specId: spec.id,
+            state: 'running',
+            summary: null,
+            delivery: null,
+            createdAt: new Date(),
+            endedAt: null,
+          });
+          return { id };
+        },
+        continue: async () => ({ id: 'x' }),
+        merge: async () => ({ merged: true }),
+        checks: async () => ({ state: 'none', url: null }),
+        works: async (specId) => [...works.values()].filter((w) => w.specId === specId),
+      },
+    };
+    // A sandbox host that has no sandbox: the preview is refused, the latest capture still shown.
+    const work = {
+      db,
+      vault: createVault(randomBytes(32).toString('base64')),
+      host: { base: { home: '/home/node', path: '' } },
+      runtimes: [],
+      relayUrl: 'https://pono.test/relay/model',
+      bridge: {},
+    } as unknown as WorkDeps;
+    app = new Hono();
+    app.route('/', connectorRoutes({ deps: { db, specs, work }, publicUrl: PUBLIC }));
+    app.onError((error, c) => {
+      const { status, body } = toErrorBody(error);
+      return c.json(body, status as 400);
+    });
+    void ended;
+  });
+  afterAll(async () => {
+    await db?.end();
+    await test?.drop();
+  });
+
+  async function person(login: string, project?: string) {
+    const { token, account } = await signIn(
+      db,
+      { provider: 'fake', subject: login, login, name: null, email: null },
+      { adminLogins: [] },
+    );
+    await db.query("update accounts set terms_version = '2026-12-17' where id = $1", [account.id]);
+    if (project) {
+      await db.query(
+        "insert into projects (account_id, slug, name, idea, state) values ($1, $2, $3, 'A bakery site', 'ready')",
+        [account.id, project, project],
+      );
+    }
+    return { cookie: `pono_session=${token}`, account };
+  }
+  const console_ = (cookie: string, path: string, body?: unknown) =>
+    app.request(path, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { cookie, origin: PUBLIC, 'content-type': 'application/json' },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+  const register = async () =>
+    (await (
+      await app.request('/oauth/register', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ client_name: 'ChatGPT', redirect_uris: [BACK] }),
+      })
+    ).json()) as { client_id: string };
+  const authorize = async (clientId: string, verifier: string, redirect = BACK) =>
+    app.request(
+      `/oauth/authorize?${new URLSearchParams({ response_type: 'code', client_id: clientId, redirect_uri: redirect, code_challenge: pkce(verifier), code_challenge_method: 'S256', state: 'st-1' })}`,
+    );
+  const token = (form: Record<string, string>) =>
+    app.request('/oauth/token', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams(form).toString(),
+    });
+  async function connect(cookie: string) {
+    const client = await register();
+    const verifier = randomBytes(40).toString('base64url');
+    const go = await authorize(client.client_id, verifier);
+    const request = new URL(go.headers.get('location')!).searchParams.get('r')!;
+    const answered = (await (
+      await console_(cookie, `/v1/oauth/requests/${request}`, { approve: true })
+    ).json()) as { redirect: string };
+    const code = new URL(answered.redirect).searchParams.get('code')!;
+    const tokens = (await (
+      await token({
+        grant_type: 'authorization_code',
+        code,
+        code_verifier: verifier,
+        client_id: client.client_id,
+        redirect_uri: BACK,
+      })
+    ).json()) as { access_token: string; refresh_token: string };
+    return { client, tokens };
+  }
+  const mcp = (access: string | null, method: string, params?: unknown) =>
+    app.request('/mcp', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        ...(access ? { authorization: `Bearer ${access}` } : {}),
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, ...(params ? { params } : {}) }),
+    });
+  const call = async (access: string, name: string, args: Record<string, unknown>) =>
+    (
+      (await (await mcp(access, 'tools/call', { name, arguments: args })).json()) as {
+        result: { content: { type: string; text?: string; data?: string }[]; isError?: boolean };
+      }
+    ).result;
+
+  it('publishes its metadata and asks for a token (C1)', async () => {
+    const meta = (await (
+      await app.request('/.well-known/oauth-authorization-server')
+    ).json()) as Record<string, unknown>;
+    expect(meta).toMatchObject({
+      issuer: PUBLIC,
+      token_endpoint: `${PUBLIC}/oauth/token`,
+      code_challenge_methods_supported: ['S256'],
+    });
+    expect(await (await app.request('/.well-known/oauth-protected-resource')).json()).toMatchObject(
+      { resource: `${PUBLIC}/mcp`, authorization_servers: [PUBLIC] },
+    );
+    const refused = await mcp(null, 'tools/list');
+    expect(refused.status).toBe(401);
+    expect(refused.headers.get('www-authenticate')).toContain(
+      `${PUBLIC}/.well-known/oauth-protected-resource`,
+    );
+    expect(
+      (await app.request('/mcp', { method: 'OPTIONS' })).headers.get('access-control-allow-origin'),
+    ).toBe('*');
+  });
+
+  it('runs the whole OAuth flow and refuses every forgery (C2, C6)', async () => {
+    const ana = await person('ana', 'bakery');
+    const client = await register();
+    expect(client.client_id).toMatch(/^pono-client-/);
+    expect((await authorize('pono-client-unknown', 'v'.repeat(43))).status).toBe(400);
+    expect((await authorize(client.client_id, 'v'.repeat(43), 'https://evil.test/cb')).status).toBe(
+      400,
+    );
+    const verifier = randomBytes(40).toString('base64url');
+    const go = await authorize(client.client_id, verifier);
+    expect(go.status).toBe(302);
+    const location = new URL(go.headers.get('location')!);
+    expect(location.pathname).toBe('/connect');
+    const request = location.searchParams.get('r')!;
+    expect(await (await console_(ana.cookie, `/v1/oauth/requests/${request}`)).json()).toEqual({
+      clientName: 'ChatGPT',
+      redirectHost: 'assistant.test',
+    });
+    expect(
+      (await app.request(`/v1/oauth/requests/${request}`, { headers: { origin: PUBLIC } })).status,
+    ).toBe(401);
+    const answered = (await (
+      await console_(ana.cookie, `/v1/oauth/requests/${request}`, { approve: true })
+    ).json()) as { redirect: string };
+    const back = new URL(answered.redirect);
+    expect(`${back.origin}${back.pathname}`).toBe(BACK);
+    expect(back.searchParams.get('state')).toBe('st-1');
+    const code = back.searchParams.get('code')!;
+    const base = {
+      grant_type: 'authorization_code',
+      code,
+      client_id: client.client_id,
+      redirect_uri: BACK,
+    };
+    // A wrong verifier burns the code: even the right one is refused afterwards.
+    expect((await token({ ...base, code_verifier: 'w'.repeat(43) })).status).toBe(400);
+    expect((await token({ ...base, code_verifier: verifier })).status).toBe(400);
+    const { tokens } = await connect(ana.cookie);
+    expect(tokens.access_token).toMatch(/^pono-at-/);
+    expect((await mcp(tokens.access_token, 'tools/list')).status).toBe(200);
+    // Refresh rotates: the old refresh token stops working.
+    const clientId = (
+      await db.query('select client_id from oauth_grants order by created_at desc limit 1')
+    ).rows[0].client_id as string;
+    const renewed = (await (
+      await token({
+        grant_type: 'refresh_token',
+        refresh_token: tokens.refresh_token,
+        client_id: clientId,
+      })
+    ).json()) as { access_token: string };
+    expect(renewed.access_token).toMatch(/^pono-at-/);
+    expect(
+      (
+        await token({
+          grant_type: 'refresh_token',
+          refresh_token: tokens.refresh_token,
+          client_id: clientId,
+        })
+      ).status,
+    ).toBe(400);
+    // Nothing secret is kept in clear (C6).
+    const kept = JSON.stringify([
+      (await db.query('select * from oauth_codes')).rows,
+      (await db.query('select * from oauth_tokens')).rows,
+      (await db.query('select * from oauth_grants')).rows,
+      (await db.query('select * from journal')).rows,
+    ]);
+    expect(kept).not.toMatch(/pono-at-|pono-rt-|pono-code-/);
+  });
+
+  it('lets the person refuse, and disconnect at once (C3)', async () => {
+    const ben = await person('ben', 'shop');
+    const client = await register();
+    const go = await authorize(client.client_id, randomBytes(40).toString('base64url'));
+    const request = new URL(go.headers.get('location')!).searchParams.get('r')!;
+    const refused = (await (
+      await console_(ben.cookie, `/v1/oauth/requests/${request}`, { approve: false })
+    ).json()) as { redirect: string };
+    expect(new URL(refused.redirect).searchParams.get('error')).toBe('access_denied');
+    expect(new URL(refused.redirect).searchParams.get('code')).toBeNull();
+    const { tokens } = await connect(ben.cookie);
+    const list = (await (await console_(ben.cookie, '/v1/assistants')).json()) as {
+      assistants: { id: string; name: string }[];
+      url: string;
+    };
+    expect(list.url).toBe(`${PUBLIC}/mcp`);
+    expect(list.assistants.map((a) => a.name)).toEqual(['ChatGPT']);
+    await console_(ben.cookie, `/v1/assistants/${list.assistants[0]!.id}/revoke`, {});
+    expect((await mcp(tokens.access_token, 'tools/list')).status).toBe(401);
+  });
+
+  it("gives the assistant its tools on the person's data only (C4)", async () => {
+    const cy = await person('cy', 'cafe');
+    const { tokens } = await connect(cy.cookie);
+    const init = (await (
+      await mcp(tokens.access_token, 'initialize', { protocolVersion: '2025-06-18' })
+    ).json()) as { result: { instructions: string } };
+    expect(init.result.instructions).toMatch(/Never answer « yes » for the person/);
+    const tools = (await (await mcp(tokens.access_token, 'tools/list')).json()) as {
+      result: { tools: { name: string }[] };
+    };
+    expect(tools.result.tools.map((t) => t.name)).toEqual([
+      'list_projects',
+      'start_project',
+      'project_status',
+      'request_change',
+      'propose_spec',
+      'list_specs',
+      'decide',
+      'wait_progress',
+      'show_preview',
+    ]);
+    expect((await call(tokens.access_token, 'list_projects', {})).content[0]!.text).toContain(
+      'cafe (cafe): ready',
+    );
+    const launched = await call(tokens.access_token, 'request_change', {
+      project: 'cafe',
+      request: 'Menu page with prices',
+    });
+    expect(launched.content[0]!.text).toContain('Spec 001');
+    expect(launched.content[0]!.text).toContain('The agent started');
+    const proposed = await call(tokens.access_token, 'propose_spec', {
+      project: 'Cafe',
+      request: 'Contact page',
+    });
+    expect(proposed.content[0]!.text).toContain('Spec 002');
+    // The first work pushes a PR: to review; the person's « yes » given through the assistant.
+    const specRow = (
+      await db.query(
+        "select id from specs where number = '001' and branch like '001-%' order by created_at desc limit 1",
+      )
+    ).rows[0];
+    const w = [...works.values()].find((x) => x.specId === specRow.id)!;
+    Object.assign(w, {
+      state: 'done',
+      endedAt: new Date(),
+      delivery: { state: 'pushed', prNumber: 4, prUrl: 'https://code.test/pr/4' },
+    });
+    await workEnded({ db, work: { works: async () => [w] } } as unknown as SpecsDeps, {
+      id: w.id,
+      specId: specRow.id,
+    });
+    expect(
+      (await call(tokens.access_token, 'project_status', { project: 'cafe' })).content[0]!.text,
+    ).toContain('ready to review');
+    const yes = await call(tokens.access_token, 'decide', {
+      project: 'cafe',
+      spec: '1',
+      answer: 'yes',
+    });
+    expect(yes.content[0]!.text).toContain('on staging');
+    const decision = await db.query(
+      "select source from decisions d join specs s on s.id = d.spec_id where s.id = $1 and d.gate = 'review'",
+      [specRow.id],
+    );
+    expect(decision.rows).toEqual([{ source: 'assistant' }]);
+    // Another account sees nothing of it.
+    const dee = await person('dee');
+    const other = await connect(dee.cookie);
+    expect((await call(other.tokens.access_token, 'list_projects', {})).content[0]!.text).toMatch(
+      /No project yet/,
+    );
+    const denied = await call(other.tokens.access_token, 'project_status', { project: 'cafe' });
+    expect(denied).toMatchObject({ isError: true });
+    expect(denied.content[0]!.text).toContain('project_not_found');
+  });
+
+  it('answers with the latest capture as an image, and does not wait without a live work (C5)', async () => {
+    const eve = await person('eve', 'garden');
+    const { tokens } = await connect(eve.cookie);
+    const project = (await db.query("select id from projects where slug = 'garden'")).rows[0].id;
+    const workRow = await db.query(
+      "insert into works (project_id, account_id, agent, request, state) values ($1, $2, 'claude', 'Garden page', 'done') returning id",
+      [project, eve.account.id],
+    );
+    await db.query(
+      "insert into captures (work_id, account_id, key, mime, bytes) values ($1, $2, 'k1', 'image/jpeg', $3)",
+      [workRow.rows[0].id, eve.account.id, Buffer.from('jpeg-bytes')],
+    );
+    const t0 = Date.now();
+    const waited = await call(tokens.access_token, 'wait_progress', {
+      project: 'garden',
+      seconds: 30,
+    });
+    expect(Date.now() - t0).toBeLessThan(2000);
+    expect(waited.content[0]!.text).toContain('Work: done');
+    expect(waited.content[1]).toEqual({
+      type: 'image',
+      data: Buffer.from('jpeg-bytes').toString('base64'),
+      mimeType: 'image/jpeg',
+    });
+    const preview = await call(tokens.access_token, 'show_preview', { project: 'garden' });
+    expect(preview.content[0]!.text).toContain('No live preview now');
+    expect(preview.content[1]!.type).toBe('image');
+  });
+});

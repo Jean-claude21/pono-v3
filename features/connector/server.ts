@@ -1,0 +1,181 @@
+import { Hono, type Context } from 'hono';
+import { requireSession, sameOrigin, type AccountEnv } from '@pono/accounts';
+import { AppError, type Database } from '@pono/platform';
+import {
+  answerRequest,
+  connectedAssistants,
+  describeRequest,
+  exchange,
+  personOf,
+  registerClient,
+  revokeAssistant,
+  startAuthorization,
+} from './oauth.ts';
+import { callTool, INSTRUCTIONS, TOOLS, type ConnectorDeps } from './tools.ts';
+
+export interface ConnectorRoutesOptions {
+  deps: ConnectorDeps;
+  /** The console's public address: the assistant reaches Pono there (same origin, relayed). */
+  publicUrl: string;
+}
+
+const PROTOCOL = '2025-06-18';
+
+/** Assistants may call from a browser: these routes answer any origin (bearer tokens, no cookie). */
+function open(c: Context) {
+  c.header('access-control-allow-origin', '*');
+  c.header(
+    'access-control-allow-headers',
+    'authorization, content-type, mcp-protocol-version, mcp-session-id, accept',
+  );
+  c.header('access-control-allow-methods', 'GET, POST, OPTIONS');
+  c.header('access-control-expose-headers', 'www-authenticate, mcp-session-id');
+}
+
+/** The connector: OAuth for the assistant, the MCP server, and the console's consent and list. */
+export function connectorRoutes({ deps, publicUrl }: ConnectorRoutesOptions): Hono<AccountEnv> {
+  const app = new Hono<AccountEnv>();
+  const base = publicUrl.replace(/\/$/, '');
+  const db: Database = deps.db;
+
+  for (const path of ['/.well-known/*', '/oauth/register', '/oauth/token', '/mcp']) {
+    app.use(path, async (c, next) => {
+      open(c);
+      if (c.req.method === 'OPTIONS') return c.body(null, 204);
+      await next();
+    });
+  }
+
+  const protectedResource = () => ({
+    resource: `${base}/mcp`,
+    authorization_servers: [base],
+    bearer_methods_supported: ['header'],
+  });
+  app.get('/.well-known/oauth-protected-resource', (c) => c.json(protectedResource()));
+  app.get('/.well-known/oauth-protected-resource/mcp', (c) => c.json(protectedResource()));
+  app.get('/.well-known/oauth-authorization-server', (c) =>
+    c.json({
+      issuer: base,
+      authorization_endpoint: `${base}/oauth/authorize`,
+      token_endpoint: `${base}/oauth/token`,
+      registration_endpoint: `${base}/oauth/register`,
+      response_types_supported: ['code'],
+      grant_types_supported: ['authorization_code', 'refresh_token'],
+      code_challenge_methods_supported: ['S256'],
+      token_endpoint_auth_methods_supported: ['none'],
+    }),
+  );
+
+  app.post('/oauth/register', async (c) => {
+    const input: unknown = await c.req.json().catch(() => null);
+    try {
+      return c.json(
+        { ...(await registerClient(db, input)), token_endpoint_auth_method: 'none' },
+        201,
+      );
+    } catch {
+      return c.json({ error: 'invalid_client_metadata' }, 400);
+    }
+  });
+
+  // The assistant sends the person here; the console shows the consent screen.
+  app.get('/oauth/authorize', async (c) => {
+    try {
+      const id = await startAuthorization(db, Object.fromEntries(new URL(c.req.url).searchParams));
+      return c.redirect(`${base}/connect?r=${id}`, 302);
+    } catch (error) {
+      return c.json({ error: error instanceof AppError ? error.code : 'invalid_request' }, 400);
+    }
+  });
+
+  app.post('/oauth/token', async (c) => {
+    const type = c.req.header('content-type') ?? '';
+    const form = type.includes('application/json')
+      ? ((await c.req.json().catch(() => ({}))) as Record<string, string>)
+      : (Object.fromEntries(new URLSearchParams(await c.req.text())) as Record<string, string>);
+    c.header('cache-control', 'no-store');
+    try {
+      return c.json(await exchange(db, form));
+    } catch (error) {
+      return c.json({ error: error instanceof AppError ? error.code : 'invalid_grant' }, 400);
+    }
+  });
+
+  app.get('/mcp', (c) => c.body(null, 405));
+  app.post('/mcp', async (c) => {
+    const token = (c.req.header('authorization') ?? '').replace(/^Bearer\s+/i, '');
+    const person = token ? await personOf(db, token) : null;
+    if (!person) {
+      c.header(
+        'www-authenticate',
+        `Bearer resource_metadata="${base}/.well-known/oauth-protected-resource"`,
+      );
+      return c.json({ error: 'invalid_token' }, 401);
+    }
+    const msg = (await c.req.json().catch(() => null)) as {
+      id?: number | string;
+      method?: string;
+      params?: { name?: string; arguments?: Record<string, unknown>; protocolVersion?: string };
+    } | null;
+    if (!msg || msg.id === undefined) return c.body(null, 202);
+    const answer = (result: unknown) => c.json({ jsonrpc: '2.0', id: msg.id, result });
+    switch (msg.method) {
+      case 'initialize':
+        return answer({
+          protocolVersion: msg.params?.protocolVersion ?? PROTOCOL,
+          capabilities: { tools: {} },
+          serverInfo: { name: 'pono', title: 'Pono', version: '3' },
+          instructions: INSTRUCTIONS,
+        });
+      case 'ping':
+        return answer({});
+      case 'tools/list':
+        return answer({ tools: TOOLS });
+      case 'tools/call':
+        return answer(
+          await callTool(deps, person, String(msg.params?.name ?? ''), msg.params?.arguments ?? {}),
+        );
+      default:
+        return c.json({
+          jsonrpc: '2.0',
+          id: msg.id,
+          error: { code: -32601, message: 'unknown method' },
+        });
+    }
+  });
+
+  // The console: the consent screen and the list of connected assistants.
+  app.use('/v1/oauth/*', sameOrigin(publicUrl), requireSession(db, { terms: true }));
+  app.use('/v1/assistants', sameOrigin(publicUrl), requireSession(db, { terms: true }));
+  app.use('/v1/assistants/*', sameOrigin(publicUrl), requireSession(db, { terms: true }));
+  app.get('/v1/oauth/requests/:id', async (c) =>
+    c.json(await describeRequest(db, c.req.param('id'))),
+  );
+  app.post('/v1/oauth/requests/:id', async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as { approve?: unknown };
+    const redirect = await answerRequest(
+      db,
+      c.get('account'),
+      c.req.param('id'),
+      body.approve === true,
+    );
+    return c.json({ redirect });
+  });
+  app.get('/v1/assistants', async (c) => {
+    const list = await connectedAssistants(db, c.get('account').id);
+    return c.json({
+      assistants: list.map((a) => ({
+        id: a.id,
+        name: a.name,
+        connectedAt: a.connectedAt.toISOString(),
+        lastUsedAt: a.lastUsedAt?.toISOString() ?? null,
+      })),
+      url: `${base}/mcp`,
+    });
+  });
+  app.post('/v1/assistants/:id/revoke', async (c) => {
+    await revokeAssistant(db, c.get('account'), c.req.param('id'));
+    return c.json({ ok: true });
+  });
+  return app;
+}
