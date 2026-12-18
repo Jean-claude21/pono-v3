@@ -69,7 +69,7 @@ phases:
         state: done
       - id: '012'
         name: 'chat-screens'
-        state: todo
+        state: done
       - id: '013'
         name: 'monitoring'
         state: todo
