@@ -28,6 +28,11 @@ export interface SpecsWork {
     projectId: string,
     prNumber: number,
   ): Promise<{ merged: true } | { merged: false; reason: string }>;
+  /** The state of the pull request's checks at the code host (spec 010), read when someone looks. */
+  checks(
+    projectId: string,
+    prNumber: number,
+  ): Promise<{ state: 'none' | 'pending' | 'success' | 'failure'; url: string | null }>;
   /** The works of a spec, most recent first. */
   works(specId: string): Promise<SpecWork[]>;
 }

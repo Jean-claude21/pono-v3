@@ -27,6 +27,45 @@ function emit(entry) {
   for (const ws of clients) if (ws.readyState === 1) ws.send(line);
 }
 
+/** A message as the log keeps it: authorization headers (the agent's tools) never written. */
+function redacted(msg) {
+  const servers = msg && msg.params && msg.params.mcpServers;
+  if (!Array.isArray(servers) || servers.length === 0) return msg;
+  return {
+    ...msg,
+    params: {
+      ...msg.params,
+      mcpServers: servers.map((server) => ({
+        ...server,
+        headers: (server.headers || []).map((h) => ({ name: h.name, value: '[hidden]' })),
+      })),
+    },
+  };
+}
+
+// The agent's commits, seen from the repository's reflog (spec 010). A line is written per
+// commit; Pono captures the application then. Checked every second inside the sandbox only.
+let watched = null;
+function watchCommits(cwd) {
+  const reflog = path.join(cwd, '.git', 'logs', 'HEAD');
+  if (watched) fs.unwatchFile(watched.file);
+  let seen = fs.existsSync(reflog)
+    ? fs.readFileSync(reflog, 'utf8').split('\n').filter(Boolean).length
+    : 0;
+  watched = { file: reflog };
+  fs.watchFile(reflog, { interval: 1000 }, () => {
+    if (!fs.existsSync(reflog)) return;
+    const lines = fs.readFileSync(reflog, 'utf8').split('\n').filter(Boolean);
+    for (const line of lines.slice(seen)) {
+      const [head, message = ''] = line.split('\t');
+      if (!/^commit/.test(message)) continue;
+      const sha = head.split(' ')[1];
+      emit({ type: 'commit', sha, text: message.replace(/^commit[^:]*:\s*/, '').slice(0, 300) });
+    }
+    seen = lines.length;
+  });
+}
+
 function stopAgent() {
   if (!agent) return;
   try {
@@ -46,7 +85,11 @@ function startAgent(message) {
     fs.writeFileSync(target, file.content, { mode: 0o600 });
   }
   fs.mkdirSync(message.cwd, { recursive: true });
-  const proc = spawn(path.join(BIN, message.adapter), [], {
+  watchCommits(message.cwd);
+  // An adapter written as a plain script runs with this Node (tests, and hosts without shebangs).
+  const file = path.join(BIN, message.adapter);
+  const [command, args] = file.endsWith('.cjs') ? [process.execPath, [file]] : [file, []];
+  const proc = spawn(command, args, {
     cwd: message.cwd,
     env, // only what Pono built: the bridge's own variables (its key) never reach the agent
     stdio: ['pipe', 'pipe', 'pipe'],
@@ -112,8 +155,16 @@ server.on('upgrade', (req, socket, head) => {
       else if (message.type === 'rpc') {
         if (!agent) return emit({ type: 'error', text: 'no agent running' });
         agent.proc.stdin.write(JSON.stringify(message.msg) + '\n');
-        emit({ type: 'in', msg: message.msg });
+        emit({ type: 'in', msg: redacted(message.msg) });
       } else if (message.type === 'stop') stopAgent();
+      // A step Pono adds to the feed (the agent's share_progress), numbered with the rest.
+      else if (message.type === 'note') {
+        emit({
+          type: 'note',
+          key: String(message.key || '').slice(0, 64),
+          text: String(message.text || '').slice(0, 500),
+        });
+      }
     });
   });
 });

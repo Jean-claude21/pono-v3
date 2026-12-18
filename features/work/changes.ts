@@ -147,7 +147,14 @@ export async function sendCode(
 export type Delivery =
   | { state: 'nothing' }
   | { state: 'refused'; refusals: Refusal[]; sha: string }
-  | { state: 'ready'; sha: string; paths: string[]; commits: number };
+  | {
+      state: 'ready';
+      sha: string;
+      paths: string[];
+      commits: number;
+      /** Counted by Pono on its own copy (spec 010). */
+      stats: { files: number; insertions: number; deletions: number };
+    };
 
 /** Takes the agent's new commits back and checks them on Pono's own copy. Nothing is pushed here. */
 export async function takeBack(
@@ -206,9 +213,20 @@ export async function takeBack(
     bytes,
     ...(input.knownSecrets ? { knownSecrets: input.knownSecrets } : {}),
   });
-  return refusals.length
-    ? { state: 'refused', refusals, sha }
-    : { state: 'ready', sha, paths, commits };
+  if (refusals.length) return { state: 'refused', refusals, sha };
+  const short = await git(input.mirror, ['diff', '--shortstat', `${base}..${sha}`]);
+  const count = (word: RegExp) => Number(word.exec(short)?.[1] ?? 0);
+  return {
+    state: 'ready',
+    sha,
+    paths,
+    commits,
+    stats: {
+      files: count(/(\d+) files? changed/),
+      insertions: count(/(\d+) insertions?/),
+      deletions: count(/(\d+) deletions?/),
+    },
+  };
 }
 
 /** Pushes the checked commit to the branch, with the one-hour token in a header. */

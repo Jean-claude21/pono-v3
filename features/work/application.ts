@@ -26,6 +26,7 @@ import {
 import type {
   AgentRuntime,
   BridgeConnector,
+  Camera,
   CodeHost,
   DatabaseBranches,
   SandboxHost,
@@ -36,6 +37,8 @@ export interface WorkDeps {
   db: Database;
   vault: Vault;
   host: SandboxHost;
+  /** Photographs the application of a work (spec 010); absent, steps have no image. */
+  camera?: Camera;
   /** Links to the bridge that runs the agent in a sandbox. */
   bridge: BridgeConnector;
   /** The project's code (spec 008): absent, the agent works in an empty folder. */

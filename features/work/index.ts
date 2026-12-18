@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import type { MigrationSource } from '@pono/platform';
 export * from './domain.ts';
 export type {
+  Camera,
   CodeHost,
   DatabaseBranches,
   AgentFile,
@@ -32,6 +33,8 @@ export {
   mergePullRequest,
   nextSpecBranch,
   projectBusy,
+  pullRequestChecks,
+  shareProgress,
   worksOfSpec,
   forgetSessions,
   listWorks,

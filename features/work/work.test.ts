@@ -172,7 +172,7 @@ function fakeBridge() {
   let agent: string | null = null;
   let link: { onEntry: (e: BridgeEntry) => void; onClose: () => void } | null = null;
   let promptId: number | null = null;
-  const state = { hang: false, healthy: true, cancelOnReject: false };
+  const state = { hang: false, healthy: true, cancelOnReject: false, mcp: false };
   let prompts = 0;
   const emit = (entry: Omit<BridgeEntry, 'seq' | 'at'>) => {
     seq += 1;
@@ -198,10 +198,18 @@ function fakeBridge() {
       agent = null;
       return;
     }
+    if (m.type === 'note') {
+      const note = m as unknown as { key: string; text: string };
+      return emit({ type: 'note', key: note.key, text: note.text });
+    }
     const msg = m.msg ?? {};
     emit({ type: 'in', msg });
     if (msg.method === 'initialize')
-      out({ jsonrpc: '2.0', id: msg.id, result: { protocolVersion: 1 } });
+      out({
+        jsonrpc: '2.0',
+        id: msg.id,
+        result: { protocolVersion: 1, agentCapabilities: { mcpCapabilities: { http: state.mcp } } },
+      });
     else if (msg.method === 'session/new')
       out({ jsonrpc: '2.0', id: msg.id, result: { sessionId: 's1' } });
     else if (msg.method === 'session/set_mode') out({ jsonrpc: '2.0', id: msg.id, result: {} });
@@ -828,7 +836,7 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
     const git = {
       remote: '',
       home: '',
-      prs: [] as { head: string; base: string; title: string }[],
+      prs: [] as { head: string; base: string; title: string; body: string }[],
       revoked: 0,
     };
     const dbs = { created: [] as string[], removed: [] as string[] };
@@ -877,6 +885,7 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
           },
           verifyWebhook: (_body, headers) => headers.get('x-signature') === 'good',
           merge: async () => ({ merged: true as const }),
+          checks: async () => ({ state: 'none' as const, url: null }),
           closedPullRequest: (body) => {
             const event = JSON.parse(body) as { action?: string; repo?: string; branch?: string };
             return event.action === 'closed' && event.repo && event.branch
@@ -1025,6 +1034,155 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
         (await db.query('select * from branch_databases')).rows,
       ]);
       expect(kept).not.toMatch(/pw\d-secretvalue|one-hour/);
+    }, 60_000);
+
+    it('shows each commit and shared step with a capture, never holding the agent (010: C3, C4, C5, C7)', async () => {
+      const shots: string[] = [];
+      deps.camera = {
+        capture: async (url) => {
+          await new Promise((resolve) => setTimeout(resolve, 300));
+          shots.push(url);
+          return { bytes: Buffer.from('jpeg-bytes'), mime: 'image/jpeg' };
+        },
+      };
+      hosts.listen(true);
+      agents.state.mcp = true;
+      const pia = await project('pia');
+      const work = (await (
+        await launch(pia.cookie, { prompt: 'Add a gallery page', agent: 'claude' })
+      ).json()) as WorkAnswer;
+      await until(
+        async () =>
+          (await workState(pia.cookie, work.id)).items.some((i) => i.item.kind === 'policy'),
+        'agent',
+      );
+      // The agent got Pono's tool, with its pass in a header, and was told to use it.
+      const created = agents.received.filter((m) => m.msg?.method === 'session/new').at(-1)!;
+      const servers = (
+        created.msg!.params as { mcpServers: { url: string; headers: { value: string }[] }[] }
+      ).mcpServers;
+      expect(servers[0]!.url).toBe('https://pono.test/relay/mcp');
+      const pass = lastStart().env!.AGENT_TOKEN!;
+      expect(servers[0]!.headers[0]!.value).toBe(`Bearer ${pass}`);
+      expect(
+        JSON.stringify(agents.received.filter((m) => m.msg?.method === 'session/prompt').at(-1)),
+      ).toContain('share_progress');
+
+      // A commit: the step is kept at once; the capture follows without holding the feed.
+      await inBox('echo g > gallery.html && git add . && git commit -qm "Add the gallery page"');
+      const sha = (await inBox('git rev-parse HEAD')).stdout.trim();
+      const t0 = Date.now();
+      agents.emit({ type: 'commit', sha, text: 'Add the gallery page' });
+      await until(
+        async () =>
+          (await workState(pia.cookie, work.id)).items.some((i) => i.item.kind === 'step'),
+        'step',
+      );
+      expect(Date.now() - t0).toBeLessThan(300);
+      await until(
+        async () =>
+          (
+            (await (
+              await app.request(`/v1/works/${work.id}`, {
+                headers: { cookie: pia.cookie, origin: PUBLIC },
+              })
+            ).json()) as { captures: string[] }
+          ).captures.includes(sha),
+        'capture',
+      );
+      expect(shots[0]).toMatch(/^https:\/\/box-\d+\.preview\.test:3000\//);
+
+      // share_progress through Pono's MCP server: refused without a valid pass, then shown.
+      const mcp = (auth: string | null, body: unknown) =>
+        app.request('/relay/mcp', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', ...(auth ? { authorization: auth } : {}) },
+          body: JSON.stringify(body),
+        });
+      expect((await mcp(null, { jsonrpc: '2.0', id: 1, method: 'tools/list' })).status).toBe(401);
+      expect(
+        (
+          await mcp(`Bearer pono-pass-${'Z'.repeat(43)}`, {
+            jsonrpc: '2.0',
+            id: 1,
+            method: 'tools/list',
+          })
+        ).status,
+      ).toBe(401);
+      const tools = (await (
+        await mcp(`Bearer ${pass}`, { jsonrpc: '2.0', id: 1, method: 'tools/list' })
+      ).json()) as { result: { tools: { name: string }[] } };
+      expect(tools.result.tools.map((x) => x.name)).toEqual(['share_progress']);
+      const said = (await (
+        await mcp(`Bearer ${pass}`, {
+          jsonrpc: '2.0',
+          id: 2,
+          method: 'tools/call',
+          params: {
+            name: 'share_progress',
+            arguments: { message: 'La galerie montre six images.' },
+          },
+        })
+      ).json()) as { result: { content: { text: string }[] } };
+      expect(said.result.content[0]!.text).toMatch(/Shown to the person/);
+      await until(
+        async () =>
+          (await workState(pia.cookie, work.id)).items.some(
+            (i) => i.item.kind === 'step' && i.item.source === 'agent',
+          ),
+        'agent step',
+      );
+      const step = (await workState(pia.cookie, work.id)).items.find(
+        (i) => i.item.kind === 'step' && i.item.source === 'agent',
+      )!.item as unknown as { key: string; text: string };
+      expect(step.text).toBe('La galerie montre six images.');
+      await until(
+        async () =>
+          (
+            (await (
+              await app.request(`/v1/works/${work.id}`, {
+                headers: { cookie: pia.cookie, origin: PUBLIC },
+              })
+            ).json()) as { captures: string[] }
+          ).captures.includes(step.key),
+        'agent capture',
+      );
+
+      // The capture: the account's own only (C7).
+      const own = await app.request(`/v1/works/${work.id}/captures/${sha}`, {
+        headers: { cookie: pia.cookie, origin: PUBLIC },
+      });
+      expect(own.status).toBe(200);
+      expect(own.headers.get('content-type')).toBe('image/jpeg');
+      const ray = await person('ray', 'other');
+      expect(
+        (
+          await app.request(`/v1/works/${work.id}/captures/${sha}`, {
+            headers: { cookie: ray.cookie, origin: PUBLIC },
+          })
+        ).status,
+      ).toBe(404);
+      expect(
+        (await app.request(`/v1/works/${work.id}/captures/${sha}`, { headers: { origin: PUBLIC } }))
+          .status,
+      ).toBe(401);
+
+      // Delivered with the facts Pono counted itself (C5).
+      agents.finishPrompt('end_turn');
+      await until(async () => (await workState(pia.cookie, work.id)).work.state === 'done', 'done');
+      const done = (await workState(pia.cookie, work.id)).work as WorkAnswer & {
+        delivery: { facts: unknown };
+      };
+      expect(done.delivery.facts).toEqual({ files: 1, insertions: 1, deletions: 0, preview: 200 });
+      expect(git.prs.at(-1)!.body).toContain('1 commit(s), 1 file(s), +1 / -0 lines');
+      expect(git.prs.at(-1)!.body).toContain('HTTP 200');
+      // A revoked pass: the tool refuses (the sandbox stopped).
+      await send(pia.cookie, '/v1/projects/shop/sandbox/stop');
+      expect(
+        (await mcp(`Bearer ${pass}`, { jsonrpc: '2.0', id: 3, method: 'tools/list' })).status,
+      ).toBe(401);
+      agents.state.mcp = false;
+      delete deps.camera;
     }, 60_000);
 
     it('keeps ten database branches at most per project (C6)', async () => {
