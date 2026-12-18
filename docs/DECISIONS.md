@@ -255,3 +255,29 @@ ChatGPT avec le jeton d'accès et le compte tirés du fichier de connexion ; l'a
 
 Risques restants : la clé du pont est lisible par l'agent (même utilisateur) ; registre npm en
 lecture seule et plafond d'appels par travail avant l'ouverture au public.
+
+## D-018 — Le code et la base de chaque branche (2026-12-18, spec 008, preuve E5)
+
+**Le code** : Pono garde un **miroir** du dépôt sur son serveur et l'envoie au sandbox en paquet git ;
+le sandbox n'a jamais d'accès au dépôt. Chaque travail a une **branche `NNN-slug`** (numéro suivant
+ceux du dépôt, visible, jamais exigé) partie de `staging` ; « Continuer » repart de la même branche
+et met à jour la même PR. À la fin du travail, Pono reprend les commits en paquet git dans une
+référence d'attente et les **contrôle sur sa propre copie** : aucun fichier de CI (de tout hébergeur),
+aucun secret dans les lignes ajoutées (jetons de modèle, laissez-passer, jetons de l'hébergeur de
+code, clés privées, adresses de base avec mot de passe, clés d'accès connues, mot de passe de la base
+de la branche), 50 Mo au plus. Puis il **pousse lui-même** avec un jeton d'installation de
+l'application GitHub d'une heure, limité au seul dépôt (contenu et PR, rien sur les workflows),
+révoqué aussitôt, et ouvre ou retrouve la **PR vers `staging`**. Le jeton ne passe que dans un en-tête.
+Refus : rien n'est poussé, les raisons sont gardées et montrées ; la suite repart du dernier commit
+poussé.
+
+**La base** (E5) : une **branche Neon par branche git**, dans le projet de staging, 0,25 CU, avec son
+**propre mot de passe** (une branche copie ceux de son parent). L'agent reçoit sa seule
+`DATABASE_URL` ; la liste réseau reçoit le seul hôte de la branche ; accès par le pilote Neon en
+**WebSocket** (le port 5432 est fermé chez l'hébergeur ; le pilote HTTP passe par un hôte partagé de
+la région, qu'on n'ouvre pas). Dix branches au plus par projet. **PR fusionnée ou fermée** → webhook
+signé de l'application → branche supprimée ; jamais d'interrogation.
+
+À faire au déploiement de la v3 : abonner l'application GitHub aux événements « Pull request » et
+pointer son webhook vers `/webhooks/code-host` ; le serveur a besoin de `git` et d'un dossier
+pour les miroirs (`PONO_MIRRORS_DIR`).

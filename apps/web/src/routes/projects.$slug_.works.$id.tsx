@@ -265,6 +265,7 @@ function DeliveryView({ delivery }: { delivery: NonNullable<WorkResponse['delive
           </li>
         ))}
       </ul>
+      <small>{m.work_delivery_refused_next()}</small>
     </span>
   );
 }
@@ -451,7 +452,7 @@ function WorkPage() {
                 ) : (
                   <button
                     type="button"
-                    className="btn pri"
+                    className={work.branch ? 'btn' : 'btn pri'}
                     onClick={() => launchNext(work.request)}
                     disabled={busy !== null}
                   >
@@ -486,7 +487,7 @@ function WorkPage() {
                     <span className="sp" />
                     <button
                       type="submit"
-                      className="btn"
+                      className="btn pri"
                       disabled={busy !== null || next.trim().length < 3}
                     >
                       {m.work_continue()}

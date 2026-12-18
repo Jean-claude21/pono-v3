@@ -241,5 +241,6 @@
   "work_continue": "Continuer",
   "works_error_branches_full": "Dix bases de branche sont déjà ouvertes pour ce projet. Ferme une PR pour en libérer une.",
   "works_error_database": "La base de la branche n’a pas pu être créée. Réessaie.",
-  "works_error_git": "Le code du projet n’a pas pu être envoyé au sandbox. Réessaie."
+  "works_error_git": "Le code du projet n’a pas pu être envoyé au sandbox. Réessaie.",
+  "work_delivery_refused_next": "Continuer repart du dernier commit poussé : ces commits-là sont écartés."
 }

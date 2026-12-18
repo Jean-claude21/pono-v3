@@ -30,6 +30,16 @@ export function slugOf(request: string): string {
 
 export const BRANCH_PATTERN = /^[0-9]{3}-[a-z0-9]+(-[a-z0-9]+)*$/;
 
+/** A pull request title: the request's first sentence, 72 characters at most. */
+export function prTitle(request: string): string {
+  const first = request
+    .trim()
+    .split(/(?<=[.!?])\s|\n/)[0]!
+    .trim()
+    .replace(/[.!?]$/, '');
+  return first.length > 72 ? `${first.slice(0, 71).trimEnd()}…` : first;
+}
+
 /** Changed paths Pono never pushes: the CI of any code host. */
 export function ciPaths(paths: readonly string[]): string[] {
   return paths.filter((p) => /^\.[a-z]+\/workflows\//.test(p));

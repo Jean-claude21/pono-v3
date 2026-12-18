@@ -26,7 +26,7 @@ import {
   type WorkState,
 } from './domain.ts';
 import type { AgentRuntime, BridgeEntry, BridgeLink } from './ports.ts';
-import { BRANCH_PATTERN, nextBranch, type Refusal } from './git.ts';
+import { BRANCH_PATTERN, nextBranch, prTitle, type Refusal } from './git.ts';
 import { namesIn, pushChecked, refreshMirror, sendCode, takeBack } from './changes.ts';
 
 interface Person {
@@ -473,7 +473,7 @@ export async function deliver(
       const pr = await changes.code.pullRequest(token, fullName, {
         head: row.branch,
         base,
-        title: row.request.split('\n')[0]!.slice(0, 120),
+        title: prTitle(row.request),
         body: [
           summary ?? '',
           '',

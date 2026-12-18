@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkChanges, nextBranch, secretsIn, slugOf } from './git.ts';
+import { checkChanges, nextBranch, prTitle, secretsIn, slugOf } from './git.ts';
 
 describe('branch names (C1)', () => {
   it('takes the next number after branches and specs, with a short ASCII slug', () => {
@@ -17,6 +17,16 @@ describe('branch names (C1)', () => {
     expect(slugOf('Mettre à jour le README et les tests unitaires du module')).toMatch(
       /^[a-z0-9-]{1,32}$/,
     );
+  });
+});
+
+describe('pull request title', () => {
+  it('keeps the first sentence, 72 characters at most', () => {
+    expect(prTitle('Ajoute une page index.html sobre. Ajoute aussi db/visites.mjs')).toBe(
+      'Ajoute une page index.html sobre',
+    );
+    expect(prTitle('Corrige le menu\net le pied de page')).toBe('Corrige le menu');
+    expect(prTitle('x'.repeat(100))).toHaveLength(72);
   });
 });
 

@@ -241,5 +241,6 @@
   "work_continue": "Continue",
   "works_error_branches_full": "Ten branch databases are already open for this project. Close a PR to free one.",
   "works_error_database": "The branch database could not be created. Try again.",
-  "works_error_git": "The project code could not be sent to the sandbox. Try again."
+  "works_error_git": "The project code could not be sent to the sandbox. Try again.",
+  "work_delivery_refused_next": "Continuing starts from the last pushed commit: these commits are dropped."
 }
