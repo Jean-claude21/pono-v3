@@ -15,6 +15,7 @@ import {
   duration,
   isLive,
   RULE_LABEL,
+  SECRET_LABEL,
   WORK_FAILURE,
   WORK_STATE_LABEL,
   workProblem,
@@ -222,6 +223,52 @@ function FeedLine({ line }: { line: Line }) {
   return null;
 }
 
+/** What became of the agent's commits: the pull request, or why nothing was pushed. */
+function DeliveryView({ delivery }: { delivery: NonNullable<WorkResponse['delivery']> }) {
+  if (delivery.state === 'delivering')
+    return (
+      <span className="state">
+        <span className="live" aria-hidden="true" />
+        {m.work_delivery_delivering()}
+      </span>
+    );
+  if (delivery.state === 'nothing') return <span>{m.work_delivery_nothing()}</span>;
+  if (delivery.state === 'failed')
+    return <span className="wf-bad">{m.work_delivery_failed()}</span>;
+  if (delivery.state === 'pushed')
+    return (
+      <span className="delivery">
+        <a className="lnk" href={delivery.prUrl} target="_blank" rel="noreferrer">
+          {m.work_delivery_pushed({ number: String(delivery.prNumber) })}
+        </a>
+        <small>
+          {m.work_delivery_commits({ commits: String(delivery.commits) })} ·{' '}
+          <span className="mono">{delivery.sha.slice(0, 7)}</span>
+        </small>
+      </span>
+    );
+  return (
+    <span className="delivery">
+      <span className="wf-bad">{m.work_delivery_refused()}</span>
+      <ul className="refusals">
+        {delivery.refusals.map((refusal, i) => (
+          <li key={i}>
+            <Icon name="i-shield" />
+            {refusal.rule === 'ci'
+              ? m.work_refusal_ci({ path: refusal.path })
+              : refusal.rule === 'secret'
+                ? m.work_refusal_secret({
+                    path: refusal.path,
+                    kind: (SECRET_LABEL[refusal.kind] ?? (() => refusal.kind))(),
+                  })
+                : m.work_refusal_size()}
+          </li>
+        ))}
+      </ul>
+    </span>
+  );
+}
+
 function WorkPage() {
   const { viewer } = Route.useRouteContext();
   const loaded = Route.useLoaderData();
@@ -230,6 +277,7 @@ function WorkPage() {
   const [items, setItems] = useState<WorkItemResponse[]>(loaded.items);
   const [busy, setBusy] = useState<null | 'stop' | 'again'>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [next, setNext] = useState('');
   const [, tick] = useState(0);
   const live = isLive(work.state);
   const slug = work.projectSlug;
@@ -285,13 +333,15 @@ function WorkPage() {
     }
   }
 
-  async function again() {
+  /** A new work: on the same branch when there is one (same PR), else a fresh one. */
+  async function launchNext(prompt: string) {
     setBusy('again');
     setProblem(null);
-    const response = await sendJson('POST', `/v1/projects/${slug}/works`, {
-      prompt: work.request,
-      agent: work.agent,
-    }).catch(() => null);
+    const response = await (
+      work.branch
+        ? sendJson('POST', `/v1/works/${work.id}/continue`, { prompt })
+        : sendJson('POST', `/v1/projects/${slug}/works`, { prompt, agent: work.agent })
+    ).catch(() => null);
     if (!response) {
       setBusy(null);
       return setProblem(m.error_network());
@@ -337,6 +387,22 @@ function WorkPage() {
                 {m.work_started_at({ date: dateTime(work.createdAt) })} ·{' '}
                 {m.work_duration({ duration: duration(work.createdAt, work.endedAt) })}
               </p>
+              {work.branch ? (
+                <dl className="sheet">
+                  <div>
+                    <dt>{m.work_branch()}</dt>
+                    <dd className="mono">{work.branch}</dd>
+                  </div>
+                  {work.delivery ? (
+                    <div>
+                      <dt>{m.work_delivery()}</dt>
+                      <dd>
+                        <DeliveryView delivery={work.delivery} />
+                      </dd>
+                    </div>
+                  ) : null}
+                </dl>
+              ) : null}
               {work.state === 'waiting_quota' ? (
                 <p className="err" role="status">
                   <Icon name="i-clock" />
@@ -386,13 +452,48 @@ function WorkPage() {
                   <button
                     type="button"
                     className="btn pri"
-                    onClick={again}
+                    onClick={() => launchNext(work.request)}
                     disabled={busy !== null}
                   >
                     {m.work_relaunch()}
                   </button>
                 )}
               </div>
+              {!live && work.branch ? (
+                <form
+                  className="works-form"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void launchNext(next);
+                  }}
+                >
+                  <div className="field">
+                    <label htmlFor="work-next">{m.work_continue_label()}</label>
+                    <textarea
+                      id="work-next"
+                      className="in-ta"
+                      rows={3}
+                      maxLength={8000}
+                      value={next}
+                      onChange={(event) => setNext(event.target.value)}
+                      aria-describedby="work-next-hint"
+                    />
+                    <p id="work-next-hint" className="st-note">
+                      {m.work_continue_hint()}
+                    </p>
+                  </div>
+                  <div className="works-go">
+                    <span className="sp" />
+                    <button
+                      type="submit"
+                      className="btn"
+                      disabled={busy !== null || next.trim().length < 3}
+                    >
+                      {m.work_continue()}
+                    </button>
+                  </div>
+                </form>
+              ) : null}
             </div>
           </section>
 
