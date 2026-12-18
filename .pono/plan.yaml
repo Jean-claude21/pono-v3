@@ -60,7 +60,7 @@ phases:
         state: done
       - id: '009'
         name: 'specs'
-        state: todo
+        state: done
       - id: '010'
         name: 'proofs'
         state: todo

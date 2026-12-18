@@ -6,9 +6,6 @@ import * as m from '@/paraglide/messages.js';
 
 type State = SandboxResponse['state'];
 
-/** Package registries in the allow list; the other host is Pono's relay. */
-const REGISTRIES = new Set(['registry.npmjs.org']);
-
 const STATE_LABEL: Record<State, () => string> = {
   none: m.sandbox_state_none,
   preparing: m.sandbox_state_preparing,
@@ -196,7 +193,11 @@ export function SandboxCard({
                   <li key={host}>
                     <span className="mono">{host}</span>
                     <span>
-                      {REGISTRIES.has(host) ? m.sandbox_host_registry() : m.sandbox_host_relay()}
+                      {sandbox.roles[host] === 'registry'
+                        ? m.sandbox_host_registry()
+                        : sandbox.roles[host] === 'database'
+                          ? m.sandbox_host_database()
+                          : m.sandbox_host_relay()}
                     </span>
                   </li>
                 ))}

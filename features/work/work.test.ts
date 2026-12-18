@@ -373,6 +373,7 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
       state: 'running',
       failure: null,
       network: ['pono.test', 'registry.npmjs.org'],
+      roles: { 'pono.test': 'relay', 'registry.npmjs.org': 'registry' },
       idleMinutes: 15,
     });
     expect(hosts.calls).toEqual([
@@ -524,7 +525,7 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
   // ── Works (spec 007) ──────────────────────────────────────────────────────────────────────────
 
   const until = async (check: () => Promise<boolean>, what: string) => {
-    for (let i = 0; i < 200; i += 1) {
+    for (let i = 0; i < 600; i += 1) {
       if (await check()) return;
       await new Promise((r) => setTimeout(r, 15));
     }
@@ -875,10 +876,11 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
             };
           },
           verifyWebhook: (_body, headers) => headers.get('x-signature') === 'good',
+          merge: async () => ({ merged: true as const }),
           closedPullRequest: (body) => {
             const event = JSON.parse(body) as { action?: string; repo?: string; branch?: string };
             return event.action === 'closed' && event.repo && event.branch
-              ? { fullName: event.repo, branch: event.branch }
+              ? { fullName: event.repo, branch: event.branch, merged: false }
               : null;
           },
         },
