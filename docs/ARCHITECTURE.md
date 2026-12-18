@@ -129,6 +129,8 @@ ACP l'outil `share_progress`.
 ## 6. Sécurité
 
 Aucune clé GitHub ni de déploiement dans le sandbox : Pono échange par bundles et pousse lui-même.
-Environnement de l'agent construit à la main, utilisateur Unix séparé, liste réseau, commandes
+Le jeton d'abonnement n'entre jamais dans le sandbox : l'agent n'a qu'un laissez-passer, que le
+relais de Pono échange contre le vrai jeton (D-016, preuve E3). Environnement de l'agent construit
+à la main, liste réseau (relais et registre de paquets seulement), commandes
 refusées (`git push`, `curl` externe, `.github/workflows`). Le sandbox ne reçoit que la base de la
 branche de sa spec, jamais celle de production.

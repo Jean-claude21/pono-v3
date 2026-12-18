@@ -41,6 +41,12 @@ importers:
       '@pono/accounts':
         specifier: workspace:*
         version: link:../../features/accounts
+      '@pono/adapter-agent37':
+        specifier: workspace:*
+        version: link:../../packages/adapters/agent37
+      '@pono/adapter-anthropic':
+        specifier: workspace:*
+        version: link:../../packages/adapters/anthropic
       '@pono/adapter-dev-identity':
         specifier: workspace:*
         version: link:../../packages/adapters/dev-identity
@@ -62,6 +68,9 @@ importers:
       '@pono/projects':
         specifier: workspace:*
         version: link:../../features/projects
+      '@pono/work':
+        specifier: workspace:*
+        version: link:../../features/work
       hono:
         specifier: ^4.13.12
         version: 4.13.27
@@ -184,6 +193,38 @@ importers:
       '@pono/testing':
         specifier: workspace:*
         version: link:../../packages/testing
+
+  features/work:
+    dependencies:
+      '@pono/accounts':
+        specifier: workspace:*
+        version: link:../accounts
+      '@pono/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@pono/keys':
+        specifier: workspace:*
+        version: link:../keys
+      '@pono/platform':
+        specifier: workspace:*
+        version: link:../../packages/platform
+      '@pono/projects':
+        specifier: workspace:*
+        version: link:../projects
+      hono:
+        specifier: ^4.13.12
+        version: 4.13.27
+      zod:
+        specifier: ^4.6.6
+        version: 4.6.7
+    devDependencies:
+      '@pono/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
+
+  packages/adapters/agent37: {}
+
+  packages/adapters/anthropic: {}
 
   packages/adapters/dev-identity: {}
 

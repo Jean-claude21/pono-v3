@@ -3,7 +3,7 @@ import { createFileRoute, notFound, useRouter } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequestHeader } from '@tanstack/react-start/server';
 import { Icon } from '@pono/design';
-import type { ProjectSheetResponse } from '@pono/contracts';
+import type { ProjectSheetResponse, SandboxResponse } from '@pono/contracts';
 import { requireMember } from '@/account/guards.ts';
 import { sendJson } from '@/account/viewer.ts';
 import * as m from '@/paraglide/messages.js';
@@ -14,6 +14,7 @@ import {
   STEP_LABEL,
   stateClass,
 } from '@/projects/labels.ts';
+import { SandboxCard } from '@/projects/SandboxCard.tsx';
 import { Shell } from '@/shell/Shell.tsx';
 
 const loadSheet = createServerFn({ method: 'GET' })
@@ -28,12 +29,26 @@ const loadSheet = createServerFn({ method: 'GET' })
     return (await response.json()) as ProjectSheetResponse;
   });
 
+/** The project's sandbox; `null` when this server cannot open sandboxes. */
+const loadSandbox = createServerFn({ method: 'GET' })
+  .validator((slug: string) => slug)
+  .handler(async ({ data: slug }) => {
+    const response = await fetch(
+      `${process.env.PONO_API_URL ?? 'http://127.0.0.1:8787'}/v1/projects/${encodeURIComponent(slug)}/sandbox`,
+      { headers: { cookie: getRequestHeader('cookie') ?? '' } },
+    );
+    if (!response.ok) return null;
+    return (await response.json()) as SandboxResponse;
+  });
+
 export const Route = createFileRoute('/projects/$slug')({
   beforeLoad: ({ context }) => ({ viewer: requireMember(context.viewer) }),
   loader: async ({ params }) => {
     const sheet = await loadSheet({ data: params.slug });
     if (!sheet) throw notFound();
-    return sheet;
+    const sandbox =
+      sheet.project.state === 'ready' ? await loadSandbox({ data: params.slug }) : null;
+    return { ...sheet, sandbox };
   },
   head: ({ loaderData }) => ({
     meta: [{ title: `${loaderData?.project.name ?? m.nav_projects()} · ${m.meta_title()}` }],
@@ -45,7 +60,7 @@ type Row = ProjectSheetResponse['steps'][number];
 
 function ProjectSheet() {
   const { viewer } = Route.useRouteContext();
-  const { project, steps } = Route.useLoaderData();
+  const { project, steps, sandbox } = Route.useLoaderData();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -170,6 +185,8 @@ function ProjectSheet() {
               </div>
             </dl>
           </section>
+
+          {project.state === 'ready' ? <SandboxCard slug={project.slug} initial={sandbox} /> : null}
 
           <section className="box" aria-labelledby="steps">
             <header className="box-h">
