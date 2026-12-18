@@ -8,7 +8,7 @@ import type {
   WorkListResponse,
   WorkResponse,
 } from '@pono/contracts';
-import { recordQuota } from '@pono/keys';
+import { agentStatuses, recordQuota } from '@pono/keys';
 import { requireSession, sameOrigin, type AccountEnv } from '@pono/accounts';
 import { AppError, type Database } from '@pono/platform';
 import {
@@ -96,8 +96,13 @@ export function workRoutes({ db, deps, publicUrl }: WorkRoutesOptions): Hono<Acc
     return c.json<WorkResponse>(workView(work), 202);
   });
   app.get('/v1/projects/:slug/works', async (c) => {
-    const works = await listWorks({ db }, c.get('account'), c.req.param('slug'));
-    return c.json<WorkListResponse>({ works: works.map(workView) });
+    const person = c.get('account');
+    const works = await listWorks({ db }, person, c.req.param('slug'));
+    const run = new Set((deps?.runtimes ?? []).map((r) => r.agent));
+    const agents = (await agentStatuses(db, person.id))
+      .filter((s) => s.connectedAt !== null && run.has(s.agent))
+      .map((s) => s.agent);
+    return c.json<WorkListResponse>({ works: works.map(workView), agents });
   });
   app.get('/v1/works/:id', async (c) => {
     const person = c.get('account');

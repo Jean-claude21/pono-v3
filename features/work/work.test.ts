@@ -74,6 +74,8 @@ function fakeHost() {
         calls.push(`bridge:${id}`);
         return { exitCode: 0, stdout: 'bridge-ready\n', stderr: '' };
       }
+      if (command.includes('agent-ready'))
+        return { exitCode: 0, stdout: 'agent-ready\n', stderr: '' };
       if (command.includes('npm install')) {
         calls.push(`prepare:${id}`);
         return { exitCode: 0, stdout: 'pono-ready\n', stderr: '' };

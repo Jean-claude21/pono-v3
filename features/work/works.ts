@@ -363,7 +363,8 @@ async function ensureBridge(
   if (!installed.stdout.includes('bridge-ready')) throw new AppError('environment_failed', 502);
   await deps.host.start(
     externalId,
-    `cd ~/pono && BRIDGE_KEY=${key} BRIDGE_PORT=${BRIDGE_PORT} node bridge.cjs >> bridge.log 2>&1`,
+    // An empty environment: the host's own variables (its tokens) never reach the bridge or the agent.
+    `cd ~/pono && env -i HOME="$HOME" PATH="$PATH" LANG=C.UTF-8 BRIDGE_KEY=${key} BRIDGE_PORT=${BRIDGE_PORT} node bridge.cjs >> bridge.log 2>&1`,
     'pono-bridge',
   );
   const { url } = await deps.host.publishPort(externalId, BRIDGE_PORT);
@@ -407,6 +408,13 @@ export async function startWork(
     throw new AppError(sandbox.failure ?? 'sandbox_not_running', 409);
   }
   const bridge = await ensureBridge(deps, project, sandbox.externalId);
+  // An agent added after the sandbox was built is installed now.
+  const installed = await deps.host.run(
+    sandbox.externalId,
+    `cd ~/pono && ([ -x node_modules/.bin/${runtime.adapter} ] || npm install --no-audit --no-fund --silent --save-exact ${runtime.packages.join(' ')}) && echo agent-ready`,
+    300_000,
+  );
+  if (!installed.stdout.includes('agent-ready')) throw new AppError('environment_failed', 502);
   const dir = workDir(deps.host.base.home, project.slug);
   await deps.host.run(
     sandbox.externalId,

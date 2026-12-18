@@ -10,6 +10,7 @@ import { neonDatabases } from '@pono/adapter-neon';
 import { projectsRoutes, type ProjectsDeps } from '@pono/projects';
 import { agent37Sandboxes } from '@pono/adapter-agent37';
 import { claudeCodeRuntime } from '@pono/adapter-anthropic';
+import { codexRuntime } from '@pono/adapter-openai';
 import { relayRoutes, resumeWorks, webSocketBridge, workRoutes, type WorkDeps } from '@pono/work';
 import {
   bypassesRowLevelSecurity,
@@ -71,7 +72,6 @@ const projects: ProjectsDeps | undefined =
 if (!projects) log.warn('projects cannot be created: vault, GitHub or database host missing');
 
 // Sandboxes need the vault (the relay opens the person's connection) and the sandbox host (D-016).
-// Codex joins the runtimes once its relay is proven (007).
 const work: WorkDeps | undefined =
   db && vault && config.PONO_SANDBOX_HOST_TOKEN
     ? {
@@ -83,7 +83,7 @@ const work: WorkDeps | undefined =
           monthlyCapMicros: Math.round(config.PONO_SANDBOX_MONTHLY_CAP_USD * 1_000_000),
         }),
         bridge: webSocketBridge(),
-        runtimes: [claudeCodeRuntime()],
+        runtimes: [claudeCodeRuntime(), codexRuntime()],
         onFailure: (code, error) =>
           log.warn('sandbox failed', {
             code,

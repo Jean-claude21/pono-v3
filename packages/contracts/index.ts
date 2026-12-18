@@ -141,14 +141,35 @@ export const WorkResponse = z.object({
 });
 export type WorkResponse = z.infer<typeof WorkResponse>;
 
-export const WorkListResponse = z.object({ works: z.array(WorkResponse) });
+export const WorkListResponse = z.object({
+  works: z.array(WorkResponse),
+  /** Agents this person can launch: connected, and run by this server. */
+  agents: z.array(z.enum(['claude', 'codex'])),
+});
 export type WorkListResponse = z.infer<typeof WorkListResponse>;
 
 /** One line of a work's feed. */
 export const WorkItemResponse = z.object({
   seq: z.number().int(),
   at: z.string(),
-  item: z.record(z.string(), z.unknown()).and(z.object({ kind: z.string() })),
+  item: z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('message'), text: z.string() }),
+    z.object({ kind: z.literal('thought'), text: z.string() }),
+    z.object({ kind: z.literal('tool'), id: z.string(), title: z.string(), status: z.string() }),
+    z.object({
+      kind: z.literal('plan'),
+      entries: z.array(z.object({ content: z.string(), status: z.string() })),
+    }),
+    z.object({
+      kind: z.literal('policy'),
+      title: z.string(),
+      decision: z.enum(['allowed', 'refused']),
+      rule: z.string().nullable(),
+    }),
+    z.object({ kind: z.literal('link'), state: z.enum(['down', 'up']) }),
+    z.object({ kind: z.literal('agent_exit'), code: z.number().nullable() }),
+    z.object({ kind: z.literal('stderr'), text: z.string() }),
+  ]),
 });
 export type WorkItemResponse = z.infer<typeof WorkItemResponse>;
 
