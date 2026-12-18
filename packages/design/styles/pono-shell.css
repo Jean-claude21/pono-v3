@@ -642,3 +642,7 @@
     grid-template-columns: 9px minmax(0, 1fr);
   }
 }
+.works.decide .projects-idea {
+  white-space: normal;
+  overflow: visible;
+}

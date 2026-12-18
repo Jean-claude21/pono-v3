@@ -281,3 +281,26 @@ signé de l'application → branche supprimée ; jamais d'interrogation.
 À faire au déploiement de la v3 : abonner l'application GitHub aux événements « Pull request » et
 pointer son webhook vers `/webhooks/code-host` ; le serveur a besoin de `git` et d'un dossier
 pour les miroirs (`PONO_MIRRORS_DIR`).
+
+## D-019 — La spec, les portes et la file (2026-12-18, spec 009)
+
+**La spec** est l'unité du tuyau : une demande, une branche `NNN-slug`, une PR vers `staging`. Elle
+suit un seul chemin : proposée → validée (dans la file) → en cours → à relire → sur staging, ou
+abandonnée (« vérifiée » viendra avec le vérificateur, 018 ; la production avec 026). Une petite
+demande devient une spec courte : « Lancer » dans la console la valide d'office (le clic de la
+personne vaut sa parole) ; une spec proposée par l'assistant attend son « oui ».
+
+**Les portes** : seule la personne fait passer une spec sur staging. Spec à relire : « oui » → Pono
+fusionne la PR dans `staging` (si l'hébergeur refuse, la raison est montrée et la spec reste à relire) ;
+« retour » + texte → l'agent reprend la même branche, même PR. Une spec dont le travail n'a rien
+poussé attend aussi la personne (retour ou abandon). Chaque décision est gardée telle quelle (ajout
+seul) avec sa source (console ou assistant), et **réclame la spec par son numéro de version** avant
+toute étape longue : deux décisions simultanées ne passent jamais toutes les deux.
+
+**La file** : une seule spec à la fois par projet, du départ jusqu'à staging ; la suivante part
+quand la précédente est sur staging ou abandonnée (elle part ainsi d'un staging qui la contient).
+Elle avance sur des événements (lancement, validation, décision, fin d'un travail, PR fusionnée ou
+fermée sur l'hébergeur), jamais par interrogation. La personne peut mettre une spec en tête.
+
+Les deux features restent séparées : `specs` décrit ce dont elle a besoin des travaux par un port,
+branché sur `work` dans `main.ts`.
