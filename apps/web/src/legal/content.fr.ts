@@ -112,6 +112,8 @@ export const legalFr: LegalPages = {
 <li><strong>Tes specs et tes décisions :</strong> chaque demande (son texte, ses critères, sa branche, son état, sa PR) et chaque décision que tu prends dessus (oui, retour, abandon), avec la date et l’endroit d’où tu l’as prise (console ou assistant). Les décisions ne sont jamais modifiées.</li>
 <li><strong>Tes travaux :</strong> la consigne que tu donnes à ton agent, le fil de ce qu’il fait (ses messages, les commandes qu’il lance, les décisions de la règle de Pono), son résumé, son état, ses dates, sa branche et ce que sont devenus ses commits (PR ouverte ou raisons du refus).</li>
 <li><strong>Le journal :</strong> les connexions, l’acceptation des conditions, le branchement ou débranchement d’un agent, l’ouverture, la pause ou l’arrêt d’un sandbox et le début et la fin de chaque travail, datés, jamais la valeur collée ni le laissez-passer.</li>
+<li><strong>Les instances de tes sandboxes :</strong> l’identifiant de chaque machine ouverte pour ton projet chez Agent37, gardé après son arrêt pour rattacher ce qu’elle a coûté à Pono à ton projet. Seul l’administrateur de Pono voit ces coûts ; toi, tu vois les minutes de travail de ton agent ce mois-ci, jamais un montant.</li>
+<li><strong>Les erreurs de Pono :</strong> quand une étape de Pono échoue, son type, son code, sa date et un court message nettoyé (sans jeton, laissez-passer, mot de passe ni paramètres d’adresse), regroupés par type ; visibles par l’administrateur de Pono seulement, pour réparer.</li>
 </ul>`,
       },
       {

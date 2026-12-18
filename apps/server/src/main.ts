@@ -25,11 +25,18 @@ import {
   startWork,
   webSocketBridge,
   workRoutes,
+  sandboxInstances,
   worksOfSpec,
   type WorkDeps,
 } from '@pono/work';
 import { pullRequestClosed, specsRoutes, workEnded, type SpecsDeps } from '@pono/specs';
 import { connectorRoutes } from '@pono/connector';
+import {
+  monitoringRoutes,
+  recordIncident,
+  type HealthCheck,
+  type MonitoringDeps,
+} from '@pono/monitoring';
 import {
   bypassesRowLevelSecurity,
   createDatabase,
@@ -89,32 +96,54 @@ const projects: ProjectsDeps | undefined =
     : undefined;
 if (!projects) log.warn('projects cannot be created: vault, GitHub or database host missing');
 
+// Pono's own errors are kept grouped (spec 013, D-023); without a database they are only logged.
+const incident = (kind: string, code: string, error: unknown) => {
+  const message = error instanceof Error ? error.message : String(error ?? '');
+  log.warn(kind + ' failed', { code, reason: message || 'unknown' });
+  if (db) void recordIncident(db, { kind, code, message });
+};
+const sandboxHost = config.PONO_SANDBOX_HOST_TOKEN
+  ? agent37Sandboxes({
+      apiKey: config.PONO_SANDBOX_HOST_TOKEN,
+      region: config.PONO_SANDBOX_HOST_REGION,
+      monthlyCapMicros: Math.round(config.PONO_SANDBOX_MONTHLY_CAP_USD * 1_000_000),
+    })
+  : undefined;
+const codeHost =
+  config.PONO_CODE_HOST_APP_ID &&
+  config.PONO_CODE_HOST_APP_KEY &&
+  config.PONO_CODE_HOST_WEBHOOK_SECRET
+    ? githubApp({
+        appId: config.PONO_CODE_HOST_APP_ID,
+        privateKey: Buffer.from(config.PONO_CODE_HOST_APP_KEY, 'base64').toString('utf8'),
+        webhookSecret: config.PONO_CODE_HOST_WEBHOOK_SECRET,
+      })
+    : undefined;
+const databaseHost =
+  config.PONO_DATABASE_HOST_TOKEN && config.PONO_DATABASE_HOST_ORG
+    ? neonDatabases({
+        apiKey: config.PONO_DATABASE_HOST_TOKEN,
+        orgId: config.PONO_DATABASE_HOST_ORG,
+        region: config.PONO_DATABASE_HOST_REGION,
+      })
+    : undefined;
+
 // Sandboxes need the vault (the relay opens the person's connection) and the sandbox host (D-016).
 const work: WorkDeps | undefined =
-  db && vault && config.PONO_SANDBOX_HOST_TOKEN
+  db && vault && sandboxHost
     ? {
         db,
         vault,
-        host: agent37Sandboxes({
-          apiKey: config.PONO_SANDBOX_HOST_TOKEN,
-          region: config.PONO_SANDBOX_HOST_REGION,
-          monthlyCapMicros: Math.round(config.PONO_SANDBOX_MONTHLY_CAP_USD * 1_000_000),
-        }),
+        host: sandboxHost,
         bridge: webSocketBridge(),
         ...(config.PONO_BROWSER_PATH
           ? { camera: browserCamera({ executablePath: config.PONO_BROWSER_PATH }) }
           : {}),
-        ...(config.PONO_CODE_HOST_APP_ID &&
-        config.PONO_CODE_HOST_APP_KEY &&
-        config.PONO_CODE_HOST_WEBHOOK_SECRET
+        ...(codeHost
           ? {
               changes: {
                 mirrorsDir: config.PONO_MIRRORS_DIR,
-                code: githubApp({
-                  appId: config.PONO_CODE_HOST_APP_ID,
-                  privateKey: Buffer.from(config.PONO_CODE_HOST_APP_KEY, 'base64').toString('utf8'),
-                  webhookSecret: config.PONO_CODE_HOST_WEBHOOK_SECRET,
-                }),
+                code: codeHost,
                 ...(config.PONO_DATABASE_HOST_TOKEN
                   ? { databases: neonBranches({ apiKey: config.PONO_DATABASE_HOST_TOKEN }) }
                   : {}),
@@ -122,11 +151,7 @@ const work: WorkDeps | undefined =
             }
           : {}),
         runtimes: [claudeCodeRuntime(), codexRuntime()],
-        onFailure: (code, error) =>
-          log.warn('sandbox failed', {
-            code,
-            reason: error instanceof Error ? error.message : 'unknown',
-          }),
+        onFailure: (code, error) => incident('work', code, error),
         relayUrl:
           config.PONO_RELAY_URL ?? `${config.PONO_PUBLIC_URL.replace(/\/$/, '')}/relay/model`,
       }
@@ -138,11 +163,7 @@ const specs: SpecsDeps | undefined =
   db && work
     ? {
         db,
-        onFailure: (code, error) =>
-          log.warn('spec step failed', {
-            code,
-            reason: error instanceof Error ? error.message : 'unknown',
-          }),
+        onFailure: (code, error) => incident('spec', code, error),
         work: {
           nextBranch: (projectId, request, taken) =>
             nextSpecBranch(work, projectId, request, taken),
@@ -170,10 +191,48 @@ if (work && specs) {
   work.onPullRequestClosed = (event) => pullRequestClosed(specs, event);
 }
 
+// Monitoring: health checked when the administrator looks, never on a timer (D-023).
+const monitoring: MonitoringDeps | undefined = db
+  ? {
+      db,
+      checks: [
+        {
+          name: 'database',
+          check: async () => {
+            if (!(await pingDatabase(db))) throw new Error('down');
+          },
+        },
+        ...(sandboxHost
+          ? [
+              {
+                name: 'sandbox_host',
+                check: async () => void (await sandboxHost.monthSpend(new Date())),
+              } satisfies HealthCheck,
+            ]
+          : []),
+        ...(codeHost
+          ? [{ name: 'code_host', check: () => codeHost.check() } satisfies HealthCheck]
+          : []),
+        ...(databaseHost
+          ? [{ name: 'database_host', check: () => databaseHost.check() } satisfies HealthCheck]
+          : []),
+      ] as HealthCheck[],
+      spend: sandboxHost
+        ? {
+            monthSpend: (now) => sandboxHost.monthSpend(now),
+            monthlyCapMicros: Math.round(config.PONO_SANDBOX_MONTHLY_CAP_USD * 1_000_000),
+          }
+        : undefined,
+      databases: databaseHost,
+      instances: () => sandboxInstances(db),
+    }
+  : undefined;
+
 const app = createApp(
   db
     ? {
         pingDatabase: () => pingDatabase(db),
+        onUnexpected: (error, route) => incident('api', route, error),
         features: [
           accountsRoutes({
             db,
@@ -189,6 +248,7 @@ const app = createApp(
           relayRoutes({ deps: work }),
           codeHostRoutes({ deps: work }),
           specsRoutes({ db, deps: specs, publicUrl: config.PONO_PUBLIC_URL }),
+          ...(monitoring ? [monitoringRoutes({ db, deps: monitoring })] : []),
           connectorRoutes({
             deps: { db, projects, specs, work },
             publicUrl: config.PONO_PUBLIC_URL,

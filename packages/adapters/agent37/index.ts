@@ -169,6 +169,14 @@ export function agent37Sandboxes(options: {
       });
       return { url: opened.url };
     },
+    /** What each instance cost since the first of the UTC month, in micro-dollars (spec 013). */
+    async monthSpend(now: Date): Promise<Map<string, number>> {
+      const from = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}-01`;
+      const usage = await call<{ instances?: { id: string; total_micros: number }[] }>(
+        `/usage?from=${from}`,
+      );
+      return new Map((usage.instances ?? []).map((i) => [i.id, i.total_micros]));
+    },
     async previewLink(externalId: string, port: number, ttlSeconds: number) {
       const answer = await call<{ url: string; expires_at: number }>(
         `/instances/${externalId}/signed-url`,

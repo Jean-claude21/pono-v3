@@ -1,0 +1,90 @@
+{
+  "status": 200,
+  "ms": 1572,
+  "health": [
+    {
+      "name": "database",
+      "ok": true,
+      "ms": 7,
+      "detail": null
+    },
+    {
+      "name": "sandbox_host",
+      "ok": true,
+      "ms": 276,
+      "detail": null
+    },
+    {
+      "name": "code_host",
+      "ok": true,
+      "ms": 323,
+      "detail": null
+    },
+    {
+      "name": "database_host",
+      "ok": true,
+      "ms": 333,
+      "detail": null
+    }
+  ],
+  "costs": {
+    "available": true,
+    "totalUsd": 3.517061,
+    "capUsd": 10,
+    "unknownUsd": 3.508015,
+    "byProject": [
+      {
+        "projectSlug": "essai-011",
+        "login": "Jean-claude21",
+        "micros": 4652,
+        "usd": 0.004652
+      },
+      {
+        "projectSlug": "essai-011b",
+        "login": "Jean-claude21",
+        "micros": 4394,
+        "usd": 0.004394
+      }
+    ]
+  },
+  "databases": [
+    {
+      "projectSlug": "essai-011",
+      "step": "database_production",
+      "computeHours": 0.022,
+      "storageGb": 0.029
+    },
+    {
+      "projectSlug": "essai-011",
+      "step": "database_staging",
+      "computeHours": 0.043,
+      "storageGb": 0.058
+    },
+    {
+      "projectSlug": "essai-011b",
+      "step": "database_production",
+      "computeHours": 0.021,
+      "storageGb": 0.029
+    },
+    {
+      "projectSlug": "essai-011b",
+      "step": "database_staging",
+      "computeHours": 0.043,
+      "storageGb": 0.058
+    }
+  ],
+  "minutes": [
+    {
+      "login": "Jean-claude21",
+      "minutes": 3,
+      "works": 13
+    }
+  ],
+  "incidents": [],
+  "memberStatus": 403,
+  "memberBody": "{\"error\":{\"code\":\"forbidden\"}}",
+  "myMinutes": {
+    "minutes": 3,
+    "works": 13
+  }
+}
