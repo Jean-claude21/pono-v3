@@ -56,7 +56,9 @@ function Admin() {
   });
   // Below a cent, four decimals: a short trial must not read as free.
   const dollars = (micros: number) =>
-    (micros > 0 && micros < 10_000 ? cents : usd).format(micros / 1_000_000);
+    (Math.sign(micros) === 1 && Math.floor(micros / 10_000) === 0 ? cents : usd).format(
+      micros / 1_000_000,
+    );
   const decimal = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
   const { costs } = monitoring;
   return (
