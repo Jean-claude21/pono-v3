@@ -1,0 +1,167 @@
+{
+  "steps": [
+    {
+      "step": "mcp without token",
+      "status": 401,
+      "wwwAuthenticate": "Bearer resource_metadata=\"https://<tunnel>/.well-known/oauth-protected-resource\""
+    },
+    {
+      "step": "metadata",
+      "issuer": "https://<tunnel>",
+      "pkce": ["S256"]
+    },
+    {
+      "step": "registered",
+      "client": "pono-client-…"
+    },
+    {
+      "step": "consent",
+      "codeReceived": true
+    },
+    {
+      "step": "token",
+      "type": "Bearer",
+      "expiresIn": 3600,
+      "refresh": true
+    },
+    {
+      "step": "initialize",
+      "server": "pono",
+      "instructions": "Pono builds the person's application with their own coding agent, one spec at a "
+    },
+    {
+      "step": "tools/list",
+      "tools": [
+        "list_projects",
+        "start_project",
+        "project_status",
+        "request_change",
+        "propose_spec",
+        "list_specs",
+        "decide",
+        "wait_progress",
+        "show_preview"
+      ]
+    },
+    {
+      "step": "list_projects",
+      "args": {},
+      "text": "Essai 011 (essai-011): ready — waiting for the person: 001\nEssai 007 vide (essai-007-vide): ready\nEssai 007 (essai-007): ready",
+      "images": 0,
+      "isError": false
+    },
+    {
+      "step": "start_project",
+      "args": {
+        "name": "Essai 011b",
+        "idea": "Une page pour une petite boulangerie, essai du connecteur de Pono."
+      },
+      "text": "Project « Essai 011b » is ready (essai-011b): repository, production and staging databases. Next: frame the first change, then request_change.",
+      "images": 0,
+      "isError": false
+    },
+    {
+      "step": "request_change",
+      "args": {
+        "project": "Essai 011b",
+        "request": "Crée une page index.html sobre pour la boulangerie : un titre, une phrase d’accueil et trois pains avec leur prix. Fais un commit et montre ton avancement."
+      },
+      "text": "Spec 001 « Crée une page index.html sobre pour la boulangerie : un titre, une phra… »: in progress.\nThe agent started. Use wait_progress to follow it.",
+      "images": 0,
+      "isError": false
+    },
+    {
+      "step": "wait_progress",
+      "args": {
+        "project": "Essai 011b",
+        "cursor": 0,
+        "seconds": 50
+      },
+      "text": "Work: running.\nThe agent ran: ls -a && cat *.md | head -50 · ToolSearch · Preparing file… · Write index.html · git add index.html && git commit -q -m \"Add a simple bakery index page with thr… · pono: share_progress\nSteps:\n- La page d'accueil de la boulangerie est visible : un titre, une phrase de bienvenue et trois pains avec leurs prix.\ncursor: 56",
+      "images": 0,
+      "isError": false
+    },
+    {
+      "step": "wait_progress",
+      "args": {
+        "project": "Essai 011b",
+        "cursor": 56,
+        "seconds": 50
+      },
+      "text": "Work: running.\nSteps:\n- Add a simple bakery index page with three breads and prices\ncursor: 59",
+      "images": 0,
+      "isError": false
+    },
+    {
+      "step": "wait_progress",
+      "args": {
+        "project": "Essai 011b",
+        "cursor": 59,
+        "seconds": 50
+      },
+      "text": "Work: running.\ncursor: 59",
+      "images": 1,
+      "isError": false
+    },
+    {
+      "step": "wait_progress",
+      "args": {
+        "project": "Essai 011b",
+        "cursor": 59,
+        "seconds": 50
+      },
+      "text": "Work: running.\nThe agent says: J'ai créé `index.html` et je l'ai commité sur la branche `001-cree-une-page-index` (commit `1dcbec1`). Je n'ai rien poussé. J'ai aussi envoyé l'avancement via `share_progress`, et Pono l'a affiché avec une capture. Je n'ai pas ouvert la page moi-même.\n\nLa page contient :\n- **Titre :** « Boulangerie du Coin ». J'ai inventé ce nom, car le brief n'en donne pas.\n- **Phrase d'accueil :** « Bienvenue ! Nos pains sont pétris et cuits chaque matin. »\n- **Trois pains avec leur prix :** baguette tradition à 1,20 €, pain de campagne à 3,80 € et pain aux céréales à 4,20 €. Ces trois pains et leurs prix sont aussi de mon choix.\n- **Style :** une feuille de style minimale directement dans la page, sans dépendance.\n\nIl reste à remplacer le nom, les pains et les prix par les vrais.\ncursor: 128",
+      "images": 1,
+      "isError": false
+    },
+    {
+      "step": "wait_progress",
+      "args": {
+        "project": "Essai 011b",
+        "cursor": 128,
+        "seconds": 50
+      },
+      "text": "Work: done — PR #1: https://github.com/Jean-claude21/essai-011b/pull/1.\nSummary: J'ai créé `index.html` et je l'ai commité sur la branche `001-cree-une-page-index` (commit `1dcbec1`). Je n'ai rien poussé. J'ai aussi envoyé l'avancement via `share_progress`, et Pono l'a affiché avec une capture. Je n'ai pas ouvert la page moi-même.\n\nLa page contient :\n- **Titre :** « Boulangerie du Coin ». J'ai inventé ce nom, car le brief n'en donne pas.\n- **Phrase d'accueil :** « Bienvenue ! Nos pains sont pétris et cuits chaque matin. »\n- **Trois pains avec leur prix :** baguette tradition à 1,20 €, pain de campagne à 3,80 € et pain aux céréales à 4,20 €. Ces trois pains et leurs prix sont aussi de mon choix.\n- **Style :** une feuille de style minimale directement dans la page, sans dépendance.\n\nIl reste à remplacer le nom, les pains et les prix par les vrais.\ncursor: 128",
+      "images": 1,
+      "isError": false
+    },
+    {
+      "step": "show_preview",
+      "args": {
+        "project": "Essai 011b"
+      },
+      "text": "Preview (valid one hour): https://ll4kwa8ej8-3000.agent37.app/?a37_token=[hidden]",
+      "images": 1,
+      "isError": false
+    },
+    {
+      "step": "project_status",
+      "args": {
+        "project": "Essai 011b"
+      },
+      "text": "Essai 011b (essai-011b): ready.\nNo agent working now.\nSpec 001 « Crée une page index.html sobre pour la boulangerie : un titre, une phra… »: ready to review: the person says yes (to staging) or what to change — PR #1: https://github.com/Jean-claude21/essai-011b/pull/1",
+      "images": 0,
+      "isError": false
+    },
+    {
+      "step": "decide",
+      "args": {
+        "project": "Essai 011b",
+        "spec": "001",
+        "answer": "yes"
+      },
+      "text": "Spec 001 « Crée une page index.html sobre pour la boulangerie : un titre, une phra… »: on staging — PR #1: https://github.com/Jean-claude21/essai-011b/pull/1.",
+      "images": 0,
+      "isError": false
+    },
+    {
+      "step": "list_specs",
+      "args": {
+        "project": "Essai 011b"
+      },
+      "text": "Essai 011b (essai-011b): ready.\nNo agent working now.\nSpec 001 « Crée une page index.html sobre pour la boulangerie : un titre, une phra… »: on staging — PR #1: https://github.com/Jean-claude21/essai-011b/pull/1",
+      "images": 0,
+      "isError": false
+    }
+  ]
+}

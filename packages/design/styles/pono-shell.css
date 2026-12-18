@@ -747,3 +747,7 @@
 .assistant-row .projects-idea {
   grid-column: 1 / -1;
 }
+.assistant-row .projects-idea {
+  white-space: normal;
+  overflow: visible;
+}

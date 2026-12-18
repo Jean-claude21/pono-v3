@@ -29,7 +29,7 @@ phases:
         state: done
       - id: 'E8'
         name: 'Connecteur avec OAuth dans ChatGPT et claude.ai'
-        state: todo
+        state: waiting
   - id: p0
     title: 'P0 · Socle : le tuyau tourne'
     exit: 'Une spec courte demandée depuis ChatGPT est construite, PR vers staging verte, preuves dans le chat.'
@@ -66,7 +66,7 @@ phases:
         state: done
       - id: '011'
         name: 'connector'
-        state: todo
+        state: done
       - id: '012'
         name: 'chat-screens'
         state: todo

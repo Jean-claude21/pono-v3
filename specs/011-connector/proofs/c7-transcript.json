@@ -3,11 +3,11 @@
     {
       "step": "mcp without token",
       "status": 401,
-      "wwwAuthenticate": "Bearer resource_metadata=\"https://64d8-2a02-8424-6007-2701-d044-f7bf-54b5-281e.ngrok-free.app/.well-known/oauth-protected-resource\""
+      "wwwAuthenticate": "Bearer resource_metadata=\"https://<tunnel>/.well-known/oauth-protected-resource\""
     },
     {
       "step": "metadata",
-      "issuer": "https://64d8-2a02-8424-6007-2701-d044-f7bf-54b5-281e.ngrok-free.app",
+      "issuer": "https://<tunnel>",
       "pkce": ["S256"]
     },
     {
