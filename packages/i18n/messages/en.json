@@ -289,5 +289,21 @@
   "work_spec_note": "This work builds a spec: decisions are made on its page.",
   "specs_error_not_allowed": "This decision is not possible at this step.",
   "specs_error_invalid": "Write a request of at least a few words.",
-  "sandbox_host_database": "Database of the current branch, never production"
+  "sandbox_host_database": "Database of the current branch, never production",
+  "work_step_commit": "Commit",
+  "work_step_agent": "The agent shows",
+  "work_capture_wait": "Taking the capture…",
+  "work_capture_open": "Open the capture full size",
+  "work_capture_alt": "The application after: {text}",
+  "work_facts": "Checked by Pono",
+  "work_facts_counts": "{commits} commit(s), {files} file(s), +{insertions} / −{deletions} lines",
+  "work_facts_checks": "No CI file, no secret, size under the limit",
+  "work_facts_preview": "The application answers in the sandbox (HTTP {status})",
+  "work_facts_no_preview": "The application was not running in the sandbox",
+  "spec_ci": "CI",
+  "spec_ci_none": "No CI on this repository",
+  "spec_ci_pending": "Running",
+  "spec_ci_success": "Green",
+  "spec_ci_failure": "Red: send the spec back to the agent with what fails",
+  "spec_ci_open": "See the checks"
 }

@@ -646,3 +646,79 @@
   white-space: normal;
   overflow: visible;
 }
+
+/* Proofs (010): steps with their capture, facts checked by Pono, the CI. */
+.wf-step-b {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.wf-step.is-commit > i {
+  background: var(--green);
+}
+.wf-step.is-agent > i {
+  background: var(--acc);
+}
+.wf-shot {
+  display: block;
+  max-width: 480px;
+  border: 1px solid var(--b1);
+  background: var(--card);
+  overflow: hidden;
+}
+.wf-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 320px;
+  object-fit: cover;
+  object-position: top;
+}
+.wf-shot:hover {
+  border-color: var(--text-3);
+}
+.wf-shot-wait {
+  color: var(--text-3);
+}
+.facts {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 3px;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+.facts li {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+.facts .ico {
+  width: 13px;
+  height: 13px;
+  margin-top: 2px;
+  color: var(--green);
+}
+.facts li.is-off .ico {
+  color: var(--text-3);
+}
+.ci {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ci i {
+  width: 8px;
+  height: 8px;
+  background: var(--text-3);
+}
+.ci.is-success i {
+  background: var(--green);
+}
+.ci.is-failure i {
+  background: var(--red);
+}
+.ci.is-pending i {
+  background: var(--orange);
+}
