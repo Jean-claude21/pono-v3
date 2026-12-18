@@ -199,7 +199,7 @@ jamais d'en-tête ni de corps. Laissez-passer révoqué, sandbox arrêté ou age
 immédiat (`agent_disconnected`). Preuve E3 : un agent entièrement compromis n'a rien trouvé à voler.
 Ce relais **remplace l'utilisateur Unix séparé** de l'architecture : l'hébergeur ne donne pas root,
 ni sur conteneur ni sur machine virtuelle ; l'utilisateur séparé reviendra si une image le permet.
-Codex rejoint le relais quand son essai est fait (007) ; d'ici là, seul Claude Code tourne.
+Codex a rejoint le relais en 007 (D-017).
 
 **Liste réseau** : le relais et le registre npm, rien d'autre. Ni GitHub (bundles, P4), ni
 fournisseur du modèle (relais). Risque restant écrit (rapport E3) : le registre npm accepte aussi
@@ -215,3 +215,43 @@ heure vers le port 3000, refusé tant que rien n'écoute.
 
 Remplace « en un clic dans le sandbox » de 004 : le jeton collé dans la console sert au relais,
 il n'y a rien à relier dans le sandbox.
+
+## D-017 — Les travaux de l'agent : pont, règle, reprise et quotas (2026-12-18, spec 007, preuves E1 et E2)
+
+**Un travail** est une consigne donnée à un agent (Claude Code ou Codex) sur un projet ; un seul
+travail vivant par projet. Pono ouvre le sandbox s'il dort, démarre un **pont** dans le sandbox, puis
+pilote l'agent par ACP : `initialize`, `session/new`, `session/prompt`. États : démarre, en cours,
+fini, arrêté, interrompu (avec sa raison), en attente du quota, échoué.
+
+**Le pont** (`bridge.cjs`, épinglé avec `ws`) écoute sur un port publié du sandbox, protégé par une
+clé (scellée par le coffre de Pono). Il lance l'agent avec le **seul environnement construit par
+Pono** (laissez-passer, relais, `HOME`, `PATH`), numérote chaque ligne de l'agent dans un journal
+et rend, à qui revient avec `?since=`, ce qu'il a manqué. Lui-même démarre avec un environnement vide :
+les variables de l'hébergeur n'atteignent ni le pont ni l'agent. Pono garde le fil en base (ajout
+seul) et le pousse à la console en flux serveur ; aucune interrogation de la base.
+
+**Reprise** : liaison perdue, Pono reprend depuis la dernière ligne gardée (six essais) ; au
+redémarrage de Pono, les travaux en cours sont rattachés ; agent disparu, sandbox muet ou arrêté :
+« interrompu » avec la raison, « Relancer » refait le travail. Rejeu ignoré : une ligne déjà vue et
+une demande déjà tranchée ne comptent qu'une fois.
+
+**La règle écrite** répond aux demandes d'autorisation de l'agent : tout est permis sauf pousser du
+code (Pono pousse lui-même), télécharger hors de la machine, supprimer hors du dossier du projet,
+toucher la CI. Chaque décision est dans le fil. Claude Code travaille en `acceptEdits` ; Codex en
+`on-request` avec des règles `prefix_rule` qui le font demander avant ces commandes (`untrusted`
+n'existe plus dans Codex). Quand un agent termine son tour sur un refus (Codex le fait), Pono lui dit
+ce qui a été refusé et le travail continue, trois fois au plus.
+
+**Quotas et refus (E2)** : le relais lit à chaque réponse les fenêtres de l'abonnement (5 heures et
+semaine ; en-têtes `anthropic-ratelimit-unified-*` et `x-codex-*`) et les garde pour la page Agents.
+Quota épuisé : le travail s'arrête « en attente du quota » avec l'heure de remise à zéro. Jeton
+refusé : « échoué », avec le lien pour le remplacer. **Pono ne renouvelle pas la connexion Codex** :
+le renouvellement ferait tourner le jeton et casserait le Codex local de la personne ; à
+l'expiration, refus et « relie de nouveau ».
+
+**Codex (E1 et D-016)** : le relais transmet `/codex/responses` au service Codex de l'abonnement
+ChatGPT avec le jeton d'accès et le compte tirés du fichier de connexion ; l'agent n'a qu'un fournisseur
+« pono » pointé sur le relais avec le laissez-passer.
+
+Risques restants : la clé du pont est lisible par l'agent (même utilisateur) ; registre npm en
+lecture seule et plafond d'appels par travail avant l'ouverture au public.

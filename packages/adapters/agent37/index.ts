@@ -148,6 +148,26 @@ export function agent37Sandboxes(options: {
         stderr: answer.stderr ?? '',
       };
     },
+    async start(externalId: string, command: string, name: string) {
+      await call(`/instances/${externalId}/exec`, 'POST', {
+        command,
+        background: true,
+        name: name.slice(0, 40),
+      });
+    },
+    async publishPort(externalId: string, port: number) {
+      const listed = await call<
+        { port: number; url: string }[] | { public_ports?: { port: number; url: string }[] }
+      >(`/instances/${externalId}/public-ports`);
+      const ports = Array.isArray(listed) ? listed : (listed.public_ports ?? []);
+      const known = ports.find((p) => p.port === port);
+      if (known) return { url: known.url };
+      const opened = await call<{ url: string }>(`/instances/${externalId}/public-ports`, 'POST', {
+        port,
+        label: `pono-${port}`,
+      });
+      return { url: opened.url };
+    },
     async previewLink(externalId: string, port: number, ttlSeconds: number) {
       const answer = await call<{ url: string; expires_at: number }>(
         `/instances/${externalId}/signed-url`,

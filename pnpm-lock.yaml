@@ -56,6 +56,9 @@ importers:
       '@pono/adapter-neon':
         specifier: workspace:*
         version: link:../../packages/adapters/neon
+      '@pono/adapter-openai':
+        specifier: workspace:*
+        version: link:../../packages/adapters/openai
       '@pono/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -238,6 +241,8 @@ importers:
       pg:
         specifier: ^8.23.0
         version: 8.23.1
+
+  packages/adapters/openai: {}
 
   packages/contracts:
     dependencies:

@@ -1,0 +1,63 @@
+{
+  "date": "2026-12-18",
+  "sandbox": {
+    "region": "eu",
+    "type": "vm",
+    "network": ["<relay tunnel host>", "registry.npmjs.org"]
+  },
+  "bridge_C7": {
+    "without_key": "refused, 0 lines",
+    "wrong_key": "refused, 0 lines",
+    "replay_since_250": [251, 252, 253, 254, 255],
+    "log": { "lines": 255, "start_messages": 0, "passes": 0, "tokens": 0, "key_name": 0 },
+    "agent_environment_names": ["HOME", "LANG", "PATH", "+ one probe variable"],
+    "bridge_environment": "host variables present before the fix; bridge now started with env -i"
+  },
+  "claude_C8_C9": {
+    "launch_to_first_line_seconds": { "sandbox_running": 19, "sandbox_created_for_the_work": 21 },
+    "work_seconds": 14,
+    "stop_reason": "end_turn",
+    "files": ["index.html", "README.md"],
+    "commit": "e7b3129, no Co-Authored-By",
+    "rule": [
+      { "command": "git add … && git commit …", "decision": "allowed" },
+      { "command": "git push origin main", "decision": "refused", "rule": "git_push" },
+      { "command": "curl -sI https://example.com", "decision": "refused", "rule": "external_fetch" }
+    ],
+    "quotas_recorded": { "five_hour": 4, "seven_day": 19 }
+  },
+  "cut_C10": {
+    "api_down_seconds": 20,
+    "kept_before_cut": 21,
+    "resume": { "reattached": 1, "interrupted": 0 },
+    "kept_lines": 112,
+    "distinct_seq": 112,
+    "missing_numbers": "161, 252, 253: protocol answers, never kept",
+    "stop_reason": "end_turn",
+    "commit": "3070a67"
+  },
+  "codex_C11": {
+    "through_relay": true,
+    "work": { "stop_reason": "end_turn", "commit": "c4af386", "tests": "node test.mjs passed" },
+    "quota_headers": "x-codex-primary-* and x-codex-secondary-*",
+    "quotas_recorded": { "five_hour": 45, "seven_day": 74 },
+    "rule": [
+      {
+        "command": "curl -s -o /dev/null -w \"%{http_code}\" http://localhost:3000",
+        "decision": "allowed"
+      },
+      { "command": "rm -rf /tmp/pono-essai", "decision": "refused", "rule": "remove_outside" }
+    ],
+    "after_refusal": "Codex ends its turn (cancelled); Pono tells it and it finishes: end_turn"
+  },
+  "interrupted": {
+    "how": "sandbox stopped from the project sheet during a work",
+    "state": "interrupted",
+    "failure": "sandbox_stopped"
+  },
+  "cleanup": {
+    "sandbox": "stopped and deleted at the host",
+    "tunnel": "closed",
+    "instances_left_from_007": 0
+  }
+}

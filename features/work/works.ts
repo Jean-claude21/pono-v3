@@ -1,0 +1,768 @@
+import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { openConnection } from '@pono/keys';
+import { findProject, type Project } from '@pono/projects';
+import { AppError, recordJournal, withAccount, withSystem, type Database } from '@pono/platform';
+import { issuePass, openSandbox, sandboxOf, type WorkDeps } from './application.ts';
+import {
+  afterRefusal,
+  agentEnvironment,
+  BRIDGE_PACKAGES,
+  BRIDGE_PORT,
+  decidePermission,
+  feedItem,
+  instructions,
+  LIVE_STATES,
+  networkAllowList,
+  NewWork,
+  permissionAnswer,
+  ReplayGuard,
+  summaryOf,
+  workDir,
+  type FeedItem,
+  type ModelRefusal,
+  type WorkState,
+} from './domain.ts';
+import type { AgentRuntime, BridgeEntry, BridgeLink } from './ports.ts';
+
+interface Person {
+  id: string;
+  login: string;
+}
+
+export interface Work {
+  id: string;
+  projectSlug: string;
+  agent: 'claude' | 'codex';
+  request: string;
+  state: WorkState;
+  failure: string | null;
+  stopReason: string | null;
+  summary: string | null;
+  resetsAt: Date | null;
+  createdAt: Date;
+  endedAt: Date | null;
+}
+
+export interface WorkItem {
+  seq: number;
+  at: Date;
+  item: FeedItem;
+}
+
+interface WorkRow {
+  id: string;
+  slug: string;
+  agent: 'claude' | 'codex';
+  request: string;
+  state: WorkState;
+  failure: string | null;
+  stop_reason: string | null;
+  summary: string | null;
+  resets_at: Date | null;
+  created_at: Date;
+  ended_at: Date | null;
+}
+
+const WORK_COLUMNS = `w.id, p.slug, w.agent, w.request, w.state, w.failure, w.stop_reason, w.summary,
+  w.resets_at, w.created_at, w.ended_at`;
+
+const toWork = (row: WorkRow): Work => ({
+  id: row.id,
+  projectSlug: row.slug,
+  agent: row.agent,
+  request: row.request,
+  state: row.state,
+  failure: row.failure,
+  stopReason: row.stop_reason,
+  summary: row.summary,
+  resetsAt: row.resets_at,
+  createdAt: row.created_at,
+  endedAt: row.ended_at,
+});
+
+const BRIDGE_SOURCE = readFileSync(join(import.meta.dirname, 'bridge.cjs'));
+const bridgeContext = (projectId: string) => `bridge:${projectId}`;
+const sleep = (deps: WorkDeps) =>
+  deps.pause ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+
+// ── Live sessions, in this process only ────────────────────────────────────────────────────────
+
+type Listener = (event: { item?: WorkItem; work?: Work }) => void;
+
+/** One work being driven: its link to the bridge, its pending requests and its listeners. */
+class Session {
+  link: BridgeLink | null = null;
+  guard: ReplayGuard;
+  items: FeedItem[] = [];
+  pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
+  listeners = new Set<Listener>();
+  nextId = Date.now();
+  promptId: number | null = null;
+  refusal: ModelRefusal | null = null;
+  /** The rule's last refusal, until the agent's turn ends. */
+  ruleRefused: { title: string; rule: string } | null = null;
+  /** The person asked to stop: a cancelled turn is not picked up again. */
+  personStopped = false;
+  continuations = 0;
+  ending = false;
+  closed = false;
+  /** Lines are handled one at a time, in order: the end never overtakes the last message. */
+  private chain: Promise<void> = Promise.resolve();
+
+  constructor(
+    readonly deps: WorkDeps,
+    readonly work: {
+      id: string;
+      accountId: string;
+      projectId: string;
+      slug: string;
+      agent: 'claude' | 'codex';
+    },
+    readonly runtime: AgentRuntime,
+    readonly bridge: { url: string; key: string },
+    since: number,
+  ) {
+    this.guard = new ReplayGuard(since);
+  }
+
+  request(method: string, params: unknown): Promise<unknown> {
+    const id = this.nextId++;
+    if (method === 'session/prompt') this.promptId = id;
+    const done = new Promise<unknown>((resolve, reject) =>
+      this.pending.set(id, { resolve, reject }),
+    );
+    this.link?.send({ type: 'rpc', msg: { jsonrpc: '2.0', id, method, params } });
+    return done;
+  }
+
+  notify(method: string, params: unknown) {
+    this.link?.send({ type: 'rpc', msg: { jsonrpc: '2.0', method, params } });
+  }
+
+  async connect(): Promise<void> {
+    this.link = await this.deps.bridge.connect({
+      url: this.bridge.url,
+      key: this.bridge.key,
+      since: this.guard.lastSeq,
+      onEntry: (entry) => {
+        this.chain = this.chain
+          .then(() => this.onEntry(entry))
+          .catch((error) => this.deps.onFailure?.('work_event', error));
+      },
+      onClose: () => void this.reconnect(),
+    });
+  }
+
+  /** An unexpected drop: try again for 30 s from the last number seen, then give up. */
+  async reconnect() {
+    if (this.closed) return;
+    this.link = null;
+    this.emit({
+      item: { seq: this.guard.lastSeq, at: new Date(), item: { kind: 'link', state: 'down' } },
+    });
+    for (let i = 0; i < 6 && !this.closed; i += 1) {
+      await sleep(this.deps)(5000);
+      try {
+        await this.connect();
+        this.emit({
+          item: { seq: this.guard.lastSeq, at: new Date(), item: { kind: 'link', state: 'up' } },
+        });
+        return;
+      } catch {
+        // tried again below
+      }
+    }
+    if (!this.closed) await this.finish('interrupted', { failure: 'sandbox_unreachable' });
+  }
+
+  async onEntry(entry: BridgeEntry) {
+    if (!this.guard.accept(entry.seq)) return; // replay ignored
+    const item = feedItem(entry);
+    // Protocol noise is not written: after a resume it is replayed from the last line kept, which
+    // is what brings back the final answer if it came while Pono was away.
+    if (item) {
+      this.items.push(item);
+      await this.keep(entry.seq, item);
+    }
+    if (entry.type === 'exit' && !this.ending) {
+      await this.finish('interrupted', { failure: 'agent_exited' });
+      return;
+    }
+    if (entry.type !== 'out') return;
+    const msg = entry.msg as {
+      id?: number | string;
+      method?: string;
+      params?: { toolCall?: unknown; options?: { optionId: string; kind: string }[] };
+      result?: unknown;
+      error?: { message?: string };
+    };
+    if (msg.id !== undefined && !msg.method) {
+      const waiting = this.pending.get(Number(msg.id));
+      if (waiting) {
+        this.pending.delete(Number(msg.id));
+        if (msg.error) waiting.reject(new Error(String(msg.error.message ?? 'agent error')));
+        else waiting.resolve(msg.result);
+      }
+      if (Number(msg.id) === this.promptId && !this.pending.has(Number(msg.id))) {
+        await this.promptEnded(msg.error ? null : (msg.result as { stopReason?: string }));
+      }
+      return;
+    }
+    if (msg.method && msg.id !== undefined) {
+      // A request from the agent to Pono (the client side of ACP), answered once.
+      if (!this.guard.firstAnswer(msg.id, msg.method)) return;
+      if (msg.method === 'session/request_permission') {
+        const decision = decidePermission(msg.params?.toolCall);
+        const title = String(
+          (msg.params?.toolCall as { title?: string } | undefined)?.title ?? '',
+        ).slice(0, 300);
+        if (decision.decision === 'refused') this.ruleRefused = { title, rule: decision.rule };
+        await this.keep(entry.seq, {
+          kind: 'policy',
+          title,
+          decision: decision.decision,
+          rule: decision.decision === 'refused' ? decision.rule : null,
+        });
+        this.link?.send({
+          type: 'rpc',
+          msg: {
+            jsonrpc: '2.0',
+            id: msg.id,
+            result: permissionAnswer(decision, msg.params?.options ?? []),
+          },
+        });
+      } else {
+        this.link?.send({
+          type: 'rpc',
+          msg: { jsonrpc: '2.0', id: msg.id, error: { code: -32601, message: 'not supported' } },
+        });
+      }
+    }
+  }
+
+  async keep(seq: number, item: FeedItem) {
+    const at = new Date();
+    await withSystem(this.deps.db, async (c) => {
+      await c.query(
+        `insert into work_events (work_id, account_id, seq, at, item) values ($1, $2, $3, $4, $5)
+         on conflict (work_id, seq) do nothing`,
+        [this.work.id, this.work.accountId, seq, at, JSON.stringify(item)],
+      );
+      await c.query('update works set last_seq = greatest(last_seq, $2) where id = $1', [
+        this.work.id,
+        seq,
+      ]);
+    });
+    this.emit({ item: { seq, at, item } });
+  }
+
+  async promptEnded(result: { stopReason?: string } | null) {
+    const stopReason = result?.stopReason ?? null;
+    const refused = this.ruleRefused;
+    this.ruleRefused = null;
+    // Some agents end their turn when a command is refused (Codex offers only « no, and tell me
+    // what to do differently »): Pono tells it and the work goes on, at most three times.
+    if (
+      stopReason === 'cancelled' &&
+      refused &&
+      !this.personStopped &&
+      !this.refusal &&
+      this.continuations < MAX_CONTINUATIONS
+    ) {
+      this.continuations += 1;
+      const sessionId = await withSystem(this.deps.db, async (c) => {
+        const found = await c.query<{ session_id: string | null }>(
+          'select session_id from works where id = $1',
+          [this.work.id],
+        );
+        return found.rows[0]?.session_id ?? null;
+      });
+      if (sessionId) {
+        void this.request('session/prompt', {
+          sessionId,
+          prompt: [{ type: 'text', text: afterRefusal(refused.title, refused.rule) }],
+        }).catch(() => undefined);
+        await withSystem(this.deps.db, (c) =>
+          c.query('update works set prompt_rpc_id = $2 where id = $1', [
+            this.work.id,
+            this.promptId,
+          ]),
+        );
+        return;
+      }
+    }
+    if (this.refusal?.kind === 'quota') {
+      await this.finish('waiting_quota', { stopReason, resetsAt: this.refusal.resetsAt });
+    } else if (this.refusal?.kind === 'token') {
+      await this.finish('failed', { stopReason, failure: 'agent_token_rejected' });
+    } else if (!result) {
+      await this.finish('failed', { failure: 'agent_error' });
+    } else if (stopReason === 'cancelled') {
+      await this.finish('stopped', { stopReason });
+    } else {
+      await this.finish('done', { stopReason });
+    }
+  }
+
+  async finish(
+    state: WorkState,
+    detail: { stopReason?: string | null; failure?: string; resetsAt?: Date | null },
+  ) {
+    if (this.closed) return;
+    this.closed = true;
+    this.ending = true;
+    const summary = summaryOf(this.items) || null;
+    const row = await withSystem(this.deps.db, async (c) => {
+      const updated = await c.query<{ request: string }>(
+        `update works set state = $2, stop_reason = $3, failure = $4, resets_at = $5, summary = $6,
+           ended_at = now() where id = $1 and state in ('starting', 'running') returning request`,
+        [
+          this.work.id,
+          state,
+          detail.stopReason ?? null,
+          detail.failure ?? null,
+          detail.resetsAt ?? null,
+          summary,
+        ],
+      );
+      if (updated.rowCount) {
+        await recordJournal(c, {
+          accountId: this.work.accountId,
+          actor: 'pono',
+          kind: `work.${state}`,
+          subject: this.work.slug,
+          data: { work: this.work.id, ...(detail.failure ? { code: detail.failure } : {}) },
+        });
+      }
+      return updated.rows[0];
+    });
+    try {
+      this.link?.send({ type: 'stop' });
+    } catch {
+      // the link is already gone: the bridge stops the agent with the sandbox
+    }
+    this.link?.close();
+    for (const waiting of this.pending.values()) waiting.reject(new Error('work ended'));
+    this.pending.clear();
+    active.delete(this.work.id);
+    if (row) this.emit({ work: await readWork(this.deps.db, this.work.id) });
+  }
+
+  emit(event: { item?: WorkItem; work?: Work }) {
+    for (const listener of this.listeners) listener(event);
+  }
+}
+
+const active = new Map<string, Session>();
+const MAX_CONTINUATIONS = 3;
+
+// ── Use cases ───────────────────────────────────────────────────────────────────────────────────
+
+async function readWork(db: Database, id: string): Promise<Work> {
+  const row = await withSystem(db, async (c) => {
+    const result = await c.query<WorkRow>(
+      `select ${WORK_COLUMNS} from works w join projects p on p.id = w.project_id where w.id = $1`,
+      [id],
+    );
+    return result.rows[0];
+  });
+  if (!row) throw new AppError('not_found', 404);
+  return toWork(row);
+}
+
+/** The bridge of the project's sandbox: started (with its key) and published when missing. */
+async function ensureBridge(
+  deps: WorkDeps,
+  project: Project,
+  externalId: string,
+): Promise<{ url: string; key: string }> {
+  const saved = await withSystem(deps.db, async (c) => {
+    const result = await c.query<{ bridge_url: string | null; bridge_sealed: string | null }>(
+      'select bridge_url, bridge_sealed from sandboxes where project_id = $1',
+      [project.id],
+    );
+    return result.rows[0];
+  });
+  const key = saved?.bridge_sealed
+    ? deps.vault.open(saved.bridge_sealed, bridgeContext(project.id))
+    : randomBytes(32).toString('base64url');
+  if (saved?.bridge_url && (await deps.bridge.health(saved.bridge_url)))
+    return { url: saved.bridge_url, key };
+  const source = BRIDGE_SOURCE.toString('base64');
+  const installed = await deps.host.run(
+    externalId,
+    [
+      'mkdir -p ~/pono && cd ~/pono',
+      '[ -f package.json ] || npm init -y >/dev/null',
+      `[ -d node_modules/ws ] || npm install --no-audit --no-fund --silent --save-exact ${BRIDGE_PACKAGES.join(' ')}`,
+      `echo ${source} | base64 -d > bridge.cjs`,
+      'echo bridge-ready',
+    ].join(' && '),
+    180_000,
+  );
+  if (!installed.stdout.includes('bridge-ready')) throw new AppError('environment_failed', 502);
+  await deps.host.start(
+    externalId,
+    // An empty environment: the host's own variables (its tokens) never reach the bridge or the agent.
+    `cd ~/pono && env -i HOME="$HOME" PATH="$PATH" LANG=C.UTF-8 BRIDGE_KEY=${key} BRIDGE_PORT=${BRIDGE_PORT} node bridge.cjs >> bridge.log 2>&1`,
+    'pono-bridge',
+  );
+  const { url } = await deps.host.publishPort(externalId, BRIDGE_PORT);
+  for (let i = 0; i < 20 && !(await deps.bridge.health(url)); i += 1) await sleep(deps)(1000);
+  if (!(await deps.bridge.health(url))) throw new AppError('bridge_unreachable', 502);
+  await withSystem(deps.db, (c) =>
+    c.query(
+      'update sandboxes set bridge_url = $2, bridge_sealed = $3, updated_at = now() where project_id = $1',
+      [project.id, url, deps.vault.seal(key, bridgeContext(project.id))],
+    ),
+  );
+  return { url, key };
+}
+
+/** Starts a work: the sandbox is opened if needed, the agent gets a pass and the request. */
+export async function startWork(
+  deps: WorkDeps,
+  person: Person,
+  slug: string,
+  input: unknown,
+): Promise<Work> {
+  const parsed = NewWork.safeParse(input);
+  if (!parsed.success) throw new AppError('invalid_work', 400);
+  const { prompt, agent } = parsed.data;
+  const runtime = deps.runtimes.find((r) => r.agent === agent);
+  if (!runtime) throw new AppError('agent_unavailable', 409);
+  const project = await findProject(deps.db, person.id, slug);
+  if (!(await openConnection(deps.db, deps.vault, person.id, agent).catch(() => null))) {
+    throw new AppError('agent_not_connected', 409);
+  }
+  const busy = await withAccount(deps.db, person.id, (c) =>
+    c.query("select 1 from works where project_id = $1 and state in ('starting', 'running')", [
+      project.id,
+    ]),
+  );
+  if (busy.rowCount) throw new AppError('work_busy', 409);
+
+  let sandbox = await sandboxOf(deps, person, slug);
+  if (sandbox.state !== 'running') sandbox = await openSandbox(deps, person, slug);
+  if (sandbox.state !== 'running' || !sandbox.externalId) {
+    throw new AppError(sandbox.failure ?? 'sandbox_not_running', 409);
+  }
+  // The relay's address can change (a new public address): the network list follows it.
+  const wanted = networkAllowList(deps.relayUrl);
+  if (wanted.join(',') !== sandbox.network.join(',')) {
+    await deps.host.setNetwork(sandbox.externalId, wanted);
+    await withSystem(deps.db, (c) =>
+      c.query('update sandboxes set network = $2, updated_at = now() where project_id = $1', [
+        project.id,
+        wanted,
+      ]),
+    );
+  }
+  const bridge = await ensureBridge(deps, project, sandbox.externalId);
+  // An agent added after the sandbox was built is installed now.
+  const installed = await deps.host.run(
+    sandbox.externalId,
+    `cd ~/pono && ([ -x node_modules/.bin/${runtime.adapter} ] || npm install --no-audit --no-fund --silent --save-exact ${runtime.packages.join(' ')}) && echo agent-ready`,
+    300_000,
+  );
+  if (!installed.stdout.includes('agent-ready')) throw new AppError('environment_failed', 502);
+  const dir = workDir(deps.host.base.home, project.slug);
+  await deps.host.run(
+    sandbox.externalId,
+    `mkdir -p ${dir} && cd ${dir} && (git rev-parse --git-dir >/dev/null 2>&1 || git init -q -b main) && git config user.name "Pono agent" && git config user.email agent@pono.invalid`,
+    60_000,
+  );
+  const { environment } = await issuePass(deps, person, slug, agent);
+  const health = await deps.bridge.health(bridge.url);
+  const since = health?.seq ?? 0;
+  const id = await withAccount(deps.db, person.id, async (c) => {
+    const inserted = await c.query<{ id: string }>(
+      `insert into works (project_id, account_id, agent, request, state, base_seq, last_seq)
+       values ($1, $2, $3, $4, 'starting', $5, $5) returning id`,
+      [project.id, person.id, agent, prompt, since],
+    );
+    await recordJournal(c, {
+      accountId: person.id,
+      actor: person.login,
+      kind: 'work.started',
+      subject: project.slug,
+      data: { work: inserted.rows[0]!.id, agent },
+    });
+    return inserted.rows[0]!.id;
+  });
+  const session = new Session(
+    deps,
+    { id, accountId: person.id, projectId: project.id, slug: project.slug, agent },
+    runtime,
+    bridge,
+    since,
+  );
+  active.set(id, session);
+  void drive(session, {
+    env: agentEnvironment(deps.host.base, environment),
+    files: runtime.files(deps.relayUrl),
+    dir,
+    prompt,
+  }).catch(async (error) => {
+    deps.onFailure?.('work_failed', error);
+    await session.finish('failed', {
+      failure: error instanceof AppError ? error.code : 'agent_error',
+    });
+  });
+  return readWork(deps.db, id);
+}
+
+async function drive(
+  session: Session,
+  input: {
+    env: Record<string, string>;
+    files: { path: string; content: string }[];
+    dir: string;
+    prompt: string;
+  },
+) {
+  await session.connect();
+  session.link!.send({
+    type: 'start',
+    adapter: session.runtime.adapter,
+    env: input.env,
+    files: input.files,
+    cwd: input.dir,
+  });
+  await session.request('initialize', {
+    protocolVersion: 1,
+    clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
+  });
+  const created = (await session.request('session/new', { cwd: input.dir, mcpServers: [] })) as {
+    sessionId: string;
+  };
+  if (session.runtime.mode) {
+    await session
+      .request('session/set_mode', { sessionId: created.sessionId, modeId: session.runtime.mode })
+      .catch(() => undefined);
+  }
+  await withSystem(session.deps.db, (c) =>
+    c.query(
+      "update works set state = 'running', session_id = $2, started_at = now() where id = $1",
+      [session.work.id, created.sessionId],
+    ),
+  );
+  const prompt = session.request('session/prompt', {
+    sessionId: created.sessionId,
+    prompt: [{ type: 'text', text: instructions(input.prompt, input.dir) }],
+  });
+  await withSystem(session.deps.db, (c) =>
+    c.query('update works set prompt_rpc_id = $2 where id = $1', [
+      session.work.id,
+      session.promptId,
+    ]),
+  );
+  session.emit({ work: await readWork(session.deps.db, session.work.id) });
+  await prompt.catch(() => undefined); // the end is handled when the answer arrives (promptEnded)
+}
+
+/** Stops the agent of a running work; the work ends « stopped » when the agent confirms. */
+export async function cancelWork(deps: WorkDeps, person: Person, id: string): Promise<Work> {
+  const work = await workOf(deps, person, id);
+  const session = active.get(id);
+  if (!session || !LIVE_STATES.includes(work.state)) throw new AppError('work_not_running', 409);
+  session.personStopped = true;
+  const sessionId = await withSystem(deps.db, async (c) => {
+    const result = await c.query<{ session_id: string | null }>(
+      'select session_id from works where id = $1',
+      [id],
+    );
+    return result.rows[0]?.session_id ?? null;
+  });
+  if (sessionId) session.notify('session/cancel', { sessionId });
+  else await session.finish('stopped', {});
+  return work;
+}
+
+/** Called by the relay when the provider says the quota is spent or the connection refused. */
+export async function refuseWorks(
+  deps: WorkDeps,
+  target: { accountId: string; projectId: string; agent: 'claude' | 'codex' },
+  refusal: ModelRefusal,
+) {
+  for (const session of active.values()) {
+    if (session.work.projectId !== target.projectId || session.work.agent !== target.agent)
+      continue;
+    if (session.refusal) continue;
+    session.refusal = refusal;
+    const sessionId = await withSystem(deps.db, async (c) => {
+      const result = await c.query<{ session_id: string | null }>(
+        'select session_id from works where id = $1',
+        [session.work.id],
+      );
+      return result.rows[0]?.session_id ?? null;
+    });
+    if (sessionId) session.notify('session/cancel', { sessionId });
+  }
+}
+
+/** At start: works left running are reattached from their last number, or marked interrupted. */
+export async function resumeWorks(
+  deps: WorkDeps,
+): Promise<{ reattached: number; interrupted: number }> {
+  const rows = await withSystem(deps.db, async (c) => {
+    const result = await c.query<{
+      id: string;
+      account_id: string;
+      project_id: string;
+      slug: string;
+      agent: 'claude' | 'codex';
+      last_seq: number;
+      prompt_rpc_id: number | null;
+      bridge_url: string | null;
+      bridge_sealed: string | null;
+    }>(
+      `select w.id, w.account_id, w.project_id, p.slug, w.agent, w.last_seq, w.prompt_rpc_id,
+              s.bridge_url, s.bridge_sealed
+       from works w join projects p on p.id = w.project_id
+       left join sandboxes s on s.project_id = w.project_id
+       where w.state in ('starting', 'running')`,
+    );
+    return result.rows;
+  });
+  let reattached = 0;
+  let interrupted = 0;
+  for (const found of rows) {
+    // bigint columns come back as text
+    const row = {
+      ...found,
+      last_seq: Number(found.last_seq),
+      prompt_rpc_id: found.prompt_rpc_id === null ? null : Number(found.prompt_rpc_id),
+    };
+    if (active.has(row.id)) continue;
+    const runtime = deps.runtimes.find((r) => r.agent === row.agent);
+    const health = row.bridge_url ? await deps.bridge.health(row.bridge_url) : null;
+    const work = {
+      id: row.id,
+      accountId: row.account_id,
+      projectId: row.project_id,
+      slug: row.slug,
+      agent: row.agent,
+    };
+    if (
+      !runtime ||
+      !row.bridge_url ||
+      !row.bridge_sealed ||
+      !health ||
+      !health.agent ||
+      row.prompt_rpc_id === null
+    ) {
+      const lost = new Session(
+        deps,
+        work,
+        runtime ?? deps.runtimes[0]!,
+        { url: '', key: '' },
+        row.last_seq,
+      );
+      await lost.finish('interrupted', { failure: health ? 'agent_lost' : 'sandbox_unreachable' });
+      interrupted += 1;
+      continue;
+    }
+    const key = deps.vault.open(row.bridge_sealed, bridgeContext(row.project_id));
+    const session = new Session(deps, work, runtime, { url: row.bridge_url, key }, row.last_seq);
+    session.promptId = row.prompt_rpc_id;
+    session.pending.set(row.prompt_rpc_id, { resolve: () => undefined, reject: () => undefined });
+    session.items = (await itemsOf(deps.db, row.id)).map((i) => i.item);
+    active.set(row.id, session);
+    try {
+      await session.connect();
+      reattached += 1;
+    } catch {
+      await session.finish('interrupted', { failure: 'sandbox_unreachable' });
+      interrupted += 1;
+    }
+  }
+  return { reattached, interrupted };
+}
+
+/** Ends every live work of a project (its sandbox is stopped). */
+export async function interruptProjectWorks(db: Database, projectId: string, failure: string) {
+  for (const session of [...active.values()]) {
+    if (session.work.projectId === projectId) await session.finish('interrupted', { failure });
+  }
+  await withSystem(db, (c) =>
+    c.query(
+      `update works set state = 'interrupted', failure = $2, ended_at = now()
+       where project_id = $1 and state in ('starting', 'running')`,
+      [projectId, failure],
+    ),
+  );
+}
+
+async function itemsOf(db: Database, id: string): Promise<WorkItem[]> {
+  return withSystem(db, async (c) => {
+    const result = await c.query<{ seq: number; at: Date; item: FeedItem }>(
+      'select seq, at, item from work_events where work_id = $1 order by seq',
+      [id],
+    );
+    return result.rows.map((row) => ({ ...row, seq: Number(row.seq) }));
+  });
+}
+
+export async function listWorks(
+  deps: Pick<WorkDeps, 'db'>,
+  person: Person,
+  slug: string,
+): Promise<Work[]> {
+  const project = await findProject(deps.db, person.id, slug);
+  return withAccount(deps.db, person.id, async (c) => {
+    const result = await c.query<WorkRow>(
+      `select ${WORK_COLUMNS} from works w join projects p on p.id = w.project_id
+       where w.account_id = $1 and w.project_id = $2 order by w.created_at desc limit 50`,
+      [person.id, project.id],
+    );
+    return result.rows.map(toWork);
+  });
+}
+
+/** One of the person's works; another account's is « not found ». */
+export async function workOf(
+  deps: Pick<WorkDeps, 'db'>,
+  person: Person,
+  id: string,
+): Promise<Work> {
+  if (!/^[0-9a-f-]{36}$/.test(id)) throw new AppError('not_found', 404);
+  const row = await withAccount(deps.db, person.id, async (c) => {
+    const result = await c.query<WorkRow>(
+      `select ${WORK_COLUMNS} from works w join projects p on p.id = w.project_id
+       where w.id = $1 and w.account_id = $2`,
+      [id, person.id],
+    );
+    return result.rows[0];
+  });
+  if (!row) throw new AppError('not_found', 404);
+  return toWork(row);
+}
+
+export async function workItems(
+  deps: Pick<WorkDeps, 'db'>,
+  person: Person,
+  id: string,
+): Promise<WorkItem[]> {
+  await workOf(deps, person, id);
+  return itemsOf(deps.db, id);
+}
+
+/** Live updates of a running work; returns the function that stops listening. */
+export function followWork(id: string, listener: Listener): () => void {
+  const session = active.get(id);
+  if (!session) return () => undefined;
+  session.listeners.add(listener);
+  return () => session.listeners.delete(listener);
+}
+
+/** For tests: drops every live session of this process. */
+export function forgetSessions() {
+  for (const session of active.values()) {
+    session.closed = true;
+    session.link?.close();
+  }
+  active.clear();
+}

@@ -8,10 +8,10 @@ phases:
     specs:
       - id: 'E1'
         name: "T1 : abonnement de l'auteur branché de bout en bout"
-        state: waiting
+        state: done
       - id: 'E2'
         name: 'T2 : expiration du jeton et quotas'
-        state: todo
+        state: done
       - id: 'E3'
         name: 'T4 : injection et exfiltration'
         state: done
@@ -54,7 +54,7 @@ phases:
         state: done
       - id: '007'
         name: 'work-agent'
-        state: todo
+        state: done
       - id: '008'
         name: 'git'
         state: todo

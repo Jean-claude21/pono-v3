@@ -1,0 +1,12 @@
+{
+  "name": "@pono/adapter-openai",
+  "private": true,
+  "type": "module",
+  "description": "Codex for Pono: how the agent runs in the sandbox with a pass, and how the relay reaches the model with the person's ChatGPT subscription.",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}
