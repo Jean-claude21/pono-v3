@@ -36,3 +36,23 @@ describe('health', () => {
     expect(await response.json()).toEqual({ error: { code: 'not_found' } });
   });
 });
+
+describe('unexpected errors (spec 013, C2)', () => {
+  it('reports a 500 and never a 404 or a 409', async () => {
+    const { Hono } = await import('hono');
+    const { AppError } = await import('@pono/platform');
+    const seen: string[] = [];
+    const feature = new Hono();
+    feature.get('/boom', () => {
+      throw new Error('database exploded');
+    });
+    feature.get('/conflict', () => {
+      throw new AppError('already_running', 409);
+    });
+    const app = createApp({ features: [feature], onUnexpected: (_e, route) => seen.push(route) });
+    expect((await app.request('/boom')).status).toBe(500);
+    expect((await app.request('/conflict')).status).toBe(409);
+    expect((await app.request('/nowhere')).status).toBe(404);
+    expect(seen).toEqual(['/boom']);
+  });
+});

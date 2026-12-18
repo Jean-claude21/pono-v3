@@ -286,3 +286,48 @@ export const SpecDetailResponse = z.object({
     .nullable(),
 });
 export type SpecDetailResponse = z.infer<typeof SpecDetailResponse>;
+
+/** The administrator's monitoring (spec 013). Amounts in micro-dollars. */
+export const AdminMonitoringResponse = z.object({
+  health: z.array(
+    z.object({
+      name: z.enum(['database', 'sandbox_host', 'code_host', 'database_host']),
+      ok: z.boolean(),
+      ms: z.number(),
+      detail: z.string().nullable(),
+    }),
+  ),
+  incidents: z.array(
+    z.object({
+      kind: z.string(),
+      code: z.string(),
+      sample: z.string(),
+      count: z.number(),
+      firstAt: z.string(),
+      lastAt: z.string(),
+    }),
+  ),
+  costs: z.object({
+    available: z.boolean(),
+    totalMicros: z.number(),
+    capMicros: z.number(),
+    byProject: z.array(
+      z.object({ projectSlug: z.string(), login: z.string(), micros: z.number() }),
+    ),
+    unknownMicros: z.number(),
+  }),
+  databases: z.array(
+    z.object({
+      projectSlug: z.string(),
+      step: z.string(),
+      computeHours: z.number().nullable(),
+      storageGb: z.number().nullable(),
+    }),
+  ),
+  minutes: z.array(z.object({ login: z.string(), minutes: z.number(), works: z.number() })),
+});
+export type AdminMonitoringResponse = z.infer<typeof AdminMonitoringResponse>;
+
+/** A person's own minutes this month: never an amount (spec 013). */
+export const MinutesResponse = z.object({ minutes: z.number(), works: z.number() });
+export type MinutesResponse = z.infer<typeof MinutesResponse>;

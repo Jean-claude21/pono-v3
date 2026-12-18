@@ -1,71 +1,277 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequestHeader } from '@tanstack/react-start/server';
-import type { AdminAccountsResponse } from '@pono/contracts';
+import type { AdminAccountsResponse, AdminMonitoringResponse } from '@pono/contracts';
 import { requireAdmin } from '@/account/guards.ts';
 import * as m from '@/paraglide/messages.js';
 import { getLocale } from '@/paraglide/runtime.js';
 import { Shell } from '@/shell/Shell.tsx';
 
-const listAccounts = createServerFn({ method: 'GET' }).handler(async () => {
-  const response = await fetch(
-    `${process.env.PONO_API_URL ?? 'http://127.0.0.1:8787'}/v1/admin/accounts`,
-    { headers: { cookie: getRequestHeader('cookie') ?? '' } },
-  );
-  if (!response.ok) throw new Error(`admin accounts: ${response.status}`);
-  return ((await response.json()) as AdminAccountsResponse).accounts;
+const API = () => process.env.PONO_API_URL ?? 'http://127.0.0.1:8787';
+
+const loadAdmin = createServerFn({ method: 'GET' }).handler(async () => {
+  const headers = { cookie: getRequestHeader('cookie') ?? '' };
+  const [accounts, monitoring] = await Promise.all([
+    fetch(`${API()}/v1/admin/accounts`, { headers }),
+    fetch(`${API()}/v1/admin/monitoring`, { headers }),
+  ]);
+  if (!accounts.ok) throw new Error(`admin accounts: ${accounts.status}`);
+  if (!monitoring.ok) throw new Error(`admin monitoring: ${monitoring.status}`);
+  return {
+    accounts: ((await accounts.json()) as AdminAccountsResponse).accounts,
+    monitoring: (await monitoring.json()) as AdminMonitoringResponse,
+  };
 });
 
 export const Route = createFileRoute('/admin')({
   beforeLoad: ({ context }) => ({ viewer: requireAdmin(context.viewer) }),
-  loader: () => listAccounts(),
+  loader: () => loadAdmin(),
   head: () => ({ meta: [{ title: `${m.nav_admin()} · ${m.meta_title()}` }] }),
   component: Admin,
 });
 
 const ROLE = { member: m.role_member, admin: m.role_admin } as const;
+const CHECK = {
+  database: m.admin_health_database,
+  sandbox_host: m.admin_health_sandbox_host,
+  code_host: m.admin_health_code_host,
+  database_host: m.admin_health_database_host,
+} as const;
+const STEP: Record<string, () => string> = {
+  database_production: m.admin_step_database_production,
+  database_staging: m.admin_step_database_staging,
+};
 
 function Admin() {
   const { viewer } = Route.useRouteContext();
-  const accounts = Route.useLoaderData();
-  const date = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium' });
+  const { accounts, monitoring } = Route.useLoaderData();
+  const locale = getLocale();
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' });
+  const moment = new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' });
+  const usd = new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD' });
+  const cents = new Intl.NumberFormat(locale, {
+    style: 'currency',
+    currency: 'USD',
+    maximumFractionDigits: 4,
+  });
+  // Below a cent, four decimals: a short trial must not read as free.
+  const dollars = (micros: number) =>
+    (Math.sign(micros) === 1 && Math.floor(micros / 10_000) === 0 ? cents : usd).format(
+      micros / 1_000_000,
+    );
+  const decimal = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+  const { costs } = monitoring;
   return (
     <Shell title={m.nav_admin()} current="/admin" viewer={viewer}>
       <div className="thread">
         <div className="col">
-          <p className="msg">
-            <b>{m.admin_accounts()}</b> · <span className="num">{accounts.length}</span>
-          </p>
-          <div className="poster">
-            <table>
-              <thead>
-                <tr>
-                  <th>{m.admin_col_login()}</th>
-                  <th>{m.admin_col_name()}</th>
-                  <th>{m.admin_col_email()}</th>
-                  <th>{m.admin_col_role()}</th>
-                  <th>{m.admin_col_created()}</th>
-                  <th>{m.admin_col_terms()}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {accounts.map((account) => (
-                  <tr key={account.id}>
-                    <td>{account.login}</td>
-                    <td>{account.name ?? '—'}</td>
-                    <td>{account.email ?? '—'}</td>
-                    <td>{ROLE[account.role]()}</td>
-                    <td className="num">{date.format(new Date(account.createdAt))}</td>
-                    <td className="num">
-                      {account.termsAcceptedAt
-                        ? date.format(new Date(account.termsAcceptedAt))
-                        : m.admin_terms_pending()}
-                    </td>
+          <section aria-labelledby="admin-health">
+            <p className="msg" id="admin-health">
+              <b>{m.admin_health()}</b> · <span className="muted">{m.admin_health_note()}</span>
+            </p>
+            <ul className="facts health">
+              {monitoring.health.map((h) => (
+                <li key={h.name}>
+                  <span className={`ci ${h.ok ? 'is-success' : 'is-failure'}`}>
+                    <i aria-hidden="true" />
+                    <b>{CHECK[h.name]()}</b>
+                  </span>
+                  <span className="num">
+                    {h.ok
+                      ? m.admin_health_ok({ ms: String(h.ms) })
+                      : m.admin_health_down({ ms: String(h.ms) })}
+                  </span>
+                  {h.detail ? <span className="muted">{h.detail}</span> : null}
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section aria-labelledby="admin-incidents">
+            <p className="msg" id="admin-incidents">
+              <b>{m.admin_incidents()}</b> ·{' '}
+              <span className="num">{monitoring.incidents.length}</span>
+            </p>
+            {monitoring.incidents.length === 0 ? (
+              <p className="done">{m.admin_incidents_none()}</p>
+            ) : (
+              <div className="poster">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>{m.admin_col_kind()}</th>
+                      <th>{m.admin_col_code()}</th>
+                      <th>{m.admin_col_count()}</th>
+                      <th>{m.admin_col_last()}</th>
+                      <th>{m.admin_col_sample()}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {monitoring.incidents.map((i) => (
+                      <tr key={`${i.kind}:${i.code}`}>
+                        <td>{i.kind}</td>
+                        <td className="mono">{i.code}</td>
+                        <td className="num">{i.count}</td>
+                        <td className="num">{moment.format(new Date(i.lastAt))}</td>
+                        <td className="sample">{i.sample || '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          <section aria-labelledby="admin-costs">
+            <p className="msg" id="admin-costs">
+              <b>{m.admin_costs()}</b>
+              {costs.available ? (
+                <>
+                  {' · '}
+                  <span className="num">
+                    {m.admin_costs_total({
+                      total: dollars(costs.totalMicros),
+                      cap: dollars(costs.capMicros),
+                    })}
+                  </span>
+                </>
+              ) : null}
+            </p>
+            {costs.available ? (
+              <>
+                <div className="cap" aria-hidden="true">
+                  <i
+                    className={costs.totalMicros >= costs.capMicros * 0.8 ? 'is-high' : undefined}
+                    style={{
+                      width: `${Math.min(100, (costs.totalMicros / (costs.capMicros || 1)) * 100)}%`,
+                    }}
+                  />
+                </div>
+                <div className="poster">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>{m.admin_col_project()}</th>
+                        <th>{m.admin_col_person()}</th>
+                        <th>{m.admin_col_spend()}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {costs.byProject.map((p) => (
+                        <tr key={`${p.login}/${p.projectSlug}`}>
+                          <td>{p.projectSlug}</td>
+                          <td>{p.login}</td>
+                          <td className="num">{dollars(p.micros)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {costs.unknownMicros > 0 ? (
+                  <p className="done spaced">
+                    {m.admin_costs_unknown({ amount: dollars(costs.unknownMicros) })}
+                  </p>
+                ) : null}
+              </>
+            ) : (
+              <p className="done">{m.admin_costs_unavailable()}</p>
+            )}
+            {monitoring.databases.length > 0 ? (
+              <>
+                <p className="msg">
+                  <b>{m.admin_databases()}</b>
+                </p>
+                <div className="poster">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>{m.admin_col_project()}</th>
+                        <th>{m.admin_col_step()}</th>
+                        <th>{m.admin_col_compute()}</th>
+                        <th>{m.admin_col_storage()}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {monitoring.databases.map((d) => (
+                        <tr key={`${d.projectSlug}/${d.step}`}>
+                          <td>{d.projectSlug}</td>
+                          <td>{STEP[d.step]?.() ?? d.step}</td>
+                          <td className="num">
+                            {d.computeHours === null ? '—' : decimal.format(d.computeHours)}
+                          </td>
+                          <td className="num">
+                            {d.storageGb === null ? '—' : decimal.format(d.storageGb)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            ) : null}
+          </section>
+
+          <section aria-labelledby="admin-minutes">
+            <p className="msg" id="admin-minutes">
+              <b>{m.admin_minutes()}</b>
+            </p>
+            <div className="poster">
+              <table>
+                <thead>
+                  <tr>
+                    <th>{m.admin_col_person()}</th>
+                    <th>{m.admin_col_minutes()}</th>
+                    <th>{m.admin_col_works()}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {monitoring.minutes.map((p) => (
+                    <tr key={p.login}>
+                      <td>{p.login}</td>
+                      <td className="num">{p.minutes}</td>
+                      <td className="num">{p.works}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section aria-labelledby="admin-accounts">
+            <p className="msg" id="admin-accounts">
+              <b>{m.admin_accounts()}</b> · <span className="num">{accounts.length}</span>
+            </p>
+            <div className="poster">
+              <table>
+                <thead>
+                  <tr>
+                    <th>{m.admin_col_login()}</th>
+                    <th>{m.admin_col_name()}</th>
+                    <th>{m.admin_col_email()}</th>
+                    <th>{m.admin_col_role()}</th>
+                    <th>{m.admin_col_created()}</th>
+                    <th>{m.admin_col_terms()}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {accounts.map((account) => (
+                    <tr key={account.id}>
+                      <td>{account.login}</td>
+                      <td>{account.name ?? '—'}</td>
+                      <td>{account.email ?? '—'}</td>
+                      <td>{ROLE[account.role]()}</td>
+                      <td className="num">{date.format(new Date(account.createdAt))}</td>
+                      <td className="num">
+                        {account.termsAcceptedAt
+                          ? date.format(new Date(account.termsAcceptedAt))
+                          : m.admin_terms_pending()}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
         </div>
       </div>
     </Shell>

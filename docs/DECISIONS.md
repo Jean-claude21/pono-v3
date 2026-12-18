@@ -362,3 +362,22 @@ décision est gardée avec la source « assistant ». Les écrans ne chargent ri
 aucun jeton, suivent le thème et la langue que l'assistant leur donne ; leurs textes viennent des mêmes
 messages que la console. Seul le domaine des aperçus est autorisé en cadre, donné par l'adaptateur de
 l'hébergeur.
+
+## D-023 — Le suivi de Pono : santé, erreurs, minutes et coûts (2026-12-18, spec 013)
+
+**Erreurs** : chaque erreur inattendue du serveur (500) et chaque échec d’une étape (travail, sandbox,
+livraison, capture, spec) est gardé dans `incidents`, une ligne par type et code, comptée, avec un
+court exemple nettoyé (jetons, laissez-passer, mots de passe, paramètres d'adresse et longues chaînes
+effacés). Les erreurs attendues (404, 409, refus) ne sont pas gardées. Pas d'outil extérieur.
+
+**Santé** : la base de Pono et les trois hébergeurs (sandboxes, code, bases) sont vérifiés quand
+l'administrateur ouvre la page, avec leur durée, jamais par une tâche répétée (la base dort).
+
+**Coûts** : la dépense du mois est lue chez l'hébergeur des sandboxes et rattachée aux projets par
+`sandbox_instances`, qui garde chaque instance après son arrêt ; ce qui n'a plus de projet (projet
+effacé, autre usage du compte) est montré à part ; le total est comparé au plafond. La consommation
+de chaque base de projet (calcul, stockage) est lue chez Neon. Les montants ne sortent que par
+`/v1/admin/monitoring`, réservé au rôle administrateur.
+
+**Minutes** : la personne voit sur l'accueil les minutes de travail de son agent ce mois-ci et le
+nombre de travaux (`/v1/me/minutes`), jamais un montant.

@@ -112,6 +112,8 @@ export const legalEn: LegalPages = {
 <li><strong>Your specs and your decisions:</strong> each request (its text, criteria, branch, state, PR) and each decision you take on it (yes, change, abandon), with the date and where you took it (console or assistant). Decisions are never changed.</li>
 <li><strong>Your works:</strong> the request you give your agent, the feed of what it does (its messages, the commands it runs, the decisions of Pono's rule), its summary, its state and its dates.</li>
 <li><strong>The journal:</strong> sign-ins, the acceptance of the terms, the connection or disconnection of an agent the opening, pausing or stopping of a sandbox and the start and end of each work, dated, never the pasted value nor the pass.</li>
+<li><strong>Your sandbox instances:</strong> the identifier of each machine opened for your project at Agent37, kept after it stops to tie what it cost Pono to your project. Only Pono's administrator sees these costs; you see your agent's working minutes this month, never an amount.</li>
+<li><strong>Pono's errors:</strong> when a step of Pono fails, its kind, its code, its date and a short cleaned message (no token, pass, password or address parameters), grouped by kind; visible to Pono's administrator only, to fix them.</li>
 </ul>`,
       },
       {

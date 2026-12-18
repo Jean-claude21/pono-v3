@@ -192,6 +192,13 @@ async function create(deps: WorkDeps, person: Person, project: Project): Promise
     });
     externalId = created.externalId;
     await save(deps.db, person, project, { state: 'preparing', externalId });
+    // Kept after the sandbox is stopped, for its spend at the host (spec 013).
+    await withAccount(deps.db, person.id, (c) =>
+      c.query(
+        'insert into sandbox_instances (external_id, project_id, account_id) values ($1, $2, $3) on conflict do nothing',
+        [externalId, project.id, person.id],
+      ),
+    );
     await untilRunning(deps, externalId, created.status);
     await deps.host.setNetwork(externalId, network);
     const packages = deps.runtimes.flatMap((runtime) => runtime.packages);
@@ -362,4 +369,27 @@ export async function authorizePass(
         agent: row.agent,
       }
     : null;
+}
+
+/** Every sandbox instance and its project, for the spend at the host (spec 013). */
+export async function sandboxInstances(
+  db: Database,
+): Promise<{ externalId: string; projectId: string; projectSlug: string; accountId: string }[]> {
+  return withSystem(db, async (c) => {
+    const found = await c.query<{
+      external_id: string;
+      project_id: string;
+      slug: string;
+      account_id: string;
+    }>(
+      `select i.external_id, i.project_id, p.slug, i.account_id from sandbox_instances i
+       join projects p on p.id = i.project_id`,
+    );
+    return found.rows.map((r) => ({
+      externalId: r.external_id,
+      projectId: r.project_id,
+      projectSlug: r.slug,
+      accountId: r.account_id,
+    }));
+  });
 }
