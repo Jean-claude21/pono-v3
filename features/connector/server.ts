@@ -12,6 +12,7 @@ import {
   startAuthorization,
 } from './oauth.ts';
 import { callTool, INSTRUCTIONS, TOOLS, type ConnectorDeps } from './tools.ts';
+import { screenResources } from './screens.ts';
 
 export interface ConnectorRoutesOptions {
   deps: ConnectorDeps;
@@ -37,6 +38,9 @@ export function connectorRoutes({ deps, publicUrl }: ConnectorRoutesOptions): Ho
   const app = new Hono<AccountEnv>();
   const base = publicUrl.replace(/\/$/, '');
   const db: Database = deps.db;
+  // Frames inside the preview screen: only the sandbox host's preview addresses (from its adapter).
+  const previewOrigins = deps.work?.host.previewOrigins ?? [];
+  const withLinks: ConnectorDeps = { ...deps, publicUrl: base };
 
   for (const path of ['/.well-known/*', '/oauth/register', '/oauth/token', '/mcp']) {
     app.use(path, async (c, next) => {
@@ -123,17 +127,41 @@ export function connectorRoutes({ deps, publicUrl }: ConnectorRoutesOptions): Ho
       case 'initialize':
         return answer({
           protocolVersion: msg.params?.protocolVersion ?? PROTOCOL,
-          capabilities: { tools: {} },
+          capabilities: { tools: {}, resources: {} },
           serverInfo: { name: 'pono', title: 'Pono', version: '3' },
           instructions: INSTRUCTIONS,
         });
       case 'ping':
         return answer({});
+      case 'resources/list':
+        return answer({
+          resources: screenResources(previewOrigins).map(({ uri, name, mimeType }) => ({
+            uri,
+            name,
+            mimeType,
+          })),
+        });
+      case 'resources/read': {
+        const wanted = String((msg.params as { uri?: unknown } | undefined)?.uri ?? '');
+        const found = screenResources(previewOrigins).find((r) => r.uri === wanted);
+        if (!found)
+          return c.json({
+            jsonrpc: '2.0',
+            id: msg.id,
+            error: { code: -32602, message: 'unknown resource' },
+          });
+        return answer({ contents: [found] });
+      }
       case 'tools/list':
         return answer({ tools: TOOLS });
       case 'tools/call':
         return answer(
-          await callTool(deps, person, String(msg.params?.name ?? ''), msg.params?.arguments ?? {}),
+          await callTool(
+            withLinks,
+            person,
+            String(msg.params?.name ?? ''),
+            msg.params?.arguments ?? {},
+          ),
         );
       default:
         return c.json({

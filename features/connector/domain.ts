@@ -70,6 +70,7 @@ export const TOOLS = [
       properties: { project: { type: 'string', description: "The project's name or slug." } },
       required: ['project'],
     },
+    _meta: { ui: { resourceUri: 'ui://pono/progress' } },
   },
   {
     name: 'request_change',
@@ -143,6 +144,7 @@ export const TOOLS = [
       },
       required: ['project'],
     },
+    _meta: { ui: { resourceUri: 'ui://pono/progress' } },
   },
   {
     name: 'show_preview',
@@ -153,5 +155,6 @@ export const TOOLS = [
       properties: { project: { type: 'string' } },
       required: ['project'],
     },
+    _meta: { ui: { resourceUri: 'ui://pono/preview' } },
   },
 ] as const;

@@ -1,0 +1,148 @@
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+
+/**
+ * Pono's screens in the chat (spec 012, MCP Apps): HTML resources the assistant shows in a sandboxed
+ * frame. They read the tool's `structuredContent`, follow the host's theme and language, and send the
+ * person's click (« yes », « change ») back as a `decide` call. No outside resource, no token.
+ */
+export const SCREEN_MIME = 'text/html;profile=mcp-app';
+export const PROGRESS_SCREEN = 'ui://pono/progress';
+export const PREVIEW_SCREEN = 'ui://pono/preview';
+
+const require = createRequire(import.meta.url);
+const messages = (locale: 'fr' | 'en'): Record<string, string> => {
+  const all = JSON.parse(
+    readFileSync(require.resolve(`@pono/i18n/messages/${locale}.json`), 'utf8'),
+  ) as Record<string, string>;
+  return Object.fromEntries(Object.entries(all).filter(([key]) => key.startsWith('screen_')));
+};
+/** The screens' texts, from the same messages as the console (French and English). */
+const TEXTS = JSON.stringify({ fr: messages('fr'), en: messages('en') }).replace(/</g, '\\u003c');
+
+const STYLE = `
+:root{--bg:#f6f5f2;--panel:#fff;--text:#1c1b19;--text-2:#55524d;--text-3:#8a867f;--b1:#e5e2dc;--acc:#4f46e5;--on-acc:#fff;--green:#1f7a45;--red:#b8402c;--orange:#b7701a;color-scheme:light}
+:root.dark{--bg:#151413;--panel:#1d1c1a;--text:#efede8;--text-2:#b9b5ad;--text-3:#8b877f;--b1:#2f2d2a;--acc:#8b85ff;--on-acc:#101014;--green:#4cb67a;--red:#e07a64;--orange:#e0a040;color-scheme:dark}
+*{box-sizing:border-box}html,body{margin:0}
+body{font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--text);background:var(--panel)}
+.top{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--b1)}
+.top b{flex:1;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.no{font:500 12px ui-monospace,Menlo,Consolas,monospace;color:var(--text-3)}
+.st{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--text-2);white-space:nowrap}
+.st i{width:8px;height:8px;background:var(--orange)}.st.ok i{background:var(--green)}.st.wait i{background:var(--acc)}.st.idle i{background:var(--text-3)}
+.sec{padding:12px 14px;border-bottom:1px solid var(--b1)}.sec:last-child{border-bottom:0}
+h2{margin:0 0 8px;font-size:12px;font-weight:600;color:var(--text-3)}
+.steps{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:0;padding:0;list-style:none}
+.steps figure{margin:0}.steps img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;object-position:top;border:1px solid var(--b1);background:var(--bg)}
+.steps figcaption{font-size:12px;color:var(--text-2);margin-top:4px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.txt{margin:0;font-size:13px;color:var(--text-2);white-space:pre-wrap;max-height:9.5em;overflow:hidden}
+.mute{color:var(--text-3);font-size:13px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;font-size:13px;font-weight:550;height:34px;padding:0 14px;border:1px solid var(--b1);border-radius:3px;background:var(--panel);color:var(--text);cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+a{color:var(--text);text-underline-offset:3px}
+textarea{display:block;width:100%;min-height:64px;margin:6px 0 8px;padding:8px 10px;font:inherit;font-size:13px;color:var(--text);background:var(--bg);border:1px solid var(--b1);border-radius:3px;resize:vertical}
+label{font-size:12px;color:var(--text-3)}
+.note{font-size:12.5px;color:var(--text-2);margin-top:8px}
+iframe{display:block;width:100%;height:420px;border:0;border-bottom:1px solid var(--b1);background:#fff}
+`;
+
+/** The host bridge and the shared helpers, then the screen's own rendering. */
+const bridge = (screen: string) => `
+const TEXTS=${TEXTS};
+let lang='fr',id=0;const pending={};
+const t=(k,v)=>{let s=(TEXTS[lang]||TEXTS.fr)[k]||k;for(const [a,b] of Object.entries(v||{}))s=s.split('{'+a+'}').join(String(b));return s;};
+const send=(m)=>window.parent.postMessage(Object.assign({jsonrpc:'2.0'},m),'*');
+const request=(method,params)=>new Promise((r)=>{const i=++id;pending[i]=r;send({id:i,method,params});});
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;};
+const resize=()=>send({method:'ui/notifications/size-changed',params:{width:document.body.scrollWidth,height:document.body.scrollHeight}});
+const STATE={proposed:'wait',validated:'wait',in_progress:'',to_review:'wait',on_staging:'ok',abandoned:'idle'};
+function stateTag(state){const s=el('span','st '+(STATE[state]??''));s.append(el('i'));s.append(t('screen_state_'+state));return s;}
+function head(data){const top=el('div','top');if(data.spec){top.append(el('span','no',data.spec.number));}top.append(el('b',null,data.spec?data.spec.title:data.project.name));if(data.spec)top.append(stateTag(data.spec.state));return top;}
+function stepsOf(steps){const ul=el('ul','steps');for(const s of steps){if(!s.image)continue;const li=el('li');const f=el('figure');const img=el('img');img.src=s.image;img.alt=t('screen_capture_alt',{text:s.text});f.append(img,el('figcaption',null,s.text));li.append(f);ul.append(li);}return ul;}
+const open=(url)=>request('ui/open-link',{url});
+let current=null;
+window.addEventListener('message',(e)=>{const m=e.data;if(!m||m.jsonrpc!=='2.0')return;
+  if(m.id&&pending[m.id]){pending[m.id](m.result||{error:m.error});delete pending[m.id];return;}
+  if(m.method==='ui/notifications/tool-result'){current=m.params&&m.params.structuredContent;if(current&&current.screen===${JSON.stringify(screen)})render(current);}
+  if(m.method==='ui/notifications/host-context-changed')context(m.params||{});
+});
+function context(c){if(c.theme)document.documentElement.classList.toggle('dark',c.theme==='dark');const l=String(c.locale||c.language||'').slice(0,2);if(l==='en'||l==='fr')lang=l;if(current)render(current);}
+request('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'pono-${screen}',version:'1'},appCapabilities:{}}).then((r)=>{context((r&&r.hostContext)||{});send({method:'ui/notifications/initialized',params:{}});});
+`;
+
+const progressRender = `
+async function decide(answer,comment,box){
+  for(const b of box.querySelectorAll('button'))b.disabled=true;
+  const r=await request('tools/call',{name:'decide',arguments:{project:current.project.slug,spec:current.spec.number,answer,...(comment?{comment}:{})}});
+  const msg=box.querySelector('.note')||box.appendChild(el('p','note'));
+  const failed=!r||r.error||r.isError;
+  msg.textContent=failed?t('screen_refused',{reason:((r&&r.content&&r.content[0]&&r.content[0].text)||'').replace(/^Pono refused: /,'')}):t('screen_sent');
+  if(failed)for(const b of box.querySelectorAll('button'))b.disabled=false;resize();
+}
+function render(d){
+  const app=document.getElementById('app');app.replaceChildren(head(d));
+  const steps=el('div','sec');steps.append(el('h2',null,t('screen_steps')));
+  if(d.steps.some((s)=>s.image))steps.append(stepsOf(d.steps));else steps.append(el('p','mute',t(d.spec?'screen_no_steps':'screen_no_spec')));
+  app.append(steps);
+  if(d.summary){const s=el('div','sec');s.append(el('h2',null,t('screen_summary')),el('p','txt',d.summary));app.append(s);}
+  if(d.spec){
+    const box=el('div','sec');const acts=el('div','acts');
+    if(d.spec.prUrl){const a=el('a',null,t('screen_pr',{number:d.spec.prNumber}));a.href=d.spec.prUrl;a.onclick=(e)=>{e.preventDefault();open(d.spec.prUrl);};acts.append(a);}
+    if(d.links&&d.links.spec){const b=el('button',null,t('screen_open_spec'));b.onclick=()=>open(d.links.spec);acts.append(b);}
+    box.append(acts);
+    if(d.spec.gate==='review'||d.spec.gate==='stuck'){
+      if(d.spec.gate==='review'){const yes=el('button','pri',t('screen_yes'));yes.onclick=()=>decide('yes',null,box);acts.prepend(yes);}
+      const lab=el('label',null,t('screen_change_label'));lab.htmlFor='change';const ta=el('textarea');ta.id='change';ta.maxLength=8000;
+      const go=el('button',null,t('screen_change'));go.onclick=()=>{if(ta.value.trim().length>=3)decide('change',ta.value.trim(),box);};
+      box.append(el('div'),lab,ta,go);
+    }
+    app.append(box);
+  }
+  resize();
+}
+`;
+
+const previewRender = `
+function render(d){
+  const app=document.getElementById('app');app.replaceChildren(head(d));
+  if(d.preview){const f=el('iframe');f.title=t('screen_preview_title');f.src=d.preview;app.append(f);}else{const s=el('div','sec');s.append(el('p','mute',t('screen_no_preview')));app.append(s);}
+  if(d.steps.some((s)=>s.image)){const s=el('div','sec');s.append(el('h2',null,t('screen_steps')),stepsOf(d.steps.slice(-3)));app.append(s);}
+  const acts=el('div','sec acts');
+  if(d.preview){const b=el('button','pri',t('screen_open_preview'));b.onclick=()=>open(d.preview);acts.append(b);}
+  if(d.links&&d.links.spec){const b=el('button',null,t('screen_open_spec'));b.onclick=()=>open(d.links.spec);acts.append(b);}
+  app.append(acts);resize();
+}
+`;
+
+function page(screen: 'progress' | 'preview'): string {
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${STYLE}</style></head><body><div id="app"><p class="sec mute" id="wait"></p></div><script>${bridge(screen)}${screen === 'progress' ? progressRender : previewRender}document.getElementById('wait').textContent=t('screen_loading');</script></body></html>`;
+}
+
+/** The screens as MCP resources; frames are allowed only on the preview origins of the host. */
+export function screenResources(previewOrigins: readonly string[]) {
+  const meta = (frames: readonly string[]) => ({
+    ui: {
+      csp: { frameDomains: [...frames], resourceDomains: [], connectDomains: [] },
+      prefersBorder: true,
+    },
+  });
+  return [
+    {
+      uri: PROGRESS_SCREEN,
+      name: 'Pono: work',
+      mimeType: SCREEN_MIME,
+      text: page('progress'),
+      _meta: meta([]),
+    },
+    {
+      uri: PREVIEW_SCREEN,
+      name: 'Pono: preview',
+      mimeType: SCREEN_MIME,
+      text: page('preview'),
+      _meta: meta(previewOrigins),
+    },
+  ];
+}

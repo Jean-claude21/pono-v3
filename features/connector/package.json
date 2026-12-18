@@ -17,7 +17,8 @@
     "@pono/specs": "workspace:*",
     "@pono/work": "workspace:*",
     "hono": "^4.13.12",
-    "zod": "^4.6.6"
+    "zod": "^4.6.6",
+    "@pono/i18n": "workspace:*"
   },
   "devDependencies": {
     "@pono/testing": "workspace:*",
