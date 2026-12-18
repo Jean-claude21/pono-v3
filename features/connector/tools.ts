@@ -180,10 +180,13 @@ export async function callTool(
           latest
             ? (await workItems({ db: deps.db }, person, latest.id)).filter((i) => i.seq > cursor)
             : [];
-        // Waits on the work's own events (in memory), never by reading the database in a loop.
-        if (live && !(await fresh()).length) {
+        // Waits for a real step (a commit, a step the agent shared, a capture) or the end of the work,
+        // on the work's own events in memory: never by reading the database in a loop.
+        if (live && !(await fresh()).some((i) => i.item.kind === 'step')) {
           await new Promise<void>((resolve) => {
-            const stop = followWork(live.id, () => {
+            const stop = followWork(live.id, (event) => {
+              const ended = event.work && !['starting', 'running'].includes(event.work.state);
+              if (!ended && !event.capture && event.item?.item.kind !== 'step') return;
               stop();
               resolve();
             });
@@ -204,10 +207,19 @@ export async function callTool(
         const steps = items
           .filter((i) => i.item.kind === 'step')
           .map((i) => `- ${(i.item as { text: string }).text}`);
+        const ran = [
+          ...new Set(
+            items
+              .filter((i) => i.item.kind === 'tool')
+              .map((i) => (i.item as { title: string }).title.split('\n')[0]!.trim())
+              .filter((t) => t.length > 2 && t !== 'Terminal'),
+          ),
+        ].slice(-8);
         const lines = [
           now
             ? `Work: ${now.state}${now.delivery?.state === 'pushed' ? ` — PR #${now.delivery.prNumber}: ${now.delivery.prUrl}` : ''}.`
             : 'No work yet.',
+          ...(ran.length ? [`The agent ran: ${ran.map((t) => clip(t, 80)).join(' · ')}`] : []),
           ...(steps.length ? ['Steps:', ...steps] : []),
           ...(said.trim() ? [`The agent says: ${clip(said.trim(), 1500)}`] : []),
           ...(now?.summary && now.state !== 'running'
