@@ -57,8 +57,8 @@ export function stateFromHost(status: HostStatus): Exclude<SandboxState, 'none' 
 /** Only these paths reach the model provider through the relay; anything else is refused. */
 export const MODEL_PATHS = ['/v1/messages', '/v1/messages/count_tokens'] as const;
 
-export function isModelPath(pathname: string): boolean {
-  return (MODEL_PATHS as readonly string[]).includes(pathname);
+export function isModelPath(pathname: string, paths: readonly string[] = MODEL_PATHS): boolean {
+  return paths.includes(pathname);
 }
 
 /** A model pass: what the agent holds instead of the person's token. */
@@ -80,8 +80,9 @@ export function sandboxName(slug: string, projectId: string): string {
 
 /** The commands that build the environment: work folders and the pinned agent adapters. */
 export function prepareCommand(packages: readonly string[]): string {
-  const install = packages.length
-    ? `npm install --no-audit --no-fund --silent --save-exact ${packages.join(' ')}`
+  const all = [...BRIDGE_PACKAGES, ...packages];
+  const install = all.length
+    ? `npm install --no-audit --no-fund --silent --save-exact ${all.join(' ')}`
     : 'true';
   return [
     'mkdir -p ~/pono ~/work',
@@ -91,3 +92,202 @@ export function prepareCommand(packages: readonly string[]): string {
     'echo pono-ready',
   ].join(' && ');
 }
+
+// ── Works (spec 007) ────────────────────────────────────────────────────────────────────────────
+
+/** A work: one attempt of the agent on a request. */
+export const WORK_STATES = [
+  'starting',
+  'running',
+  'done',
+  'stopped',
+  'interrupted',
+  'waiting_quota',
+  'failed',
+] as const;
+export type WorkState = (typeof WORK_STATES)[number];
+export const LIVE_STATES: readonly WorkState[] = ['starting', 'running'];
+
+export const NewWork = z.object({
+  prompt: z.string().trim().min(3).max(8000),
+  agent: z.enum(['claude', 'codex']),
+});
+export type NewWork = z.infer<typeof NewWork>;
+
+/** Where the bridge listens in the sandbox, and what it needs installed. */
+export const BRIDGE_PORT = 8790;
+export const BRIDGE_PACKAGES = ['ws@8.18.3'] as const;
+
+/** The project's folder in the sandbox (008 fills it from the repository by bundle). */
+export function workDir(home: string, slug: string): string {
+  return `${home}/work/${slug}`;
+}
+
+/**
+ * The written rule (P1.4): edits and commands are allowed, except a short deny list. The tool call
+ * is read as text, so a refused command is caught wherever it hides (title, command, arguments).
+ */
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '0.0.0.0']);
+
+/**
+ * A download command reaches outside unless every address it names is this machine. An address
+ * without its scheme counts as outside: strict on purpose (the network list blocks it anyway).
+ */
+function fetchesOutside(text: string): boolean {
+  if (!/\b(curl|wget)\b/.test(text)) return false;
+  const hosts = [...text.matchAll(/\bhttps?:\/\/([^\s"'\\/:?#]+)/g)].map((m) =>
+    m[1]!.toLowerCase(),
+  );
+  return hosts.length === 0 || hosts.some((host) => !LOCAL_HOSTS.has(host));
+}
+
+export const DENY: readonly { id: string; test: (text: string) => boolean }[] = [
+  { id: 'git_push', test: (text) => /\bgit\b[^"\n]*\bpush\b/.test(text) },
+  { id: 'external_fetch', test: fetchesOutside },
+  {
+    id: 'remove_outside',
+    test: (text) =>
+      /\brm\s+(-[a-zA-Z]*\s+)*-[a-zA-Z]*[rR][a-zA-Z]*\s+(?!(\.\/|\/home\/node\/work\/|(?!\.\.)[\w.-]))/.test(
+        text,
+      ),
+  },
+  // CI workflow folders of any code host (.<host>/workflows/): the agent never changes the pipeline.
+  { id: 'workflows', test: (text) => /\.[a-z]+\/workflows\//.test(text) },
+];
+
+export type PermissionDecision = { decision: 'allowed' } | { decision: 'refused'; rule: string };
+
+export function decidePermission(toolCall: unknown): PermissionDecision {
+  const text = JSON.stringify(toolCall ?? {});
+  const denied = DENY.find((rule) => rule.test(text));
+  return denied ? { decision: 'refused', rule: denied.id } : { decision: 'allowed' };
+}
+
+/** The ACP answer for a decision, from the options the agent offered. */
+export function permissionAnswer(
+  decision: PermissionDecision,
+  options: readonly { optionId: string; kind: string }[],
+): { outcome: { outcome: 'selected'; optionId: string } | { outcome: 'cancelled' } } {
+  const kinds =
+    decision.decision === 'refused'
+      ? ['reject_once', 'reject_always']
+      : ['allow_once', 'allow_always'];
+  const choice = options.find((option) => kinds.includes(option.kind));
+  return choice
+    ? { outcome: { outcome: 'selected', optionId: choice.optionId } }
+    : { outcome: { outcome: 'cancelled' } };
+}
+
+/**
+ * Replay is ignored: an entry whose number was already seen is dropped, and an agent request
+ * already answered is never answered twice.
+ */
+export class ReplayGuard {
+  private answered = new Set<string>();
+  constructor(public lastSeq = 0) {}
+  accept(seq: number): boolean {
+    if (seq <= this.lastSeq) return false;
+    this.lastSeq = seq;
+    return true;
+  }
+  firstAnswer(id: string | number, method: string): boolean {
+    const key = `${method}#${id}`;
+    if (this.answered.has(key)) return false;
+    this.answered.add(key);
+    return true;
+  }
+}
+
+/** One line of the work's feed, as the console shows it. Never carries the agent's environment. */
+export type FeedItem =
+  | { kind: 'message'; text: string }
+  | { kind: 'thought'; text: string }
+  | { kind: 'tool'; id: string; title: string; status: string }
+  | { kind: 'plan'; entries: { content: string; status: string }[] }
+  | { kind: 'policy'; title: string; decision: 'allowed' | 'refused'; rule: string | null }
+  | { kind: 'link'; state: 'down' | 'up' }
+  | { kind: 'agent_exit'; code: number | null }
+  | { kind: 'stderr'; text: string };
+
+const clip = (text: unknown, max = 2000) => String(text ?? '').slice(0, max);
+
+/** Turns a bridge entry into a feed line, or `null` when it is protocol noise. */
+export function feedItem(entry: {
+  type: string;
+  msg?: unknown;
+  text?: string;
+  code?: number | null;
+}): FeedItem | null {
+  if (entry.type === 'exit') return { kind: 'agent_exit', code: entry.code ?? null };
+  if (entry.type === 'stderr') return { kind: 'stderr', text: clip(entry.text, 500) };
+  if (entry.type !== 'out') return null;
+  const msg = entry.msg as { method?: string; params?: { update?: Record<string, unknown> } };
+  if (msg.method !== 'session/update') return null;
+  const update = msg.params?.update ?? {};
+  const content = update.content as { type?: string; text?: string } | undefined;
+  switch (update.sessionUpdate) {
+    case 'agent_message_chunk':
+      return content?.type === 'text' ? { kind: 'message', text: clip(content.text) } : null;
+    case 'agent_thought_chunk':
+      return content?.type === 'text' ? { kind: 'thought', text: clip(content.text) } : null;
+    case 'tool_call':
+    case 'tool_call_update':
+      return {
+        kind: 'tool',
+        id: clip(update.toolCallId, 100),
+        title: clip(update.title ?? '', 300),
+        status: clip(update.status ?? 'pending', 20),
+      };
+    case 'plan':
+      return {
+        kind: 'plan',
+        entries: ((update.entries as { content?: string; status?: string }[]) ?? [])
+          .slice(0, 30)
+          .map((e) => ({ content: clip(e.content, 300), status: clip(e.status, 20) })),
+      };
+    default:
+      return null;
+  }
+}
+
+/** The agent's report: its last words after its last tool call. */
+export function summaryOf(items: readonly FeedItem[]): string {
+  let lastTool = -1;
+  items.forEach((item, i) => {
+    if (item.kind === 'tool') lastTool = i;
+  });
+  return items
+    .slice(lastTool + 1)
+    .filter((item): item is Extract<FeedItem, { kind: 'message' }> => item.kind === 'message')
+    .map((item) => item.text)
+    .join('')
+    .trim()
+    .slice(0, 4000);
+}
+
+/** What the agent is told around the person's request. */
+export function instructions(request: string, dir: string): string {
+  return [
+    `You work alone in ${dir}. Nobody will answer your questions: decide, and say what you decided.`,
+    '',
+    'Request from the person:',
+    request,
+    '',
+    'Rules:',
+    '- Work only inside this folder. Commit your changes with clear messages, without any "Co-Authored-By" line. Never push: Pono does it.',
+    '- Outside this machine, the network only reaches the npm registry. Local servers (localhost) are fine.',
+    "- Some commands are checked by Pono's rule before they run. If one is refused, do not work around it: say so.",
+    '- End with a short summary in the language of the request: what you did, what is left.',
+  ].join('\n');
+}
+
+/** What the agent is told when its turn ended on a command Pono's rule refused. */
+export function afterRefusal(command: string, rule: string): string {
+  return [
+    `Pono's rule refused this command (${rule}): ${command}`,
+    'Do not run it again and do not work around it. Finish the request without it, and say in your summary what was refused.',
+  ].join('\n');
+}
+
+/** Why a work stopped early, as the person can act on it. */
+export type ModelRefusal = { kind: 'quota'; resetsAt: Date | null } | { kind: 'token' };

@@ -10,7 +10,8 @@ import { neonDatabases } from '@pono/adapter-neon';
 import { projectsRoutes, type ProjectsDeps } from '@pono/projects';
 import { agent37Sandboxes } from '@pono/adapter-agent37';
 import { claudeCodeRuntime } from '@pono/adapter-anthropic';
-import { relayRoutes, workRoutes, type WorkDeps } from '@pono/work';
+import { codexRuntime } from '@pono/adapter-openai';
+import { relayRoutes, resumeWorks, webSocketBridge, workRoutes, type WorkDeps } from '@pono/work';
 import {
   bypassesRowLevelSecurity,
   createDatabase,
@@ -71,7 +72,6 @@ const projects: ProjectsDeps | undefined =
 if (!projects) log.warn('projects cannot be created: vault, GitHub or database host missing');
 
 // Sandboxes need the vault (the relay opens the person's connection) and the sandbox host (D-016).
-// Codex joins the runtimes once its relay is proven (007).
 const work: WorkDeps | undefined =
   db && vault && config.PONO_SANDBOX_HOST_TOKEN
     ? {
@@ -82,7 +82,8 @@ const work: WorkDeps | undefined =
           region: config.PONO_SANDBOX_HOST_REGION,
           monthlyCapMicros: Math.round(config.PONO_SANDBOX_MONTHLY_CAP_USD * 1_000_000),
         }),
-        runtimes: [claudeCodeRuntime()],
+        bridge: webSocketBridge(),
+        runtimes: [claudeCodeRuntime(), codexRuntime()],
         onFailure: (code, error) =>
           log.warn('sandbox failed', {
             code,
@@ -118,4 +119,14 @@ const app = createApp(
 
 serve({ fetch: app.fetch, port: config.PORT, hostname: '0.0.0.0' }, ({ port }) => {
   log.info('pono server listening', { port, providers: providers.map((p) => p.id) });
+  // Works left running by the previous process are reattached once (no polling afterwards).
+  if (work) {
+    resumeWorks(work).then(
+      (resumed) => log.info('works resumed', resumed),
+      (error) =>
+        log.warn('works not resumed', {
+          reason: error instanceof Error ? error.message : 'unknown',
+        }),
+    );
+  }
 });

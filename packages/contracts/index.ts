@@ -116,3 +116,65 @@ export type SandboxResponse = z.infer<typeof SandboxResponse>;
 /** A signed link to the application running in the sandbox. */
 export const PreviewResponse = z.object({ url: z.string(), expiresAt: z.string() });
 export type PreviewResponse = z.infer<typeof PreviewResponse>;
+
+/** A work: one attempt of an agent on a request (spec 007). */
+export const WorkResponse = z.object({
+  id: z.string(),
+  projectSlug: z.string(),
+  agent: z.enum(['claude', 'codex']),
+  request: z.string(),
+  state: z.enum([
+    'starting',
+    'running',
+    'done',
+    'stopped',
+    'interrupted',
+    'waiting_quota',
+    'failed',
+  ]),
+  failure: z.string().nullable(),
+  stopReason: z.string().nullable(),
+  summary: z.string().nullable(),
+  resetsAt: z.string().nullable(),
+  createdAt: z.string(),
+  endedAt: z.string().nullable(),
+});
+export type WorkResponse = z.infer<typeof WorkResponse>;
+
+export const WorkListResponse = z.object({
+  works: z.array(WorkResponse),
+  /** Agents this person can launch: connected, and run by this server. */
+  agents: z.array(z.enum(['claude', 'codex'])),
+});
+export type WorkListResponse = z.infer<typeof WorkListResponse>;
+
+/** One line of a work's feed. */
+export const WorkItemResponse = z.object({
+  seq: z.number().int(),
+  at: z.string(),
+  item: z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('message'), text: z.string() }),
+    z.object({ kind: z.literal('thought'), text: z.string() }),
+    z.object({ kind: z.literal('tool'), id: z.string(), title: z.string(), status: z.string() }),
+    z.object({
+      kind: z.literal('plan'),
+      entries: z.array(z.object({ content: z.string(), status: z.string() })),
+    }),
+    z.object({
+      kind: z.literal('policy'),
+      title: z.string(),
+      decision: z.enum(['allowed', 'refused']),
+      rule: z.string().nullable(),
+    }),
+    z.object({ kind: z.literal('link'), state: z.enum(['down', 'up']) }),
+    z.object({ kind: z.literal('agent_exit'), code: z.number().nullable() }),
+    z.object({ kind: z.literal('stderr'), text: z.string() }),
+  ]),
+});
+export type WorkItemResponse = z.infer<typeof WorkItemResponse>;
+
+export const WorkDetailResponse = z.object({
+  work: WorkResponse,
+  items: z.array(WorkItemResponse),
+});
+export type WorkDetailResponse = z.infer<typeof WorkDetailResponse>;

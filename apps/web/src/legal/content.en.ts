@@ -106,8 +106,9 @@ export const legalEn: LegalPages = {
 <li><strong>Your connected agents:</strong> the Claude Code subscription token or the Codex sign-in file you paste, encrypted on arrival (AES-256-GCM, key kept on the server only) and bound to your account. Pono never shows it again; it only opens it to start a piece of work you ask for.</li>
 <li><strong>Your quotas:</strong> for each connected agent, the share of your subscription used per window and when it resets, read after your work.</li>
 <li><strong>Each project's sandbox:</strong> when you open it (or at your first work), Pono creates at Agent37, in its Europe region, a machine where your agent works on a copy of your project. Your subscription token never enters it: the agent only gets a pass there, of which Pono keeps only a fingerprint. Pono keeps the sandbox's state and the list of addresses it can reach.</li>
-<li><strong>Your agent's calls to the model:</strong> they go through Pono, which swaps the pass for your token and sends them on to Anthropic. Pono keeps neither their content nor their headers.</li>
-<li><strong>The journal:</strong> sign-ins, the acceptance of the terms, the connection or disconnection of an agent and the opening, pausing or stopping of a sandbox, dated, never the pasted value nor the pass.</li>
+<li><strong>Your agent's calls to the model:</strong> they go through Pono, which swaps the pass for your token and sends them on to Anthropic (Claude Code) or OpenAI (Codex). Pono keeps neither their content nor their headers; it only reads how much of your subscription was used.</li>
+<li><strong>Your works:</strong> the request you give your agent, the feed of what it does (its messages, the commands it runs, the decisions of Pono's rule), its summary, its state and its dates.</li>
+<li><strong>The journal:</strong> sign-ins, the acceptance of the terms, the connection or disconnection of an agent the opening, pausing or stopping of a sandbox and the start and end of each work, dated, never the pasted value nor the pass.</li>
 </ul>`,
       },
       {
@@ -118,7 +119,7 @@ export const legalEn: LegalPages = {
       {
         id: 'duree',
         title: 'How long',
-        html: "<p>Your account and its journal for as long as your account exists. A connected agent and its quotas until you choose “Disconnect everywhere” or your account is deleted. Your GitHub authorization for as long as your account exists, or until you revoke it. Your projects and their databases for as long as your account exists. A sandbox until you stop it: it is then deleted at Agent37 with what it holds, and its passes stop working at once. A session lasts 30 days at most; an expired session is erased at anyone's next sign-in.</p>",
+        html: "<p>Your account and its journal for as long as your account exists. A connected agent and its quotas until you choose “Disconnect everywhere” or your account is deleted. Your GitHub authorization for as long as your account exists, or until you revoke it. Your projects, their databases and their works for as long as your account exists. A sandbox until you stop it: it is then deleted at Agent37 with what it holds, and its passes stop working at once. A session lasts 30 days at most; an expired session is erased at anyone's next sign-in.</p>",
       },
       {
         id: 'acces',
@@ -129,6 +130,7 @@ export const legalEn: LegalPages = {
 <li><strong>GitHub, Inc.</strong>, where you sign in and where your projects' code lives, in your own account: GitHub knows you use Pono.</li>
 <li><strong>Agent37</strong>, which hosts your projects' sandboxes in its Europe region, in Pono's account.</li>
 <li><strong>Anthropic, PBC</strong>, to which Pono sends your Claude Code agent's model calls, with your own subscription.</li>
+<li><strong>OpenAI, L.L.C.</strong>, to which Pono sends your Codex agent's model calls, with your own ChatGPT subscription.</li>
 </ul>
 <p>Inside Pono, the database itself keeps each account apart from the others. Only Pono's administrators see the list of accounts.</p>`,
       },

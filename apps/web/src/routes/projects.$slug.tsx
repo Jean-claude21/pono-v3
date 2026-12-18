@@ -3,7 +3,7 @@ import { createFileRoute, notFound, useRouter } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequestHeader } from '@tanstack/react-start/server';
 import { Icon } from '@pono/design';
-import type { ProjectSheetResponse, SandboxResponse } from '@pono/contracts';
+import type { ProjectSheetResponse, SandboxResponse, WorkListResponse } from '@pono/contracts';
 import { requireMember } from '@/account/guards.ts';
 import { sendJson } from '@/account/viewer.ts';
 import * as m from '@/paraglide/messages.js';
@@ -16,6 +16,7 @@ import {
 } from '@/projects/labels.ts';
 import { SandboxCard } from '@/projects/SandboxCard.tsx';
 import { Shell } from '@/shell/Shell.tsx';
+import { WorksCard } from '@/works/WorksCard.tsx';
 
 const loadSheet = createServerFn({ method: 'GET' })
   .validator((slug: string) => slug)
@@ -41,14 +42,28 @@ const loadSandbox = createServerFn({ method: 'GET' })
     return (await response.json()) as SandboxResponse;
   });
 
+/** The project's works and the agents this person can launch; `null` when unavailable. */
+const loadWorks = createServerFn({ method: 'GET' })
+  .validator((slug: string) => slug)
+  .handler(async ({ data: slug }) => {
+    const response = await fetch(
+      `${process.env.PONO_API_URL ?? 'http://127.0.0.1:8787'}/v1/projects/${encodeURIComponent(slug)}/works`,
+      { headers: { cookie: getRequestHeader('cookie') ?? '' } },
+    );
+    if (!response.ok) return null;
+    return (await response.json()) as WorkListResponse;
+  });
+
 export const Route = createFileRoute('/projects/$slug')({
   beforeLoad: ({ context }) => ({ viewer: requireMember(context.viewer) }),
   loader: async ({ params }) => {
     const sheet = await loadSheet({ data: params.slug });
     if (!sheet) throw notFound();
-    const sandbox =
-      sheet.project.state === 'ready' ? await loadSandbox({ data: params.slug }) : null;
-    return { ...sheet, sandbox };
+    const ready = sheet.project.state === 'ready';
+    const [sandbox, works] = ready
+      ? await Promise.all([loadSandbox({ data: params.slug }), loadWorks({ data: params.slug })])
+      : [null, null];
+    return { ...sheet, sandbox, works };
   },
   head: ({ loaderData }) => ({
     meta: [{ title: `${loaderData?.project.name ?? m.nav_projects()} · ${m.meta_title()}` }],
@@ -60,7 +75,7 @@ type Row = ProjectSheetResponse['steps'][number];
 
 function ProjectSheet() {
   const { viewer } = Route.useRouteContext();
-  const { project, steps, sandbox } = Route.useLoaderData();
+  const { project, steps, sandbox, works } = Route.useLoaderData();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -142,6 +157,10 @@ function ProjectSheet() {
                 <p className="st-note">{m.project_resume_note()}</p>
               </div>
             </div>
+          ) : null}
+
+          {project.state === 'ready' && sandbox && works ? (
+            <WorksCard slug={project.slug} initial={works} />
           ) : null}
 
           <section className="box" aria-labelledby="owns">

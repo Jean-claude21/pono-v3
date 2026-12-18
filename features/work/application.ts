@@ -23,12 +23,15 @@ import {
   type HostStatus,
   type SandboxState,
 } from './domain.ts';
-import type { AgentRuntime, SandboxHost } from './ports.ts';
+import type { AgentRuntime, BridgeConnector, SandboxHost } from './ports.ts';
+import { interruptProjectWorks } from './works.ts';
 
 export interface WorkDeps {
   db: Database;
   vault: Vault;
   host: SandboxHost;
+  /** Links to the bridge that runs the agent in a sandbox. */
+  bridge: BridgeConnector;
   runtimes: readonly AgentRuntime[];
   /** The relay's public address, as the sandbox reaches it (`…/relay/model`). */
   relayUrl: string;
@@ -222,11 +225,17 @@ export async function stopSandbox(deps: WorkDeps, person: Person, slug: string):
   if (current.state === 'none' || current.state === 'stopped') return current;
   if (current.state === 'preparing') throw new AppError('sandbox_busy', 409);
   if (current.externalId) await deps.host.destroy(current.externalId);
+  await interruptProjectWorks(deps.db, project.id, 'sandbox_stopped');
   await withAccount(deps.db, person.id, (c) =>
     c.query(
       'update model_passes set revoked_at = now() where project_id = $1 and revoked_at is null',
       [project.id],
     ),
+  );
+  await withAccount(deps.db, person.id, (c) =>
+    c.query('update sandboxes set bridge_url = null, bridge_sealed = null where project_id = $1', [
+      project.id,
+    ]),
   );
   await save(
     deps.db,
@@ -283,6 +292,15 @@ export async function issuePass(
   return { pass, environment: runtime.environment(pass, deps.relayUrl) };
 }
 
+export interface PassGrant {
+  runtime: AgentRuntime;
+  /** The person's real connection (token, or the agent's login file). Never leaves the relay. */
+  connection: string;
+  accountId: string;
+  projectId: string;
+  agent: 'claude' | 'codex';
+}
+
 /**
  * What the relay needs for a pass: the runtime and the person's real token. `null` (refused) when
  * the pass is unknown or revoked, the sandbox is not open, or the person disconnected the agent.
@@ -290,11 +308,15 @@ export async function issuePass(
 export async function authorizePass(
   deps: Pick<WorkDeps, 'db' | 'vault' | 'runtimes'>,
   pass: string,
-): Promise<{ runtime: AgentRuntime; token: string } | null> {
+): Promise<PassGrant | null> {
   if (!PassShape.safeParse(pass).success) return null;
   const row = await withSystem(deps.db, async (c) => {
-    const result = await c.query<{ account_id: string; agent: 'claude' | 'codex' }>(
-      `select p.account_id, p.agent from model_passes p
+    const result = await c.query<{
+      account_id: string;
+      project_id: string;
+      agent: 'claude' | 'codex';
+    }>(
+      `select p.account_id, p.project_id, p.agent from model_passes p
        join sandboxes s on s.project_id = p.project_id
        where p.pass_hash = $1 and p.revoked_at is null and s.state in ('running', 'paused')`,
       [passHash(pass)],
@@ -304,8 +326,16 @@ export async function authorizePass(
   if (!row) return null;
   const runtime = deps.runtimes.find((r) => r.agent === row.agent);
   if (!runtime) return null;
-  const token = await openConnection(deps.db, deps.vault, row.account_id, row.agent).catch(
+  const connection = await openConnection(deps.db, deps.vault, row.account_id, row.agent).catch(
     () => null,
   );
-  return token ? { runtime, token } : null;
+  return connection
+    ? {
+        runtime,
+        connection,
+        accountId: row.account_id,
+        projectId: row.project_id,
+        agent: row.agent,
+      }
+    : null;
 }

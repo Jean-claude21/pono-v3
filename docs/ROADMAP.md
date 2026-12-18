@@ -13,8 +13,8 @@ Elles ne bloquent que les specs qui en dépendent (indiquées entre parenthèses
 
 | #   | Preuve                                                                                                                          | Bloque                | État           |
 | --- | ------------------------------------------------------------------------------------------------------------------------------- | --------------------- | -------------- |
-| E1  | T1 : abonnement de l'auteur branché de bout en bout (relier : 004 livré ; faire travailler : 007)                               | 007                   | ⏸              |
-| E2  | T2 : expiration du jeton et quotas                                                                                              | 004, 007              | ⏳             |
+| E1  | T1 : abonnement de l'auteur branché de bout en bout (relier : 004 livré ; faire travailler : 007)                               | 007                   | ✅ 18 décembre |
+| E2  | T2 : expiration du jeton et quotas                                                                                              | 004, 007              | ✅ 18 décembre |
 | E3  | T4 : injection et exfiltration                                                                                                  | 006                   | ✅ 18 décembre |
 | E4  | T5 : application GitHub (jeton d'une heure, un dépôt, aucun workflow)                                                           | 008                   | ✅ 17 décembre |
 | E5  | Base depuis le sandbox (5432 ou pilote HTTP) et branche Neon par spec                                                           | 008                   | ⏳             |
@@ -33,7 +33,7 @@ Elles ne bloquent que les specs qui en dépendent (indiquées entre parenthèses
 | 004 keys          | coffre scellé, abonnement relié par collage depuis la console, quotas affichés (servi au sandbox par le relais : 006) | ✅   |
 | 005 projects      | créer un projet : dépôt, bases Neon, fiche (sandbox : 006 ; relier l'assistant en un clic : 011)                      | ✅   |
 | 006 work-sandbox  | pause, arrêt, liste réseau, environnement construit, relais du modèle (jeton hors du sandbox), aperçu                 | ✅   |
-| 007 work-agent    | pilote ACP (Claude Code, Codex), filtre des commandes, rejeu ignoré, reprise                                          | ⏳   |
+| 007 work-agent    | pilote ACP (Claude Code, Codex), filtre des commandes, rejeu ignoré, reprise                                          | ✅   |
 | 008 git           | miroir, bundles, contrôles, poussée, PR vers staging, branche Neon par spec                                           | ⏳   |
 | 009 specs         | cycle de vie d'une spec, décisions, file simple                                                                       | ⏳   |
 | 010 proofs        | capture par commit, `share_progress` par ACP, faits vérifiés, fil en direct, CI                                       | ⏳   |
