@@ -71,7 +71,14 @@ export function githubApp(options: {
         `Bearer ${appJwt()}`,
         {
           repositories: [repo],
-          permissions: { contents: 'write', pull_requests: 'write', metadata: 'read' },
+          permissions: {
+            contents: 'write',
+            pull_requests: 'write',
+            metadata: 'read',
+            // Reading the pull request's checks (spec 010): read only.
+            checks: 'read',
+            statuses: 'read',
+          },
         },
       );
       return { token: granted.token, expiresAt: new Date(granted.expires_at) };
@@ -104,6 +111,33 @@ export function githubApp(options: {
         { head: input.head, base: input.base, title: input.title, body: input.body },
       );
       return { number: made.number, url: made.html_url, created: true };
+    },
+    async checks(
+      token: string,
+      fullName: string,
+      number: number,
+    ): Promise<{ state: 'none' | 'pending' | 'success' | 'failure'; url: string | null }> {
+      const pr = await call<{ head: { sha: string }; html_url: string }>(
+        'GET',
+        `/repos/${fullName}/pulls/${number}`,
+        `Bearer ${token}`,
+      );
+      const runs = await call<{
+        total_count: number;
+        check_runs: { status: string; conclusion: string | null }[];
+      }>(
+        'GET',
+        `/repos/${fullName}/commits/${pr.head.sha}/check-runs?per_page=100`,
+        `Bearer ${token}`,
+      );
+      const url = `${pr.html_url}/checks`;
+      if (!runs.total_count) return { state: 'none', url: null };
+      if (runs.check_runs.some((run) => run.status !== 'completed'))
+        return { state: 'pending', url };
+      const bad = runs.check_runs.some(
+        (run) => !['success', 'neutral', 'skipped'].includes(run.conclusion ?? ''),
+      );
+      return { state: bad ? 'failure' : 'success', url };
     },
     async merge(
       token: string,

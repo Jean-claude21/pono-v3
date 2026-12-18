@@ -102,6 +102,10 @@ export interface BridgeEntry {
   msg?: unknown;
   text?: string;
   code?: number | null;
+  /** A commit seen by the bridge (spec 010). */
+  sha?: string;
+  /** A step Pono added (spec 010). */
+  key?: string;
 }
 
 /** Where the project's code lives (spec 008). Pono holds the only credentials, never the sandbox. */
@@ -126,6 +130,12 @@ export interface CodeHost {
     body: string,
     headers: Headers,
   ): { fullName: string; branch: string; merged: boolean } | null;
+  /** The state of the pull request's checks, as the host reports them (spec 010). */
+  checks(
+    token: string,
+    fullName: string,
+    number: number,
+  ): Promise<{ state: 'none' | 'pending' | 'success' | 'failure'; url: string | null }>;
   /** Merges the pull request into its base; refused by the host when its rules say so. */
   merge(
     token: string,
@@ -144,4 +154,9 @@ export interface DatabaseBranches {
     name: string,
   ): Promise<{ id: string; host: string; connectionUri: string }>;
   remove(databaseId: string, branchId: string): Promise<void>;
+}
+
+/** Photographs a page (spec 010): the application of the work, as a compressed image. */
+export interface Camera {
+  capture(url: string): Promise<{ bytes: Buffer; mime: string } | null>;
 }

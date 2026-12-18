@@ -207,7 +207,9 @@ export type FeedItem =
   | { kind: 'policy'; title: string; decision: 'allowed' | 'refused'; rule: string | null }
   | { kind: 'link'; state: 'down' | 'up' }
   | { kind: 'agent_exit'; code: number | null }
-  | { kind: 'stderr'; text: string };
+  | { kind: 'stderr'; text: string }
+  /** A commit of the agent, or a step it shared (spec 010); its capture is found by its key. */
+  | { kind: 'step'; source: 'commit' | 'agent'; key: string; text: string };
 
 const clip = (text: unknown, max = 2000) => String(text ?? '').slice(0, max);
 
@@ -217,7 +219,23 @@ export function feedItem(entry: {
   msg?: unknown;
   text?: string;
   code?: number | null;
+  sha?: string;
+  key?: string;
 }): FeedItem | null {
+  if (entry.type === 'commit' && entry.sha)
+    return {
+      kind: 'step',
+      source: 'commit',
+      key: entry.sha.slice(0, 40),
+      text: clip(entry.text, 300),
+    };
+  if (entry.type === 'note' && entry.key)
+    return {
+      kind: 'step',
+      source: 'agent',
+      key: entry.key.slice(0, 64),
+      text: clip(entry.text, 500),
+    };
   if (entry.type === 'exit') return { kind: 'agent_exit', code: entry.code ?? null };
   if (entry.type === 'stderr') return { kind: 'stderr', text: clip(entry.text, 500) };
   if (entry.type !== 'out') return null;
@@ -281,6 +299,10 @@ export function instructions(request: string, dir: string, notes: readonly strin
     '- End with a short summary in the language of the request: what you did, what is left.',
   ].join('\n');
 }
+
+/** What the agent is told when Pono gives it the share_progress tool (spec 010). */
+export const SHARE_PROGRESS_NOTE =
+  'Pono gives you a share_progress tool. Call it after each meaningful step (a page now visible, a feature now working), with one sentence for the person in the language of the request: Pono photographs the application and shows it to them.';
 
 /** What the agent is told when its turn ended on a command Pono's rule refused. */
 export function afterRefusal(command: string, rule: string): string {

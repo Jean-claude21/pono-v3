@@ -9,6 +9,7 @@ import { sendJson } from '@/account/viewer.ts';
 import * as m from '@/paraglide/messages.js';
 import { Shell } from '@/shell/Shell.tsx';
 import { Markdown } from '@/works/Markdown.tsx';
+import { Facts } from '@/works/Facts.tsx';
 import {
   clock,
   dateTime,
@@ -120,7 +121,7 @@ function linesOf(items: WorkItemResponse[], summary: string | null): Line[] {
   return lines;
 }
 
-function FeedLine({ line }: { line: Line }) {
+function FeedLine({ line, workId, ready }: { line: Line; workId: string; ready: Set<string> }) {
   const time = <time dateTime={line.at}>{clock(line.at)}</time>;
   if (line.kind === 'message')
     return (
@@ -204,6 +205,34 @@ function FeedLine({ line }: { line: Line }) {
       </li>
     );
   }
+  if (item.kind === 'step') {
+    const src = `/v1/works/${workId}/captures/${encodeURIComponent(item.key)}`;
+    return (
+      <li className={`wf-step is-${item.source}`}>
+        {time}
+        <i aria-hidden="true" />
+        <div className="wf-step-b">
+          <p>
+            <b>{item.source === 'commit' ? m.work_step_commit() : m.work_step_agent()}</b>{' '}
+            {item.text}
+          </p>
+          {ready.has(item.key) ? (
+            <a
+              className="wf-shot"
+              href={src}
+              target="_blank"
+              rel="noreferrer"
+              title={m.work_capture_open()}
+            >
+              <img src={src} alt={m.work_capture_alt({ text: item.text })} loading="lazy" />
+            </a>
+          ) : (
+            <small className="wf-shot-wait">{m.work_capture_wait()}</small>
+          )}
+        </div>
+      </li>
+    );
+  }
   if (item.kind === 'link')
     return (
       <li className={item.state === 'down' ? 'wf-link is-down' : 'wf-link'}>
@@ -245,6 +274,7 @@ function DeliveryView({ delivery }: { delivery: NonNullable<WorkResponse['delive
           {m.work_delivery_commits({ commits: String(delivery.commits) })} ·{' '}
           <span className="mono">{delivery.sha.slice(0, 7)}</span>
         </small>
+        <Facts delivery={delivery} />
       </span>
     );
   return (
@@ -276,6 +306,8 @@ function WorkPage() {
   const navigate = useNavigate();
   const [work, setWork] = useState<WorkResponse>(loaded.work);
   const [items, setItems] = useState<WorkItemResponse[]>(loaded.items);
+  const [shots, setShots] = useState<string[]>(loaded.captures);
+  const ready = useMemo(() => new Set(shots), [shots]);
   const [busy, setBusy] = useState<null | 'stop' | 'again'>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [next, setNext] = useState('');
@@ -286,6 +318,7 @@ function WorkPage() {
   useEffect(() => {
     setWork(loaded.work);
     setItems(loaded.items);
+    setShots(loaded.captures);
   }, [loaded]);
 
   // The live feed: the server sends what was kept, then each new line, then the end.
@@ -299,6 +332,10 @@ function WorkPage() {
           ? current
           : [...current, next].sort((a, b) => a.seq - b.seq),
       );
+    });
+    source.addEventListener('capture', (event) => {
+      const { key } = JSON.parse((event as MessageEvent<string>).data) as { key: string };
+      setShots((current) => (current.includes(key) ? current : [...current, key]));
     });
     source.addEventListener('work', (event) => {
       const next = JSON.parse((event as MessageEvent<string>).data) as WorkResponse;
@@ -534,7 +571,7 @@ function WorkPage() {
               ) : (
                 <ol className="work-feed" aria-live={live ? 'polite' : 'off'}>
                   {lines.map((line) => (
-                    <FeedLine key={line.key} line={line} />
+                    <FeedLine key={line.key} line={line} workId={work.id} ready={ready} />
                   ))}
                 </ol>
               )}

@@ -39,7 +39,13 @@ describe('GitHub App code host (C3)', () => {
     expect(jwt.exp - jwt.iat).toBeLessThanOrEqual(600);
     expect(calls[1]!.body).toEqual({
       repositories: ['shop'],
-      permissions: { contents: 'write', pull_requests: 'write', metadata: 'read' },
+      permissions: {
+        contents: 'write',
+        pull_requests: 'write',
+        metadata: 'read',
+        checks: 'read',
+        statuses: 'read',
+      },
     });
     await app.revoke('ghs_x');
     expect(calls[2]).toMatchObject({
@@ -140,5 +146,40 @@ describe('GitHub App code host (C3)', () => {
     expect(await app.merge('t', 'me/shop', 3)).toEqual({ merged: true });
     expect(await app.merge('t', 'me/shop', 3)).toEqual({ merged: false, reason: 'not_mergeable' });
     expect(await app.merge('t', 'me/shop', 3)).toEqual({ merged: false, reason: 'conflict' });
+  });
+
+  it('reads the checks of a pull request: none, pending, green, red (010: C6)', async () => {
+    const cases: [unknown[], string][] = [
+      [[], 'none'],
+      [[{ status: 'in_progress', conclusion: null }], 'pending'],
+      [
+        [
+          { status: 'completed', conclusion: 'success' },
+          { status: 'completed', conclusion: 'skipped' },
+        ],
+        'success',
+      ],
+      [
+        [
+          { status: 'completed', conclusion: 'success' },
+          { status: 'completed', conclusion: 'failure' },
+        ],
+        'failure',
+      ],
+    ];
+    for (const [runs, state] of cases) {
+      const app = githubApp({
+        appId: '1',
+        privateKey: pem,
+        webhookSecret: 'w',
+        fetch: async (url) =>
+          url.includes('/pulls/')
+            ? Response.json({ head: { sha: 'abc' }, html_url: 'https://code.test/pr/3' })
+            : Response.json({ total_count: runs.length, check_runs: runs }),
+      });
+      const checks = await app.checks('t', 'me/shop', 3);
+      expect(checks.state, state).toBe(state);
+      expect(checks.url).toBe(state === 'none' ? null : 'https://code.test/pr/3/checks');
+    }
   });
 });

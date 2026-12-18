@@ -289,5 +289,21 @@
   "work_spec_note": "Ce travail construit une spec : les décisions se prennent sur sa page.",
   "specs_error_not_allowed": "Cette décision n’est pas possible à cette étape.",
   "specs_error_invalid": "Écris une demande d’au moins quelques mots.",
-  "sandbox_host_database": "Base de la branche en cours, jamais la production"
+  "sandbox_host_database": "Base de la branche en cours, jamais la production",
+  "work_step_commit": "Commit",
+  "work_step_agent": "L’agent montre",
+  "work_capture_wait": "Capture en cours…",
+  "work_capture_open": "Ouvrir la capture en grand",
+  "work_capture_alt": "L’application après : {text}",
+  "work_facts": "Vérifié par Pono",
+  "work_facts_counts": "{commits} commit(s), {files} fichier(s), +{insertions} / −{deletions} lignes",
+  "work_facts_checks": "Aucun fichier de CI, aucun secret, taille sous la limite",
+  "work_facts_preview": "L’application répond dans le sandbox (HTTP {status})",
+  "work_facts_no_preview": "L’application ne tournait pas dans le sandbox",
+  "spec_ci": "CI",
+  "spec_ci_none": "Aucune CI sur ce dépôt",
+  "spec_ci_pending": "En cours",
+  "spec_ci_success": "Verte",
+  "spec_ci_failure": "Rouge : renvoie la spec à l’agent avec ce qui échoue",
+  "spec_ci_open": "Voir les contrôles"
 }

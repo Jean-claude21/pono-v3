@@ -1,0 +1,15 @@
+{
+  "name": "@pono/adapter-browser",
+  "private": true,
+  "type": "module",
+  "description": "A headless browser that photographs the application of a work (spec 010).",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "playwright-core": "1.66.0"
+  }
+}

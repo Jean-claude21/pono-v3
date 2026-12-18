@@ -105,6 +105,7 @@ function fakeWork() {
         merges.push(number);
         return mergeAnswer;
       },
+      checks: async () => ({ state: 'success' as const, url: 'https://code.test/checks' }),
       works: async (specId: string) =>
         [...works.values()]
           .filter((w) => w.specId === specId)

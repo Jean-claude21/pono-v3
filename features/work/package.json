@@ -19,6 +19,7 @@
     "zod": "^4.6.6"
   },
   "devDependencies": {
-    "@pono/testing": "workspace:*"
+    "@pono/testing": "workspace:*",
+    "ws": "8.18.3"
   }
 }

@@ -30,6 +30,9 @@ import {
 } from './domain.ts';
 import {
   branchClosed,
+  captureKeys,
+  captureOf,
+  shareProgress,
   cancelWork,
   continueWork,
   followWork,
@@ -127,7 +130,18 @@ export function workRoutes({ db, deps, publicUrl }: WorkRoutesOptions): Hono<Acc
     const person = c.get('account');
     const work = await workOf({ db }, person, c.req.param('id'));
     const items = await workItems({ db }, person, work.id);
-    return c.json<WorkDetailResponse>({ work: workView(work), items: items.map(itemView) });
+    return c.json<WorkDetailResponse>({
+      work: workView(work),
+      items: items.map(itemView),
+      captures: await captureKeys(db, work.id),
+    });
+  });
+  // A capture of a step (spec 010): only for the work's own account.
+  app.get('/v1/works/:id/captures/:key', async (c) => {
+    const shot = await captureOf(db, c.get('account'), c.req.param('id'), c.req.param('key'));
+    return new Response(new Uint8Array(shot.bytes), {
+      headers: { 'content-type': shot.mime, 'cache-control': 'private, max-age=86400' },
+    });
   });
   app.post('/v1/works/:id/continue', async (c) => {
     const input: unknown = await c.req.json().catch(() => null);
@@ -151,6 +165,7 @@ export function workRoutes({ db, deps, publicUrl }: WorkRoutesOptions): Hono<Acc
       const stop = followWork(work.id, (event) => {
         if (event.item) push('item', itemView(event.item));
         if (event.work) push('work', workView(event.work));
+        if (event.capture) push('capture', { key: event.capture });
       });
       let last = 0;
       for (const item of await workItems({ db }, person, work.id)) {
@@ -203,6 +218,24 @@ const itemView = (item: WorkItem): WorkItemResponse => ({
   item: item.item,
 });
 
+/** The one tool Pono gives the agent (spec 010). */
+const SHARE_PROGRESS_TOOL = {
+  name: 'share_progress',
+  description:
+    'Show your progress to the person: Pono starts the application again from your folder, photographs it and shows it with your sentence. Call it after each meaningful step.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      message: {
+        type: 'string',
+        description:
+          'One sentence for the person, in the language of the request: what is now visible or working.',
+      },
+    },
+    required: ['message'],
+  },
+};
+
 const REFUSED = { error: { code: 'agent_disconnected' } };
 
 /**
@@ -211,6 +244,39 @@ const REFUSED = { error: { code: 'agent_disconnected' } };
  */
 export function relayRoutes({ deps }: { deps: WorkDeps | undefined }): Hono {
   const app = new Hono();
+  // Pono's tools for the agent (spec 010): a small MCP server, behind the same pass as the relay.
+  app.post('/relay/mcp', async (c) => {
+    const pass = (c.req.header('authorization') ?? '').replace(/^Bearer\s+/i, '');
+    const granted = deps ? await authorizePass(deps, pass) : null;
+    if (!granted) return c.json(REFUSED, 401);
+    const msg = (await c.req.json().catch(() => null)) as {
+      id?: number | string;
+      method?: string;
+      params?: { name?: string; arguments?: { message?: unknown }; protocolVersion?: string };
+    } | null;
+    if (!msg || msg.id === undefined) return c.body(null, 202);
+    const answer = (result: unknown) => c.json({ jsonrpc: '2.0', id: msg.id, result });
+    if (msg.method === 'initialize')
+      return answer({
+        protocolVersion: msg.params?.protocolVersion ?? '2025-06-18',
+        capabilities: { tools: {} },
+        serverInfo: { name: 'pono', version: '1' },
+      });
+    if (msg.method === 'tools/list') return answer({ tools: [SHARE_PROGRESS_TOOL] });
+    if (msg.method === 'tools/call' && msg.params?.name === 'share_progress') {
+      const message = String(msg.params.arguments?.message ?? '').trim();
+      const text = message
+        ? await shareProgress(granted.projectId, message)
+        : 'Say in one sentence what the person can now see.';
+      return answer({ content: [{ type: 'text', text }] });
+    }
+    if (msg.method === 'ping') return answer({});
+    return c.json({
+      jsonrpc: '2.0',
+      id: msg.id,
+      error: { code: -32601, message: 'unknown method' },
+    });
+  });
   app.all('/relay/model/*', async (c) => {
     const url = new URL(c.req.url);
     const path = url.pathname.slice('/relay/model'.length);

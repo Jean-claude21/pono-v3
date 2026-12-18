@@ -34,6 +34,8 @@ const Env = z.object({
   PONO_CODE_HOST_WEBHOOK_SECRET: optional,
   // Where Pono keeps the bare mirrors of the projects' repositories.
   PONO_MIRRORS_DIR: z.string().default('./data/mirrors'),
+  // A Chromium executable that photographs the works' applications (spec 010); empty: no images.
+  PONO_BROWSER_PATH: optional,
   // Comma-separated logins that get the admin role at sign-in.
   PONO_ADMIN_LOGINS: z
     .string()

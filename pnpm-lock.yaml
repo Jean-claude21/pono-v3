@@ -47,6 +47,9 @@ importers:
       '@pono/adapter-anthropic':
         specifier: workspace:*
         version: link:../../packages/adapters/anthropic
+      '@pono/adapter-browser':
+        specifier: workspace:*
+        version: link:../../packages/adapters/browser
       '@pono/adapter-dev-identity':
         specifier: workspace:*
         version: link:../../packages/adapters/dev-identity
@@ -252,10 +255,19 @@ importers:
       '@pono/testing':
         specifier: workspace:*
         version: link:../../packages/testing
+      ws:
+        specifier: 8.18.3
+        version: 8.18.3
 
   packages/adapters/agent37: {}
 
   packages/adapters/anthropic: {}
+
+  packages/adapters/browser:
+    dependencies:
+      playwright-core:
+        specifier: 1.66.0
+        version: 1.66.0
 
   packages/adapters/dev-identity: {}
 
@@ -1816,6 +1828,11 @@ packages:
     resolution: {integrity: sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA==}
     engines: {node: '>=12'}
 
+  playwright-core@1.66.0:
+    resolution: {integrity: sha512-VjAtmvoI0E5oNYeas7l4sVNybr2Q0fW67YLQGdXQgYvG4YV2DivtSDRaKnVuJuRYhqE6lBs/Mbq7B0FELupSjA==}
+    engines: {node: '>=20'}
+    hasBin: true
+
   postcss@8.5.35:
     resolution: {integrity: sha512-BcO2AITrmcLMT9E6ePMePF2b8zIO3bDQrwcojnCZFncJ0V5cdITS09TOST7mj1wm/lCCMPmwkYUX3kY5zdLifA==}
     engines: {node: ^10 || ^12 || >=14}
@@ -2168,6 +2185,18 @@ packages:
   word-wrap@1.2.5:
     resolution: {integrity: sha512-BN22B5eaMMI9UMtjrGd5g5eCYPpCPDUy0FJXbYsaT5zYxjFOckS53SQDE3pWkVoWpHXVb3BrYcEN4Twa55B5cA==}
     engines: {node: '>=0.10.0'}
+
+  ws@8.18.3:
+    resolution: {integrity: sha512-PEIGCY5tSlUt50cqyMXfCzX+oOPqN0vuGqWzbcJ2xvnkzkq46oOpz7dQaTDBdfICb4N14+GARUDw2XV2N4tvzg==}
+    engines: {node: '>=10.0.0'}
+    peerDependencies:
+      bufferutil: ^4.0.1
+      utf-8-validate: '>=5.0.2'
+    peerDependenciesMeta:
+      bufferutil:
+        optional: true
+      utf-8-validate:
+        optional: true
 
   xmlbuilder2@4.1.0:
     resolution: {integrity: sha512-WnISm7eVpHIEssC9zcuY95mFCReeYARaT3Y0kvhyWaJXtTQzcQaOoCQeM4egqabkAPMWnxyCtiidMIaZubBLzQ==}
@@ -3612,6 +3641,8 @@ snapshots:
 
   picomatch@4.0.7: {}
 
+  playwright-core@1.66.0: {}
+
   postcss@8.5.35:
     dependencies:
       nanoid: 3.3.20
@@ -3852,6 +3883,8 @@ snapshots:
       stackback: 0.0.2
 
   word-wrap@1.2.5: {}
+
+  ws@8.18.3: {}
 
   xmlbuilder2@4.1.0:
     dependencies:

@@ -166,6 +166,15 @@ export const WorkResponse = z.object({
         prNumber: z.number(),
         prUrl: z.string(),
         commits: z.number(),
+        /** What Pono checked itself (spec 010). */
+        facts: z
+          .object({
+            files: z.number(),
+            insertions: z.number(),
+            deletions: z.number(),
+            preview: z.number().nullable(),
+          })
+          .optional(),
       }),
     ])
     .nullable(),
@@ -200,6 +209,12 @@ export const WorkItemResponse = z.object({
     z.object({ kind: z.literal('link'), state: z.enum(['down', 'up']) }),
     z.object({ kind: z.literal('agent_exit'), code: z.number().nullable() }),
     z.object({ kind: z.literal('stderr'), text: z.string() }),
+    z.object({
+      kind: z.literal('step'),
+      source: z.enum(['commit', 'agent']),
+      key: z.string(),
+      text: z.string(),
+    }),
   ]),
 });
 export type WorkItemResponse = z.infer<typeof WorkItemResponse>;
@@ -207,6 +222,8 @@ export type WorkItemResponse = z.infer<typeof WorkItemResponse>;
 export const WorkDetailResponse = z.object({
   work: WorkResponse,
   items: z.array(WorkItemResponse),
+  /** Keys of the steps whose capture is ready (spec 010). */
+  captures: z.array(z.string()),
 });
 export type WorkDetailResponse = z.infer<typeof WorkDetailResponse>;
 
@@ -260,5 +277,12 @@ export const SpecDetailResponse = z.object({
       at: z.string(),
     }),
   ),
+  /** The pull request's checks at the code host (spec 010). */
+  checks: z
+    .object({
+      state: z.enum(['none', 'pending', 'success', 'failure']),
+      url: z.string().nullable(),
+    })
+    .nullable(),
 });
 export type SpecDetailResponse = z.infer<typeof SpecDetailResponse>;

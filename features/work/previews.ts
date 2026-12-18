@@ -1,0 +1,89 @@
+import { PREVIEW_PORT } from './domain.ts';
+import type { Camera, SandboxHost } from './ports.ts';
+
+/**
+ * The application of a work, live in the sandbox (spec 010, proof P10): started on the preview
+ * port from the work folder, again after each commit, then photographed.
+ */
+export const PREVIEW_SH = `#!/bin/sh
+# Pono preview: the work folder's application on port ${PREVIEW_PORT}, started again at each call.
+DIR="$1"
+[ -f ~/pono/preview.pid ] && kill -- -$(cat ~/pono/preview.pid) 2>/dev/null
+sleep 0.3
+cd "$DIR" || exit 1
+if [ -f package.json ] && node -e "process.exit(require('./package.json').scripts && require('./package.json').scripts.start ? 0 : 1)"; then
+  [ -d node_modules ] || npm install --no-audit --no-fund > ~/pono/preview-install.log 2>&1
+  PORT=${PREVIEW_PORT} setsid npm start > ~/pono/preview.log 2>&1 &
+else
+  setsid node ~/pono/static.cjs "$DIR" ${PREVIEW_PORT} > ~/pono/preview.log 2>&1 &
+fi
+echo $! > ~/pono/preview.pid
+`;
+
+/** A folder of plain files, served as they are (for projects without « npm start »). */
+export const STATIC_CJS = `'use strict';
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const [root, port] = [path.resolve(process.argv[2]), Number(process.argv[3])];
+const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript',
+  '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg',
+  '.webp': 'image/webp', '.ico': 'image/x-icon' };
+http.createServer((req, res) => {
+  let file = path.join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname));
+  if (!file.startsWith(root)) { res.statusCode = 403; return res.end(); }
+  if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
+  if (!fs.existsSync(file)) { res.statusCode = 404; return res.end('not found'); }
+  res.setHeader('content-type', TYPES[path.extname(file)] || 'application/octet-stream');
+  fs.createReadStream(file).pipe(res);
+}).listen(port);
+`;
+
+/** Installs the preview scripts next to the bridge (written once per sandbox). */
+export function previewInstall(): string {
+  return [
+    `echo ${Buffer.from(PREVIEW_SH).toString('base64')} | base64 -d > ~/pono/preview.sh`,
+    `echo ${Buffer.from(STATIC_CJS).toString('base64')} | base64 -d > ~/pono/static.cjs`,
+    'chmod +x ~/pono/preview.sh',
+  ].join(' && ');
+}
+
+const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/**
+ * Starts the application again from the work folder and photographs it. `null` when it does not
+ * answer, or when no camera is configured.
+ */
+export async function photograph(
+  deps: { host: SandboxHost; camera?: Camera | undefined },
+  input: { externalId: string; dir: string },
+): Promise<{ bytes: Buffer; mime: string; status: number } | null> {
+  if (!deps.camera) return null;
+  // The scripts are written before each start: a sandbox made before 010 has none.
+  const installed = await deps.host.run(
+    input.externalId,
+    `${previewInstall()} && echo preview-ready`,
+    60_000,
+  );
+  if (!installed.stdout.includes('preview-ready')) return null;
+  await deps.host.start(
+    input.externalId,
+    `sh ~/pono/preview.sh ${input.dir}`,
+    `pono-preview-${Date.now().toString(36)}`,
+  );
+  let status = 0;
+  for (let i = 0; i < 40; i += 1) {
+    const probe = await deps.host.run(
+      input.externalId,
+      `curl -s -o /dev/null -m 3 -w '%{http_code}' http://127.0.0.1:${PREVIEW_PORT}/ || true`,
+      20_000,
+    );
+    status = Number(probe.stdout.trim()) || 0;
+    if (status >= 200 && status < 500) break;
+    await pause(750);
+  }
+  if (!(status >= 200 && status < 500)) return null;
+  const link = await deps.host.previewLink(input.externalId, PREVIEW_PORT, 600);
+  const shot = await deps.camera.capture(link.url);
+  return shot ? { ...shot, status } : null;
+}

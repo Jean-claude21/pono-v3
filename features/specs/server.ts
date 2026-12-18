@@ -85,6 +85,7 @@ export function specsRoutes({ db, deps, publicUrl }: SpecsRoutesOptions): Hono<A
       spec: specView(detail.spec),
       works: detail.works.map(workView),
       decisions: detail.decisions.map((d) => ({ ...d, at: d.at.toISOString() })),
+      checks: detail.checks,
     });
   });
   app.post('/v1/specs/:id/decide', async (c) => {
