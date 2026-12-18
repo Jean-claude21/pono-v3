@@ -21,7 +21,13 @@ import {
   type Sandbox,
   type WorkDeps,
 } from './application.ts';
-import { IDLE_MINUTES, isModelPath, LIVE_STATES, networkAllowList } from './domain.ts';
+import {
+  IDLE_MINUTES,
+  isModelPath,
+  LIVE_STATES,
+  networkAllowList,
+  PACKAGE_REGISTRIES,
+} from './domain.ts';
 import {
   branchClosed,
   cancelWork,
@@ -44,12 +50,23 @@ export interface WorkRoutesOptions {
 }
 
 /** Before the sandbox exists, the list it will get is shown. */
-const view = (sandbox: Sandbox, deps: WorkDeps): SandboxResponse => ({
-  state: sandbox.state,
-  failure: sandbox.failure,
-  network: sandbox.network.length ? sandbox.network : networkAllowList(deps.relayUrl),
-  idleMinutes: IDLE_MINUTES,
-});
+const view = (sandbox: Sandbox, deps: WorkDeps): SandboxResponse => {
+  const network = sandbox.network.length ? sandbox.network : networkAllowList(deps.relayUrl);
+  const relay = new URL(deps.relayUrl).hostname.toLowerCase();
+  const registries = new Set<string>(PACKAGE_REGISTRIES);
+  return {
+    state: sandbox.state,
+    failure: sandbox.failure,
+    network,
+    roles: Object.fromEntries(
+      network.map((host) => [
+        host,
+        host === relay ? 'relay' : registries.has(host) ? 'registry' : 'database',
+      ]),
+    ),
+    idleMinutes: IDLE_MINUTES,
+  };
+};
 
 /** The project sheet's sandbox card. */
 export function workRoutes({ db, deps, publicUrl }: WorkRoutesOptions): Hono<AccountEnv> {

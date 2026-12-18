@@ -295,7 +295,7 @@ function SpecPage() {
             </header>
             <div className="box-b">
               {decisions.length ? (
-                <ol className="work-feed">
+                <ol className="work-feed decisions-feed">
                   {decisions.map((d: SpecDetailResponse['decisions'][number], i: number) => (
                     <li
                       key={i}

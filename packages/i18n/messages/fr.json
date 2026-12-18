@@ -288,5 +288,6 @@
   "work_spec_link": "Voir la spec",
   "work_spec_note": "Ce travail construit une spec : les décisions se prennent sur sa page.",
   "specs_error_not_allowed": "Cette décision n’est pas possible à cette étape.",
-  "specs_error_invalid": "Écris une demande d’au moins quelques mots."
+  "specs_error_invalid": "Écris une demande d’au moins quelques mots.",
+  "sandbox_host_database": "Base de la branche en cours, jamais la production"
 }

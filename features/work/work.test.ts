@@ -373,6 +373,7 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
       state: 'running',
       failure: null,
       network: ['pono.test', 'registry.npmjs.org'],
+      roles: { 'pono.test': 'relay', 'registry.npmjs.org': 'registry' },
       idleMinutes: 15,
     });
     expect(hosts.calls).toEqual([

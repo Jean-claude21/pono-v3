@@ -288,5 +288,6 @@
   "work_spec_link": "Open the spec",
   "work_spec_note": "This work builds a spec: decisions are made on its page.",
   "specs_error_not_allowed": "This decision is not possible at this step.",
-  "specs_error_invalid": "Write a request of at least a few words."
+  "specs_error_invalid": "Write a request of at least a few words.",
+  "sandbox_host_database": "Database of the current branch, never production"
 }

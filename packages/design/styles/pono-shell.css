@@ -627,3 +627,18 @@
   display: grid;
   gap: 2px;
 }
+.works-agent {
+  white-space: nowrap;
+  flex: none;
+}
+.work-feed.decisions-feed > li {
+  grid-template-columns: 150px 9px minmax(0, 1fr);
+}
+.work-feed.decisions-feed time {
+  white-space: nowrap;
+}
+@media (max-width: 560px) {
+  .work-feed.decisions-feed > li {
+    grid-template-columns: 9px minmax(0, 1fr);
+  }
+}
