@@ -388,6 +388,14 @@ function WorkPage() {
                 {m.work_started_at({ date: dateTime(work.createdAt) })} ·{' '}
                 {m.work_duration({ duration: duration(work.createdAt, work.endedAt) })}
               </p>
+              {work.specId ? (
+                <p className="st-note">
+                  {m.work_spec_note()}{' '}
+                  <a className="lnk" href={`/projects/${slug}/specs/${work.specId}`}>
+                    {m.work_spec_link()}
+                  </a>
+                </p>
+              ) : null}
               {work.branch ? (
                 <dl className="sheet">
                   <div>
@@ -449,7 +457,7 @@ function WorkPage() {
                   >
                     {busy === 'stop' ? m.work_stopping() : m.work_stop()}
                   </button>
-                ) : (
+                ) : work.specId ? null : (
                   <button
                     type="button"
                     className={work.branch ? 'btn' : 'btn pri'}
@@ -460,7 +468,7 @@ function WorkPage() {
                   </button>
                 )}
               </div>
-              {!live && work.branch ? (
+              {!live && work.branch && !work.specId ? (
                 <form
                   className="works-form"
                   onSubmit={(event) => {

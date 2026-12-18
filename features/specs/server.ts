@@ -19,11 +19,14 @@ export interface SpecsRoutesOptions {
   publicUrl: string;
 }
 
+type DeliveryView = NonNullable<SpecResponse['lastWork']>['delivery'];
+
 const workView = (work: SpecWork) => ({
   id: work.id,
   state: work.state,
   summary: work.summary,
-  delivery: work.delivery,
+  // The work feature keeps the exact shape the contract describes.
+  delivery: work.delivery as DeliveryView,
   createdAt: work.createdAt.toISOString(),
   endedAt: work.endedAt?.toISOString() ?? null,
 });

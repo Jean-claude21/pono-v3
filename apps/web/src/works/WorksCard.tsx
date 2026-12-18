@@ -9,7 +9,16 @@ import { dateTime, isLive, WORK_STATE_LABEL, workProblem, workStateClass } from 
 type Agent = WorkListResponse['agents'][number];
 
 /** The project's works: the request to give the agent, then the recent works. */
-export function WorksCard({ slug, initial }: { slug: string; initial: WorkListResponse }) {
+export function WorksCard({
+  slug,
+  initial,
+  launcher = true,
+}: {
+  slug: string;
+  initial: WorkListResponse;
+  /** Off when the specs card launches requests (spec 009). */
+  launcher?: boolean;
+}) {
   const navigate = useNavigate();
   const [request, setRequest] = useState('');
   const [agent, setAgent] = useState<Agent | null>(initial.agents[0] ?? null);
@@ -45,7 +54,7 @@ export function WorksCard({ slug, initial }: { slug: string; initial: WorkListRe
         <h2 id="works">{m.works_title()}</h2>
       </header>
       <div className="box-b works-b">
-        {initial.agents.length === 0 ? (
+        {!launcher ? null : initial.agents.length === 0 ? (
           <p className="msg">
             {m.works_no_agent()}{' '}
             <a className="lnk" href="/agents">

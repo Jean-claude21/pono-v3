@@ -140,6 +140,8 @@ export const WorkResponse = z.object({
   endedAt: z.string().nullable(),
   /** The git branch the work runs on (spec 008). */
   branch: z.string().nullable(),
+  /** The spec this work builds (spec 009). */
+  specId: z.string().nullable(),
   /** What became of the agent's commits. */
   delivery: z
     .discriminatedUnion('state', [
@@ -211,10 +213,7 @@ const SpecWorkResponse = z.object({
   id: z.string(),
   state: z.string(),
   summary: z.string().nullable(),
-  delivery: z
-    .object({ state: z.string(), prNumber: z.number().optional(), prUrl: z.string().optional() })
-    .passthrough()
-    .nullable(),
+  delivery: WorkResponse.shape.delivery,
   createdAt: z.string(),
   endedAt: z.string().nullable(),
 });
