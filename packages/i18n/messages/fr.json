@@ -92,7 +92,7 @@
   "project_plan_databases": "une base de données de production et une de staging, à Francfort.",
   "project_create": "Créer le projet",
   "project_creating": "Création en cours…",
-  "project_creating_note": "Cela prend une trentaine de secondes. Ne ferme pas la page.",
+  "project_creating_note": "Cela prend en général moins d’une minute. Ne ferme pas la page.",
   "project_state_creating": "En création",
   "project_state_ready": "Prêt",
   "project_state_failed": "À reprendre",

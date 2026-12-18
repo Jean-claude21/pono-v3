@@ -265,13 +265,13 @@
   align-items: center;
   gap: 8px;
 }
-.steps-list li.done {
+.steps-list li.is-done {
   color: var(--text);
 }
-.steps-list li.done .ico {
+.steps-list li.is-done .ico {
   color: var(--green);
 }
-.steps-list li.failed {
+.steps-list li.is-failed {
   color: var(--red);
 }
 .col > .box + .box,

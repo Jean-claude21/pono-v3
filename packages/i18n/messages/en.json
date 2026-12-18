@@ -92,7 +92,7 @@
   "project_plan_databases": "a production database and a staging one, in Frankfurt.",
   "project_create": "Create the project",
   "project_creating": "Creating…",
-  "project_creating_note": "This takes about thirty seconds. Keep the page open.",
+  "project_creating_note": "This usually takes less than a minute. Keep the page open.",
   "project_state_creating": "Being created",
   "project_state_ready": "Ready",
   "project_state_failed": "To resume",

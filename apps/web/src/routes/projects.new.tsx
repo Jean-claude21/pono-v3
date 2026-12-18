@@ -109,9 +109,11 @@ function NewProject() {
                 <button type="submit" className="btn pri" disabled={busy || slug.length < 2}>
                   {busy ? m.project_creating() : m.project_create()}
                 </button>
-                <a className="btn ghost" href="/projects">
-                  {m.agents_cancel()}
-                </a>
+                {busy ? null : (
+                  <a className="btn ghost" href="/projects">
+                    {m.agents_cancel()}
+                  </a>
+                )}
               </div>
               {busy ? <p className="st-note">{m.project_creating_note()}</p> : null}
             </div>

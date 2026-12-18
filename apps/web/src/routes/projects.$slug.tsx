@@ -179,7 +179,10 @@ function ProjectSheet() {
               {steps.map((row) => {
                 const failed = project.state === 'failed' && project.failedStep === row.step;
                 return (
-                  <li key={row.step} className={row.done ? 'done' : failed ? 'failed' : undefined}>
+                  <li
+                    key={row.step}
+                    className={row.done ? 'is-done' : failed ? 'is-failed' : undefined}
+                  >
                     <Icon name={row.done ? 'i-check' : failed ? 'i-alert' : 'i-minus'} />
                     {STEP_LABEL[row.step]()}
                   </li>

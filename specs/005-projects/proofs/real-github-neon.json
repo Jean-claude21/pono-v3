@@ -1,0 +1,31 @@
+{
+  "repo": {
+    "fullName": "Jean-claude21/pono-v3-e2e-74c9",
+    "private": true,
+    "owner": "Jean-claude21",
+    "defaultBranch": "main"
+  },
+  "files": [".gitignore", ".pono/plan.yaml", "README.md", "brief.md"],
+  "commits": ["Add the brief, the roadmap and the ignore list", "Start the project"],
+  "stagingBranch": 200,
+  "protection_main": {
+    "prRequired": true
+  },
+  "protection_staging": {
+    "prRequired": true
+  },
+  "database_production": {
+    "connects": true,
+    "region": "aws-eu-central-1",
+    "cu": [0.25, 0.25]
+  },
+  "database_staging": {
+    "connects": true,
+    "region": "aws-eu-central-1",
+    "cu": [0.25, 0.25]
+  },
+  "repoAfterDelete": 404,
+  "neonAfterDelete": [404, 404],
+  "journal": ["project.created", "project.ready"],
+  "journalHasSecret": false
+}

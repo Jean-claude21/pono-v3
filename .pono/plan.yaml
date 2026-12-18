@@ -48,7 +48,7 @@ phases:
         state: done
       - id: '005'
         name: 'projects'
-        state: todo
+        state: done
       - id: '006'
         name: 'work-sandbox'
         state: todo
