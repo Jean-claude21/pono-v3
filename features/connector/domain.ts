@@ -10,6 +10,13 @@ export interface SpecView {
 }
 
 /** What the assistant is told about Pono, once, when it connects. */
+/**
+ * What the assistant writes as a spec's request: its first line becomes the spec's title (013b, E8:
+ * « Lancer la première spec avec Claude Code : créer… » became a title).
+ */
+const REQUEST_TEXT =
+  "Only the change to build, in the person's words (its first line becomes the spec's title). Leave out instructions to Pono or to you, such as « launch the spec » or the agent's name.";
+
 export const INSTRUCTIONS = [
   "Pono builds the person's application with their own coding agent, one spec at a time: one branch, one pull request to staging.",
   'Speak to the person in their language. Frame before launching: ask at most a few short questions, then use request_change with their words.',
@@ -80,7 +87,10 @@ export const TOOLS = [
       type: 'object',
       properties: {
         project: { type: 'string' },
-        request: { type: 'string', description: "What to build or change, in the person's words." },
+        request: {
+          type: 'string',
+          description: REQUEST_TEXT,
+        },
         criteria: {
           type: 'array',
           items: { type: 'string' },
@@ -98,7 +108,7 @@ export const TOOLS = [
       type: 'object',
       properties: {
         project: { type: 'string' },
-        request: { type: 'string' },
+        request: { type: 'string', description: REQUEST_TEXT },
         criteria: { type: 'array', items: { type: 'string' } },
       },
       required: ['project', 'request'],

@@ -53,6 +53,7 @@ function fakeWork() {
   const busy = new Set<string>();
   const started: { slug: string; branch: string; specId: string; prompt: string }[] = [];
   const merges: number[] = [];
+  const briefs: { number: string; request: string; criteria: readonly string[] }[] = [];
   let mergeAnswer: { merged: true } | { merged: false; reason: string } = { merged: true };
   let n = 0;
   const projectOfSlug = new Map<string, string>();
@@ -77,6 +78,7 @@ function fakeWork() {
   return {
     started,
     merges,
+    briefs,
     works,
     projectOfSlug,
     answerMerge: (answer: typeof mergeAnswer) => (mergeAnswer = answer),
@@ -94,7 +96,13 @@ function fakeWork() {
         started.push({ slug, branch: spec.branch, specId: spec.id, prompt: input.prompt });
         return make(spec.id, projectOfSlug.get(slug)!, spec.branch, input.prompt);
       },
-      continue: async (_person: unknown, workId: string, prompt: string) => {
+      continue: async (
+        _person: unknown,
+        workId: string,
+        prompt: string,
+        spec: { number: string; request: string; criteria: readonly string[] },
+      ) => {
+        briefs.push(spec);
         // Preparing a work takes seconds in real life (mirror, bundle): a race window.
         await new Promise((resolve) => setTimeout(resolve, 150));
         const before = works.get(workId)!;
@@ -272,6 +280,8 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
     );
     expect(changed.state).toBe('in_progress');
     expect(work.started.at(-1)).toMatchObject({ branch: s.branch, prompt: 'Bigger prices please' });
+    // The agent is told the spec again, not only the follow-up (found in the real run, E8).
+    expect(work.briefs.at(-1)).toMatchObject({ number: s.number, request: 'Menu page' });
     // Ended without new commits: stuck, the person says what to do.
     const stuck = work.end(changed.lastWork!.id);
     await workEnded(deps, stuck);

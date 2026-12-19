@@ -39,7 +39,6 @@ export function connectorRoutes({ deps, publicUrl }: ConnectorRoutesOptions): Ho
   const base = publicUrl.replace(/\/$/, '');
   const db: Database = deps.db;
   // Frames inside the preview screen: only the sandbox host's preview addresses (from its adapter).
-  const previewOrigins = deps.work?.host.previewOrigins ?? [];
   const withLinks: ConnectorDeps = { ...deps, publicUrl: base };
 
   for (const path of ['/.well-known/*', '/oauth/register', '/oauth/token', '/mcp']) {
@@ -135,7 +134,7 @@ export function connectorRoutes({ deps, publicUrl }: ConnectorRoutesOptions): Ho
         return answer({});
       case 'resources/list':
         return answer({
-          resources: screenResources(previewOrigins).map(({ uri, name, mimeType }) => ({
+          resources: screenResources().map(({ uri, name, mimeType }) => ({
             uri,
             name,
             mimeType,
@@ -143,7 +142,7 @@ export function connectorRoutes({ deps, publicUrl }: ConnectorRoutesOptions): Ho
         });
       case 'resources/read': {
         const wanted = String((msg.params as { uri?: unknown } | undefined)?.uri ?? '');
-        const found = screenResources(previewOrigins).find((r) => r.uri === wanted);
+        const found = screenResources().find((r) => r.uri === wanted);
         if (!found)
           return c.json({
             jsonrpc: '2.0',

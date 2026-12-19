@@ -265,7 +265,13 @@ export async function decideSpec(
     await journal(deps.db, row, person.login, 'spec.validated', { source });
   } else if (effect === 'continue') {
     try {
-      await deps.work.continue(person, current.lastWork!.id, comment!);
+      await deps.work.continue(person, current.lastWork!.id, comment!, {
+        id: row.id,
+        number: row.number,
+        title: row.title,
+        request: row.request,
+        criteria: row.criteria,
+      });
     } catch (error) {
       await setState(deps.db, id, {
         state: row.state,
@@ -345,6 +351,7 @@ export async function pump(deps: SpecsDeps, projectId: string): Promise<void> {
         id: next.id,
         number: next.number,
         title: next.title,
+        request: next.request,
         criteria: next.criteria,
         branch: next.branch,
       },

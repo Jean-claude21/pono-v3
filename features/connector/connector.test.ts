@@ -74,7 +74,7 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
     const work = {
       db,
       vault: createVault(randomBytes(32).toString('base64')),
-      host: { base: { home: '/home/node', path: '' }, previewOrigins: ['https://*.preview.test'] },
+      host: { base: { home: '/home/node', path: '' } },
       runtimes: [],
       relayUrl: 'https://pono.test/relay/model',
       bridge: {},
@@ -423,9 +423,9 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
       expect(html).not.toMatch(/<(script|link|img)[^>]+(src|href)="https?:/);
       expect(html).not.toMatch(/pono-at-|pono-pass-|pono-rt-/);
       expect(read.result.contents[0]!._meta.ui.csp.resourceDomains).toEqual([]);
-      expect(read.result.contents[0]!._meta.ui.csp.frameDomains).toEqual(
-        uri.endsWith('preview') ? ['https://*.preview.test'] : [],
-      );
+      // No frame at all: the preview opens in a new tab (013b C6).
+      expect(read.result.contents[0]!._meta.ui.csp.frameDomains).toEqual([]);
+      expect(html).not.toContain('iframe');
     }
     const tools = (await (await mcp(tokens.access_token, 'tools/list')).json()) as {
       result: { tools: { name: string; _meta?: { ui?: { resourceUri: string } } }[] };

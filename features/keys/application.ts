@@ -36,6 +36,11 @@ export async function connectAgent(
        on conflict (account_id, agent) do update set sealed = excluded.sealed, connected_at = now()`,
       [person.id, agent, sealed],
     );
+    // A new secret may be another subscription: the quotas seen with the old one no longer hold.
+    await c.query('delete from agent_quotas where account_id = $1 and agent = $2', [
+      person.id,
+      agent,
+    ]);
     await recordJournal(c, {
       accountId: person.id,
       actor: person.login,

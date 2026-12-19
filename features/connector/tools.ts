@@ -304,7 +304,9 @@ export async function callTool(
             ? [
                 `No live preview now (${link.message}). The latest capture follows, if there is one.`,
               ]
-            : [`Preview (valid one hour): ${link.url}`];
+            : [
+                `Preview (valid up to one hour, while the application runs; the sandbox pauses when idle and show_preview gives a new link): ${link.url}`,
+              ];
         return {
           content: [
             { type: 'text', text: lines.join('\n') },

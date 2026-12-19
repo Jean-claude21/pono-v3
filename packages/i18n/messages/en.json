@@ -341,10 +341,10 @@
   "screen_change": "Send back to the agent",
   "screen_sent": "Sent to Pono.",
   "screen_refused": "Pono could not do it: {reason}",
-  "screen_open_preview": "Open the preview",
+  "screen_open_preview": "Open the site",
   "screen_open_spec": "Spec page",
-  "screen_preview_title": "Your application, live",
   "screen_no_preview": "The application is not running now: here are its latest captures.",
+  "screen_preview_live": "The site opens in a new tab. The link lives while the application runs; ask for a new preview if it has expired.",
   "screen_capture_alt": "The application after: {text}",
   "admin_health": "Health",
   "admin_health_note": "Checked now, when this page opened.",
@@ -377,5 +377,6 @@
   "admin_minutes": "This month’s minutes",
   "admin_col_minutes": "Minutes",
   "admin_col_works": "Works",
-  "home_minutes": "This month, your agent worked {minutes} min across {works} works."
+  "home_minutes": "This month, your agent worked {minutes} min across {works} works.",
+  "screen_state_stuck": "The agent is stuck"
 }

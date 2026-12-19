@@ -130,20 +130,37 @@ export function workDir(home: string, slug: string): string {
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '0.0.0.0']);
 
 /**
- * A download command reaches outside unless every address it names is this machine. An address
- * without its scheme counts as outside: strict on purpose (the network list blocks it anyway).
+ * The shell text of a tool call, with the bodies of here-documents taken out: what a command writes
+ * into a file is not run (E8: a server written with `cat > server.js <<'E'` held `http://x`).
  */
-function fetchesOutside(text: string): boolean {
-  if (!/\b(curl|wget)\b/.test(text)) return false;
-  const hosts = [...text.matchAll(/\bhttps?:\/\/([^\s"'\\/:?#]+)/g)].map((m) =>
-    m[1]!.toLowerCase(),
-  );
-  return hosts.length === 0 || hosts.some((host) => !LOCAL_HOSTS.has(host));
+function shellText(text: string): string {
+  const plain = text.replace(/\\n/g, '\n').replace(/\\"/g, '"').replace(/\\'/g, "'");
+  return plain.replace(/<<-?\s*(['"]?)(\w+)\1([^\n]*)\n[\s\S]*?\n\s*\2(?=\s|$|["',}])/g, '<<$2$3');
 }
 
-export const DENY: readonly { id: string; test: (text: string) => boolean }[] = [
+/**
+ * A download command reaches outside unless every address it names is this machine. Each command
+ * (split on new lines, `;`, `&&`, `||`, `|`) is read alone, so an address elsewhere in the text does
+ * not count. An address without its scheme counts as outside: strict on purpose.
+ */
+function fetchesOutside(text: string): boolean {
+  return shellText(text)
+    .split(/\n|;|&&|\|\||\|/)
+    .filter((part) => /\b(curl|wget)\b/.test(part))
+    .some((part) => {
+      const hosts = [...part.matchAll(/\bhttps?:\/\/([^\s"'\\/:?#]+)/g)].map((m) =>
+        m[1]!.toLowerCase(),
+      );
+      return hosts.length === 0 || hosts.some((host) => !LOCAL_HOSTS.has(host));
+    });
+}
+
+/** A file edit writes text and runs nothing: only commands are read for downloads. */
+const isEdit = (toolCall: unknown) => (toolCall as { kind?: unknown } | null)?.kind === 'edit';
+
+export const DENY: readonly { id: string; test: (text: string, toolCall: unknown) => boolean }[] = [
   { id: 'git_push', test: (text) => /\bgit\b[^"\n]*\bpush\b/.test(text) },
-  { id: 'external_fetch', test: fetchesOutside },
+  { id: 'external_fetch', test: (text, toolCall) => !isEdit(toolCall) && fetchesOutside(text) },
   {
     id: 'remove_outside',
     test: (text) =>
@@ -159,7 +176,7 @@ export type PermissionDecision = { decision: 'allowed' } | { decision: 'refused'
 
 export function decidePermission(toolCall: unknown): PermissionDecision {
   const text = JSON.stringify(toolCall ?? {});
-  const denied = DENY.find((rule) => rule.test(text));
+  const denied = DENY.find((rule) => rule.test(text, toolCall));
   return denied ? { decision: 'refused', rule: denied.id } : { decision: 'allowed' };
 }
 

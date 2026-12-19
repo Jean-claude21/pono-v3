@@ -40,25 +40,26 @@ Elles ne bloquent que les specs qui en dépendent (indiquées entre parenthèses
 | 011 connector     | outils P0, OAuth, instructions, repli texte et image                                                                  | ✅   |
 | 012 chat-screens  | cadre des écrans MCP Apps, aperçu, fil du travail                                                                     | ✅   |
 | 013 monitoring    | erreurs et santé de Pono, minutes pour la personne, coûts en Administration                                           | ✅   |
+| 013b e8-fixes     | correctifs de l'essai E8 : spec bloquée, aperçu sans cadre, règle par commande, spec redonnée, quotas, titres         | ⏳   |
 
 Fin de P0 (J1) : une spec courte demandée depuis ChatGPT est construite, la PR vers staging a sa
 CI verte et les preuves arrivent dans le chat.
 
 ## P1 · Méthode : l'ingénierie
 
-| Spec               | Contenu                                                                                         | État |
-| ------------------ | ----------------------------------------------------------------------------------------------- | ---- |
-| 014 plan-files     | `brief.md`, `plan.yaml`, `DECISIONS.md`, `LEARNINGS.md` lus et écrits par PR                    | ⏳   |
-| 015 scoping-skills | cadrage par type de projet (5 questions au plus), workflow choisi, fiche du projet pour le chat | ⏳   |
-| 016 roadmap        | feuille de route en Phases, Tableau, Calendrier, Jalons ; écran dans le chat                    | ⏳   |
-| 017 spec-authoring | spec, critères, `tasks.md` montrés avant le code ; écran « spec à valider »                     | ⏳   |
-| 018 quality-loop   | skill de design obligatoire, CI rouge → reprise, vérificateur séparé                            | ⏳   |
-| 019 plan-loop      | bilan, plan réajusté, décisions et leçons, spec suivante proposée                               | ⏳   |
-| 020 project-page   | page du projet : aperçu, fil, captures, « oui »                                                 | ⏳   |
-| 021 app-secrets    | secrets de l'application donnés dans la console, scellés                                        | ⏳   |
-| 022 import-project | importer un dépôt existant                                                                      | ⏳   |
-| 023 starters       | starters et fonctionnalités prêtes (connexion, e-mails, paiement, contact, pages légales)       | ⏳   |
-| 024 quality-bench  | applications de référence reconstruites et jugées à l'aveugle à chaque changement de skill      | ⏳   |
+| Spec               | Contenu                                                                                                                               | État |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| 014 plan-files     | `brief.md`, `plan.yaml`, `DECISIONS.md`, `LEARNINGS.md` lus et écrits par PR                                                          | ⏳   |
+| 015 scoping-skills | cadrage par type de projet (5 questions au plus), workflow choisi, fiche du projet pour le chat                                       | ⏳   |
+| 016 roadmap        | feuille de route en Phases, Tableau, Calendrier, Jalons ; écran dans le chat                                                          | ⏳   |
+| 017 spec-authoring | spec, critères, `tasks.md` montrés avant le code ; écran « spec à valider »                                                           | ⏳   |
+| 018 quality-loop   | skill de design obligatoire, navigateur dans le sandbox et relecture en captures par l'agent, CI rouge → reprise, vérificateur séparé | ⏳   |
+| 019 plan-loop      | bilan, plan réajusté, décisions et leçons, spec suivante proposée                                                                     | ⏳   |
+| 020 project-page   | page du projet : aperçu, fil, captures, « oui »                                                                                       | ⏳   |
+| 021 app-secrets    | secrets de l'application donnés dans la console, scellés                                                                              | ⏳   |
+| 022 import-project | importer un dépôt existant                                                                                                            | ⏳   |
+| 023 starters       | starters et fonctionnalités prêtes (connexion, e-mails, paiement, contact, pages légales)                                             | ⏳   |
+| 024 quality-bench  | applications de référence reconstruites et jugées à l'aveugle à chaque changement de skill                                            | ⏳   |
 
 Fin de P1 (J2) : une application à plusieurs rôles, une dizaine de specs enchaînées depuis
 ChatGPT, qualité tenue de la première à la dernière. Dès J2, Pono se construit avec Pono.
