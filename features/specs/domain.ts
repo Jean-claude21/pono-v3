@@ -12,7 +12,7 @@ export const SPEC_STATES = [
 export type SpecState = (typeof SPEC_STATES)[number];
 
 export type Answer = 'yes' | 'change' | 'abandon';
-/** Where the person's word is awaited. `stuck`: the agent ended without a pull request. */
+/** Where the person's word is awaited. `stuck`: the agent ended and the spec has no pull request. */
 export type Gate = 'validate' | 'review' | 'stuck' | 'queued';
 
 export type Effect = 'queue' | 'continue' | 'merge' | 'abandon';

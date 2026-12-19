@@ -134,6 +134,27 @@ describe.skipIf(!adminUrl)('keys on a real Postgres', () => {
     ]);
   });
 
+  it('forgets the old quotas when a new secret is connected (found in the real run, E8)', async () => {
+    const bea = await person('bea');
+    const put = () =>
+      app.request('/v1/agents/claude', {
+        method: 'PUT',
+        headers: { cookie: bea.cookie, 'content-type': 'application/json', origin: PUBLIC },
+        body: JSON.stringify({ secret: CLAUDE }),
+      });
+    expect((await put()).status).toBe(204);
+    await recordQuota(db, bea.account.id, 'claude', {
+      window: 'five_hour',
+      usedPercent: 20,
+      resetsAt: new Date('2026-12-18T15:00:00Z'),
+    });
+    expect((await put()).status).toBe(204);
+    const list = (await (
+      await app.request('/v1/agents', { headers: { cookie: bea.cookie } })
+    ).json()) as { agents: { agent: string; quotas: unknown[] }[] };
+    expect(list.agents.find((a) => a.agent === 'claude')!.quotas).toEqual([]);
+  });
+
   it('forgets a connection and its quotas everywhere (C5)', async () => {
     const ada = await person('ada');
     expect((await send(ada.cookie, 'PUT', '/v1/agents/claude', { secret: CLAUDE })).status).toBe(

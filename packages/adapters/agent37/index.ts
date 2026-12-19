@@ -73,7 +73,6 @@ export function agent37Sandboxes(options: {
   }
 
   return {
-    previewOrigins: ['https://*.agent37.app'],
     base: {
       home: '/home/node',
       path: '/home/node/pono/node_modules/.bin:/usr/local/bin:/usr/bin:/bin',

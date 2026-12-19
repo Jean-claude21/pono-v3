@@ -171,7 +171,8 @@ const specs: SpecsDeps | undefined =
           busy: (projectId) => projectBusy(work, projectId),
           start: (person, slug, input, spec) =>
             startWork(work, person, slug, input, { branch: spec.branch, spec }),
-          continue: (person, workId, prompt) => continueWork(work, person, workId, { prompt }),
+          continue: (person, workId, prompt, spec) =>
+            continueWork(work, person, workId, { prompt }, spec),
           merge: (projectId, number) => mergePullRequest(work, projectId, number),
           checks: (projectId, number) => pullRequestChecks(work, projectId, number),
           works: async (specId) =>

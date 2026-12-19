@@ -1,3 +1,12 @@
+/** What the agent is told about the spec it builds. */
+export interface SpecBrief {
+  id: string;
+  number: string;
+  title: string;
+  request: string;
+  criteria: readonly string[];
+}
+
 /** What a spec needs from the works (implemented by the work feature, wired in main.ts). */
 export interface SpecsWork {
   /** The branch of a new spec: `NNN-slug`, the next number after the repository's and Pono's. */
@@ -10,19 +19,14 @@ export interface SpecsWork {
     person: { id: string; login: string },
     slug: string,
     input: { prompt: string; agent: 'claude' | 'codex' },
-    spec: {
-      id: string;
-      number: string;
-      title: string;
-      criteria: readonly string[];
-      branch: string;
-    },
+    spec: SpecBrief & { branch: string },
   ): Promise<{ id: string }>;
-  /** A new work on the branch of an ended one (same pull request). */
+  /** A new work on the branch of an ended one (same pull request); the agent is told the spec again. */
   continue(
     person: { id: string; login: string },
     workId: string,
     prompt: string,
+    spec: SpecBrief,
   ): Promise<{ id: string }>;
   merge(
     projectId: string,

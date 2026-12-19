@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import type { MigrationSource } from '@pono/platform';
 export * from './domain.ts';
-export type { SpecsWork, SpecWork } from './ports.ts';
+export type { SpecBrief, SpecsWork, SpecWork } from './ports.ts';
 export {
   decideSpec,
   listSpecs,
