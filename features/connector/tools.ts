@@ -55,14 +55,26 @@ async function screenData(
     specs[0];
   const works = deps.work ? await listWorks({ db: deps.db }, person, project.slug) : [];
   const work = works[0];
-  const ready = work ? new Set(await captureKeys(deps.db, work.id)) : new Set<string>();
-  const items = work ? await workItems({ db: deps.db }, person, work.id) : [];
+  // The steps of the latest work that showed any: a follow-up that only checked shows none, and the
+  // screen keeps the last captures (013b, seen in E8).
+  let shown: { id: string } | undefined;
+  let stepItems: { key: string; text: string }[] = [];
+  for (const candidate of works.slice(0, 5)) {
+    const items = await workItems({ db: deps.db }, person, candidate.id);
+    stepItems = items
+      .filter((x) => x.item.kind === 'step')
+      .map((x) => x.item as { key: string; text: string });
+    if (stepItems.length) {
+      shown = candidate;
+      break;
+    }
+  }
+  const ready = shown ? new Set(await captureKeys(deps.db, shown.id)) : new Set<string>();
   const steps = [];
-  for (const i of items.filter((x) => x.item.kind === 'step').slice(-6)) {
-    const step = i.item as { key: string; text: string };
+  for (const step of stepItems.slice(-6)) {
     let image: string | null = null;
     if (ready.has(step.key)) {
-      const shot = await captureOf(deps.db, person, work!.id, step.key);
+      const shot = await captureOf(deps.db, person, shown!.id, step.key);
       image = `data:${shot.mime};base64,${Buffer.from(shot.bytes).toString('base64')}`;
     }
     steps.push({ text: step.text, image });

@@ -282,12 +282,12 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
     expect(work.started.at(-1)).toMatchObject({ branch: s.branch, prompt: 'Bigger prices please' });
     // The agent is told the spec again, not only the follow-up (found in the real run, E8).
     expect(work.briefs.at(-1)).toMatchObject({ number: s.number, request: 'Menu page' });
-    // Ended without new commits: stuck, the person says what to do.
-    const stuck = work.end(changed.lastWork!.id);
-    await workEnded(deps, stuck);
+    // A follow-up without new commits (a check): the pull request is still there, back to review
+    // with « yes » available (013b, found in E8).
+    await workEnded(deps, work.end(changed.lastWork!.id));
     expect(
-      ((await json<S>(call(cy.cookie, `/v1/specs/${s.id}`))) as unknown as { spec: S }).spec.gate,
-    ).toBe('stuck');
+      ((await json<S>(call(cy.cookie, `/v1/specs/${s.id}`))) as unknown as { spec: S }).spec,
+    ).toMatchObject({ state: 'to_review', gate: 'review', prNumber: 3 });
     const again = await json<S>(
       call(cy.cookie, `/v1/specs/${s.id}/decide`, { answer: 'change', comment: 'Try again' }),
     );
@@ -299,6 +299,24 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
     const merged = await json<S>(call(cy.cookie, `/v1/specs/${s.id}/decide`, { answer: 'yes' }));
     expect(merged).toMatchObject({ state: 'on_staging', gate: null, failure: null });
     expect(work.merges.slice(-2)).toEqual([3, 3]);
+  });
+
+  it('is stuck when the agent ends without any pull request, and « change » restarts it', async () => {
+    const dee = await person('dee', 'deli');
+    const s = await json<S>(
+      call(dee.cookie, '/v1/projects/deli/specs', { request: 'Deli page', launch: true }),
+    );
+    await workEnded(deps, work.end(s.lastWork!.id));
+    const spec = ((await json<S>(call(dee.cookie, `/v1/specs/${s.id}`))) as unknown as { spec: S })
+      .spec;
+    expect(spec).toMatchObject({ state: 'in_progress', gate: 'stuck' });
+    expect((await call(dee.cookie, `/v1/specs/${s.id}/decide`, { answer: 'yes' })).status).toBe(
+      409,
+    );
+    const again = await json<S>(
+      call(dee.cookie, `/v1/specs/${s.id}/decide`, { answer: 'change', comment: 'Try again' }),
+    );
+    expect(again.state).toBe('in_progress');
   });
 
   it('lets only one of two simultaneous decisions pass (C5, found in the real run)', async () => {

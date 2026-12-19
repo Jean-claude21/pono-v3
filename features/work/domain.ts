@@ -129,28 +129,107 @@ export function workDir(home: string, slug: string): string {
  */
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '0.0.0.0']);
 
+/** Every text of a tool call, as written (not its JSON form, where a `\\n` typed in a command looks like a new line). */
+function textsOf(value: unknown): string[] {
+  if (typeof value === 'string') return [value];
+  if (Array.isArray(value)) return value.flatMap(textsOf);
+  if (value && typeof value === 'object') return Object.values(value).flatMap(textsOf);
+  return [];
+}
+
 /**
- * The shell text of a tool call, with the bodies of here-documents taken out: what a command writes
- * into a file is not run (E8: a server written with `cat > server.js <<'E'` held `http://x`).
+ * A command's shell text without the bodies of here-documents (what is written into a file is not
+ * run; E8: a server written with `cat > server.js <<'E'` held `http://x`) and with its continued
+ * lines joined.
  */
 function shellText(text: string): string {
-  const plain = text.replace(/\\n/g, '\n').replace(/\\"/g, '"').replace(/\\'/g, "'");
-  return plain.replace(/<<-?\s*(['"]?)(\w+)\1([^\n]*)\n[\s\S]*?\n\s*\2(?=\s|$|["',}])/g, '<<$2$3');
+  return text
+    .replace(/<<-?\s*(['"]?)(\w+)\1([^\n]*)\n[\s\S]*?\n\s*\2[ \t]*(?=\n|$)/g, '<<$2$3')
+    .replace(/\\\n/g, ' ');
+}
+
+/** Options of curl and wget whose next word is a value (a file, a header, data), not an address. */
+const VALUE_OPTIONS = new Set([
+  '-o',
+  '--output',
+  '-O',
+  '--output-document',
+  '-w',
+  '--write-out',
+  '-d',
+  '--data',
+  '--data-raw',
+  '--data-binary',
+  '-H',
+  '--header',
+  '-A',
+  '--user-agent',
+  '-e',
+  '--referer',
+  '-u',
+  '--user',
+  '-b',
+  '--cookie',
+  '-c',
+  '--cookie-jar',
+  '-F',
+  '--form',
+  '-X',
+  '--request',
+  '-T',
+  '--upload-file',
+  '-m',
+  '--max-time',
+  '--connect-timeout',
+  '-P',
+  '--directory-prefix',
+  '-a',
+  '--append-output',
+]);
+/** Words that name a file, not a host (`out.html`, `style.css`). */
+const FILE_ENDING =
+  /\.(html?|css|m?js|json|svg|png|jpe?g|webp|gif|txt|log|xml|md|ya?ml|sh|tar|gz|zip)$/i;
+
+/** The hosts a download command names: `http(s)://host`, or a bare `host[:port][/path]`. */
+function hostsOf(part: string): string[] {
+  // Words as the shell reads them: a quoted value with spaces stays one word.
+  const words = (part.match(/"[^"]*"|'[^']*'|\S+/g) ?? []).map((w) =>
+    w.replace(/^["']|["']$/g, ''),
+  );
+  const hosts: string[] = [];
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i]!;
+    if (VALUE_OPTIONS.has(word)) {
+      i++;
+      continue;
+    }
+    if (word.startsWith('-')) continue;
+    const url = /^https?:\/\/([^\s"'\\/:?#]+)/i.exec(word);
+    if (url) {
+      hosts.push(url[1]!.toLowerCase());
+      continue;
+    }
+    const bare = /^([a-z0-9-]+(?:\.[a-z0-9-]+)*)(?::\d+)?(?:[/?$].*)?$/i.exec(word);
+    if (!bare) continue;
+    const host = bare[1]!.toLowerCase();
+    if (LOCAL_HOSTS.has(host)) hosts.push(host);
+    else if (host.includes('.') && !FILE_ENDING.test(host)) hosts.push(host);
+  }
+  return hosts;
 }
 
 /**
  * A download command reaches outside unless every address it names is this machine. Each command
  * (split on new lines, `;`, `&&`, `||`, `|`) is read alone, so an address elsewhere in the text does
- * not count. An address without its scheme counts as outside: strict on purpose.
+ * not count. A command that names no address it can read counts as outside: strict on purpose.
  */
-function fetchesOutside(text: string): boolean {
-  return shellText(text)
-    .split(/\n|;|&&|\|\||\|/)
-    .filter((part) => /\b(curl|wget)\b/.test(part))
-    .some((part) => {
-      const hosts = [...part.matchAll(/\bhttps?:\/\/([^\s"'\\/:?#]+)/g)].map((m) =>
-        m[1]!.toLowerCase(),
-      );
+function fetchesOutside(toolCall: unknown): boolean {
+  return textsOf(toolCall)
+    .flatMap((text) => shellText(text).split(/\n|;|&&|\|\||\|/))
+    .map((part) => /\b(curl|wget)\b(.*)$/s.exec(part)?.[2])
+    .filter((args): args is string => args !== undefined)
+    .some((args) => {
+      const hosts = hostsOf(args);
       return hosts.length === 0 || hosts.some((host) => !LOCAL_HOSTS.has(host));
     });
 }
@@ -160,7 +239,10 @@ const isEdit = (toolCall: unknown) => (toolCall as { kind?: unknown } | null)?.k
 
 export const DENY: readonly { id: string; test: (text: string, toolCall: unknown) => boolean }[] = [
   { id: 'git_push', test: (text) => /\bgit\b[^"\n]*\bpush\b/.test(text) },
-  { id: 'external_fetch', test: (text, toolCall) => !isEdit(toolCall) && fetchesOutside(text) },
+  {
+    id: 'external_fetch',
+    test: (_text, toolCall) => !isEdit(toolCall) && fetchesOutside(toolCall),
+  },
   {
     id: 'remove_outside',
     test: (text) =>
@@ -311,6 +393,7 @@ export function instructions(request: string, dir: string, notes: readonly strin
     'Rules:',
     '- Work only inside this folder. Commit your changes with clear messages, without any "Co-Authored-By" line. Never push: Pono does it.',
     '- Outside this machine, the network only reaches the npm registry. Local servers (localhost) are fine.',
+    `- Pono may already run the application on port ${PREVIEW_PORT} for the person's preview: leave it running and use another port for your own checks.`,
     "- Some commands are checked by Pono's rule before they run. If one is refused, do not work around it: say so.",
     ...notes.map((note) => `- ${note}`),
     '- End with a short summary in the language of the request: what you did, what is left.',

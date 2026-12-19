@@ -384,6 +384,16 @@ export async function workEnded(
       ...(delivery.prUrl ? { prUrl: delivery.prUrl } : {}),
     });
     await journal(deps.db, row, 'pono', 'spec.to_review', { pr: delivery.prNumber });
+  } else if (
+    row.state === 'in_progress' &&
+    ended?.state === 'done' &&
+    delivery?.state === 'nothing' &&
+    row.pr_number
+  ) {
+    // A follow-up that changed nothing (a check, a question): its pull request is still there to
+    // review, so the person keeps « yes » (013b, E8: a verification left the spec stuck).
+    await setState(deps.db, row.id, { state: 'to_review' });
+    await journal(deps.db, row, 'pono', 'spec.to_review', { pr: row.pr_number, unchanged: true });
   }
   await pump(deps, row.project_id);
 }
