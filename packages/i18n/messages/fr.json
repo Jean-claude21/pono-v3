@@ -341,10 +341,10 @@
   "screen_change": "Renvoyer à l’agent",
   "screen_sent": "C’est transmis à Pono.",
   "screen_refused": "Pono n’a pas pu le faire : {reason}",
-  "screen_open_preview": "Ouvrir l’aperçu",
+  "screen_open_preview": "Ouvrir le site",
   "screen_open_spec": "Page de la spec",
-  "screen_preview_title": "Ton application, en direct",
   "screen_no_preview": "L’application ne tourne pas en ce moment : voici ses dernières captures.",
+  "screen_preview_live": "Le site s’ouvre dans un nouvel onglet. Le lien vit tant que l’application tourne ; demande un nouvel aperçu s’il a expiré.",
   "screen_capture_alt": "L’application après : {text}",
   "admin_health": "Santé",
   "admin_health_note": "Vérifiée maintenant, à l’ouverture de cette page.",
@@ -377,5 +377,6 @@
   "admin_minutes": "Minutes du mois",
   "admin_col_minutes": "Minutes",
   "admin_col_works": "Travaux",
-  "home_minutes": "Ce mois-ci, ton agent a travaillé {minutes} min en {works} travaux."
+  "home_minutes": "Ce mois-ci, ton agent a travaillé {minutes} min en {works} travaux.",
+  "screen_state_stuck": "L’agent est bloqué"
 }

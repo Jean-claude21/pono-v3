@@ -74,7 +74,7 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
     const work = {
       db,
       vault: createVault(randomBytes(32).toString('base64')),
-      host: { base: { home: '/home/node', path: '' }, previewOrigins: ['https://*.preview.test'] },
+      host: { base: { home: '/home/node', path: '' } },
       runtimes: [],
       relayUrl: 'https://pono.test/relay/model',
       bridge: {},
@@ -386,6 +386,43 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
     expect(preview.content[1]!.type).toBe('image');
   });
 
+  it('keeps the last captures on the screens when the latest work showed none (013b, E8)', async () => {
+    const gus = await person('gus', 'bread');
+    const { tokens } = await connect(gus.cookie);
+    const project = (await db.query("select id from projects where slug = 'bread'")).rows[0].id;
+    const insertWork = async (minutesAgo: number) =>
+      (
+        await db.query(
+          "insert into works (project_id, account_id, agent, request, state, created_at) values ($1, $2, 'claude', 'Bakery', 'done', now() - make_interval(mins => $3)) returning id",
+          [project, gus.account.id, minutesAgo],
+        )
+      ).rows[0].id as string;
+    const built = await insertWork(10);
+    await db.query(
+      'insert into work_events (work_id, account_id, seq, item) values ($1, $2, 1, \'{"kind": "step", "key": "k1", "text": "Home page visible"}\')',
+      [built, gus.account.id],
+    );
+    await db.query(
+      "insert into captures (work_id, account_id, key, mime, bytes) values ($1, $2, 'k1', 'image/jpeg', $3)",
+      [built, gus.account.id, Buffer.from('jpeg-bytes')],
+    );
+    await insertWork(1); // a follow-up that only checked: no step
+    const status = (
+      (await (
+        await mcp(tokens.access_token, 'tools/call', {
+          name: 'project_status',
+          arguments: { project: 'bread' },
+        })
+      ).json()) as { result: { structuredContent: { steps: { text: string; image: string }[] } } }
+    ).result.structuredContent;
+    expect(status.steps).toEqual([
+      {
+        text: 'Home page visible',
+        image: `data:image/jpeg;base64,${Buffer.from('jpeg-bytes').toString('base64')}`,
+      },
+    ]);
+  });
+
   it('serves its two chat screens, safe and in both languages (012: C1, C2, C5)', async () => {
     const fay = await person('fay', 'flowers');
     const { tokens } = await connect(fay.cookie);
@@ -423,9 +460,9 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
       expect(html).not.toMatch(/<(script|link|img)[^>]+(src|href)="https?:/);
       expect(html).not.toMatch(/pono-at-|pono-pass-|pono-rt-/);
       expect(read.result.contents[0]!._meta.ui.csp.resourceDomains).toEqual([]);
-      expect(read.result.contents[0]!._meta.ui.csp.frameDomains).toEqual(
-        uri.endsWith('preview') ? ['https://*.preview.test'] : [],
-      );
+      // No frame at all: the preview opens in a new tab (013b C6).
+      expect(read.result.contents[0]!._meta.ui.csp.frameDomains).toEqual([]);
+      expect(html).not.toContain('iframe');
     }
     const tools = (await (await mcp(tokens.access_token, 'tools/list')).json()) as {
       result: { tools: { name: string; _meta?: { ui?: { resourceUri: string } } }[] };

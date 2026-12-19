@@ -47,7 +47,6 @@ function fakeHost() {
   let listening = false;
   const host: SandboxHost = {
     base: { home: '/home/node', path: '/usr/bin' },
-    previewOrigins: ['https://*.preview.test'],
     async create() {
       n += 1;
       calls.push('create');

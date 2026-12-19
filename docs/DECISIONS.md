@@ -381,3 +381,29 @@ de chaque base de projet (calcul, stockage) est lue chez Neon. Les montants ne s
 
 **Minutes** : la personne voit sur l'accueil les minutes de travail de son agent ce mois-ci et le
 nombre de travaux (`/v1/me/minutes`), jamais un montant.
+
+## D-024 — Ce que les vrais assistants ont montré (2026-12-19, spec 013b, essai E8)
+
+**Aperçu sans cadre** : l'hébergeur des sandboxes protège l'aperçu par un cookie `SameSite=Lax`,
+qu'un navigateur n'envoie pas dans le cadre d'un autre site (ChatGPT) : page sans style ni images, puis
+« lien expiré ». L'écran d'aperçu ne met donc plus le site en cadre : il montre la dernière capture en
+grand et ouvre le site dans un nouvel onglet. Aucun domaine n'est plus autorisé en cadre (D-022
+ajusté). Le lien vit tant que l'application tourne ; l'assistant le sait et en redemande un.
+
+**Règle des téléchargements lue par commande** : seules les commandes `curl` / `wget` sont lues,
+chacune seule (lignes, `;`, `&&`, `||`, `|`), sans le contenu écrit par un here-document ni le contenu
+d'une modification de fichier. Une adresse locale sans schéma (`localhost:3107/x`) est reconnue, la valeur d'une option (`-o`, `-H`…) n'est pas lue comme une adresse. Un vrai téléchargement hors de la machine reste refusé.
+
+**Une relance redonne la spec** : sur « change », l'agent reçoit le numéro, le titre, la demande de
+départ et les critères, en plus de la phrase de la personne.
+
+**Relance sans commit** : si la spec a déjà sa PR, elle revient « À relire » (« Oui » reste possible) ; « bloquée » est réservé à une spec sans PR. Les écrans montrent les captures du dernier travail qui en a montré.
+
+**Un nouveau jeton efface les quotas** de l'agent : ils pouvaient venir d'un autre abonnement.
+
+**Demande sans consigne** : l'assistant écrit seulement le changement ; sa première ligne devient le
+titre.
+
+**Reporté en 018** : le sandbox n'a ni navigateur ni accès au site de Playwright (vérifié le
+2026-12-19) ; l'agent ne peut pas se capturer. La 018 lui donnera un navigateur et la consigne de se
+relire en captures avant de rendre.

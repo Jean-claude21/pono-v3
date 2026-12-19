@@ -1,0 +1,42 @@
+{
+  "calls": [],
+  "links": [],
+  "preview": {
+    "size": {
+      "width": 720,
+      "client": 720,
+      "height": 908
+    },
+    "shown": "001\nLancer la première spec avec Claude Code : créer le site vitrine d'une…\nÀ relire\nAjouter le site vitrine : accueil, horaires et adresse (données d'exemple)\n\nLe site s’ouvre dans un nouvel onglet. Le lien vit tant que l’application tourne ; demande un nouvel aperçu s’il a expiré.\n\nCe que l’agent a fait\nL'accueil avec les pains et leurs prix d'exemple, ainsi que la page horaires et adresse, sont",
+    "images": 2
+  },
+  "previewPhone": {
+    "size": {
+      "width": 358,
+      "client": 358,
+      "height": 896
+    },
+    "shown": "001\nLancer la première spec avec Claude Code : créer le site vitrine d'une…\nÀ relire\nAjouter le site vitrine : accueil, horaires et adresse (données d'exemple)\n\nLe site s’ouvre dans un nouvel onglet. Le lien vit tant que l’application tourne ; demande un nouvel aperçu s’il a expiré.\n\nCe que l’agent a fait\nL'accueil avec les pains et leurs prix d'exemple, ainsi que la page horaires et adresse, sont",
+    "images": 2
+  },
+  "previewDark": {
+    "size": {
+      "width": 720,
+      "client": 720,
+      "height": 908
+    },
+    "shown": "001\nLancer la première spec avec Claude Code : créer le site vitrine d'une…\nTo review\nAjouter le site vitrine : accueil, horaires et adresse (données d'exemple)\n\nThe site opens in a new tab. The link lives while the application runs; ask for a new preview if it has expired.\n\nWhat the agent did\nL'accueil avec les pains et leurs prix d'exemple, ainsi que la page horaires et adresse, sont en place, a",
+    "images": 2
+  },
+  "previewText": "Preview (valid up to one hour, while the application runs; the sandbox pauses when idle and show_preview gives a new link): https://…-3000.agent37.app/?a37_token=…",
+  "stuck": {
+    "size": {
+      "width": 720,
+      "client": 720,
+      "height": 606
+    },
+    "shown": "001\nLancer la première spec avec Claude Code : créer le site vitrine d'une…\nL’agent est bloqué\nCe que l’agent a fait\nL'accueil avec les pains et leurs prix d'exemple, ainsi que la page horaires et adresse, sont en place, avec une navigation entre les deux.\nAjouter le site vitrine : accueil, horaires et adresse (données d'exemple)\nRésumé de l’agent\n\nLe site vitrine est créé et commité (ab912c3, bra",
+    "images": 2
+  },
+  "after": "Boulangerie (boulangerie): ready.\nNo agent working now.\nSpec 001 « Lancer la première spec avec Claude Code : créer le site vitrine d'une… »: ready to review: the person says yes (to staging) or what to change — PR #1: https://github.com/Jean-claude21/boulangerie/pull/1"
+}

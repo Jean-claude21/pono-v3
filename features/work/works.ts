@@ -729,7 +729,13 @@ export async function startWork(
   options: {
     branch?: string;
     /** The spec this work builds (spec 009): its branch, and what the agent is told. */
-    spec?: { id: string; number: string; title: string; criteria: readonly string[] };
+    spec?: {
+      id: string;
+      number: string;
+      title: string;
+      request?: string;
+      criteria: readonly string[];
+    };
     /** A follow-up work keeps the spec of the work it continues. */
     specId?: string;
   } = {},
@@ -869,6 +875,11 @@ export async function startWork(
       ...(options.spec
         ? [
             `This work builds spec ${options.spec.number}: ${options.spec.title}.`,
+            ...(options.spec.request && options.spec.request !== prompt
+              ? [
+                  `The spec's request, as the person wrote it: ${options.spec.request} The request above is a follow-up on this spec, on the same branch.`,
+                ]
+              : []),
             ...(options.spec.criteria.length
               ? [
                   `Its acceptance criteria: ${options.spec.criteria.map((c, i) => `(${i + 1}) ${c}`).join(' ')}`,
@@ -960,6 +971,13 @@ export async function continueWork(
   person: Person,
   id: string,
   input: unknown,
+  spec?: {
+    id: string;
+    number: string;
+    title: string;
+    request: string;
+    criteria: readonly string[];
+  },
 ): Promise<Work> {
   const work = await workOf(deps, person, id);
   if (LIVE_STATES.includes(work.state)) throw new AppError('work_busy', 409);
@@ -972,6 +990,7 @@ export async function continueWork(
     {
       ...(work.branch ? { branch: work.branch } : {}),
       ...(work.specId ? { specId: work.specId } : {}),
+      ...(spec ? { spec } : {}),
     },
   );
 }

@@ -4,8 +4,6 @@ import type { HostStatus, ModelRefusal } from './domain.ts';
 export interface SandboxHost {
   /** The agent's home and PATH inside a sandbox, for the environment Pono builds by hand. */
   readonly base: { home: string; path: string };
-  /** Origins of the preview links, allowed as frames in the chat screens (spec 012). */
-  readonly previewOrigins: readonly string[];
   create(input: {
     name: string;
     metadata: Record<string, string>;

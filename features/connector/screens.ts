@@ -29,7 +29,7 @@ body{font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:va
 .top b{flex:1;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .no{font:500 12px ui-monospace,Menlo,Consolas,monospace;color:var(--text-3)}
 .st{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--text-2);white-space:nowrap}
-.st i{width:8px;height:8px;background:var(--orange)}.st.ok i{background:var(--green)}.st.wait i{background:var(--acc)}.st.idle i{background:var(--text-3)}
+.st i{width:8px;height:8px;background:var(--orange)}.st.ok i{background:var(--green)}.st.wait i{background:var(--acc)}.st.idle i{background:var(--text-3)}.st.bad i{background:var(--red)}
 .sec{padding:12px 14px;border-bottom:1px solid var(--b1)}.sec:last-child{border-bottom:0}
 h2{margin:0 0 8px;font-size:12px;font-weight:600;color:var(--text-3)}
 .steps{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:0;padding:0;list-style:none}
@@ -46,7 +46,8 @@ a{color:var(--text);text-underline-offset:3px}
 textarea{display:block;width:100%;min-height:64px;margin:6px 0 8px;padding:8px 10px;font:inherit;font-size:13px;color:var(--text);background:var(--bg);border:1px solid var(--b1);border-radius:3px;resize:vertical}
 label{font-size:12px;color:var(--text-3)}
 .note{font-size:12.5px;color:var(--text-2);margin-top:8px}
-iframe{display:block;width:100%;height:420px;border:0;border-bottom:1px solid var(--b1);background:#fff}
+.shot{margin:0}.shot img{display:block;width:100%;max-height:520px;object-fit:cover;object-position:top;border:1px solid var(--b1);background:var(--bg)}
+.shot figcaption{font-size:12.5px;color:var(--text-2);margin-top:6px}
 `;
 
 /** The host bridge and the shared helpers, then the screen's own rendering. */
@@ -60,10 +61,10 @@ const request=(method,params)=>new Promise((r)=>{const i=++id;pending[i]=r;send(
 const plain=(v)=>String(v==null?'':v).replace(/\\*\\*|__|\\x60/g,'').replace(/^#{1,6}\\s+/gm,'');
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;};
 const resize=()=>send({method:'ui/notifications/size-changed',params:{width:document.body.scrollWidth,height:document.body.scrollHeight}});
-const STATE={proposed:'wait',validated:'wait',in_progress:'',to_review:'wait',on_staging:'ok',abandoned:'idle'};
+const STATE={proposed:'wait',validated:'wait',in_progress:'',to_review:'wait',on_staging:'ok',abandoned:'idle',stuck:'bad'};
 function stateTag(state){const s=el('span','st '+(STATE[state]??''));s.append(el('i'));s.append(t('screen_state_'+state));return s;}
-function head(data){const top=el('div','top');if(data.spec){top.append(el('span','no',data.spec.number));}top.append(el('b',null,data.spec?data.spec.title:data.project.name));if(data.spec)top.append(stateTag(data.spec.state));return top;}
-function stepsOf(steps){const ul=el('ul','steps');for(const s of steps){if(!s.image)continue;const li=el('li');const f=el('figure');const img=el('img');img.src=s.image;img.alt=t('screen_capture_alt',{text:s.text});f.append(img,el('figcaption',null,plain(s.text)));li.append(f);ul.append(li);}return ul;}
+function head(data){const top=el('div','top');if(data.spec){top.append(el('span','no',data.spec.number));}top.append(el('b',null,data.spec?data.spec.title:data.project.name));if(data.spec)top.append(stateTag(data.spec.gate==='stuck'?'stuck':data.spec.state));return top;}
+function stepsOf(steps){const ul=el('ul','steps');for(const s of steps){if(!s.image)continue;const li=el('li');const f=el('figure');const img=el('img');img.onload=resize;img.src=s.image;img.alt=t('screen_capture_alt',{text:s.text});f.append(img,el('figcaption',null,plain(s.text)));li.append(f);ul.append(li);}return ul;}
 const open=(url)=>request('ui/open-link',{url});
 let current=null;
 window.addEventListener('message',(e)=>{const m=e.data;if(!m||m.jsonrpc!=='2.0')return;
@@ -110,8 +111,12 @@ function render(d){
 const previewRender = `
 function render(d){
   const app=document.getElementById('app');app.replaceChildren(head(d));
-  if(d.preview){const f=el('iframe');f.title=t('screen_preview_title');f.src=d.preview;app.append(f);}else{const s=el('div','sec');s.append(el('p','mute',t('screen_no_preview')));app.append(s);}
-  if(d.steps.some((s)=>s.image)){const s=el('div','sec');s.append(el('h2',null,t('screen_steps')),stepsOf(d.steps.slice(-3)));app.append(s);}
+  // No frame: the host's preview cookie is refused inside another site's frame (013b, seen in E8).
+  const shots=d.steps.filter((s)=>s.image);const last=shots[shots.length-1];
+  const top=el('div','sec');
+  if(last){const f=el('figure','shot');const img=el('img');img.onload=resize;img.src=last.image;img.alt=t('screen_capture_alt',{text:last.text});f.append(img,el('figcaption',null,plain(last.text)));top.append(f);}
+  top.append(el('p',last?'note':'mute',t(d.preview?'screen_preview_live':'screen_no_preview')));app.append(top);
+  if(shots.length>1){const s=el('div','sec');s.append(el('h2',null,t('screen_steps')),stepsOf(shots.slice(-4,-1)));app.append(s);}
   const acts=el('div','sec acts');
   if(d.preview){const b=el('button','pri',t('screen_open_preview'));b.onclick=()=>open(d.preview);acts.append(b);}
   if(d.links&&d.links.spec){const b=el('button',null,t('screen_open_spec'));b.onclick=()=>open(d.links.spec);acts.append(b);}
@@ -123,11 +128,11 @@ function page(screen: 'progress' | 'preview'): string {
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${STYLE}</style></head><body><div id="app"><p class="sec mute" id="wait"></p></div><script>${bridge(screen)}${screen === 'progress' ? progressRender : previewRender}document.getElementById('wait').textContent=t('screen_loading');</script></body></html>`;
 }
 
-/** The screens as MCP resources; frames are allowed only on the preview origins of the host. */
-export function screenResources(previewOrigins: readonly string[]) {
-  const meta = (frames: readonly string[]) => ({
+/** The screens as MCP resources: nothing loaded from outside, no frame. */
+export function screenResources() {
+  const meta = () => ({
     ui: {
-      csp: { frameDomains: [...frames], resourceDomains: [], connectDomains: [] },
+      csp: { frameDomains: [], resourceDomains: [], connectDomains: [] },
       prefersBorder: true,
     },
   });
@@ -137,14 +142,14 @@ export function screenResources(previewOrigins: readonly string[]) {
       name: 'Pono: work',
       mimeType: SCREEN_MIME,
       text: page('progress'),
-      _meta: meta([]),
+      _meta: meta(),
     },
     {
       uri: PREVIEW_SCREEN,
       name: 'Pono: preview',
       mimeType: SCREEN_MIME,
       text: page('preview'),
-      _meta: meta(previewOrigins),
+      _meta: meta(),
     },
   ];
 }
