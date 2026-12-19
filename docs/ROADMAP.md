@@ -40,7 +40,7 @@ Elles ne bloquent que les specs qui en dépendent (indiquées entre parenthèses
 | 011 connector     | outils P0, OAuth, instructions, repli texte et image                                                                  | ✅   |
 | 012 chat-screens  | cadre des écrans MCP Apps, aperçu, fil du travail                                                                     | ✅   |
 | 013 monitoring    | erreurs et santé de Pono, minutes pour la personne, coûts en Administration                                           | ✅   |
-| 013b e8-fixes     | correctifs de l'essai E8 : spec bloquée, aperçu sans cadre, règle par commande, spec redonnée, quotas, titres         | ⏳   |
+| 013b e8-fixes     | correctifs de l'essai E8 : spec bloquée, aperçu sans cadre, règle par commande, spec redonnée, quotas, titres         | ✅   |
 
 Fin de P0 (J1) : une spec courte demandée depuis ChatGPT est construite, la PR vers staging a sa
 CI verte et les preuves arrivent dans le chat.

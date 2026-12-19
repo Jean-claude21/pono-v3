@@ -392,10 +392,12 @@ ajusté). Le lien vit tant que l'application tourne ; l'assistant le sait et en 
 
 **Règle des téléchargements lue par commande** : seules les commandes `curl` / `wget` sont lues,
 chacune seule (lignes, `;`, `&&`, `||`, `|`), sans le contenu écrit par un here-document ni le contenu
-d'une modification de fichier. Un vrai téléchargement hors de la machine reste refusé.
+d'une modification de fichier. Une adresse locale sans schéma (`localhost:3107/x`) est reconnue, la valeur d'une option (`-o`, `-H`…) n'est pas lue comme une adresse. Un vrai téléchargement hors de la machine reste refusé.
 
 **Une relance redonne la spec** : sur « change », l'agent reçoit le numéro, le titre, la demande de
 départ et les critères, en plus de la phrase de la personne.
+
+**Relance sans commit** : si la spec a déjà sa PR, elle revient « À relire » (« Oui » reste possible) ; « bloquée » est réservé à une spec sans PR. Les écrans montrent les captures du dernier travail qui en a montré.
 
 **Un nouveau jeton efface les quotas** de l'agent : ils pouvaient venir d'un autre abonnement.
 

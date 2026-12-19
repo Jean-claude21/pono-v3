@@ -75,7 +75,7 @@ phases:
         state: done
       - id: '013b'
         name: 'e8-fixes'
-        state: in_progress
+        state: done
   - id: p1
     title: "P1 · Méthode : l'ingénierie"
     exit: "Une application à plusieurs rôles, une dizaine de specs, qualité tenue (jugée à l'aveugle)."
