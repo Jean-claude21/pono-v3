@@ -194,7 +194,7 @@ describe.skipIf(!adminUrl)('photos and the agent images on a real Postgres (018b
     );
     return { cookie: `pono_session=${token}`, account, projectId: project.rows[0]!.id };
   }
-  const call = (cookie: string, method: string, path: string, body?: BodyInit, type?: string) =>
+  const call = (cookie: string, method: string, path: string, body?: string, type?: string) =>
     app.request(path, {
       method,
       headers: { cookie, origin: PUBLIC, 'content-type': type ?? 'application/json' },
