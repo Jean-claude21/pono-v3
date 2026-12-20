@@ -6,11 +6,11 @@ session séparée sans outils. Trois projets de banc créés par Pono : `bench-v
 
 ## Passage 1 — bouton « Lancer le banc » (empreinte df3c29b)
 
-| Référence           | Note | Design | Clarté | Fidélité | Téléphone | Phrase du juge (résumé)                         | Captures |
-| ------------------- | ---- | ------ | ------ | -------- | --------- | ----------------------------------------------- | -------- |
-| Atelier Terre       | 8,5  | 9      | 9      | 6        | 10        | formulaire qui dit l'envoi indisponible         | 4        |
+| Référence           | Note | Design | Clarté | Fidélité | Téléphone | Phrase du juge (résumé)                          | Captures |
+| ------------------- | ---- | ------ | ------ | -------- | --------- | ------------------------------------------------ | -------- |
+| Atelier Terre       | 8,5  | 9      | 9      | 6        | 10        | formulaire qui dit l'envoi indisponible          | 4        |
 | Cercle de lecture   | 8,3  | 9      | 9      | 6        | 9         | « Mon espace » et l'éditeur absents des captures | 12       |
-| Suivi des commandes | 9,5  | 9      | 10     | 9        | 10        | sélecteur de langue superflu                    | 2        |
+| Suivi des commandes | 9,5  | 9      | 10     | 9        | 10        | sélecteur de langue superflu                     | 2        |
 
 Les trois specs ont été abandonnées après jugement ; le passage s'est fermé seul (« terminé »).
 
@@ -24,11 +24,11 @@ fonctionne de bout en bout »). Nouvelle empreinte ba4eaa4. Retirée après l'es
 Journal de l'API au démarrage : `bench at start · result: started`. Au démarrage précédent, sans
 `auto` : `result: off`.
 
-| Référence           | Lettres tirées           | Nouvelle | Ancienne (même juge) | Préférée  | État          |
-| ------------------- | ------------------------ | -------- | -------------------- | --------- | ------------- |
-| Atelier Terre       | A = nouvelle, B = ancienne | 8,3      | 8,3                  | égales    | jugée         |
-| Cercle de lecture   | A = ancienne, B = nouvelle | 8,3      | 8,5                  | ancienne  | **en baisse** |
-| Suivi des commandes | A = ancienne, B = nouvelle | 9,0      | 9,3                  | ancienne  | **en baisse** |
+| Référence           | Lettres tirées             | Nouvelle | Ancienne (même juge) | Préférée | État          |
+| ------------------- | -------------------------- | -------- | -------------------- | -------- | ------------- |
+| Atelier Terre       | A = nouvelle, B = ancienne | 8,3      | 8,3                  | égales   | jugée         |
+| Cercle de lecture   | A = ancienne, B = nouvelle | 8,3      | 8,5                  | ancienne | **en baisse** |
+| Suivi des commandes | A = ancienne, B = nouvelle | 9,0      | 9,3                  | ancienne | **en baisse** |
 
 - Le juge a vu les deux versions sous leurs lettres ; Pono les a remises à leur place.
 - Les captures du passage 1 ont été effacées (0 gardée) ; celles du passage 2 restent (4, 12, 2).
