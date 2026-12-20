@@ -1491,6 +1491,9 @@ a.rm-ev:hover {
   display: block;
   width: 100%;
   resize: none;
+  /* Grows with the description: nothing hidden, two lines at least. */
+  field-sizing: content;
+  min-height: calc(2lh + 14px);
   padding: 6px 8px;
   line-height: 1.4;
   border: 1px solid var(--b1);
