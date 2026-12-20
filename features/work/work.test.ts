@@ -1455,7 +1455,9 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
         captures: expect.any(Array),
       });
       // The captures the verifier saw go to the quality bench (024).
-      const seen = (verdicts[0] as { captures: { label: string; mimeType: string }[] }).captures;
+      const seen = (
+        verdicts[0] as { captures: { label: string; data: string; mimeType: string }[] }
+      ).captures;
       expect(seen.map((c) => c.label)).toEqual([
         '/ on desktop',
         '/ on phone',
