@@ -36,6 +36,10 @@ const Env = z.object({
   PONO_MIRRORS_DIR: z.string().default('./data/mirrors'),
   // A Chromium executable that photographs the works' applications (spec 010); empty: no images.
   PONO_BROWSER_PATH: optional,
+  /** `auto`: a server starting on skills no bench pass was made on starts one (spec 024). */
+  PONO_BENCH: z.enum(['off', 'auto']).default('off'),
+  /** The agent the bench always builds with, so that two passes compare (spec 024). */
+  PONO_BENCH_AGENT: z.enum(['claude', 'codex']).default('codex'),
   // Image generation for the agents (spec 018b): the account and a token limited to it; empty: none.
   PONO_IMAGES_ACCOUNT_ID: optional,
   PONO_IMAGES_TOKEN: optional,

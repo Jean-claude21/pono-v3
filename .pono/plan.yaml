@@ -124,7 +124,7 @@ phases:
         state: done
       - id: '024'
         name: 'quality-bench'
-        state: todo
+        state: done
   - id: p2
     title: 'P2 · Production et bascule'
     exit: 'La v3 en production, la v2 arrêtée.'

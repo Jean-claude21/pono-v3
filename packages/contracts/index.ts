@@ -384,6 +384,48 @@ export const AdminMonitoringResponse = z.object({
 });
 export type AdminMonitoringResponse = z.infer<typeof AdminMonitoringResponse>;
 
+const BenchScores = z.object({
+  design: z.number(),
+  clarity: z.number(),
+  fidelity: z.number(),
+  phone: z.number(),
+  total: z.number(),
+  why: z.string(),
+});
+
+/** The quality bench (spec 024): the references and the last passes, administrator only. */
+export const AdminBenchResponse = z.object({
+  /** The skills' fingerprint now; a pass made on another one was made on other skills. */
+  fingerprint: z.string(),
+  auto: z.boolean(),
+  references: z.array(z.object({ id: z.string(), name: z.string(), criteria: z.number() })),
+  runs: z.array(
+    z.object({
+      id: z.string(),
+      fingerprint: z.string(),
+      state: z.enum(['running', 'done']),
+      createdAt: z.string(),
+      endedAt: z.string().nullable(),
+      entries: z.array(
+        z.object({
+          id: z.string(),
+          reference: z.string(),
+          name: z.string(),
+          project: z.string(),
+          state: z.enum(['building', 'judging', 'judged', 'unreadable', 'failed']),
+          failure: z.string().nullable(),
+          scores: BenchScores.nullable(),
+          previous: BenchScores.nullable(),
+          better: z.enum(['new', 'previous', 'same']).nullable(),
+          goingDown: z.boolean().nullable(),
+          captures: z.array(z.object({ position: z.number(), label: z.string() })),
+        }),
+      ),
+    }),
+  ),
+});
+export type AdminBenchResponse = z.infer<typeof AdminBenchResponse>;
+
 /** A person's own minutes this month: never an amount (spec 013). */
 export const MinutesResponse = z.object({ minutes: z.number(), works: z.number() });
 export type MinutesResponse = z.infer<typeof MinutesResponse>;

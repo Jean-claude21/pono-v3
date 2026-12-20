@@ -751,3 +751,30 @@ déjà validées. Seules des clés Moneroo de test existent pour un vrai essai.
 
 **Pourquoi** : une application qui a des comptes ou vend part du niveau exigé, prouvé sur une vraie
 base avec de vraies clés, au lieu de le réécrire à chaque projet.
+
+## D-039 — Banc de qualité des skills (2026-12-20, spec 024)
+
+**Contexte** : les skills installées dans le sandbox (Impeccable, frontend-design) changent la
+qualité de ce que l'agent construit. Sans mesure, une modification de skill peut dégrader les
+applications sans que personne le voie.
+
+**Décision** :
+
+1. Trois applications de référence, en données YAML vérifiées (`features/bench/references`) :
+   une vitrine, un site à comptes, un tableau de suivi. Chacune a sa demande, ses critères et ses
+   pages.
+2. Un passage = une spec par référence, lancée dans le projet de banc `bench-<id>` de
+   l'administrateur (starter application), toujours avec le même agent (`PONO_BENCH_AGENT`,
+   Codex par défaut).
+3. Le vérificateur photographie les pages ; un juge séparé, sans outils, note design, clarté,
+   fidélité et téléphone de 0 à 10, à côté du dernier passage jugé, sous des lettres A/B tirées au
+   sort. Pono remet les lettres à leur place.
+4. « En baisse » : la nouvelle version perd un point ou plus, ou le juge préfère l'ancienne. Seules
+   les captures du dernier passage jugé sont gardées. La spec de banc est abandonnée après
+   jugement : chaque passage repart du starter.
+5. Empreinte SHA-256 des fichiers des skills. Avec `PONO_BENCH=auto`, un serveur qui démarre sur
+   une empreinte jamais passée lance un passage, une fois ; jamais de minuterie. Sinon, le bouton
+   « Lancer le banc » de l'Administration.
+
+**Pourquoi** : une régression de qualité se voit en chiffres et en captures, à l'aveugle, avant
+qu'un vrai projet la subisse.
