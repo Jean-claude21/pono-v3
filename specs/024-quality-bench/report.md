@@ -10,7 +10,7 @@
 | C6  | Spec du banc abandonnée après jugement                                      | réussi   | les 6 specs à l'état `abandoned`                                                                                                    |
 | C7  | Carte fr/en, bureau et téléphone, sans débordement ni texte en dur, admin   | réussi   | captures 01 à 04, débordement mesuré : non ; `check:strings` ; test : membre 403, anonyme 401, capture d'autrui 403 ; detect : rien |
 | C8  | Essai réel : deux passages, le second après une modification de skill       | réussi   | `proofs/real-run.md`                                                                                                                |
-| C9  | CI verte                                                                    | à voir   | PR vers staging                                                                                                                     |
+| C9  | CI verte                                                                    | réussi   | PR #62 : check vert (Postgres neuf), test chronométré compris                                                                       |
 
 ## Ce qui a été corrigé pendant l'essai
 
@@ -25,3 +25,6 @@
 - La phrase ajoutée à `frontend-design` pour l'essai n'a pas réglé le formulaire indisponible de la
   vitrine ; elle a été retirée. Le banc a fait son travail : il l'a montré.
 - Un passage qui ne finit pas en trois heures est fermé au passage suivant (« expiré »).
+- En local, un test chronométré de `work.test.ts` (< 300 ms) échouait aussi sur la version
+  précédente pendant que de vraies constructions tournaient ; la CI, sur un Postgres neuf, le passe.
+  Il masquait l'attente à corriger : `onVerified` transmet maintenant les captures.
