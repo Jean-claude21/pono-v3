@@ -13,6 +13,8 @@
     "@pono/accounts": "workspace:*",
     "@pono/contracts": "workspace:*",
     "@pono/keys": "workspace:*",
+    "@pono/methods": "workspace:*",
+    "@pono/plan": "workspace:*",
     "@pono/platform": "workspace:*",
     "@pono/projects": "workspace:*",
     "hono": "^4.13.12",

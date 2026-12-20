@@ -407,3 +407,74 @@ titre.
 **Reporté en 018** : le sandbox n'a ni navigateur ni accès au site de Playwright (vérifié le
 2026-12-19) ; l'agent ne peut pas se capturer. La 018 lui donnera un navigateur et la consigne de se
 relire en captures avant de rendre.
+
+## D-025 — Pono pose la CI des projets qu'il crée (2026-12-20, spec 013d)
+
+**Contexte** : le critère de fin de P0 demande une PR vers staging avec sa CI verte. Les projets
+créés n'avaient aucune CI, et l'agent n'a pas le droit de changer `.github/workflows/` (règle
+`workflows`, D-024) : il ne pouvait pas en poser une.
+
+**Décision** : à la création, une étape `ci` (après les fichiers de départ, avant `staging`) écrit un
+workflow générique `checks` avec le jeton de la personne : rien à contrôler sans `package.json` ;
+sinon installation selon le verrou, puis `lint`, `typecheck`, `build` et `test` s'ils existent (le
+`test` par défaut de `npm init` est ignoré). Le fichier vit dans l'adaptateur GitHub, pas dans le
+domaine. Si GitHub refuse le fichier (l'application n'a pas le droit « Workflows »), l'étape finit
+`unavailable` et la création continue, comme la protection.
+
+**Ce qui ne change pas** : le jeton de l'agent n'a toujours aucun droit sur les workflows ; la
+personne ne change sa CI qu'en passant par Pono. Les projets créés avant restent sans CI (la pose
+sur un projet existant viendra avec 022 import-project).
+
+**Action de l'auteur** : ajouter le droit « Workflows : lecture et écriture » à l'application GitHub
+de Pono et l'accepter sur l'installation ; sans elle, C9 reste en attente.
+
+## D-026 — Les fichiers du plan vivent dans le dépôt, Pono les lit et les vérifie (2026-12-20, spec 014)
+
+**Contexte** : la méthode de l'auteur (feuille de route, décisions, leçons) doit suivre le projet,
+lisible par tout assistant et tout agent, sans base de données de plus. Repris de la v2 (115) et de
+la règle du 2026-12-10 : le plan vit dans le dépôt, chaque changement passe par une PR.
+
+**Décision** :
+
+1. Cinq fichiers à la racine : `brief.md`, `.pono/plan.yaml`, `DECISIONS.md`, `LEARNINGS.md`,
+   `AGENTS.md` (le guide de tout agent), posés à la création.
+2. `.pono/plan.yaml` version 1 a un schéma dans `@pono/contracts` : phases (id, titre, sortie) et
+   specs (id, nom, état `todo`, `in_progress`, `waiting`, `done`, `abandoned`). C'est le format du
+   plan de Pono lui-même.
+3. Pono lit ces fichiers sur sa copie Git (`staging`, sinon `main`), quand on les demande : jamais
+   sur minuterie, rien en base. Le chat les reçoit par `project_status` (phase n sur m, prochaines
+   specs, trois dernières décisions) et par un nouvel outil `project_files`.
+4. L'agent reçoit la méthode à chaque spec : lire les fichiers avant de coder ; dans sa PR, mettre la
+   spec dans le plan, une décision par choix qui compte, une leçon par leçon utile.
+5. **Un plan mal écrit ne bloque jamais** : la PR part, son texte dit « plan lisible, phase n sur m »
+   ou chaque problème en une phrase (YAML illisible avec la ligne, champ manquant, état inconnu,
+   identifiant deux fois).
+
+**Pourquoi** : la personne change son plan en le demandant, comme tout le reste (une spec, une PR,
+son « oui ») ; aucun outil d'écriture de plus, aucune règle qui bloque.
+
+## D-027 — La méthode est une donnée, pas du code (2026-12-20, spec 015)
+
+**Contexte** : le cadrage (cinq questions, phases du projet) aurait pu s'écrire en dur, type par
+type. C'est l'erreur de la v2 : des règles empilées dans le code, que personne d'autre ne peut
+changer. L'auteur veut aussi qu'un développeur apporte sa propre façon de travailler.
+
+**Décision** (choisie par l'auteur le 2026-12-20, option B) :
+
+1. Une **méthode** est un fichier YAML vérifié par un schéma (`MethodFile` version 1) : `id`,
+   `label`, `when`, `questions` (cinq au plus), `phases` (le workflow), `requirements`. Les champs
+   inconnus sont gardés : 017, 018 et 019 y ajouteront leurs sections.
+2. Pono fournit six **méthodes de base** en fichiers (`features/methods/base/`). Aucune question ni
+   phase n'est dans le code : un test le vérifie.
+3. Chacun garde **ses méthodes** dans sa bibliothèque (`save_method` depuis le chat) : vérifiées
+   avant d'être gardées, visibles de lui seul, un id de base refusé.
+4. La méthode choisie est **copiée dans le dépôt** (`.pono/method.yaml`) avec la fiche (`brief.md`)
+   et le premier plan en phases. L'agent suit ses exigences ; la changer pour un projet passe par
+   une spec et une PR, contrôlée dans le texte de la PR sans bloquer.
+5. **Le moteur reste du code de Pono, les scripts restent dans le projet** : Pono n'exécute jamais un
+   script venu d'une méthode ; les contrôles tournent dans la CI du projet ou dans le sandbox.
+6. Une méthode **ne fait qu'ajouter** : elle ne porte aucune garde de Pono (CI, secrets, « oui »
+   avant staging), donc ne peut en retirer aucune.
+
+**Pourquoi** : une donnée se vérifie avant usage, ne s'exécute pas, s'écrit depuis n'importe quel
+assistant, et une seule mécanique servira au cadrage, aux specs, à la qualité et au bilan.

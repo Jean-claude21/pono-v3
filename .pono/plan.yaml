@@ -29,7 +29,7 @@ phases:
         state: done
       - id: 'E8'
         name: 'Connecteur avec OAuth dans ChatGPT et claude.ai'
-        state: waiting
+        state: done
   - id: p0
     title: 'P0 · Socle : le tuyau tourne'
     exit: 'Une spec courte demandée depuis ChatGPT est construite, PR vers staging verte, preuves dans le chat.'
@@ -76,16 +76,19 @@ phases:
       - id: '013b'
         name: 'e8-fixes'
         state: done
+      - id: '013d'
+        name: 'project-ci'
+        state: waiting
   - id: p1
     title: "P1 · Méthode : l'ingénierie"
     exit: "Une application à plusieurs rôles, une dizaine de specs, qualité tenue (jugée à l'aveugle)."
     specs:
       - id: '014'
         name: 'plan-files'
-        state: todo
+        state: done
       - id: '015'
-        name: 'scoping-skills'
-        state: todo
+        name: 'methods'
+        state: done
       - id: '016'
         name: 'roadmap'
         state: todo
@@ -94,6 +97,9 @@ phases:
         state: todo
       - id: '018'
         name: 'quality-loop'
+        state: todo
+      - id: '018b'
+        name: 'image-sources'
         state: todo
       - id: '019'
         name: 'plan-loop'
@@ -106,6 +112,9 @@ phases:
         state: todo
       - id: '022'
         name: 'import-project'
+        state: todo
+      - id: '022b'
+        name: 'delete-project'
         state: todo
       - id: '023'
         name: 'starters'

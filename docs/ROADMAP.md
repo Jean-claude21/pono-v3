@@ -25,41 +25,62 @@ Elles ne bloquent que les specs qui en dépendent (indiquées entre parenthèses
 
 ## P0 · Socle : le tuyau tourne
 
-| Spec              | Contenu                                                                                                               | État |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------- | ---- |
-| 001 repo-skeleton | monorepo, `features/`, `packages/`, contrôles d'architecture, CI, branches protégées, documentation de référence      | ✅   |
-| 002 platform      | config, journal en ajout seul, événements, base pg en TCP, RLS forcée, migrations ; design de Nettio dans la console  | ✅   |
-| 003 accounts      | connexion à la console, comptes, rôles, administration                                                                | ✅   |
-| 004 keys          | coffre scellé, abonnement relié par collage depuis la console, quotas affichés (servi au sandbox par le relais : 006) | ✅   |
-| 005 projects      | créer un projet : dépôt, bases Neon, fiche (sandbox : 006 ; relier l'assistant en un clic : 011)                      | ✅   |
-| 006 work-sandbox  | pause, arrêt, liste réseau, environnement construit, relais du modèle (jeton hors du sandbox), aperçu                 | ✅   |
-| 007 work-agent    | pilote ACP (Claude Code, Codex), filtre des commandes, rejeu ignoré, reprise                                          | ✅   |
-| 008 git           | miroir, bundles, contrôles, poussée, PR vers staging, branche Neon par spec                                           | ✅   |
-| 009 specs         | cycle de vie d'une spec, décisions, file simple                                                                       | ✅   |
-| 010 proofs        | capture par commit, `share_progress` par ACP, faits vérifiés, fil en direct, CI                                       | ✅   |
-| 011 connector     | outils P0, OAuth, instructions, repli texte et image                                                                  | ✅   |
-| 012 chat-screens  | cadre des écrans MCP Apps, aperçu, fil du travail                                                                     | ✅   |
-| 013 monitoring    | erreurs et santé de Pono, minutes pour la personne, coûts en Administration                                           | ✅   |
-| 013b e8-fixes     | correctifs de l'essai E8 : spec bloquée, aperçu sans cadre, règle par commande, spec redonnée, quotas, titres         | ✅   |
+| Spec              | Contenu                                                                                                                  | État |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------ | ---- |
+| 001 repo-skeleton | monorepo, `features/`, `packages/`, contrôles d'architecture, CI, branches protégées, documentation de référence         | ✅   |
+| 002 platform      | config, journal en ajout seul, événements, base pg en TCP, RLS forcée, migrations ; design de Nettio dans la console     | ✅   |
+| 003 accounts      | connexion à la console, comptes, rôles, administration                                                                   | ✅   |
+| 004 keys          | coffre scellé, abonnement relié par collage depuis la console, quotas affichés (servi au sandbox par le relais : 006)    | ✅   |
+| 005 projects      | créer un projet : dépôt, bases Neon, fiche (sandbox : 006 ; relier l'assistant en un clic : 011)                         | ✅   |
+| 006 work-sandbox  | pause, arrêt, liste réseau, environnement construit, relais du modèle (jeton hors du sandbox), aperçu                    | ✅   |
+| 007 work-agent    | pilote ACP (Claude Code, Codex), filtre des commandes, rejeu ignoré, reprise                                             | ✅   |
+| 008 git           | miroir, bundles, contrôles, poussée, PR vers staging, branche Neon par spec                                              | ✅   |
+| 009 specs         | cycle de vie d'une spec, décisions, file simple                                                                          | ✅   |
+| 010 proofs        | capture par commit, `share_progress` par ACP, faits vérifiés, fil en direct, CI                                          | ✅   |
+| 011 connector     | outils P0, OAuth, instructions, repli texte et image                                                                     | ✅   |
+| 012 chat-screens  | cadre des écrans MCP Apps, aperçu, fil du travail                                                                        | ✅   |
+| 013 monitoring    | erreurs et santé de Pono, minutes pour la personne, coûts en Administration                                              | ✅   |
+| 013b e8-fixes     | correctifs de l'essai E8 : spec bloquée, aperçu sans cadre, règle par commande, spec redonnée, quotas, titres            | ✅   |
+| 013d project-ci   | CI générique posée par Pono à la création (l'agent ne la touche pas) ; C9 attend le droit « Workflows » de l'application | ⏸    |
 
 Fin de P0 (J1) : une spec courte demandée depuis ChatGPT est construite, la PR vers staging a sa
 CI verte et les preuves arrivent dans le chat.
 
+### Bilan de P0 (20 décembre 2026)
+
+- **Tenu** : une spec courte demandée depuis ChatGPT et depuis claude.ai est construite, relue en
+  captures dans le chat et fusionnée sur staging par le « oui » de la personne (E8, 0 refus à tort).
+- **Pas tenu** : « la PR vers staging a sa CI verte ». Un projet créé n'avait aucune CI et l'agent
+  n'a pas le droit d'en écrire une. Corrigé par la 013d : Pono pose lui-même une CI générique. Il
+  reste une action de l'auteur (droit « Workflows » de l'application GitHub) pour la voir tourner.
+- **Leçons** : les vrais assistants trouvent ce que les tests ne trouvent pas (13 défauts en E8) ;
+  un aperçu en cadre dépend des cookies de l'hébergeur ; une règle de sécurité se lit commande par
+  commande ; l'agent ne voit pas son propre rendu tant qu'il n'a pas de navigateur (018).
+- **Réajusté** : 013d ajoutée ; 018 élargie (navigateur dans le sandbox, relecture en captures) ;
+  018b sources d'images ajoutée ; 022b effacer un projet ajoutée (aujourd'hui, rien dans Pono
+  n'efface un projet : le nettoyage des essais E8 s'est fait à la main).
+
 ## P1 · Méthode : l'ingénierie
 
-| Spec               | Contenu                                                                                                                               | État |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------- | ---- |
-| 014 plan-files     | `brief.md`, `plan.yaml`, `DECISIONS.md`, `LEARNINGS.md` lus et écrits par PR                                                          | ⏳   |
-| 015 scoping-skills | cadrage par type de projet (5 questions au plus), workflow choisi, fiche du projet pour le chat                                       | ⏳   |
-| 016 roadmap        | feuille de route en Phases, Tableau, Calendrier, Jalons ; écran dans le chat                                                          | ⏳   |
-| 017 spec-authoring | spec, critères, `tasks.md` montrés avant le code ; écran « spec à valider »                                                           | ⏳   |
-| 018 quality-loop   | skill de design obligatoire, navigateur dans le sandbox et relecture en captures par l'agent, CI rouge → reprise, vérificateur séparé | ⏳   |
-| 019 plan-loop      | bilan, plan réajusté, décisions et leçons, spec suivante proposée                                                                     | ⏳   |
-| 020 project-page   | page du projet : aperçu, fil, captures, « oui »                                                                                       | ⏳   |
-| 021 app-secrets    | secrets de l'application donnés dans la console, scellés                                                                              | ⏳   |
-| 022 import-project | importer un dépôt existant                                                                                                            | ⏳   |
-| 023 starters       | starters et fonctionnalités prêtes (connexion, e-mails, paiement, contact, pages légales)                                             | ⏳   |
-| 024 quality-bench  | applications de référence reconstruites et jugées à l'aveugle à chaque changement de skill                                            | ⏳   |
+La méthode est une **donnée** vérifiée par un schéma (D-027, 20 décembre) : Pono fournit des
+méthodes de base, chacun peut écrire la sienne ; le moteur reste du code de Pono, les scripts ne
+tournent que dans le projet (CI, sandbox). 017, 018 et 019 ajoutent leur section à la méthode.
+
+| Spec                | Contenu                                                                                                                                                                            | État |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| 014 plan-files      | `brief.md`, `plan.yaml`, `DECISIONS.md`, `LEARNINGS.md` lus et écrits par PR                                                                                                       | ✅   |
+| 015 methods         | méthodes écrites en données (schéma) : cadrage (5 questions au plus), phases du workflow, exigences ; six méthodes de base ; la personne écrit les siennes ; fiche et premier plan | ✅   |
+| 016 roadmap         | feuille de route en Phases, Tableau, Calendrier, Jalons ; écran dans le chat                                                                                                       | ⏳   |
+| 017 spec-authoring  | spec, critères, `tasks.md` montrés avant le code ; écran « spec à valider » ; section « spec » de la méthode                                                                       | ⏳   |
+| 018 quality-loop    | skill de design obligatoire, navigateur dans le sandbox et relecture en captures par l'agent, CI rouge → reprise, vérificateur séparé ; section « qualité » de la méthode          | ⏳   |
+| 018b image-sources  | images du site : photos de la personne, banques libres, génération ; fichier des crédits dans le dépôt                                                                             | ⏳   |
+| 019 plan-loop       | bilan, plan réajusté, décisions et leçons, spec suivante proposée ; section « bilan » de la méthode                                                                                | ⏳   |
+| 020 project-page    | page du projet : aperçu, fil, captures, « oui »                                                                                                                                    | ⏳   |
+| 021 app-secrets     | secrets de l'application donnés dans la console, scellés                                                                                                                           | ⏳   |
+| 022 import-project  | importer un dépôt existant                                                                                                                                                         | ⏳   |
+| 022b delete-project | effacer un projet depuis la console ou le chat : dépôt (au choix), bases, sandbox, lignes ; confirmation écrite                                                                    | ⏳   |
+| 023 starters        | starters et fonctionnalités prêtes (connexion, e-mails, paiement, contact, pages légales)                                                                                          | ⏳   |
+| 024 quality-bench   | applications de référence reconstruites et jugées à l'aveugle à chaque changement de skill                                                                                         | ⏳   |
 
 Fin de P1 (J2) : une application à plusieurs rôles, une dizaine de specs enchaînées depuis
 ChatGPT, qualité tenue de la première à la dernière. Dès J2, Pono se construit avec Pono.

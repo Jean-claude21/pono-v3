@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { METHODS_MIGRATIONS } from '@pono/methods';
 import { Hono } from 'hono';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ACCOUNTS_MIGRATIONS, signIn } from '@pono/accounts';
@@ -21,6 +22,8 @@ import {
   type ProjectsDeps,
   type RepositoryHost,
 } from './index.ts';
+import { planLine, readPlan } from '@pono/plan';
+import { readMethod } from '@pono/methods';
 
 type Sheet = { project: Record<string, unknown> };
 
@@ -30,6 +33,7 @@ const PUBLIC = 'https://console.test';
 /** In-memory hosts that count their calls and fail once on demand. */
 function fakeHosts() {
   const calls: string[] = [];
+  const seeded: { path: string; content: string }[][] = [];
   const repos = new Set<string>(['ada/taken']);
   const fail = new Set<string>();
   const once = (what: string) => {
@@ -43,8 +47,13 @@ function fakeHosts() {
       repos.add(`ada/${name}`);
       return { fullName: `ada/${name}`, url: `https://repos.test/ada/${name}` };
     },
-    async seed() {
+    async seed(_token, _repo, files) {
+      seeded.push(files);
       once('seed');
+    },
+    async pipeline() {
+      once('pipeline');
+      return 'installed';
     },
     async branch() {
       once('branch');
@@ -67,7 +76,7 @@ function fakeHosts() {
     },
     async delete() {},
   };
-  return { calls, fail, repositories, databases };
+  return { calls, fail, seeded, repositories, databases };
 }
 
 describe.skipIf(!adminUrl)('projects on a real Postgres', () => {
@@ -80,7 +89,12 @@ describe.skipIf(!adminUrl)('projects on a real Postgres', () => {
   beforeAll(async () => {
     test = await createTestDatabase(adminUrl!);
     db = createDatabase(test.url);
-    await runMigrations(db, [PLATFORM_MIGRATIONS, ACCOUNTS_MIGRATIONS, PROJECTS_MIGRATIONS]);
+    await runMigrations(db, [
+      PLATFORM_MIGRATIONS,
+      ACCOUNTS_MIGRATIONS,
+      METHODS_MIGRATIONS,
+      PROJECTS_MIGRATIONS,
+    ]);
     const deps: ProjectsDeps = {
       db,
       vault,
@@ -136,6 +150,7 @@ describe.skipIf(!adminUrl)('projects on a real Postgres', () => {
     expect(sheet.steps.find((s: { step: string }) => s.step === 'repository').url).toBe(
       'https://repos.test/ada/shop-one',
     );
+    expect(sheet.steps.find((s: { step: string }) => s.step === 'ci').detail).toBe('installed');
     expect(sheet.steps.find((s: { step: string }) => s.step === 'protection').detail).toBe(
       'unavailable',
     );
@@ -155,6 +170,59 @@ describe.skipIf(!adminUrl)('projects on a real Postgres', () => {
     );
     expect(journal.rows.map((r) => r.kind)).toEqual(['project.created', 'project.ready']);
     expect(JSON.stringify(journal.rows)).not.toContain('secret-');
+  });
+
+  it('writes the framed brief, the phases and the method; a resumed creation writes the same (015: C6, C8)', async () => {
+    const eva = await person('eva');
+    hosts.seeded.length = 0;
+    hosts.fail.add('seed');
+    const input = {
+      name: 'Bread Shop',
+      idea: 'Sell our bread online',
+      method: 'shop',
+      brief: { audience: 'Neighbours', uses: ['Order bread', 'Pick it up'], avoid: 'Delivery' },
+    };
+    const failed = (await (await send(eva.cookie, 'POST', '/v1/projects', input)).json()) as Sheet;
+    expect(failed.project).toMatchObject({ state: 'failed', failedStep: 'seed' });
+    await send(eva.cookie, 'POST', '/v1/projects/bread-shop/resume');
+    expect(hosts.seeded).toHaveLength(2);
+    expect(hosts.seeded[1]).toEqual(hosts.seeded[0]);
+    const files = Object.fromEntries(hosts.seeded[1]!.map((f) => [f.path, f.content]));
+    expect(files['brief.md']).toBe(
+      '# Brief\n\n## Idea\n\nSell our bread online\n\n## Method\n\nOnline shop\n\n## For whom\n\nNeighbours\n\n## Main uses\n\n- Order bread\n- Pick it up\n\n## To avoid\n\nDelivery\n',
+    );
+    const plan = readPlan(files['.pono/plan.yaml']!);
+    expect(plan.problems).toEqual([]);
+    expect(planLine(plan.summary!)).toBe(
+      'Plan: phase 1 of 3, « The catalogue » — 0/8 specs done — next: p1.1 « Product pages » (todo), p1.2 « Categories and search » (todo)',
+    );
+    expect(files['.pono/method.yaml']).toContain('id: shop');
+    expect(readMethod(files['.pono/method.yaml']!).problems).toEqual([]);
+  });
+
+  it('takes the phases the person agreed, refuses an unknown method, keeps the short brief without framing (015: C6, C7)', async () => {
+    const fay = await person('fay');
+    hosts.seeded.length = 0;
+    const own = await send(fay.cookie, 'POST', '/v1/projects', {
+      name: 'Club',
+      idea: 'A chess club',
+      phases: [{ title: 'Members', specs: ['Member list'] }],
+    });
+    expect(own.status).toBe(201);
+    let files = Object.fromEntries(hosts.seeded[0]!.map((f) => [f.path, f.content]));
+    expect(files['.pono/method.yaml']).toBeUndefined();
+    expect(readPlan(files['.pono/plan.yaml']!).summary!.current!.title).toBe('Members');
+    const unknown = await send(fay.cookie, 'POST', '/v1/projects', {
+      name: 'Other',
+      method: 'nope',
+    });
+    expect(unknown.status).toBe(404);
+    expect(await unknown.json()).toEqual({ error: { code: 'method_not_found' } });
+    hosts.seeded.length = 0;
+    await send(fay.cookie, 'POST', '/v1/projects', { name: 'Plain', idea: 'Just an idea' });
+    files = Object.fromEntries(hosts.seeded[0]!.map((f) => [f.path, f.content]));
+    expect(files['brief.md']).toContain('## Scoping');
+    expect(files['.pono/plan.yaml']).toContain('phases: []');
   });
 
   it('stops at a failed step and resumes without redoing anything (C3)', async () => {

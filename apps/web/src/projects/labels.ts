@@ -12,6 +12,7 @@ export const STATE_LABEL: Record<ProjectSummary['state'], () => string> = {
 export const STEP_LABEL: Record<Step, () => string> = {
   repository: m.project_step_repository,
   seed: m.project_step_seed,
+  ci: m.project_step_ci,
   staging_branch: m.project_step_staging_branch,
   protection: m.project_step_protection,
   database_production: m.project_step_database_production,

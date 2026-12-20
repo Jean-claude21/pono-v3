@@ -68,6 +68,7 @@ const ProjectState = z.enum(['creating', 'ready', 'failed']);
 const ProjectStep = z.enum([
   'repository',
   'seed',
+  'ci',
   'staging_branch',
   'protection',
   'database_production',
@@ -331,3 +332,74 @@ export type AdminMonitoringResponse = z.infer<typeof AdminMonitoringResponse>;
 /** A person's own minutes this month: never an amount (spec 013). */
 export const MinutesResponse = z.object({ minutes: z.number(), works: z.number() });
 export type MinutesResponse = z.infer<typeof MinutesResponse>;
+
+/**
+ * `.pono/plan.yaml`, version 1 (spec 014, D-026): the project's roadmap in its repository. Phases in
+ * order, each with its specs; changed only by pull request. Unknown fields are kept and ignored.
+ */
+export const PLAN_STATES = ['todo', 'in_progress', 'waiting', 'done', 'abandoned'] as const;
+export const PlanSpec = z.looseObject({
+  id: z.union([z.string().min(1), z.number()]).transform(String),
+  name: z.string().min(1),
+  state: z.enum(PLAN_STATES),
+});
+export const PlanPhase = z.looseObject({
+  id: z.union([z.string().min(1), z.number()]).transform(String),
+  title: z.string().min(1),
+  exit: z.string().optional(),
+  specs: z
+    .array(PlanSpec)
+    .nullish()
+    .transform((specs) => specs ?? []),
+});
+export const PlanFile = z.looseObject({
+  version: z.literal(1),
+  project: z.string().min(1),
+  phases: z
+    .array(PlanPhase)
+    .nullish()
+    .transform((phases) => phases ?? []),
+});
+export type PlanFile = z.infer<typeof PlanFile>;
+
+/** What reading a YAML file gave: a value, or where it broke (specs 014, 015). */
+export type ParsedYaml =
+  { ok: true; value: unknown } | { ok: false; line: number | null; message: string };
+
+/**
+ * A method, version 1 (spec 015, D-027): how a kind of project is framed and built, as data. Pono
+ * ships base methods; a person writes their own. A method only adds: it holds none of Pono's guards.
+ * Unknown fields are kept, for the sections later specs add (spec, quality, review).
+ */
+export const MethodPhase = z.looseObject({
+  title: z.string().trim().min(1).max(100),
+  exit: z.string().trim().max(300).optional(),
+  specs: z
+    .array(z.string().trim().min(1).max(150))
+    .max(15)
+    .nullish()
+    .transform((specs) => specs ?? []),
+});
+export const METHOD_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+export const MethodFile = z.looseObject({
+  version: z.literal(1),
+  id: z.string().max(40).regex(METHOD_ID, 'lowercase letters, digits and single dashes'),
+  label: z.string().trim().min(1).max(60),
+  when: z.string().trim().max(300).default(''),
+  questions: z
+    .array(z.string().trim().min(1).max(200))
+    .max(5, 'five questions at most')
+    .nullish()
+    .transform((q) => q ?? []),
+  phases: z
+    .array(MethodPhase)
+    .max(12)
+    .nullish()
+    .transform((p) => p ?? []),
+  requirements: z
+    .array(z.string().trim().min(1).max(300))
+    .max(20)
+    .nullish()
+    .transform((r) => r ?? []),
+});
+export type MethodFile = z.infer<typeof MethodFile>;

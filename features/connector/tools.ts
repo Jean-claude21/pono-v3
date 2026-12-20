@@ -6,11 +6,14 @@ import {
   followWork,
   listWorks,
   previewSandbox,
+  projectFiles,
   workItems,
   type Work,
   type WorkDeps,
 } from '@pono/work';
 import { AppError, type Database } from '@pono/platform';
+import { FRAMING_STEPS, listMethods, readMethod, saveMethod } from '@pono/methods';
+import { planLine, PLAN_FILE_KEYS, PLAN_FILES, type PlanFileKey, type PlanFiles } from '@pono/plan';
 
 export interface ConnectorDeps {
   db: Database;
@@ -39,6 +42,66 @@ export interface ToolResult {
 }
 
 const text = (value: string): ToolResult => ({ content: [{ type: 'text', text: value }] });
+
+/** The plan files, or null when they cannot be read now (no repository, code host down). */
+async function filesOf(deps: ConnectorDeps, projectId: string): Promise<PlanFiles | null> {
+  if (!deps.work) return null;
+  return projectFiles(deps.work, projectId).catch(() => null);
+}
+
+/** The longest text of one file given to the assistant. */
+const FILE_LIMIT = 8000;
+
+/** The plan files as text for the assistant (spec 014, C7): all of them, or one. */
+function filesText(files: PlanFiles, only?: PlanFileKey): string {
+  const keys = only ? [only] : PLAN_FILE_KEYS;
+  const parts = [`Read on the branch ${files.ref} of the repository.`];
+  for (const key of keys) {
+    const path = PLAN_FILES[key];
+    const body = files.texts[key];
+    parts.push('', `=== ${path} ===`);
+    if (body === null) {
+      parts.push('(missing: the agent creates it with its next spec)');
+      continue;
+    }
+    if (key === 'method') {
+      const { problems } = readMethod(body);
+      parts.push(
+        problems.length ? `Problems to fix: ${problems.join(' ')}` : 'The method reads well.',
+      );
+    }
+    if (key === 'plan' && files.plan) {
+      parts.push(
+        files.plan.problems.length
+          ? `Problems to fix: ${files.plan.problems.join(' ')}`
+          : files.plan.summary
+            ? planLine(files.plan.summary)
+            : '',
+      );
+    }
+    parts.push(
+      body.length > FILE_LIMIT
+        ? `${body.slice(0, FILE_LIMIT)}\n… (cut at ${FILE_LIMIT} characters)`
+        : body,
+    );
+  }
+  return parts.join('\n');
+}
+
+/** Where the project stands in its own plan, for project_status (spec 014, C6). */
+function planLines(files: PlanFiles | null): string[] {
+  if (!files) return ['Plan files: not readable now.'];
+  const lines: string[] = [];
+  if (!files.plan) lines.push(`Plan: no ${PLAN_FILES.plan} on ${files.ref}.`);
+  else if (files.plan.summary) lines.push(planLine(files.plan.summary));
+  if (files.plan?.problems.length)
+    lines.push(`Plan problems (${files.plan.problems.length}): ${files.plan.problems.join(' ')}`);
+  if (files.decisions.length)
+    lines.push(
+      `Latest decisions (${files.decisions.length} in all): ${files.decisions.slice(-3).reverse().join(' | ')}`,
+    );
+  return lines;
+}
 
 /** What the screens show: the spec the person cares about now, the last steps with their captures. */
 async function screenData(
@@ -160,15 +223,85 @@ export async function callTool(
         }
         return text(lines.join('\n'));
       }
+      case 'frame_project': {
+        const methods = await listMethods(deps.db, person.id);
+        const known = methods.find((m) => m.method.id === args.method);
+        if (!known)
+          return text(
+            [
+              'Methods (pick the one that fits the idea, then call frame_project with its id):',
+              ...methods.map(
+                (m) =>
+                  `- ${m.method.id}: ${m.method.label}${m.mine ? " (the person's own)" : ''}. ${m.method.when}`,
+              ),
+              'The person may also write their own method: save_method.',
+            ].join('\n'),
+          );
+        const { method } = known;
+        return text(
+          [
+            `${method.label} (${method.id})${known.mine ? ", the person's own method" : ''}. ${method.when}`,
+            '',
+            'Questions (only those the idea leaves open):',
+            ...method.questions.map((q, i) => `${i + 1}. ${q}`),
+            '',
+            'Phases (the workflow of this method; adjust them with the person):',
+            ...method.phases.map(
+              (p, i) => `${i + 1}. ${p.title}: ${p.exit ?? ''} Specs: ${p.specs.join('; ')}.`,
+            ),
+            ...(method.requirements.length
+              ? [
+                  '',
+                  'Requirements the agent will follow:',
+                  ...method.requirements.map((r) => `- ${r}`),
+                ]
+              : []),
+            '',
+            ...FRAMING_STEPS,
+          ].join('\n'),
+        );
+      }
+      case 'save_method': {
+        const result = await saveMethod(deps.db, person, args.method);
+        if (result.problems)
+          return text(
+            [
+              'Nothing was kept: the method has problems to fix.',
+              ...result.problems.map((p) => `- ${p}`),
+            ].join('\n'),
+          );
+        const { method } = result.saved;
+        return text(
+          `Method « ${method.label} » (${method.id}) ${result.replaced ? 'replaced' : 'kept'} in the person's library: ${method.questions.length} question(s), ${method.phases.length} phase(s), ${method.requirements.length} requirement(s). Use it with start_project (method: ${method.id}).`,
+        );
+      }
       case 'start_project': {
         const project = await createProject(need(deps.projects, 'projects_unconfigured'), person, {
           name: args.name,
           idea: args.idea,
+          ...(args.method !== undefined ? { method: args.method } : {}),
+          ...(args.brief !== undefined ? { brief: args.brief } : {}),
+          ...(args.phases !== undefined ? { phases: args.phases } : {}),
         });
+        if (project.state !== 'ready')
+          return text(
+            `Project « ${project.name} » stopped at ${project.failedStep}: ${project.failure}.`,
+          );
+        const phases = project.frame?.phases ?? [];
+        const brief = project.frame?.brief;
         return text(
-          project.state === 'ready'
-            ? `Project « ${project.name} » is ready (${project.slug}): repository, production and staging databases. Next: frame the first change, then request_change.`
-            : `Project « ${project.name} » stopped at ${project.failedStep}: ${project.failure}.`,
+          [
+            `Project « ${project.name} » is ready (${project.slug}): repository with its brief and plan, production and staging databases.`,
+            ...(project.frame?.method ? [`Method: ${project.frame.method.label}`] : []),
+            ...(brief?.audience ? [`For whom: ${brief.audience}`] : []),
+            ...(brief?.uses?.length ? [`Main uses: ${brief.uses.join('; ')}`] : []),
+            phases.length
+              ? `Plan: phase 1 of ${phases.length}, « ${phases[0]!.title} »; first specs: ${phases[0]!.specs.join('; ') || 'none yet'}.`
+              : 'Plan: no phase yet.',
+            phases.length
+              ? 'Next: propose the first spec of phase 1 to the person, then request_change with their words.'
+              : 'Next: frame the first change, then request_change.',
+          ].join('\n'),
         );
       }
       case 'project_status':
@@ -183,6 +316,9 @@ export async function callTool(
             ? `The agent is working now (since ${live.createdAt.toISOString()}).`
             : 'No agent working now.',
           ...(specs.length ? specs.map(specLine) : ['No spec yet.']),
+          ...(name === 'project_status' && project.state === 'ready'
+            ? planLines(await filesOf(deps, project.id))
+            : []),
         ];
         return name === 'project_status'
           ? {
@@ -190,6 +326,13 @@ export async function callTool(
               structuredContent: await screenData(deps, person, project, 'progress'),
             }
           : text(lines.join('\n'));
+      }
+      case 'project_files': {
+        const project = await projectOf(deps, person, args.project);
+        const files = await filesOf(deps, project.id);
+        if (!files) return text('The plan files cannot be read now: try again in a moment.');
+        const only = PLAN_FILE_KEYS.find((key) => key === args.file);
+        return text(filesText(files, only));
       }
       case 'request_change':
       case 'propose_spec': {

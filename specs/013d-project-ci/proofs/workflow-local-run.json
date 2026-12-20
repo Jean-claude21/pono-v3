@@ -1,0 +1,38 @@
+{
+  "triggers": {
+    "pull_request": {
+      "branches": ["staging", "main"]
+    },
+    "push": {
+      "branches": ["staging", "main"]
+    }
+  },
+  "steps": [
+    "actions/checkout@v4",
+    "Find the project",
+    "actions/setup-node@v4",
+    "Install",
+    "Lint, types, build and tests"
+  ],
+  "runs": [
+    {
+      "name": "empty repository",
+      "find": "Nothing to check yet: no package.json.",
+      "outputs": ["node=false"],
+      "checks": null
+    },
+    {
+      "name": "npm init defaults",
+      "find": "",
+      "outputs": ["node=true", "manager=npm"],
+      "checks": "No lint script.\nNo typecheck script.\nNo build script.\nDefault test script: skipped."
+    },
+    {
+      "name": "npm with scripts",
+      "find": "",
+      "outputs": ["node=true", "manager=npm"],
+      "checks": "No lint script.\nNo typecheck script.\n::group::build\n\n> build\n> echo built\n\nbuilt\r\n::endgroup::\n::group::test\n\n> test\n> echo tested\n\ntested\r\n::endgroup::"
+    }
+  ],
+  "failingTestExit": 3
+}

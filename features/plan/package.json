@@ -1,0 +1,17 @@
+{
+  "name": "@pono/plan",
+  "private": true,
+  "type": "module",
+  "description": "The project's plan files (brief, plan, decisions, lessons, agent guide): read, checked and summed up; changed only by pull request.",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@pono/contracts": "workspace:*",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.6"
+  }
+}

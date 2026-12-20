@@ -1,0 +1,9 @@
+import { join } from 'node:path';
+import type { MigrationSource } from '@pono/platform';
+export { checkMethod, FRAMING_STEPS, type MethodCheck } from './domain.ts';
+export { baseMethods, methodText, readMethod, type KnownMethod } from './read.ts';
+export { findMethod, listMethods, saveMethod, type SaveResult } from './application.ts';
+export const METHODS_MIGRATIONS: MigrationSource = {
+  scope: 'methods',
+  dir: join(import.meta.dirname, 'migrations'),
+};

@@ -1,3 +1,4 @@
+import { CHECKS_PATH, CHECKS_WORKFLOW } from './checks.ts';
 import type { Fetch } from './index.ts';
 
 const API = 'https://api.github.com';
@@ -117,7 +118,7 @@ export function githubRepositories(
       if (tree.status !== 201) throw fail('write tree', tree.status, tree.data);
       if (tree.data.sha === baseTree) return; // already there: a resumed seed adds nothing
       const created = await settled(token, 'POST', `/repos/${fullName}/git/commits`, {
-        message: 'Add the brief, the roadmap and the ignore list',
+        message: 'Add the brief, the plan files and the ignore list',
         tree: tree.data.sha,
         parents: [parent],
       });
@@ -126,6 +127,31 @@ export function githubRepositories(
         sha: created.data.sha,
       });
       if (moved.status !== 200) throw fail('move main', moved.status, moved.data);
+    },
+
+    async pipeline(
+      token: string,
+      fullName: string,
+      file = { path: CHECKS_PATH, content: CHECKS_WORKFLOW },
+    ) {
+      const content = Buffer.from(file.content).toString('base64');
+      const found = await call(token, 'GET', `/repos/${fullName}/contents/${file.path}?ref=main`);
+      if (found.status !== 200 && found.status !== 404)
+        throw fail('read checks', found.status, found.data);
+      const sha = found.status === 200 ? String(found.data.sha) : undefined;
+      if (sha && String(found.data.content ?? '').replace(/\n/g, '') === content)
+        return 'installed' as const;
+      const put = await call(token, 'PUT', `/repos/${fullName}/contents/${file.path}`, {
+        message: 'Add the project checks',
+        branch: 'main',
+        content,
+        ...(sha ? { sha } : {}),
+      });
+      // Without the app's `workflows` permission GitHub refuses any file under .github/workflows/.
+      if (put.status === 403 || put.status === 404) return 'unavailable' as const;
+      if (put.status !== 200 && put.status !== 201)
+        throw fail('write checks', put.status, put.data);
+      return 'installed' as const;
     },
 
     async branch(token: string, fullName: string, branch: string) {

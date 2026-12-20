@@ -1,0 +1,23 @@
+# A base method of Pono (spec 015). A person may copy it and write their own.
+version: 1
+id: internal
+label: Internal tool
+when: 'A team manages its work: stock, clients, orders, planning, reports.'
+questions:
+  - Who uses it, and which roles do they have?
+  - What is managed, and what does a day of use look like?
+  - What exists today (spreadsheet, paper, another tool), and must it be imported?
+  - Which figures or reports matter?
+  - What must it avoid?
+phases:
+  - title: The team signs in
+    exit: Team accounts and roles.
+    specs: [Team accounts and roles]
+  - title: The daily work
+    exit: The main records are created, found and updated; existing data is imported.
+    specs: [The main records, Search and lists, Import]
+  - title: Follow-up
+    exit: The figures that matter, and exports.
+    specs: [Dashboard, Exports]
+requirements:
+  - Every change to a record says who made it and when.

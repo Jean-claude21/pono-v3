@@ -12,7 +12,8 @@ describe('projects domain', () => {
 
   it('runs the steps in order and skips finished ones (C3)', () => {
     expect(nextStep(new Set())).toBe('repository');
-    expect(nextStep(new Set(['repository', 'seed']))).toBe('staging_branch');
+    expect(nextStep(new Set(['repository', 'seed']))).toBe('ci');
+    expect(nextStep(new Set(['repository', 'seed', 'ci']))).toBe('staging_branch');
     expect(nextStep(new Set(STEPS))).toBeNull();
   });
 
@@ -21,14 +22,19 @@ describe('projects domain', () => {
     expect(databaseName('shop', '1234567890', 'staging')).toBe('pono-shop-123456-staging');
   });
 
-  it('starts the repository with its brief and an empty roadmap', () => {
+  it('starts the repository with its brief, an empty roadmap and the plan files (014 C1)', () => {
     const files = startingFiles({ name: 'Shop "One"', idea: 'Sell shoes' });
     expect(files.map((f) => f.path)).toEqual([
       'README.md',
       'brief.md',
       '.pono/plan.yaml',
+      'DECISIONS.md',
+      'LEARNINGS.md',
+      'AGENTS.md',
       '.gitignore',
     ]);
+    expect(files[5]!.content).toContain('# Working on Shop "One"');
+    expect(files[5]!.content).toContain('Never change the CI workflow files');
     expect(files[2]!.content).toContain('project: "Shop \\"One\\""');
     expect(files[1]!.content).toContain('Sell shoes');
   });

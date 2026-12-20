@@ -104,6 +104,7 @@ function ProjectSheet() {
   const step = (name: Row['step']) => steps.find((s) => s.step === name)!;
   const repository = step('repository');
   const protection = step('protection');
+  const checks = step('ci');
 
   async function resume() {
     setBusy(true);
@@ -208,6 +209,16 @@ function ProjectSheet() {
               <div>
                 <dt>{m.project_branches()}</dt>
                 <dd>{step('staging_branch').done ? m.project_branches_value() : '—'}</dd>
+              </div>
+              <div>
+                <dt>{m.project_checks()}</dt>
+                <dd>
+                  {checks.done && checks.detail === 'installed'
+                    ? m.project_checks_on()
+                    : checks.done || project.state === 'ready'
+                      ? m.project_checks_unavailable()
+                      : '—'}
+                </dd>
               </div>
               <div>
                 <dt>{m.project_protection()}</dt>

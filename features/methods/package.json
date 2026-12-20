@@ -1,0 +1,23 @@
+{
+  "name": "@pono/methods",
+  "private": true,
+  "type": "module",
+  "description": "Methods as data: how a kind of project is framed and built (questions, phases, requirements). Base methods and each person's own.",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@pono/contracts": "workspace:*",
+    "@pono/plan": "workspace:*",
+    "@pono/platform": "workspace:*",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.6"
+  },
+  "devDependencies": {
+    "@pono/accounts": "workspace:*",
+    "@pono/testing": "workspace:*"
+  }
+}
