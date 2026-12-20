@@ -745,6 +745,9 @@ déjà validées. Seules des clés Moneroo de test existent pour un vrai essai.
    base y tournent ; sans cette variable, ils sont sautés.
 5. Un `domain.ts` ne charge aucun module Node (les écrans l'importent) ; le port de l'aperçu est lu
    par `vite.config.ts` (même `npm start` partout).
+6. Le sandbox ferme le port Postgres : une adresse Neon passe par le pilote Neon sur WebSocket (443),
+   toute autre par `pg`. Derrière le pooler de Neon, aucun `SET` de session : les tests posent leur
+   schéma par `SET LOCAL` dans chaque transaction.
 
 **Pourquoi** : une application qui a des comptes ou vend part du niveau exigé, prouvé sur une vraie
 base avec de vraies clés, au lieu de le réécrire à chaque projet.

@@ -41,3 +41,32 @@ serveur). Base : un Postgres réel (base neuve). E-mails : la clé Resend de Ket
 Captures : `01` à `07` (inscription fr et en téléphone, connexion en téléphone, mot de passe oublié,
 nouveau mot de passe en téléphone, paiement confirmé, paiement en cours de confirmation en
 téléphone).
+
+## Essai Pono : projet `essai-023b` (C9)
+
+Projet créé depuis le chat (`start_project`, départ par défaut). Spec 001 « Comptes clients » lancée
+avec Codex. L'agent a copié `database`, `emails` et `accounts`, rempli `src/site.ts` (éditeur,
+conditions datées, cookie `session`, données du compte), mis le lien de compte dans l'en-tête et
+ouvert la PR #1 (34 fichiers), avec 17 tests réussis **dans le sandbox**, ceux de la base compris.
+
+### Ce que cet essai a révélé (corrigé)
+
+1. **Le sandbox ferme le port Postgres (5432).** L'agent l'a vu, l'a noté dans le `DECISIONS.md` du
+   projet (« Le port PostgreSQL est fermé dans cet environnement »), et a remplacé `pg` par le pilote
+   Neon sur WebSocket (443). Mais la CI du projet a un Postgres classique (localhost), que ce pilote
+   ne joint pas : checks rouges. Correction dans la fonctionnalité prête : le pilote Neon pour une
+   adresse `neon.tech` (sandbox, production), `pg` pour toute autre (CI, machine locale). Les deux
+   pilotes sont dans le starter.
+2. **Les adresses Neon passent par le pooler** (mode transaction) : un `SET search_path` de session
+   reste sur la connexion partagée et touche les clients suivants. Mon premier passage des tests sur
+   la base de staging d'`essai-023b` a ainsi laissé six tables dans `public` et un `search_path`
+   pointé vers un schéma supprimé. Réparé : calcul redémarré (connexions propres, `"$user",
+public`), tables de test retirées (vides). Correction : le schéma de test est posé par
+   `SET LOCAL` dans chaque transaction. Nouveau passage sur cette même base Neon : 10 tests de base
+   réussis, aucune table ni schéma restant, `search_path` intact.
+3. **Le test légal du starter lisait les vrais faits du projet** (`...site`) : dès qu'un projet
+   déclare des données, il échouait. L'agent l'avait signalé dans son `LEARNINGS.md`. Il a
+   maintenant ses propres faits fictifs.
+
+La spec a été renvoyée à l'agent depuis le chat (`decide`, « change ») pour reprendre la
+fonctionnalité `database` corrigée.

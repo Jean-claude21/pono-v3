@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { readyFeatureFiles, starterFiles } from '@pono/starters';
 import { checkChanges, nextBranch, prTitle, secretsIn, slugOf } from './git.ts';
 
 describe('branch names (C1)', () => {
@@ -83,5 +84,25 @@ describe('checks before pushing (C2)', () => {
     expect(checkChanges({ paths: [], diff: '', bytes: 60 * 1024 * 1024 })).toEqual([
       { rule: 'size', bytes: 60 * 1024 * 1024 },
     ]);
+  });
+});
+
+// 023b: the agent copies the starter's files as they are; Pono's own push guard must accept them.
+describe('starter and ready features', () => {
+  it('pass the push guard', () => {
+    const files = [
+      ...starterFiles({ name: 'Essai', idea: 'Un essai' }).files,
+      ...readyFeatureFiles(),
+    ];
+    const diff = files
+      .map(
+        (f) =>
+          `+++ b/${f.path}\n${f.content
+            .split('\n')
+            .map((l) => `+${l}`)
+            .join('\n')}`,
+      )
+      .join('\n');
+    expect(secretsIn(diff)).toEqual([]);
   });
 });
