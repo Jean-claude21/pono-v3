@@ -43,7 +43,11 @@ describe('the starter and the ready features (023)', () => {
         cpSync(join(import.meta.dirname, 'catalog/features', id, 'files'), dir, {
           recursive: true,
         });
-      const run = (command: string) => execSync(command, { cwd: dir, stdio: 'pipe' });
+      // npm must not inherit pnpm's own settings (npm_config_*): its installer fails on them in CI.
+      const env = Object.fromEntries(
+        Object.entries(process.env).filter(([key]) => !/^(npm|pnpm)_/i.test(key)),
+      );
+      const run = (command: string) => execSync(command, { cwd: dir, stdio: 'pipe', env });
       run('npm install --no-audit --no-fund');
       run('npm test');
       run('npm run typecheck');
