@@ -13,6 +13,13 @@ import { claudeCodeRuntime } from '@pono/adapter-anthropic';
 import { codexRuntime } from '@pono/adapter-openai';
 import { browserCamera } from '@pono/adapter-browser';
 import {
+  openverseLibrary,
+  publicImageFetcher,
+  sharpCodec,
+  workersAiGenerator,
+} from '@pono/adapter-images';
+import { imagesRoutes, type ImagesDeps } from '@pono/images';
+import {
   codeHostRoutes,
   continueWork,
   launchableAgents,
@@ -138,6 +145,24 @@ const databaseHost =
     : undefined;
 
 // Sandboxes need the vault (the relay opens the person's connection) and the sandbox host (D-016).
+// The images of the sites (spec 018b): photos, a free library, generation when configured.
+const images: ImagesDeps | undefined = db
+  ? {
+      db,
+      codec: sharpCodec(),
+      fetcher: publicImageFetcher(),
+      library: openverseLibrary(),
+      ...(config.PONO_IMAGES_ACCOUNT_ID && config.PONO_IMAGES_TOKEN
+        ? {
+            generator: workersAiGenerator({
+              accountId: config.PONO_IMAGES_ACCOUNT_ID,
+              token: config.PONO_IMAGES_TOKEN,
+            }),
+          }
+        : {}),
+    }
+  : undefined;
+
 const work: WorkDeps | undefined =
   db && vault && sandboxHost
     ? {
@@ -145,6 +170,7 @@ const work: WorkDeps | undefined =
         vault,
         host: sandboxHost,
         bridge: webSocketBridge(),
+        ...(images ? { images } : {}),
         ...(config.PONO_BROWSER_PATH
           ? { camera: browserCamera({ executablePath: config.PONO_BROWSER_PATH }) }
           : {}),
@@ -263,10 +289,13 @@ const app = createApp(
           codeHostRoutes({ deps: work }),
           specsRoutes({ db, deps: specs, publicUrl: config.PONO_PUBLIC_URL }),
           roadmapRoutes({ deps: { db, specs, work }, publicUrl: config.PONO_PUBLIC_URL }),
+          ...(images ? [imagesRoutes({ deps: images, publicUrl: config.PONO_PUBLIC_URL })] : []),
           ...(monitoring ? [monitoringRoutes({ db, deps: monitoring })] : []),
           connectorRoutes({
-            deps: { db, projects, specs, work },
+            deps: { db, projects, specs, work, images },
             publicUrl: config.PONO_PUBLIC_URL,
+            // ChatGPT passes a file the person attached when the tool names that argument.
+            toolMeta: { add_photo: { 'openai/fileParams': ['file'] } },
           }),
         ],
       }

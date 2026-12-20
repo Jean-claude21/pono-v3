@@ -555,3 +555,35 @@ l'agent et un vérificateur séparé qui ne voit que les critères et les captur
 **Pourquoi** : la méthode porte la qualité, donc elle doit rester une donnée que chacun peut
 régler ; un vérificateur qui ne voit pas le code juge ce que la personne verra ; un webhook évite de
 réveiller quoi que ce soit pour surveiller la CI.
+
+## D-031 — Les images du site viennent de Pono : tes photos, des photos libres, la génération ; chaque image a son crédit (2026-12-20, spec 018b)
+
+**Contexte** : le sandbox n'a pas de réseau hors du relais et de npm, et l'agent ne génère pas
+d'images : les sites d'essai n'avaient que des dessins SVG (013b, boulangerie). Validé le 19 décembre :
+Pono va chercher les images à la place de l'agent, dans l'ordre tes photos, banques libres,
+génération, avec un fichier de crédits dans le dépôt.
+
+**Décision** :
+
+1. L'agent a trois outils de Pono : `find_images` (tes photos ou la banque libre, avec des aperçus
+   qu'il voit), `place_image` (l'image, réduite, écrite dans son dossier au chemin donné) et
+   `generate_image`. Pono écrit une ligne dans `CREDITS.md` pour chaque image. Le sandbox ne
+   télécharge toujours rien.
+2. Banque libre : Openverse, sans clé ; seulement CC0, marque du domaine public et CC BY (pas de
+   « partage à l'identique » ni de « pas d'usage commercial »). Pour CC BY, l'agent montre le crédit
+   sur le site.
+3. Génération : Cloudflare Workers AI (FLUX.1 schnell), clé centrale de Pono limitée à ce service ;
+   20 images par projet et par jour ; refus en une phrase, jamais un blocage.
+4. Tes photos : envoyées par la console (carte « Photos » du projet) ou par l'assistant
+   (`add_photo`, adresse https publique ou fichier joint quand l'assistant le permet). Réduites à
+   2000 px, métadonnées retirées (lieu compris), 24 par projet, gardées en base jusqu'à leur retrait.
+   Une adresse privée ou locale est refusée, chaque redirection vérifiée.
+5. La méthode choisit ses sources (`quality.images`, les trois par défaut).
+6. Deux défauts trouvés par l'essai réel, corrigés : la sortie d'une commande du sandbox est coupée
+   à 512 Kio (le paquet des commits revient donc en morceaux de 360 Ko, chacun vérifié) ; et un travail
+   qui suivait une livraison échouée repartait de la copie de Pono et perdait les commits (ils sont
+   maintenant gardés quand la branche du sandbox prolonge la copie).
+
+**Pourquoi** : de vraies images sans que la personne cherche, des licences respectées et traçables
+dans le dépôt, et un coût central borné. Les photos restent en base (petites et peu nombreuses) ;
+un stockage d'objets viendra si le volume grandit.

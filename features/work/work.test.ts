@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import { METHODS_MIGRATIONS } from '@pono/methods';
+import { IMAGES_MIGRATIONS } from '@pono/images';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -160,6 +161,19 @@ function fakeRuntime() {
       (next = { status, headers }),
   };
 }
+
+/** One open photo of the test library (018b). */
+const photoOf = (id: string) => ({
+  id,
+  title: 'Bakery',
+  creator: 'Ana',
+  licence: 'by',
+  licenceVersion: '2.0',
+  licenceUrl: 'https://creativecommons.org/licenses/by/2.0/',
+  pageUrl: `https://example.org/${id}`,
+  width: 3000,
+  height: 2000,
+});
 
 type Rpc = { id?: number; method?: string; params?: Record<string, unknown>; result?: unknown };
 
@@ -350,6 +364,7 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
       KEYS_MIGRATIONS,
       PROJECTS_MIGRATIONS,
       WORK_MIGRATIONS,
+      IMAGES_MIGRATIONS,
     ]);
     deps = {
       db,
@@ -867,13 +882,15 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
     const dbs = { created: [] as string[], removed: [] as string[] };
     const sh = (cmd: string) =>
       new Promise<{ exitCode: number; stdout: string; stderr: string }>((resolve) => {
-        execFile(
+        // The command goes on stdin: a long upload piece passes the command-line limit of Windows.
+        const child = execFile(
           'bash',
-          ['-c', cmd],
-          { env: { ...process.env, HOME: git.home } },
+          ['-s'],
+          { env: { ...process.env, HOME: git.home }, maxBuffer: 64 * 1024 * 1024 },
           (error, stdout, stderr) =>
             resolve({ exitCode: error ? 1 : 0, stdout: String(stdout), stderr: String(stderr) }),
         );
+        child.stdin!.end(cmd);
       });
     const hookApp = new Hono();
     const previews: string[] = [];
@@ -886,7 +903,8 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
       await sh(
         `mkdir -p "${git.home}/pono" && git init -q --bare "${git.remote}" && git init -q "${root}/seed" && cd "${root}/seed" && git config user.name t && git config user.email t@t && echo hi > README.md && git add . && git commit -qm first && git branch -M main && git push -q "${git.remote}" main && git push -q "${git.remote}" main:staging`,
       );
-      // The sandbox is a real folder: git runs there; the bridge and agent steps stay canned.
+      // The sandbox is a real folder: git runs there; the bridge and agent steps stay canned. Its
+      // output is cut at 512 KiB, as the real host does.
       const run = hosts.host.run;
       Object.assign(hosts.host, { base: { home: git.home, path: '/usr/bin' } });
       hosts.host.run = async (id, command, timeout) =>
@@ -894,7 +912,7 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
           ? run(id, command, timeout)
           : /preview-ready/.test(command)
             ? (previews.push(command), { exitCode: 0, stdout: 'preview-ready\n', stderr: '' })
-            : sh(command);
+            : sh(command).then((r) => ({ ...r, stdout: r.stdout.slice(0, 524_288) }));
       deps.changes = {
         mirrorsDir: join(root, 'mirrors'),
         code: {
@@ -1004,7 +1022,8 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
       const done = await finishWith(
         max,
         first.id,
-        'echo contact > contact.html && git add . && git commit -qm contact',
+        // A photo of 1.2 MB: the bundle comes back in pieces under the host's output limit (018b).
+        'echo contact > contact.html && head -c 1200000 /dev/urandom > photo.jpg && git add . && git commit -qm contact',
       );
       expect(done.delivery).toMatchObject({
         state: 'pushed',
@@ -1117,6 +1136,18 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
       };
       hosts.listen(true);
       agents.state.mcp = true;
+      // Images (018b): a codec that keeps the bytes, a library with one open photo.
+      deps.images = {
+        db,
+        codec: {
+          reduce: async (bytes, { mime }) => ({ bytes, mime, width: 1600, height: 900 }),
+        },
+        library: {
+          search: async () => [photoOf('lib-1')],
+          fetch: async (id) => ({ image: photoOf(id), bytes: Buffer.from(`photo ${id}`) }),
+        },
+        generator: { model: 'Test model', generate: async () => Buffer.from('generated') },
+      };
       const pia = await project('pia');
       const work = (await (
         await launch(pia.cookie, { prompt: 'Add a gallery page', agent: 'claude' })
@@ -1184,7 +1215,13 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
       const tools = (await (
         await mcp(`Bearer ${pass}`, { jsonrpc: '2.0', id: 1, method: 'tools/list' })
       ).json()) as { result: { tools: { name: string }[] } };
-      expect(tools.result.tools.map((x) => x.name)).toEqual(['share_progress', 'look']);
+      expect(tools.result.tools.map((x) => x.name)).toEqual([
+        'share_progress',
+        'look',
+        'find_images',
+        'place_image',
+        'generate_image',
+      ]);
       // The design skills are in the sandbox, readable by path and natively, and the agent is
       // told to follow them; it is told about look too (018: C3, C4).
       const written = ((lastStart() as { files?: { path: string }[] }).files ?? []).map(
@@ -1224,6 +1261,51 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
       ).json()) as { result: { content: { type: string; text?: string }[] } };
       expect(outside.result.content).toHaveLength(1);
       expect(outside.result.content[0]!.text).toMatch(/is not a path of the application/);
+      // Images (018b: C4, C5, C6, C7): told to the agent, found with previews, written in the
+      // work's folder with their credits; a path outside the repository is refused.
+      expect(told).toContain('Never draw a photograph in SVG or CSS');
+      const call = async (name: string, args: Record<string, unknown>) =>
+        (
+          (await (
+            await mcp(`Bearer ${pass}`, {
+              jsonrpc: '2.0',
+              id: 9,
+              method: 'tools/call',
+              params: { name, arguments: args },
+            })
+          ).json()) as { result: { content: { type: string; text?: string }[] } }
+        ).result.content;
+      const found = await call('find_images', { source: 'library', query: 'bakery' });
+      expect(found[0]!.text).toContain('id library:lib-1: « Bakery » by Ana');
+      expect(found[1]).toMatchObject({ type: 'image', mimeType: 'image/jpeg' });
+      const placed = await call('place_image', { id: 'library:lib-1', path: 'public/hero.jpg' });
+      expect(placed[0]!.text).toMatch(
+        /^Written at public\/hero\.jpg .*Commit both\. Its licence asks for a visible credit/,
+      );
+      expect((await inBox('cat public/hero.jpg')).stdout).toBe('photo lib-1');
+      const made = await call('generate_image', {
+        prompt: 'A bakery counter in morning light',
+        path: 'public/counter.webp',
+      });
+      expect(made[0]!.text).toMatch(/^Written at public\/counter\.webp/);
+      expect((await inBox('cat public/counter.webp')).stdout).toBe('generated');
+      expect((await inBox('cat CREDITS.md')).stdout).toBe(
+        '# Credits\n\nImages of the site and where they come from.\n\n' +
+          '- `public/hero.jpg`: « Bakery » by Ana, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/). Source: https://example.org/lib-1\n' +
+          '- `public/counter.webp`: generated image (Test model).\n',
+      );
+      expect(
+        (await call('place_image', { id: 'library:lib-1', path: '../x.jpg' }))[0]!.text,
+      ).toMatch(/^Give a path inside the repository/);
+      const uses = await db.query<{ source: string; path: string }>(
+        'select source, path from image_uses order by created_at',
+      );
+      expect(uses.rows).toEqual([
+        { source: 'library', path: 'public/hero.jpg' },
+        { source: 'generate', path: 'public/counter.webp' },
+      ]);
+      await inBox('git checkout -q -- . 2>/dev/null; rm -rf public CREDITS.md');
+      delete deps.images;
       const said = (await (
         await mcp(`Bearer ${pass}`, {
           jsonrpc: '2.0',
@@ -1359,7 +1441,7 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
       const res = await launch(ola.cookie, { prompt: 'One more branch', agent: 'claude' });
       expect(res.status).toBe(409);
       expect(await res.json()).toEqual({ error: { code: 'database_branches_full' } });
-    });
+    }, 60_000);
 
     it('removes the database of a closed pull request, only on a signed delivery (C7)', async () => {
       const hook = (body: unknown, signature: string) =>

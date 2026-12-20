@@ -172,8 +172,27 @@ describe('quality section of a method (018)', () => {
         pages: ['/'],
         verify: true,
         ci_retries: 2,
+        images: ['photos', 'library', 'generate'],
       });
     }
+  });
+
+  it('reads the image sources in order, all three by default, a wrong one in a sentence (018b, C1)', () => {
+    const only = readMethod(
+      'version: 1\nid: a\nlabel: A\nquality: { images: [library, photos] }\n',
+    );
+    expect(only.method?.quality?.images).toEqual(['library', 'photos']);
+    const none = readMethod('version: 1\nid: a\nlabel: A\nquality: { images: [] }\n');
+    expect(none.method?.quality?.images).toEqual([]);
+    expect(
+      effectiveMethod('version: 1\nid: mine\nlabel: Mine\nquality: { verify: true }\n').quality
+        .images,
+    ).toEqual(['photos', 'library', 'generate']);
+    expect(
+      readMethod('version: 1\nid: a\nlabel: A\nquality: { images: [drawings] }\n').problems.join(
+        ' ',
+      ),
+    ).toContain('photos, library or generate');
   });
 
   it('says a wrong value in one sentence', () => {

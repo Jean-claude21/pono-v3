@@ -50,6 +50,7 @@ export const INSTRUCTIONS = [
   'Never answer « yes » for the person: call decide only with what they said. Show what the agent did: use wait_progress and show_preview, and describe the captures you receive.',
   'When a spec is ready to review, a separate verifier judges each criterion from captures: tell the person its verdict (a failed criterion first) before asking for « yes ». It is an opinion: the person decides. When the CI is red, Pono makes the agent resume by itself.',
   'The spec number is shown but never required: the person may name a spec by its title.',
+  "Images: the agent uses the person's photos first, then free photos (credited), then generated images. When the person gives a photo, add it with add_photo; when you cannot pass it, give them the link to the project's photos in the console (project_status says it).",
   "The project keeps its plan, decisions and lessons in its repository (project_files). A change to the plan is a change like any other: request_change, with the person's words.",
   'The plan can carry days (YYYY-MM-DD): a milestone per phase, not_before and due per spec. When the person gives a date, ask for it in the change. They see the plan in the roadmap of the console (phases, board, calendar, milestones) and can subscribe their own calendar to it there.',
 ].join('\n');
@@ -295,6 +296,29 @@ export const TOOLS = [
       required: ['project'],
     },
     _meta: { ui: { resourceUri: 'ui://pono/progress' } },
+  },
+  {
+    name: 'add_photo',
+    description:
+      "Add one of the person's photos to a project (a public https address of an image, or a file they attached). The agent can then put it in the site. 24 photos per project.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project: { type: 'string' },
+        url: { type: 'string', description: 'A public https address of the image.' },
+        file: {
+          type: 'object',
+          description: 'A file the person attached in the chat, when the assistant passes files.',
+          properties: { download_url: { type: 'string' }, file_id: { type: 'string' } },
+        },
+        description: {
+          type: 'string',
+          description:
+            'What the photo shows, in the words of the person (the agent reads it to choose).',
+        },
+      },
+      required: ['project'],
+    },
   },
   {
     name: 'show_preview',

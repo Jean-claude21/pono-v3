@@ -1,0 +1,15 @@
+{
+  "name": "@pono/adapter-images",
+  "private": true,
+  "type": "module",
+  "description": "Where the agent's images come from (spec 018b): a free library (Openverse), generation (Cloudflare Workers AI), resizing (sharp), and a fetch that only reaches public addresses.",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "sharp": "0.34.5"
+  }
+}

@@ -104,6 +104,7 @@ export const legalEn: LegalPages = {
 <li><strong>Your methods:</strong> the methods you write to frame and build your projects (questions, phases, requirements), kept in your library and visible to you only, until your account is deleted.</li>
 <li><strong>A project’s calendar address:</strong> if you create it, Pono keeps only a fingerprint of its token (never the address itself), the language chosen and its date, until you create a new one or the project is deleted. Your calendar reads the plan’s milestones and due dates at its own pace; Pono does not know which calendar uses it.</li>
 <li><strong>The verifier’s opinion:</strong> when a PR is ready, a separate session of your agent looks at captures of the application (in your sandbox, with your subscription) and judges each criterion. Pono keeps its opinion (pass, fail or unclear, one sentence per criterion) with the spec, as long as the project exists; the captures it saw are not kept for it.</li>
+<li><strong>Your project photos:</strong> the ones you add (in the console, or through your assistant with an image's address), with their description. Pono reduces them (2000 px at most) and removes their metadata (camera, date, GPS location) before keeping them; 24 per project at most. When your agent puts one in your site, a copy goes into your repository. Pono also notes each image your agent places in your repository (its source and path, never the image), for the limit of generated images.</li>
 <li><strong>Your acceptance of the terms:</strong> the accepted version and its date.</li>
 <li><strong>Your sessions:</strong> a fingerprint of each open session and its end date, never the session itself.</li>
 <li><strong>Your connected agents:</strong> the Claude Code subscription token or the Codex sign-in file you paste, encrypted on arrival (AES-256-GCM, key kept on the server only) and bound to your account. Pono never shows it again; it only opens it to start a piece of work you ask for.</li>
@@ -127,7 +128,7 @@ export const legalEn: LegalPages = {
       {
         id: 'duree',
         title: 'How long',
-        html: "<p>Your account and its journal for as long as your account exists. A connected agent and its quotas until you choose “Disconnect everywhere” or your account is deleted. Your GitHub authorization for as long as your account exists, or until you revoke it. Your projects, their databases and their works for as long as your account exists. A sandbox until you stop it: it is then deleted at Agent37 with what it holds, and its passes stop working at once. A session lasts 30 days at most; an expired session is erased at anyone's next sign-in.</p>",
+        html: "<p>Your account and its journal for as long as your account exists. A connected agent and its quotas until you choose “Disconnect everywhere” or your account is deleted. Your GitHub authorization for as long as your account exists, or until you revoke it. Your projects, their databases and their works for as long as your account exists. Your project photos until you remove them, or the project or your account is deleted. A sandbox until you stop it: it is then deleted at Agent37 with what it holds, and its passes stop working at once. A session lasts 30 days at most; an expired session is erased at anyone's next sign-in.</p>",
       },
       {
         id: 'acces',
@@ -139,6 +140,8 @@ export const legalEn: LegalPages = {
 <li><strong>Agent37</strong>, which hosts your projects' sandboxes in its Europe region, in Pono's account.</li>
 <li><strong>Anthropic, PBC</strong>, to which Pono sends your Claude Code agent's model calls, with your own subscription.</li>
 <li><strong>OpenAI, L.L.C.</strong>, to which Pono sends your Codex agent's model calls, with your own ChatGPT subscription.</li>
+<li><strong>Cloudflare, Inc.</strong> (Workers AI), which generates the images your agent asks for, on its global network, in Pono's account: it receives the description your agent wrote, never your photos or your account.</li>
+<li><strong>Openverse</strong> (WordPress.org), where Pono searches openly licensed photos: it receives the search words your agent wrote; Pono then downloads the chosen photo from the site that hosts it. Nothing of your account is sent.</li>
 </ul>
 <p>Inside Pono, the database itself keeps each account apart from the others. Only Pono's administrators see the list of accounts.</p>`,
       },

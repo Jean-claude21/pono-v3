@@ -100,7 +100,7 @@ phases:
         state: done
       - id: '018b'
         name: 'image-sources'
-        state: todo
+        state: done
       - id: '019'
         name: 'plan-loop'
         state: todo
