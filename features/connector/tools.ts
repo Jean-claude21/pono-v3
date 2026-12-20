@@ -625,6 +625,7 @@ export async function callTool(
             ...(typeof args.title === 'string' && args.title.trim() ? { title: args.title } : {}),
             ...(Array.isArray(args.criteria) ? { criteria: args.criteria } : {}),
             ...(Array.isArray(args.tasks) ? { tasks: args.tasks } : {}),
+            ...(args.agent === 'claude' || args.agent === 'codex' ? { agent: args.agent } : {}),
             launch: name === 'request_change',
           },
           'assistant',

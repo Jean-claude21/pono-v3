@@ -7,6 +7,8 @@ export interface SpecView {
   prNumber: number | null;
   prUrl: string | null;
   failure: string | null;
+  /** The coding agent that builds it (024b). */
+  agent?: string;
   /** The agent's usage limit stopped the last work (spec 017). */
   quota?: { until: Date | null } | null;
   /** The separate verifier's verdict (spec 018). */
@@ -76,6 +78,12 @@ const SPEC_FIELDS = {
     description:
       'The steps the agent builds it in (20 at most); it ticks them in specs/<branch>/tasks.md.',
   },
+  agent: {
+    type: 'string',
+    enum: ['claude', 'codex'],
+    description:
+      'The coding agent that builds it, only when the person names one; otherwise the first agent they connected.',
+  },
 };
 
 export const INSTRUCTIONS = [
@@ -129,7 +137,7 @@ export function reviewText(review: NonNullable<SpecView['review']>): string {
 
 export const specLine = (spec: SpecView) =>
   [
-    `Spec ${spec.number} « ${spec.title} »: ${STATE[spec.state] ?? spec.state}${spec.proposedBy === 'review' ? ' (proposed by the review of the spec before)' : ''}`,
+    `Spec ${spec.number} « ${spec.title} »${spec.agent ? ` (${spec.agent})` : ''}: ${STATE[spec.state] ?? spec.state}${spec.proposedBy === 'review' ? ' (proposed by the review of the spec before)' : ''}`,
     spec.prUrl ? `PR #${spec.prNumber}: ${spec.prUrl}` : null,
     spec.quota
       ? `the agent reached its usage limit${spec.quota.until ? `; it can resume after ${spec.quota.until.toISOString()}` : ''}: the person says « change » to relaunch it then`
