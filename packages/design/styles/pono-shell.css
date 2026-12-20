@@ -1568,3 +1568,126 @@ a.rm-ev:hover {
   margin: 0;
   color: var(--text-2);
 }
+
+/* « Now » on the project page (spec 020): the latest capture large, the live feed, the decision. */
+.now-b {
+  display: grid;
+  gap: 12px;
+}
+.now-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.now-spec {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  text-decoration: none;
+  text-wrap: balance;
+}
+.now-spec:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.now-grid {
+  display: grid;
+  gap: 16px;
+}
+.now-screen {
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+.now-shot {
+  display: block;
+  border: 1px solid var(--b1);
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--panel);
+}
+.now-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 440px;
+  object-fit: cover;
+  object-position: top;
+}
+.now-screen figcaption {
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+.now-screen figcaption time {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  margin-right: 4px;
+}
+.now-empty {
+  margin: 0;
+  padding: 28px 16px;
+  border: 1px solid var(--b1);
+  border-radius: 3px;
+  color: var(--text-2);
+  text-align: center;
+}
+.now-thumbs {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+}
+.now-thumbs button {
+  display: block;
+  width: 76px;
+  height: 48px;
+  padding: 0;
+  border: 1px solid var(--b1);
+  border-radius: 2px;
+  background: var(--panel);
+  overflow: hidden;
+  cursor: pointer;
+}
+.now-thumbs button[aria-pressed='true'] {
+  border-color: var(--acc-fill);
+  outline: 1px solid var(--acc-fill);
+}
+.now-thumbs img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+.now-feed {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.now-feed-h {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.now-feed-h h3 {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+.now-feed .work-feed {
+  width: 100%;
+}
+.now-feed {
+  padding-top: 12px;
+  border-top: 1px solid var(--b1);
+}
+.now-feed .wf-cmd {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

@@ -620,3 +620,18 @@ export function readReview(text: string): ReviewReading | null {
     next,
   };
 }
+
+/**
+ * The site pages a delivery added or changed (spec 020): its HTML files as paths of the preview, so
+ * the separate verifier also sees the pages the agent did not look at. Specs and dependencies are
+ * left out; six at most.
+ */
+export function changedPages(paths: readonly string[]): string[] {
+  const pages = paths
+    .filter((p) => p.endsWith('.html') && !/^(specs|node_modules|\.pono)\//.test(p))
+    .map((p) =>
+      p === 'index.html' ? '/' : p.endsWith('/index.html') ? `/${p.slice(0, -10)}` : `/${p}`,
+    )
+    .filter(isPagePath);
+  return [...new Set(pages)].slice(0, 6);
+}

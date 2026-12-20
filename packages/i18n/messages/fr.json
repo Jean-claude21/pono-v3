@@ -521,5 +521,11 @@
   "screen_review_next": "Spec suivante proposée : {number} « {title} ». Elle attend ton oui.",
   "screen_review_no_next": "Aucune spec suivante proposée.",
   "screen_proposed_by_review": "Proposée par le bilan de la spec précédente.",
-  "review_next": "Spec suivante proposée : {number} « {title} ». Elle attend ton oui."
+  "review_next": "Spec suivante proposée : {number} « {title} ». Elle attend ton oui.",
+  "now_title": "Maintenant",
+  "now_captures": "Captures du travail",
+  "now_no_capture": "Pas de capture pour ce travail.",
+  "now_no_capture_live": "La première capture arrive avec le premier commit de l’agent.",
+  "now_full_feed": "Tout le fil",
+  "now_preview": "Ouvrir l’aperçu"
 }
