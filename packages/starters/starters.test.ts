@@ -21,8 +21,11 @@ describe('the starter and the ready features (023)', () => {
 
   it('lists the ready features with what they are for, and ships their files', () => {
     expect(readyFeatures()).toEqual([
+      { id: 'accounts', summary: 'sign-up, sign-in and forgotten password' },
       { id: 'contact', summary: 'a contact form' },
+      { id: 'database', summary: 'a Postgres database for the application' },
       { id: 'emails', summary: 'send an e-mail from the application' },
+      { id: 'payments', summary: 'take payments with Moneroo' },
     ]);
     const paths = readyFeatureFiles().map((f) => f.path);
     expect(paths).toContain('.pono/features/contact/files/src/routes/contact.tsx');
@@ -44,12 +47,19 @@ describe('the starter and the ready features (023)', () => {
           recursive: true,
         });
       // npm must not inherit pnpm's own settings (npm_config_*): its installer fails on them in CI.
-      const env = Object.fromEntries(
-        Object.entries(process.env).filter(([key]) => !/^(npm|pnpm)_/i.test(key)),
-      );
-      const run = (command: string) => execSync(command, { cwd: dir, stdio: 'pipe', env });
+      const database = process.env.PONO_TEST_DATABASE_URL;
+      const env = {
+        ...Object.fromEntries(
+          Object.entries(process.env).filter(([key]) => !/^(npm|pnpm)_/i.test(key)),
+        ),
+        ...(database ? { TEST_DATABASE_URL: database } : {}),
+      };
+      const run = (command: string) =>
+        execSync(command, { cwd: dir, stdio: 'pipe', env }).toString();
       run('npm ci --no-audit --no-fund');
-      run('npm test');
+      const tests = run('npm test');
+      // With a database, the tests that touch it run too: none is skipped.
+      if (database) expect(tests).not.toMatch(/skipped/);
       run('npm run typecheck');
       run('npm run build');
       expect(readFileSync(join(dir, 'src/site.ts'), 'utf8')).toContain('"Essai"');

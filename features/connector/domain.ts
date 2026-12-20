@@ -24,6 +24,31 @@ export interface SpecView {
   } | null;
   /** Who proposed the spec: the person, or the review of the spec before it (spec 019). */
   proposedBy?: 'person' | 'review';
+  /** The last work: what became of its commits (a refused push says why, 023b). */
+  lastWork?: {
+    delivery: {
+      state: string;
+      refusals?: { rule: string; path?: string; kind?: string; bytes?: number }[];
+    } | null;
+  } | null;
+}
+
+/** Why Pono refused to push, in words the assistant can pass on (never a secret's value). */
+export function refusalText(
+  refusals: NonNullable<SpecView['lastWork']>['delivery'],
+): string | null {
+  const list = refusals?.state === 'refused' ? (refusals.refusals ?? []) : [];
+  if (!list.length) return null;
+  const parts = list.map((r) =>
+    r.rule === 'secret'
+      ? `a secret (${r.kind ?? 'secret'}) in ${r.path ?? 'a file'}`
+      : r.rule === 'ci'
+        ? `a change to the checks file ${r.path ?? ''}`.trim()
+        : r.rule === 'size'
+          ? `a push too large (${r.bytes ?? 0} bytes)`
+          : r.rule,
+  );
+  return `Pono refused to push the last work: ${parts.join('; ')}. The person says « change » asking the agent to remove it`;
 }
 
 /** What the assistant is told about Pono, once, when it connects. */
@@ -109,7 +134,8 @@ export const specLine = (spec: SpecView) =>
     spec.quota
       ? `the agent reached its usage limit${spec.quota.until ? `; it can resume after ${spec.quota.until.toISOString()}` : ''}: the person says « change » to relaunch it then`
       : spec.gate === 'stuck'
-        ? 'the last work pushed nothing: the person says what to do, or abandons'
+        ? (refusalText(spec.lastWork?.delivery ?? null) ??
+          'the last work pushed nothing: the person says what to do, or abandons')
         : null,
     spec.verdict && spec.state !== 'on_staging' ? verdictText(spec.verdict) : null,
     spec.review ? reviewText(spec.review) : null,

@@ -49,6 +49,8 @@ a {
   border-bottom: 1px solid var(--line);
 }
 .logo {
+  /* Everything after the logo (account link, languages) sits on the right. */
+  margin-right: auto;
   color: var(--text);
   font-weight: 650;
   text-decoration: none;
@@ -150,4 +152,60 @@ a {
 }
 .bad {
   color: #a3262a;
+}
+.narrow {
+  max-width: 440px;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.field > label {
+  font-weight: 550;
+  font-size: 15px;
+}
+.password {
+  display: flex;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #fff;
+}
+.password:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.form .password input {
+  border: 0;
+  outline: none;
+  min-width: 0;
+}
+.form .password .reveal {
+  align-self: stretch;
+  min-width: 76px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-left: 1px solid var(--line);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: none;
+  color: var(--accent);
+  font-weight: 550;
+  font-size: 14px;
+}
+.form .check {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+  font-weight: 400;
+}
+.form .check input {
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  flex: none;
+  accent-color: var(--accent);
+}
+.small {
+  align-self: start;
+  font-size: 14px;
 }

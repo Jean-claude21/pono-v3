@@ -4,7 +4,7 @@ export const CHECKS_PATH = '.github/workflows/checks.yml';
 /**
  * The project's checks, written by Pono at creation (spec 013d, D-025). Generic: nothing to check in
  * an empty repository; with a package.json, install from the lockfile, then run lint, typecheck,
- * build and test when the project has them. The default `npm init` test script is skipped.
+ * build and test when the project has them, with a Postgres service for the tests (spec 023b). The default `npm init` test script is skipped.
  */
 export const CHECKS_WORKFLOW = [
   '# Written by Pono when the project was created. The agent does not change it.',
@@ -23,6 +23,17 @@ export const CHECKS_WORKFLOW = [
   '  checks:',
   '    runs-on: ubuntu-latest',
   '    timeout-minutes: 20',
+  '    # A real Postgres for the tests that touch the database (they read TEST_DATABASE_URL).',
+  '    services:',
+  '      postgres:',
+  '        image: postgres:17',
+  '        env:',
+  '          POSTGRES_PASSWORD: postgres',
+  '        ports: ["5432:5432"]',
+  '        options: >-',
+  '          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10',
+  '    env:',
+  '      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres',
   '    steps:',
   '      - uses: actions/checkout@v4',
   '      - name: Find the project',
