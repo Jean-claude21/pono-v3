@@ -30,6 +30,7 @@ describe('the review of a spec (019: C2, C3)', () => {
     expect(prompt).not.toContain('DECISIONS.md');
     expect(prompt).toContain('Do not run commands');
     expect(prompt).toContain('Never validate');
+    expect(prompt).toContain('an empty list when there is none');
     expect(prompt).toContain('write the next spec');
     const signal = reviewerPrompt({ spec, verdict: null, points: [], next: 'signal', files: {} });
     expect(signal).toContain('"next" is null');

@@ -557,6 +557,7 @@ export function reviewerPrompt(input: {
   return [
     'You write the review of a spec that just reached the staging branch. You are separate from the agent that built it. Do not run commands, read other files or use tools: everything you need is below.',
     'Answer the points of the method, in the language of the spec. Be short and concrete: what happened, not praise.',
+    '"lessons" and "planChanges" hold only real items: an empty list when there is none, never a sentence saying there is none.',
     'Never validate, launch or promise anything: the person decides. The plan only changes through the next spec, once the person says yes.',
     '',
     `Spec ${input.spec.number}: ${input.spec.title}`,
