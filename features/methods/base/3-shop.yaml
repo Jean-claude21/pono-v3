@@ -1,0 +1,23 @@
+# A base method of Pono (spec 015). A person may copy it and write their own.
+version: 1
+id: shop
+label: Online shop
+when: Sell products or services online.
+questions:
+  - What do you sell, how many items, and with which options (size, colour)?
+  - How do people pay, and how do they receive it (delivery, pickup, download)?
+  - Who is it for (the customers, and who runs the shop)?
+  - What tone and style (and any shop or brand you like)?
+  - How will you know it works (one or two signs)?
+phases:
+  - title: The catalogue
+    exit: Products with photos, prices and options, found by category.
+    specs: [Product pages, Categories and search]
+  - title: Order and payment
+    exit: A customer orders and pays; the owner sees and follows the order.
+    specs: [Cart and order, Payment, Orders for the owner]
+  - title: Online
+    exit: Legal pages and sales terms, emails sent, the shop at its address.
+    specs: [Legal pages and sales terms, Order emails, Address and launch]
+requirements:
+  - Prices and totals are computed on the server, never trusted from the browser.

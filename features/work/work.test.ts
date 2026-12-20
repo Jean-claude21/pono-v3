@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { METHODS_MIGRATIONS } from '@pono/methods';
 import { randomBytes } from 'node:crypto';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -323,6 +324,7 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
     await runMigrations(db, [
       PLATFORM_MIGRATIONS,
       ACCOUNTS_MIGRATIONS,
+      METHODS_MIGRATIONS,
       KEYS_MIGRATIONS,
       PROJECTS_MIGRATIONS,
       WORK_MIGRATIONS,
@@ -1065,13 +1067,15 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
       const done = await finishWith(
         liv,
         work.id,
-        `mkdir -p .pono && printf 'version: 1\\nproject: shop\\nphases:\\n  - id: p1\\n' > .pono/plan.yaml && git add . && git commit -qm plan`,
+        `mkdir -p .pono && printf 'version: 1\\nproject: shop\\nphases:\\n  - id: p1\\n' > .pono/plan.yaml && printf 'version: 1\\nid: mine\\n' > .pono/method.yaml && git add . && git commit -qm plan`,
       );
       // A broken plan never blocks: the PR goes, with what to fix.
       expect(done.delivery).toMatchObject({ state: 'pushed' });
       const pr = git.prs.find((p) => p.head === work.branch)!;
       expect(pr.body).toContain('- .pono/plan.yaml: 1 problem(s) to fix');
       expect(pr.body).toContain('phase 1, field title');
+      expect(pr.body).toContain('- .pono/method.yaml: 1 problem(s) to fix');
+      expect(pr.body).toContain('field label');
     }, 60_000);
 
     it('shows each commit and shared step with a capture, never holding the agent (010: C3, C4, C5, C7)', async () => {

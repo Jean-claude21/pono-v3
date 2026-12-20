@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { agentStatuses, openConnection } from '@pono/keys';
 import { AGENT_NOTE, PLAN_FILES, planFiles, readPlan, planLine, type PlanFiles } from '@pono/plan';
+import { readMethod } from '@pono/methods';
 import { findProject, type Project } from '@pono/projects';
 import { AppError, recordJournal, withAccount, withSystem, type Database } from '@pono/platform';
 import { issuePass, openSandbox, sandboxOf, type WorkDeps } from './application.ts';
@@ -535,6 +536,10 @@ export async function deliver(
         ? (await filesAt(mirror, back.sha, [PLAN_FILES.plan]))[PLAN_FILES.plan]
         : undefined;
       const planCheck = planText ? readPlan(planText) : null;
+      const methodText = back.paths.includes(PLAN_FILES.method)
+        ? (await filesAt(mirror, back.sha, [PLAN_FILES.method]))[PLAN_FILES.method]
+        : undefined;
+      const methodCheck = methodText ? readMethod(methodText) : null;
       const pr = await changes.code.pullRequest(token, fullName, {
         head: row.branch,
         base,
@@ -553,6 +558,14 @@ export async function deliver(
                   ...planCheck.problems.map((p) => `  - ${p}`),
                 ]
               : [`- ${PLAN_FILES.plan} reads well. ${planLine(planCheck.summary!)}`]
+            : []),
+          ...(methodCheck
+            ? methodCheck.problems.length
+              ? [
+                  `- ${PLAN_FILES.method}: ${methodCheck.problems.length} problem(s) to fix`,
+                  ...methodCheck.problems.map((p) => `  - ${p}`),
+                ]
+              : [`- ${PLAN_FILES.method} reads well.`]
             : []),
           preview
             ? `- the application answers in the sandbox (HTTP ${preview})`

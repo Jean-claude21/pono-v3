@@ -36,7 +36,7 @@ apps/
     src/main.ts          racine de composition : seul endroit où les adaptateurs sont branchés
   web/                   TanStack Start : la console, routes minces
 features/                un dossier par besoin de la personne (paquet @pono/<nom>)
-  accounts/  projects/  plan/  specs/  work/  git/  proofs/
+  accounts/  projects/  plan/  methods/  specs/  work/  git/  proofs/
   releases/  loops/  connector/  keys/  notifications/
 packages/
   platform/              config, erreurs, événements, journal, base (pg en TCP, RLS)

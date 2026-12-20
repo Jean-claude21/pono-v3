@@ -1,0 +1,23 @@
+# A base method of Pono (spec 015). A person may copy it and write their own.
+version: 1
+id: booking
+label: Appointments and bookings
+when: People book a time, a table, a room or a service.
+questions:
+  - Who is it for (the people who book, and the owner)?
+  - What is booked, for how long, and who confirms it?
+  - Is there a payment or a deposit, and what happens on a cancellation?
+  - How are people told (email, text message), and when?
+  - How will you know it works (one or two signs)?
+phases:
+  - title: Booking works
+    exit: A visitor sees free times and books one; the owner sees the bookings.
+    specs: [Services and opening hours, Booking a time, The owner's bookings]
+  - title: Around the booking
+    exit: Confirmations and reminders are sent; cancelling works.
+    specs: [Confirmation and reminder, Cancel or move a booking]
+  - title: Online
+    exit: Legal pages, the site at its address, the first real bookings.
+    specs: [Legal pages, Address and launch]
+requirements:
+  - Two people can never book the same time.

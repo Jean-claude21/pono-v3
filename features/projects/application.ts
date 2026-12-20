@@ -6,6 +6,7 @@ import {
   type Scoped,
   type Vault,
 } from '@pono/platform';
+import { findMethod } from '@pono/methods';
 import {
   BRANCHES,
   databaseContext,
@@ -14,6 +15,7 @@ import {
   nextStep,
   slugFor,
   startingFiles,
+  type ProjectFrame,
   type ProjectState,
   type Step,
 } from './domain.ts';
@@ -50,6 +52,8 @@ export interface Project {
   failedStep: Step | null;
   failure: string | null;
   createdAt: Date;
+  /** The framing agreed in the chat, null when the project was created from a name and an idea. */
+  frame: ProjectFrame | null;
 }
 
 export interface ProjectResource {
@@ -69,9 +73,10 @@ interface ProjectRow {
   failed_step: Step | null;
   failure: string | null;
   created_at: Date;
+  frame: ProjectFrame | null;
 }
 
-const COLUMNS = 'id, slug, name, idea, state, failed_step, failure, created_at';
+const COLUMNS = 'id, slug, name, idea, state, failed_step, failure, created_at, frame';
 
 function toProject(row: ProjectRow): Project {
   return {
@@ -83,6 +88,7 @@ function toProject(row: ProjectRow): Project {
     failedStep: row.failed_step,
     failure: row.failure,
     createdAt: row.created_at,
+    frame: row.frame,
   };
 }
 
@@ -100,11 +106,12 @@ export async function createProject(
   if (!parsed.success) throw new AppError('invalid_project', 400);
   const slug = slugFor(parsed.data.name);
   if (!slug) throw new AppError('invalid_project', 400);
+  const frame = await frameOf(deps.db, person.id, parsed.data);
   const project = await withAccount(deps.db, person.id, async (c) => {
     const inserted = await c.query<ProjectRow>(
-      `insert into projects (account_id, slug, name, idea) values ($1, $2, $3, $4)
+      `insert into projects (account_id, slug, name, idea, frame) values ($1, $2, $3, $4, $5)
        on conflict (account_id, slug) do nothing returning ${COLUMNS}`,
-      [person.id, slug, parsed.data.name, parsed.data.idea],
+      [person.id, slug, parsed.data.name, parsed.data.idea, frame ? JSON.stringify(frame) : null],
     );
     if (inserted.rowCount === 0) throw new AppError('project_exists', 409);
     await recordJournal(c, {
@@ -127,6 +134,33 @@ export async function createProject(
     throw new AppError('repository_exists', 409);
   }
   return result;
+}
+
+/**
+ * The framing to keep (spec 015): a method brings its phases unless the person agreed others. Null
+ * when nothing was framed: the project starts with a short brief and an empty plan, as before.
+ */
+async function frameOf(
+  db: Database,
+  accountId: string,
+  input: NewProject,
+): Promise<ProjectFrame | null> {
+  if (!input.method && !input.brief && !input.phases) return null;
+  const known = input.method ? await findMethod(db, accountId, input.method) : null;
+  if (input.method && !known) throw new AppError('method_not_found', 404);
+  const method = known?.method;
+  return {
+    method: method ? { id: method.id, label: method.label, text: known.text } : null,
+    brief: input.brief ?? {},
+    phases:
+      input.phases ??
+      method?.phases.map((p) => ({
+        title: p.title,
+        ...(p.exit ? { exit: p.exit } : {}),
+        specs: [...p.specs],
+      })) ??
+      [],
+  };
 }
 
 /** Runs the steps left after a failure; finished ones are not redone. */

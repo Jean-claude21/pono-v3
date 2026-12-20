@@ -1,0 +1,24 @@
+# A base method of Pono (spec 015). A person may copy it and write their own.
+version: 1
+id: accounts
+label: Application with accounts
+when: People sign in and each keeps their own data (a service, a member area, a SaaS).
+questions:
+  - Who is it for (the people who sign in, and the owner)?
+  - What does a person do once signed in? The main things, one per line.
+  - Are there several roles (owner, team member, customer), and who sees what?
+  - Is it paid? Free trial, monthly price, per seat?
+  - How will you know it works (one or two signs)?
+phases:
+  - title: Accounts
+    exit: Sign up, sign in, forgotten password, terms accepted.
+    specs: [Sign up and sign in, Forgotten password]
+  - title: The core use
+    exit: A signed-in person does the main things and finds their data again.
+    specs: [The main use, Roles and access]
+  - title: Online
+    exit: Legal pages, emails, payment if any, the application at its address.
+    specs: [Legal pages, Emails, Payment, Address and launch]
+requirements:
+  - Each person only ever sees their own data; a test proves it.
+  - Sign-up asks the password twice, shows a show/hide button and records the accepted terms.
