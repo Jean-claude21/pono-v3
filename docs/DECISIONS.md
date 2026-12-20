@@ -778,3 +778,13 @@ applications sans que personne le voie.
 
 **Pourquoi** : une régression de qualité se voit en chiffres et en captures, à l'aveugle, avant
 qu'un vrai projet la subisse.
+
+## D-040 — L'agent se choisit aussi dans le chat (2026-12-21, spec 024b)
+
+**Contexte** : la console laisse choisir l'agent d'une spec, pas le chat ; dans l'essai J2, une spec
+voulue avec Codex est partie chez Claude, à sa limite d'usage.
+
+**Décision** : `propose_spec` et `request_change` prennent `agent` quand la personne en nomme un ;
+sinon le premier agent connecté. La ligne d'une spec dans le chat dit son agent.
+
+**Pourquoi** : assistant d'abord : ce que la console permet, le chat le permet aussi.
