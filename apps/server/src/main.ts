@@ -31,6 +31,7 @@ import {
 } from '@pono/work';
 import { pullRequestClosed, specsRoutes, workEnded, type SpecsDeps } from '@pono/specs';
 import { connectorRoutes } from '@pono/connector';
+import { roadmapRoutes } from '@pono/roadmap';
 import {
   monitoringRoutes,
   recordIncident,
@@ -249,6 +250,7 @@ const app = createApp(
           relayRoutes({ deps: work }),
           codeHostRoutes({ deps: work }),
           specsRoutes({ db, deps: specs, publicUrl: config.PONO_PUBLIC_URL }),
+          roadmapRoutes({ deps: { db, specs, work }, publicUrl: config.PONO_PUBLIC_URL }),
           ...(monitoring ? [monitoringRoutes({ db, deps: monitoring })] : []),
           connectorRoutes({
             deps: { db, projects, specs, work },

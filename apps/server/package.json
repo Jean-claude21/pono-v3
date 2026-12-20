@@ -28,7 +28,8 @@
     "@pono/adapter-browser": "workspace:*",
     "@pono/connector": "workspace:*",
     "@pono/monitoring": "workspace:*",
-    "@pono/methods": "workspace:*"
+    "@pono/methods": "workspace:*",
+    "@pono/roadmap": "workspace:*"
   },
   "devDependencies": {
     "tsx": "^4.23.15",
