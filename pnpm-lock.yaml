@@ -212,6 +212,9 @@ importers:
       '@pono/specs':
         specifier: workspace:*
         version: link:../specs
+      '@pono/starters':
+        specifier: workspace:*
+        version: link:../../packages/starters
       '@pono/work':
         specifier: workspace:*
         version: link:../work

@@ -121,7 +121,7 @@ phases:
         state: done
       - id: '023b'
         name: 'auth-payments'
-        state: todo
+        state: done
       - id: '024'
         name: 'quality-bench'
         state: todo

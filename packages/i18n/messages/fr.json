@@ -614,7 +614,7 @@
   "starter_choose": "Point de départ",
   "starter_app": "Application Pono",
   "starter_recommended": "recommandé",
-  "starter_app_detail": "Une application TanStack Start en français et en anglais, avec ses pages légales (elles apparaissent quand tu donnes l'éditeur, le contact et l'hébergeur) et des fonctionnalités prêtes que ton agent copie : contact, e-mails.",
+  "starter_app_detail": "Une application TanStack Start en français et en anglais, avec ses pages légales (elles apparaissent quand tu donnes l'éditeur, le contact et l'hébergeur) et des fonctionnalités prêtes que ton agent copie : comptes et mot de passe oublié, paiement, contact, e-mails, base de données.",
   "starter_none": "Dépôt vide",
   "starter_none_detail": "Seulement le brief et la feuille de route : ton agent choisit tout.",
   "project_plan_starter": "l'application de départ dans ce dépôt, en un seul commit ;"

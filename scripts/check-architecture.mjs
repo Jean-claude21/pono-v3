@@ -161,6 +161,8 @@ export function checkArchitecture(root) {
   }
   // 6. Row level security on every table, forced so the table owner obeys it too (D-004).
   for (const file of ['features', 'packages'].flatMap((dir) => migrations(join(root, dir)))) {
+    // The starter's migrations belong to the person's application, not to Pono's database.
+    if (rel(file).startsWith('packages/starters/catalog/')) continue;
     const sql = readFileSync(file, 'utf8').replace(/--.*$/gm, '');
     for (const [, table] of sql.matchAll(CREATE_TABLE)) {
       for (const clause of ['enable', 'force']) {

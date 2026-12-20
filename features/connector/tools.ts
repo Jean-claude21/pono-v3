@@ -56,6 +56,7 @@ interface Person {
   login: string;
 }
 
+import { readyFeatures } from '@pono/starters';
 import { INSTRUCTIONS, specLine, TOOLS } from './domain.ts';
 
 export { INSTRUCTIONS, TOOLS };
@@ -428,7 +429,9 @@ export async function callTool(
             `Project « ${project.name} » is ready (${project.slug}): repository with its brief and plan, production and staging databases.`,
             ...(project.starter === 'app'
               ? [
-                  "It starts from Pono's application starter: French and English, legal pages that appear once the person gives their facts (publisher, contact, host), ready features the agent copies (contact, e-mails).",
+                  `It starts from Pono's application starter: French and English, legal pages that appear once the person gives their facts (publisher, contact, host), ready features the agent copies (${readyFeatures()
+                    .map((f) => f.id)
+                    .join(', ')}).`,
                 ]
               : []),
             ...(project.frame?.method ? [`Method: ${project.frame.method.label}`] : []),

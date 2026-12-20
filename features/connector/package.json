@@ -20,6 +20,7 @@
     "@pono/projects": "workspace:*",
     "@pono/secrets": "workspace:*",
     "@pono/specs": "workspace:*",
+    "@pono/starters": "workspace:*",
     "@pono/work": "workspace:*",
     "hono": "^4.13.12",
     "zod": "^4.6.6"

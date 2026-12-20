@@ -69,7 +69,13 @@ export interface SpecWork {
   /** When the agent's usage limit lifts, for a work it stopped (spec 017). */
   resetsAt?: Date | null;
   summary: string | null;
-  delivery: { state: string; prNumber?: number; prUrl?: string } | null;
+  delivery: {
+    state: string;
+    prNumber?: number;
+    prUrl?: string;
+    /** Why Pono refused to push the agent's work (a secret, a CI file, the size). */
+    refusals?: { rule: string; path?: string; kind?: string; bytes?: number }[];
+  } | null;
   createdAt: Date;
   endedAt: Date | null;
 }

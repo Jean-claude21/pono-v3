@@ -56,3 +56,23 @@ describe('the review in the chat (019: C7)', () => {
     expect(INSTRUCTIONS).toContain('The review never validates anything.');
   });
 });
+
+describe('a refused push in the chat (023b)', () => {
+  it('says why Pono refused, never a value', () => {
+    const stuck: SpecView = { ...base, state: 'in_progress', gate: 'stuck' };
+    expect(specLine(stuck)).toContain('the last work pushed nothing');
+    const line = specLine({
+      ...stuck,
+      lastWork: {
+        delivery: {
+          state: 'refused',
+          refusals: [{ rule: 'secret', path: 'tests/db.test.ts', kind: 'database_url' }],
+        },
+      },
+    });
+    expect(line).toContain(
+      'Pono refused to push the last work: a secret (database_url) in tests/db.test.ts.',
+    );
+    expect(line).toContain('« change »');
+  });
+});

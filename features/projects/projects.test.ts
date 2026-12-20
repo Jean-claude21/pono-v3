@@ -504,7 +504,7 @@ describe.skipIf(!adminUrl)('projects on a real Postgres', () => {
     hosts.seeded.length = 0;
     await send(gus.cookie, 'POST', '/v1/projects', { name: 'Atelier "Bois"', idea: 'Meubles' });
     let files = Object.fromEntries(hosts.seeded[0]!.map((f) => [f.path, f.content]));
-    expect(files['package.json']).toContain('"vite dev --host 0.0.0.0');
+    expect(files['package.json']).toContain('"start": "vite dev"');
     expect(files['src/site.ts']).toContain('name: "Atelier \\"Bois\\""');
     expect(files['AGENTS.md']).toContain('## The application (Pono starter)');
     expect(files['.gitignore']).toContain('.output/');
