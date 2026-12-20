@@ -57,9 +57,11 @@ describe('mirror, bundles, checks and push with real git (C4)', () => {
       } as unknown as SandboxHost,
     };
   });
+  // Git may still hold files a moment after the last command (ENOTEMPTY seen in CI): retry, and
+  // give the hook time under load.
   afterAll(async () => {
-    await rm(root, { recursive: true, force: true });
-  });
+    await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  }, 60_000);
 
   const inSandbox = (cmd: string) =>
     sh(`cd "${deps.host.base.home}/work/shop" && ${cmd}`, { HOME: deps.host.base.home });

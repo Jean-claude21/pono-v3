@@ -610,5 +610,12 @@
   "delete_button_repository": "Effacer le projet et le dépôt",
   "delete_running": "Effacement…",
   "project_error_confirmation_mismatch": "Le nom écrit ne correspond pas à ce projet : rien n'a été effacé.",
-  "project_error_work_running": "Un agent travaille sur ce projet : arrête-le d'abord. Rien n'a été effacé."
+  "project_error_work_running": "Un agent travaille sur ce projet : arrête-le d'abord. Rien n'a été effacé.",
+  "starter_choose": "Point de départ",
+  "starter_app": "Application Pono",
+  "starter_recommended": "recommandé",
+  "starter_app_detail": "Une application TanStack Start en français et en anglais, avec ses pages légales (elles apparaissent quand tu donnes l'éditeur, le contact et l'hébergeur) et des fonctionnalités prêtes que ton agent copie : contact, e-mails.",
+  "starter_none": "Dépôt vide",
+  "starter_none_detail": "Seulement le brief et la feuille de route : ton agent choisit tout.",
+  "project_plan_starter": "l'application de départ dans ce dépôt, en un seul commit ;"
 }

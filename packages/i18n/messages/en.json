@@ -610,5 +610,12 @@
   "delete_button_repository": "Delete the project and the repository",
   "delete_running": "Deleting…",
   "project_error_confirmation_mismatch": "The name written does not match this project: nothing was deleted.",
-  "project_error_work_running": "An agent is working on this project: stop it first. Nothing was deleted."
+  "project_error_work_running": "An agent is working on this project: stop it first. Nothing was deleted.",
+  "starter_choose": "Starting point",
+  "starter_app": "Pono application",
+  "starter_recommended": "recommended",
+  "starter_app_detail": "A TanStack Start application in French and English, with its legal pages (they appear once you give the publisher, contact and host) and ready features your agent copies: contact, e-mails.",
+  "starter_none": "Empty repository",
+  "starter_none_detail": "Only the brief and the roadmap: your agent chooses everything.",
+  "project_plan_starter": "the starting application in this repository, in one commit;"
 }

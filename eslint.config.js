@@ -12,6 +12,8 @@ export default tseslint.config(
       '**/src/paraglide/**',
       '.specify/**',
       '.claude/**',
+      // The person's application, checked by its own scripts in the starter test (spec 023).
+      'packages/starters/catalog/**',
     ],
   },
   js.configs.recommended,

@@ -499,6 +499,34 @@ describe.skipIf(!adminUrl)('projects on a real Postgres', () => {
     expect(hosts.removed).toEqual(['ada/plain']);
   });
 
+  it('starts from the application starter by default, or empty when asked (023: C2)', async () => {
+    const gus = await person('gus');
+    hosts.seeded.length = 0;
+    await send(gus.cookie, 'POST', '/v1/projects', { name: 'Atelier "Bois"', idea: 'Meubles' });
+    let files = Object.fromEntries(hosts.seeded[0]!.map((f) => [f.path, f.content]));
+    expect(files['package.json']).toContain('"vite dev --host 0.0.0.0');
+    expect(files['src/site.ts']).toContain('name: "Atelier \\"Bois\\""');
+    expect(files['AGENTS.md']).toContain('## The application (Pono starter)');
+    expect(files['.gitignore']).toContain('.output/');
+    expect(files['brief.md']).toContain('Meubles');
+    expect(Object.keys(files)).not.toContain('gitignore.txt');
+    hosts.seeded.length = 0;
+    await send(gus.cookie, 'POST', '/v1/projects', { name: 'Vide', starter: 'none' });
+    files = Object.fromEntries(hosts.seeded[0]!.map((f) => [f.path, f.content]));
+    expect(files['package.json']).toBeUndefined();
+    expect(files['AGENTS.md']).not.toContain('Pono starter');
+    expect(
+      (
+        await db.query(
+          "select slug, starter from projects where slug in ('atelier-bois', 'vide') order by slug",
+        )
+      ).rows,
+    ).toEqual([
+      { slug: 'atelier-bois', starter: 'app' },
+      { slug: 'vide', starter: 'none' },
+    ]);
+  });
+
   it('keeps each account to its own projects (C5)', async () => {
     const eve = await person('eve');
     expect(

@@ -8,6 +8,7 @@ export default defineConfig({
       'packages/**/*.test.ts',
       'scripts/**/*.test.mjs',
     ],
-    exclude: ['**/node_modules/**'],
+    // The starter's own tests run inside the installed starter (packages/starters/starters.test.ts).
+    exclude: ['**/node_modules/**', 'packages/starters/catalog/**'],
   },
 });
