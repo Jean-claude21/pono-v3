@@ -53,7 +53,7 @@ CI verte et les preuves arrivent dans le chat.
 - **Pas tenu** : « la PR vers staging a sa CI verte ». Un projet créé n'avait aucune CI et l'agent
   n'a pas le droit d'en écrire une. Corrigé par la 013d : Pono pose lui-même une CI générique. Il
   reste une action de l'auteur (droit « Workflows » de l'application GitHub) pour la voir tourner.
-  Fait le 20 décembre : sur essai-c9, la PR de l'agent a son job vert. J1 est tenu.
+  Fait le 20 décembre : sur essai-c9, la PR de l'agent a son job « checks » vert. J1 est tenu.
 - **Leçons** : les vrais assistants trouvent ce que les tests ne trouvent pas (13 défauts en E8) ;
   un aperçu en cadre dépend des cookies de l'hébergeur ; une règle de sécurité se lit commande par
   commande ; l'agent ne voit pas son propre rendu tant qu'il n'a pas de navigateur (018).
