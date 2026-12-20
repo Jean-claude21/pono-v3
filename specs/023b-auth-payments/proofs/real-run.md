@@ -70,3 +70,15 @@ public`), tables de test retirées (vides). Correction : le schéma de test est 
 
 La spec a été renvoyée à l'agent depuis le chat (`decide`, « change ») pour reprendre la
 fonctionnalité `database` corrigée.
+
+### Deuxième et troisième passages
+
+- Deuxième passage : l'agent a repris `db.ts` et la fixture légale, 18 tests réussis dans le sandbox.
+  **Pono a refusé la poussée** : le nouveau `tests/db.test.ts` du catalogue contenait
+  `postgres://postgres:postgres@localhost…`, que le garde-fou de Pono prend pour une adresse de base
+  avec mot de passe. Le statut disait seulement « le dernier travail n'a rien poussé ». Corrigé : les
+  adresses du test n'ont plus d'identifiants ; un test de Pono fait passer **tous** les fichiers du
+  starter et du catalogue par le garde-fou ; le chat dit maintenant pourquoi une poussée est refusée
+  (« a secret (database_url) in tests/db.test.ts »), sans valeur.
+- Troisième passage : PR #1 d'`essai-023b`, 2 commits, `db.ts` identique à la fonctionnalité prête.
+  **Checks verts** : service `postgres:17`, 7 fichiers et 18 tests réussis, aucun sauté.

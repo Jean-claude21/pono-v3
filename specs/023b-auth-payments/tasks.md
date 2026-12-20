@@ -9,5 +9,5 @@
 - [x] Test du starter : tests de base lancés sur un vrai Postgres, aucun sauté
 - [x] Essai local réel (E1 à E9) et corrections
 - [x] Liste des fonctionnalités prêtes lue dans le catalogue (chat, console)
-- [ ] Essai Pono : projet `essai-023b`, spec « comptes » par Codex, CI de la PR verte (C9)
+- [x] Essai Pono : projet `essai-023b`, spec « comptes » par Codex, CI de la PR verte (C9)
 - [x] D-038, ROADMAP, plan, LEARNINGS, rapport
