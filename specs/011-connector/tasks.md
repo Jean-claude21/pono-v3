@@ -6,5 +6,5 @@
 - [x] T4 Console : écran de consentement, assistants reliés (adresse à copier, déconnexion), retour après connexion
 - [x] T5 Relais de la console pour `/oauth`, `/mcp`, `/.well-known`
 - [x] T6 Tests sur vraie base, client OAuth réel jusqu'à staging, captures
-- [ ] T7 Assistants réels (E8) : ChatGPT et claude.ai, geste de l'auteur
+- [x] T7 Assistants réels (E8) : ChatGPT et claude.ai, geste de l'auteur
 - [x] T8 D-021, feuille de route, leçons
