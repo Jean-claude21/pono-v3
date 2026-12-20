@@ -410,8 +410,14 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
     await json(
       call(fay.cookie, `/v1/specs/${s.id}/decide`, { answer: 'change', comment: 'Fix the grid' }),
     );
-    const after = (await json<{ spec: V }>(call(fay.cookie, `/v1/specs/${s.id}`))).spec;
+    const after = (
+      await json<{ spec: V & { lastWork: { id: string } } }>(call(fay.cookie, `/v1/specs/${s.id}`))
+    ).spec;
     expect(after.verdict).toBeNull();
+    // That work changed nothing: the verdict on the code as it is comes back.
+    await workEnded(deps, work.end(after.lastWork.id));
+    const unchanged = (await json<{ spec: V }>(call(fay.cookie, `/v1/specs/${s.id}`))).spec;
+    expect(unchanged).toMatchObject({ state: 'to_review', verdict: { state: 'done' } });
   });
 
   it('a red CI makes the agent resume, at most as the method says, then says so (018: C8)', async () => {

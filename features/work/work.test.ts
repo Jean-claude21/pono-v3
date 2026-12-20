@@ -1320,10 +1320,14 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
       const asked = agents.received.filter((m) => m.msg?.method === 'session/prompt').at(-1)!;
       const blocks = (asked.msg!.params as { prompt: { type: string; text?: string }[] }).prompt;
       expect(blocks[0]!.text).toContain('1. A gallery shows six images');
-      expect(blocks.filter((b) => b.type === 'image')).toHaveLength(2);
-      expect(shots.slice(before).map((shot) => shot.split(' @')[1] ?? 'desktop')).toEqual([
-        'desktop',
-        '390',
+      // The method's page and the page the agent looked at, each on desktop and phone.
+      expect(blocks.filter((b) => b.type === 'image')).toHaveLength(4);
+      expect(blocks[0]!.text).toContain('/gallery.html on phone');
+      expect(shots.slice(before).map((shot) => shot.replace(/^https:\/\/[^/]+/, ''))).toEqual([
+        '/?sig=x',
+        '/?sig=x @390',
+        '/gallery.html?sig=x',
+        '/gallery.html?sig=x @390',
       ]);
       // A verification is not a work of the person: it is not listed, and delivers nothing.
       const listed = (await (

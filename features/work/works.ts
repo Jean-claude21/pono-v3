@@ -1107,8 +1107,10 @@ export async function startVerify(
   if (!input.criteria.length) return null;
   const project = await findProject(deps.db, person.id, input.slug);
   const last = await withAccount(deps.db, person.id, async (c) => {
-    const found = await c.query<{ agent: 'claude' | 'codex'; busy: boolean }>(
+    const found = await c.query<{ agent: 'claude' | 'codex'; busy: boolean; pages: string[] }>(
       `select w.agent,
+         (select coalesce(array_agg(distinct p), '{}') from works b, unnest(b.pages) p
+          where b.spec_id = $2 and b.kind = 'build') as pages,
          exists (select 1 from works b where b.project_id = $1 and b.state in ('starting', 'running')) as busy
        from works w where w.spec_id = $2 and w.kind = 'build' order by w.created_at desc limit 1`,
       [project.id, input.specId],
@@ -1129,7 +1131,9 @@ export async function startVerify(
   const quality = effectiveMethod(methodFile.stdout.trim() || null).quality;
   if (!quality.verify) return null;
   const captures: { label: string; data: string; mimeType: string }[] = [];
-  for (const path of quality.pages.slice(0, 3)) {
+  // The method's pages, then those the agent looked at while building (four at most).
+  const pages = [...new Set([...quality.pages, ...last.pages])].slice(0, 4);
+  for (const path of pages) {
     for (const device of ['desktop', 'phone'] as const) {
       const shot = await photograph(deps, {
         externalId,
@@ -1576,6 +1580,14 @@ export async function lookAt(
     return {
       text: 'The application does not answer on its preview port: start it as the project does, then look again.',
     };
+  // Kept for the separate verifier: it will look at the pages the agent looked at.
+  await withSystem(session.deps.db, (c) =>
+    c.query(
+      `update works set pages = array_append(pages, $2)
+       where id = $1 and not ($2 = any(pages)) and cardinality(pages) < 12`,
+      [session.work.id, path],
+    ),
+  ).catch(() => undefined);
   return {
     text: `${path} on ${phone ? `a phone (${PHONE_WIDTH} px)` : 'a desktop'}, HTTP ${shot.status}.`,
     image: { data: shot.bytes.toString('base64'), mimeType: shot.mime },

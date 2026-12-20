@@ -84,7 +84,7 @@ export interface SpecVerdict {
   at: Date;
 }
 
-async function verdictOf(db: Database, specId: string, after: Date | null) {
+async function verdictOf(db: Database, specId: string, works: readonly SpecWork[]) {
   const found = await withSystem(db, (c) =>
     c.query<{
       state: SpecVerdict['state'];
@@ -97,15 +97,19 @@ async function verdictOf(db: Database, specId: string, after: Date | null) {
     ),
   );
   const v = found.rows[0];
-  // A verdict on an older delivery says nothing of the code as it is now.
-  if (!v || (after && v.created_at < after)) return null;
+  if (!v) return null;
+  // While the agent works, or once it delivered newer commits, the verdict says nothing of the code
+  // as it is now. A follow-up that changed nothing keeps it.
+  const live = works[0] && ['starting', 'running'].includes(works[0].state);
+  const pushed = works.find((w) => w.delivery?.state === 'pushed');
+  if (live || (pushed && v.created_at < pushed.createdAt)) return null;
   return { state: v.state, items: v.items, at: v.updated_at };
 }
 
 async function toSpec(deps: SpecsDeps, row: SpecRow): Promise<Spec> {
   const works = await deps.work.works(row.id);
   const lastWork = works[0] ?? null;
-  const verdict = await verdictOf(deps.db, row.id, lastWork?.createdAt ?? null);
+  const verdict = await verdictOf(deps.db, row.id, works);
   const ended = Boolean(lastWork && !['starting', 'running'].includes(lastWork.state));
   return {
     id: row.id,
