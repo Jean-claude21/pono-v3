@@ -1277,6 +1277,10 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
       );
       expect(told).toContain('.pono/skills/impeccable/SKILL.md');
       expect(told).toContain('look tool');
+      // The ready features are there too, and the agent is told how to use them (023: C4).
+      expect(written).toContain('.pono/features/contact/files/src/routes/contact.tsx');
+      expect(told).toContain('Ready features, tested by Pono');
+      expect(told).toContain('.pono/features/<id>/');
       const looked = (await (
         await mcp(`Bearer ${pass}`, {
           jsonrpc: '2.0',

@@ -118,6 +118,9 @@ phases:
         state: done
       - id: '023'
         name: 'starters'
+        state: done
+      - id: '023b'
+        name: 'auth-payments'
         state: todo
       - id: '024'
         name: 'quality-bench'

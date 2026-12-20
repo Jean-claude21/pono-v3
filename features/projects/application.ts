@@ -7,6 +7,7 @@ import {
   type Vault,
 } from '@pono/platform';
 import { findMethod } from '@pono/methods';
+import { starterFiles } from '@pono/starters';
 import {
   BRANCHES,
   databaseContext,
@@ -20,6 +21,8 @@ import {
   startingFiles,
   type ProjectFrame,
   type ProjectOrigin,
+  type ProjectStarter,
+  withStarter,
   type ProjectState,
   type Step,
 } from './domain.ts';
@@ -83,6 +86,8 @@ export interface Project {
   frame: ProjectFrame | null;
   /** Created by Pono, or an existing repository brought in (spec 022). */
   origin: ProjectOrigin;
+  /** What a created project started from (spec 023). */
+  starter: ProjectStarter;
 }
 
 export interface ProjectResource {
@@ -105,10 +110,11 @@ interface ProjectRow {
   frame: ProjectFrame | null;
   origin: ProjectOrigin;
   source_repository: string | null;
+  starter: ProjectStarter;
 }
 
 const COLUMNS =
-  'id, slug, name, idea, state, failed_step, failure, created_at, frame, origin, source_repository';
+  'id, slug, name, idea, state, failed_step, failure, created_at, frame, origin, source_repository, starter';
 
 function toProject(row: ProjectRow): Project {
   return {
@@ -122,6 +128,7 @@ function toProject(row: ProjectRow): Project {
     createdAt: row.created_at,
     frame: row.frame,
     origin: row.origin,
+    starter: row.starter,
   };
 }
 
@@ -142,9 +149,16 @@ export async function createProject(
   const frame = await frameOf(deps.db, person.id, parsed.data);
   const project = await withAccount(deps.db, person.id, async (c) => {
     const inserted = await c.query<ProjectRow>(
-      `insert into projects (account_id, slug, name, idea, frame) values ($1, $2, $3, $4, $5)
+      `insert into projects (account_id, slug, name, idea, frame, starter) values ($1, $2, $3, $4, $5, $6)
        on conflict (account_id, slug) do nothing returning ${COLUMNS}`,
-      [person.id, slug, parsed.data.name, parsed.data.idea, frame ? JSON.stringify(frame) : null],
+      [
+        person.id,
+        slug,
+        parsed.data.name,
+        parsed.data.idea,
+        frame ? JSON.stringify(frame) : null,
+        parsed.data.starter,
+      ],
     );
     if (inserted.rowCount === 0) throw new AppError('project_exists', 409);
     await recordJournal(c, {
@@ -186,7 +200,11 @@ export async function importProject(
   const repoName = asked.split('/')[1]!;
   const slug = slugFor(repoName);
   if (!slug) throw new AppError('invalid_repository', 400);
-  const frame = await frameOf(deps.db, person.id, { name: repoName, ...parsed.data });
+  const frame = await frameOf(deps.db, person.id, {
+    name: repoName,
+    starter: 'none',
+    ...parsed.data,
+  });
   const project = await withAccount(deps.db, person.id, async (c) => {
     const known = await c.query(
       `select 1 from projects p where p.account_id = $1 and (lower(p.source_repository) = lower($2)
@@ -366,7 +384,12 @@ async function runStep(
     }
     case 'seed': {
       const token = await deps.repositoryToken(person.id);
-      await deps.repositories.seed(token, await repository(), startingFiles(project));
+      const starter = project.starter === 'app' ? starterFiles(project) : null;
+      await deps.repositories.seed(
+        token,
+        await repository(),
+        withStarter(startingFiles(project), starter),
+      );
       return {};
     }
     case 'ci': {

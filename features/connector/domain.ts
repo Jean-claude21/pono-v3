@@ -197,6 +197,12 @@ export const TOOLS = [
       type: 'object',
       properties: {
         name: { type: 'string', description: "The project's name, as the person says it." },
+        starter: {
+          type: 'string',
+          enum: ['app', 'none'],
+          description:
+            "What a new repository starts from: 'app' (default) is Pono's application starter (French and English, legal pages built from the person's facts, ready features to copy); 'none' an empty repository, only when the person asks for it.",
+        },
         repository: {
           type: 'string',
           description:

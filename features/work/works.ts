@@ -5,6 +5,7 @@ import { agentStatuses, openConnection } from '@pono/keys';
 import { AGENT_NOTE, PLAN_FILES, planFiles, readPlan, planLine, type PlanFiles } from '@pono/plan';
 import { effectiveMethod, readMethod } from '@pono/methods';
 import { skillFiles } from '@pono/skills';
+import { readyFeatureFiles, readyFeaturesNote } from '@pono/starters';
 import {
   CREDITS_FILE,
   creditLine,
@@ -1031,6 +1032,7 @@ export async function startWork(
       ...runtime.files(deps.relayUrl),
       // The skills of the method, readable by path by any agent, and where the agent finds its own.
       ...skillFiles(quality.skills, SKILLS_ROOT).files,
+      ...readyFeatureFiles(),
       ...(runtime.skillsDir ? skillFiles(quality.skills, runtime.skillsDir).files : []),
     ],
     dir,
@@ -1066,6 +1068,8 @@ export async function startWork(
       ...(database && deps.changes?.databases ? [deps.changes.databases.agentHint] : []),
       ...(deps.secrets ? [secretsNote(Object.keys(app.variables), APP_ENV_FILE)] : []),
       ...(quality.skills.length ? [skillsNote(quality.skills, deps.host.base.home)] : []),
+      // The ready features (spec 023): copied by the agent instead of written again.
+      readyFeaturesNote(`${deps.host.base.home}/.pono/features`),
     ],
     toolNotes: deps.images ? [imagesNote(quality.images)] : [],
   }).catch(async (error) => {

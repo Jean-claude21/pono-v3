@@ -10,3 +10,4 @@ docs/schemas-v3.html
 
 # Verbatim copy of Nettio's stylesheet (D-010): kept diffable against nettio.css.
 packages/design/styles/pono.css
+packages/starters/catalog/app/package-lock.json
