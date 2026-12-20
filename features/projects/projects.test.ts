@@ -35,6 +35,19 @@ function fakeHosts() {
   const calls: string[] = [];
   const seeded: { path: string; content: string }[][] = [];
   const repos = new Set<string>(['ada/taken']);
+  /** Existing repositories an import can take: their files on `staging` after the branch step. */
+  const existing: Record<string, { files: string[]; admin: boolean; main: boolean }> = {
+    'ada/legacy': {
+      files: ['README.md', 'src/index.js', 'ci/workflows/test.yml'],
+      admin: true,
+      main: false,
+    },
+    'ada/plain': { files: ['index.html', 'BRIEF.md'], admin: true, main: true },
+    'ada/empty': { files: [], admin: true, main: false },
+    'org/shared': { files: ['a.txt'], admin: false, main: true },
+  };
+  const added: { repo: string; branch: string; paths: string[] }[] = [];
+  const piped: { repo: string; branch: string | undefined }[] = [];
   const fail = new Set<string>();
   const once = (what: string) => {
     calls.push(what);
@@ -51,9 +64,45 @@ function fakeHosts() {
       seeded.push(files);
       once('seed');
     },
-    async pipeline() {
+    async pipeline(_token, repo, branch) {
+      piped.push({ repo, branch });
       once('pipeline');
       return 'installed';
+    },
+    async importable() {
+      return Object.entries(existing)
+        .filter(([, r]) => r.admin)
+        .map(([fullName]) => ({
+          fullName,
+          description: `About ${fullName}`,
+          private: true,
+          url: `https://repos.test/${fullName}`,
+        }));
+    },
+    async adopt(_token, fullName) {
+      once('adopt');
+      const repo = existing[fullName];
+      if (!repo) throw new HostError('repository_not_found', 'none');
+      if (!repo.admin) throw new HostError('repository_not_allowed', 'no admin');
+      if (!repo.files.length) throw new HostError('repository_empty', 'empty');
+      const mainCreated = !repo.main;
+      repo.main = true;
+      return {
+        fullName,
+        url: `https://repos.test/${fullName}`,
+        description: `About ${fullName}`,
+        mainCreated,
+      };
+    },
+    async ownChecks(_token, fullName) {
+      return (existing[fullName]?.files ?? []).some((f) => f.includes('workflows/'));
+    },
+    async paths(_token, fullName) {
+      return existing[fullName]?.files ?? [];
+    },
+    async addFiles(_token, repo, branch, files) {
+      once('addFiles');
+      added.push({ repo, branch, paths: files.map((f) => f.path) });
     },
     async branch() {
       once('branch');
@@ -76,7 +125,7 @@ function fakeHosts() {
     },
     async delete() {},
   };
-  return { calls, fail, seeded, repositories, databases };
+  return { calls, fail, seeded, added, piped, repositories, databases };
 }
 
 describe.skipIf(!adminUrl)('projects on a real Postgres', () => {
@@ -261,6 +310,109 @@ describe.skipIf(!adminUrl)('projects on a real Postgres', () => {
       (await db.query("select count(*)::int as n from projects where slug = 'taken'")).rows[0].n,
     ).toBe(0);
     expect((await send(ada.cookie, 'POST', '/v1/projects', { name: 'Shop one' })).status).toBe(409);
+  });
+
+  it('lists the repositories one can import, without those already in Pono (022: C1)', async () => {
+    const ada = await person('ada');
+    const list = (await (await send(ada.cookie, 'GET', '/v1/projects/importable')).json()) as {
+      repositories: { fullName: string }[];
+    };
+    expect(list.repositories.map((r) => r.fullName)).toEqual([
+      'ada/legacy',
+      'ada/plain',
+      'ada/empty',
+    ]);
+  });
+
+  it('imports a repository: main created, files only where missing on staging, own CI kept (022: C2–C5)', async () => {
+    const ada = await person('ada');
+    hosts.calls.length = 0;
+    hosts.added.length = 0;
+    hosts.piped.length = 0;
+    hosts.fail.add('addFiles');
+    const failed = (await (
+      await send(ada.cookie, 'POST', '/v1/projects/import', { repository: 'legacy' })
+    ).json()) as Sheet & { steps: { step: string; detail: string | null }[] };
+    expect(failed.project).toMatchObject({
+      slug: 'legacy',
+      origin: 'imported',
+      state: 'failed',
+      failedStep: 'seed',
+      idea: 'About ada/legacy',
+    });
+    expect(failed.steps.map((s) => s.step)).toEqual([
+      'repository',
+      'staging_branch',
+      'seed',
+      'ci',
+      'protection',
+      'database_production',
+      'database_staging',
+    ]);
+    expect(failed.steps[0]!.detail).toBe('main_created');
+    const resumed = (await (
+      await send(ada.cookie, 'POST', '/v1/projects/legacy/resume')
+    ).json()) as Sheet & { steps: { step: string; detail: string | null }[] };
+    expect(resumed.project).toMatchObject({ state: 'ready' });
+    expect(hosts.calls.filter((c) => c === 'adopt')).toHaveLength(1);
+    expect(hosts.calls).not.toContain('create');
+    expect(hosts.calls).not.toContain('seed');
+    expect(hosts.added.at(-1)).toEqual({
+      repo: 'ada/legacy',
+      branch: 'staging',
+      paths: ['brief.md', '.pono/plan.yaml', 'DECISIONS.md', 'LEARNINGS.md', 'AGENTS.md'],
+    });
+    expect(hosts.added.at(-1)!.paths).not.toContain('README.md');
+    expect(hosts.added.at(-1)!.paths).toContain('brief.md');
+    expect(resumed.steps.find((s) => s.step === 'ci')!.detail).toBe('existing');
+    expect(hosts.piped).toEqual([]);
+    const kinds = (
+      await db.query("select kind from journal where subject = 'legacy' order by id")
+    ).rows.map((r) => r.kind);
+    expect(kinds).toEqual(['project.imported', 'project.step_failed', 'project.ready']);
+  });
+
+  it('never rewrites a file of the repository and installs the checks on staging when none exist (022: C4, C5)', async () => {
+    const ada = await person('ada');
+    hosts.added.length = 0;
+    hosts.piped.length = 0;
+    const res = await send(ada.cookie, 'POST', '/v1/projects/import', {
+      repository: 'ada/plain',
+      idea: 'A plain site',
+    });
+    expect(res.status).toBe(201);
+    const sheet = (await res.json()) as Sheet & {
+      steps: { step: string; detail: string | null }[];
+    };
+    expect(sheet.project).toMatchObject({ idea: 'A plain site', state: 'ready' });
+    expect(sheet.steps[0]!.detail).toBeNull();
+    expect(hosts.added[0]!.paths).not.toContain('brief.md');
+    expect(hosts.added[0]!.paths).toContain('.pono/plan.yaml');
+    expect(hosts.piped).toEqual([{ repo: 'ada/plain', branch: 'staging' }]);
+    expect(sheet.steps.find((s) => s.step === 'ci')!.detail).toBe('installed');
+  });
+
+  it('refuses an unknown, foreign, empty or already imported repository and keeps nothing (022: C6)', async () => {
+    const ada = await person('ada');
+    const cases: [string, number, string][] = [
+      ['ada/nowhere', 404, 'repository_not_found'],
+      ['org/shared', 403, 'repository_not_allowed'],
+      ['ada/empty', 409, 'repository_empty'],
+      ['ada/legacy', 409, 'repository_in_pono'],
+      ['shop-one', 409, 'repository_in_pono'],
+    ];
+    for (const [repository, status, code] of cases) {
+      const res = await send(ada.cookie, 'POST', '/v1/projects/import', { repository });
+      expect(res.status, repository).toBe(status);
+      expect(await res.json()).toEqual({ error: { code } });
+    }
+    expect(
+      (await send(ada.cookie, 'POST', '/v1/projects/import', { repository: '../x' })).status,
+    ).toBe(400);
+    const names = (
+      await db.query("select slug from projects where origin = 'imported' order by slug")
+    ).rows;
+    expect(names.map((r) => r.slug)).toEqual(['legacy', 'plain']);
   });
 
   it('keeps each account to its own projects (C5)', async () => {

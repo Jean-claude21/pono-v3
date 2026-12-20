@@ -70,6 +70,8 @@ export function statusParts(map: NonNullable<RoadmapResponse['roadmap']>): {
   rest: string[];
 } {
   const phase = map.current ? map.phases[map.current - 1]! : null;
+  // An empty plan (a short brief, or an imported repository) has no phase yet, so none is finished.
+  if (!map.phases.length) return { head: m.roadmap_where_empty(), rest: [] };
   const head = phase
     ? m.roadmap_where({ n: phase.number, m: map.phases.length, title: phase.title })
     : m.roadmap_where_done({ m: map.phases.length });

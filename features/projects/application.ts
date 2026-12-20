@@ -11,18 +11,35 @@ import {
   BRANCHES,
   databaseContext,
   databaseName,
+  ImportProject,
+  missingFiles,
   NewProject,
   nextStep,
   slugFor,
   startingFiles,
   type ProjectFrame,
+  type ProjectOrigin,
   type ProjectState,
   type Step,
 } from './domain.ts';
 import type { DatabaseHost, RepositoryHost } from './ports.ts';
 
 /** The codes a person can act on; anything else is reported as `host_failed`. */
-const KNOWN = new Set(['repository_exists', 'host_failed', 'reconnect_required']);
+const KNOWN = new Set([
+  'repository_exists',
+  'repository_not_found',
+  'repository_not_allowed',
+  'repository_empty',
+  'host_failed',
+  'reconnect_required',
+]);
+
+/** An import that cannot start (C6): the project is forgotten and the code answered. */
+const IMPORT_REFUSALS: Record<string, number> = {
+  repository_not_found: 404,
+  repository_not_allowed: 403,
+  repository_empty: 409,
+};
 
 function failureCode(error: unknown): string {
   const code = (error as { code?: unknown } | null)?.code;
@@ -54,6 +71,8 @@ export interface Project {
   createdAt: Date;
   /** The framing agreed in the chat, null when the project was created from a name and an idea. */
   frame: ProjectFrame | null;
+  /** Created by Pono, or an existing repository brought in (spec 022). */
+  origin: ProjectOrigin;
 }
 
 export interface ProjectResource {
@@ -74,9 +93,12 @@ interface ProjectRow {
   failure: string | null;
   created_at: Date;
   frame: ProjectFrame | null;
+  origin: ProjectOrigin;
+  source_repository: string | null;
 }
 
-const COLUMNS = 'id, slug, name, idea, state, failed_step, failure, created_at, frame';
+const COLUMNS =
+  'id, slug, name, idea, state, failed_step, failure, created_at, frame, origin, source_repository';
 
 function toProject(row: ProjectRow): Project {
   return {
@@ -89,6 +111,7 @@ function toProject(row: ProjectRow): Project {
     failure: row.failure,
     createdAt: row.created_at,
     frame: row.frame,
+    origin: row.origin,
   };
 }
 
@@ -137,6 +160,82 @@ export async function createProject(
 }
 
 /**
+ * Imports an existing repository (spec 022). A repository unknown, not administered by the person,
+ * empty or already in Pono stops everything before any resource exists (C6).
+ */
+export async function importProject(
+  deps: ProjectsDeps,
+  person: Person,
+  input: unknown,
+): Promise<Project> {
+  const parsed = ImportProject.safeParse(input);
+  if (!parsed.success) throw new AppError('invalid_repository', 400);
+  const asked = parsed.data.repository.includes('/')
+    ? parsed.data.repository
+    : `${person.login}/${parsed.data.repository}`;
+  const repoName = asked.split('/')[1]!;
+  const slug = slugFor(repoName);
+  if (!slug) throw new AppError('invalid_repository', 400);
+  const frame = await frameOf(deps.db, person.id, { name: repoName, ...parsed.data });
+  const project = await withAccount(deps.db, person.id, async (c) => {
+    const known = await c.query(
+      `select 1 from projects p where p.account_id = $1 and (lower(p.source_repository) = lower($2)
+         or exists (select 1 from project_resources r where r.project_id = p.id
+                    and r.step = 'repository' and lower(r.external_id) = lower($2)))`,
+      [person.id, asked],
+    );
+    if (known.rowCount) throw new AppError('repository_in_pono', 409);
+    const inserted = await c.query<ProjectRow>(
+      `insert into projects (account_id, slug, name, idea, frame, origin, source_repository)
+       values ($1, $2, $3, $4, $5, 'imported', $6)
+       on conflict (account_id, slug) do nothing returning ${COLUMNS}`,
+      [person.id, slug, repoName, parsed.data.idea, frame ? JSON.stringify(frame) : null, asked],
+    );
+    if (inserted.rowCount === 0) throw new AppError('project_exists', 409);
+    await recordJournal(c, {
+      accountId: person.id,
+      actor: person.login,
+      kind: 'project.imported',
+      subject: slug,
+      data: { repository: asked },
+    });
+    return toProject(inserted.rows[0]!);
+  });
+  const result = await runSteps(deps, person, project);
+  const refused =
+    result.failedStep === 'repository' && result.failure
+      ? IMPORT_REFUSALS[result.failure]
+      : undefined;
+  if (result.state === 'failed' && refused) {
+    await withAccount(deps.db, person.id, (c) =>
+      c.query('delete from projects where account_id = $1 and id = $2', [person.id, project.id]),
+    );
+    throw new AppError(result.failure!, refused);
+  }
+  return result;
+}
+
+/** The repositories the person can import (C1): administered, not already in Pono. */
+export async function importableRepositories(
+  deps: ProjectsDeps,
+  person: Person,
+): Promise<{ fullName: string; description: string; private: boolean; url: string }[]> {
+  const token = await deps.repositoryToken(person.id);
+  const all = await deps.repositories.importable(token);
+  const taken = await withAccount(deps.db, person.id, async (c) => {
+    const rows = await c.query<{ name: string }>(
+      `select lower(external_id) as name from project_resources
+       where account_id = $1 and step = 'repository' and external_id is not null
+       union select lower(source_repository) from projects
+       where account_id = $1 and source_repository is not null`,
+      [person.id],
+    );
+    return new Set(rows.rows.map((r) => r.name));
+  });
+  return all.filter((r) => !taken.has(r.fullName.toLowerCase()));
+}
+
+/**
  * The framing to keep (spec 015): a method brings its phases unless the person agreed others. Null
  * when nothing was framed: the project starts with a short brief and an empty plan, as before.
  */
@@ -177,7 +276,7 @@ export async function resumeProject(
 async function runSteps(deps: ProjectsDeps, person: Person, project: Project): Promise<Project> {
   const done = new Set((await resources(deps.db, person.id, project.id)).map((r) => r.step));
   await setState(deps.db, person.id, project.id, 'creating', null, null);
-  for (let step = nextStep(done); step; step = nextStep(done)) {
+  for (let step = nextStep(done, project.origin); step; step = nextStep(done, project.origin)) {
     try {
       const outcome = await runStep(deps, person, project, step);
       await withAccount(deps.db, person.id, (c) =>
@@ -242,6 +341,10 @@ async function runStep(
     );
     return row!.externalId!;
   };
+  if (project.origin === 'imported') {
+    const imported = await importStep(deps, person, project, step, repository);
+    if (imported) return imported;
+  }
   switch (step) {
     case 'repository': {
       const token = await deps.repositoryToken(person.id);
@@ -281,6 +384,68 @@ async function runStep(
         sealed: deps.vault.seal(database.connectionUri, databaseContext(project.id, step)),
       };
     }
+  }
+}
+
+/**
+ * The steps that differ for an imported repository (spec 022); null for those done as at creation
+ * (protection, databases).
+ */
+async function importStep(
+  deps: ProjectsDeps,
+  person: Person,
+  project: Project,
+  step: Step,
+  repository: () => Promise<string>,
+): Promise<Outcome | null> {
+  const token = () => deps.repositoryToken(person.id);
+  switch (step) {
+    case 'repository': {
+      const source = await withAccount(deps.db, person.id, (c) =>
+        c.query<{ source_repository: string }>(
+          'select source_repository from projects where id = $1',
+          [project.id],
+        ),
+      );
+      const adopted = await deps.repositories.adopt(
+        await token(),
+        source.rows[0]!.source_repository,
+      );
+      // The repository's own description is the idea when the person gave none.
+      await withAccount(deps.db, person.id, (c) =>
+        c.query("update projects set idea = $2 where id = $1 and idea = ''", [
+          project.id,
+          adopted.description.slice(0, 500),
+        ]),
+      );
+      return {
+        externalId: adopted.fullName,
+        url: adopted.url,
+        ...(adopted.mainCreated ? { detail: 'main_created' } : {}),
+      };
+    }
+    case 'seed': {
+      const t = await token();
+      const name = await repository();
+      const fresh = await findProject(deps.db, person.id, project.slug);
+      const files = missingFiles(fresh, await deps.repositories.paths(t, name, 'staging'));
+      await deps.repositories.addFiles(
+        t,
+        name,
+        'staging',
+        files,
+        "Add Pono's brief and plan files (only those missing)",
+      );
+      return { detail: files.map((f) => f.path).join(', ') || 'none' };
+    }
+    case 'ci': {
+      const t = await token();
+      const name = await repository();
+      if (await deps.repositories.ownChecks(t, name, 'staging')) return { detail: 'existing' };
+      return { detail: await deps.repositories.pipeline(t, name, 'staging') };
+    }
+    default:
+      return null;
   }
 }
 

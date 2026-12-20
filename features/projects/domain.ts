@@ -12,6 +12,25 @@ export const STEPS = [
 ] as const;
 export type Step = (typeof STEPS)[number];
 
+/**
+ * The steps of an import (spec 022): the repository is taken as it is, `staging` comes before
+ * the files, which are written there (never on `main`, the person's production).
+ */
+export const IMPORT_STEPS = [
+  'repository',
+  'staging_branch',
+  'seed',
+  'ci',
+  'protection',
+  'database_production',
+  'database_staging',
+] as const satisfies readonly Step[];
+
+export type ProjectOrigin = 'created' | 'imported';
+
+export const stepsOf = (origin: ProjectOrigin): readonly Step[] =>
+  origin === 'imported' ? IMPORT_STEPS : STEPS;
+
 export const PROJECT_STATES = ['creating', 'ready', 'failed'] as const;
 export type ProjectState = (typeof PROJECT_STATES)[number];
 
@@ -63,8 +82,33 @@ export function slugFor(name: string): string | null {
 }
 
 /** The first step not yet finished, or null when the project is complete. */
-export function nextStep(done: ReadonlySet<string>): Step | null {
-  return STEPS.find((step) => !done.has(step)) ?? null;
+export function nextStep(
+  done: ReadonlySet<string>,
+  origin: ProjectOrigin = 'created',
+): Step | null {
+  return stepsOf(origin).find((step) => !done.has(step)) ?? null;
+}
+
+/** What the person gives to import a repository (spec 022): `owner/name`, or a name of their own. */
+export const ImportProject = z.object({
+  repository: z
+    .string()
+    .trim()
+    .regex(/^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/)?[A-Za-z0-9._-]{1,100}$/),
+  idea: z.string().trim().max(500).default(''),
+  method: z.string().trim().max(40).optional(),
+});
+export type ImportProject = z.infer<typeof ImportProject>;
+
+/** Pono's files an imported repository lacks (C4): never README or .gitignore, never one present. */
+export function missingFiles(
+  project: { name: string; idea: string; frame?: ProjectFrame | null },
+  present: readonly string[],
+): { path: string; content: string }[] {
+  const have = new Set(present.map((p) => p.toLowerCase()));
+  return startingFiles(project).filter(
+    (f) => f.path !== 'README.md' && f.path !== '.gitignore' && !have.has(f.path.toLowerCase()),
+  );
 }
 
 /** The name of a database project at the host: unique, and readable in the host's console. */
