@@ -48,7 +48,7 @@ describe('the starter and the ready features (023)', () => {
         Object.entries(process.env).filter(([key]) => !/^(npm|pnpm)_/i.test(key)),
       );
       const run = (command: string) => execSync(command, { cwd: dir, stdio: 'pipe', env });
-      run('npm install --no-audit --no-fund');
+      run('npm ci --no-audit --no-fund');
       run('npm test');
       run('npm run typecheck');
       run('npm run build');
