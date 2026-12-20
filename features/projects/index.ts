@@ -5,6 +5,8 @@ export { HostError, type DatabaseHost, type RepositoryHost } from './ports.ts';
 export {
   createProject,
   findProject,
+  importableRepositories,
+  importProject,
   listProjects,
   resources,
   resumeProject,

@@ -55,7 +55,7 @@ const SPEC_FIELDS = {
 
 export const INSTRUCTIONS = [
   "Pono builds the person's application with their own coding agent, one spec at a time: one branch, one pull request to staging.",
-  'Speak to the person in their language. For a new idea, frame it first with frame_project (method, five questions at most, brief and phases), and call start_project only once the person agrees.',
+  'Speak to the person in their language. For a new idea, frame it first with frame_project (method, five questions at most, brief and phases), and call start_project only once the person agrees. To bring in an application that already exists, list it with list_projects (importable: true) and import it with start_project (repository).',
   "For a change, ask at most a few short questions, then write the spec: a short title, acceptance criteria and tasks (the method's spec rules say how many). Show it with propose_spec before any code: the person reads it and says yes (decide) or what to change. Use request_change directly only when the person already agreed this spec in the chat. Pono says the gaps from the method; it never refuses them.",
   'Never answer « yes » for the person: call decide only with what they said. Show what the agent did: use wait_progress and show_preview, and describe the captures you receive.',
   'When a spec is ready to review, a separate verifier judges each criterion from captures: tell the person its verdict (a failed criterion first) before asking for « yes ». It is an opinion: the person decides. When the CI is red, Pono makes the agent resume by itself.',
@@ -125,8 +125,17 @@ export const specLine = (spec: SpecView) =>
 export const TOOLS = [
   {
     name: 'list_projects',
-    description: "The person's projects, with what waits for their decision.",
-    inputSchema: { type: 'object', properties: {} },
+    description:
+      "The person's projects, with what waits for their decision. With importable: the person's existing repositories that can be brought into Pono.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        importable: {
+          type: 'boolean',
+          description: 'True to list the existing repositories the person can import.',
+        },
+      },
+    },
   },
   {
     name: 'frame_project',
@@ -182,11 +191,16 @@ export const TOOLS = [
   {
     name: 'start_project',
     description:
-      "Creates a project once the person agreed its brief and phases (see frame_project): a repository in the person's code host account with the brief and the plan, a production and a staging database. Takes about fifteen seconds.",
+      "Creates a project once the person agreed its brief and phases (see frame_project): a repository in the person's code host account with the brief and the plan, a production and a staging database. Takes about fifteen seconds. With repository: imports an existing repository instead (see list_projects with importable); nothing of its code is rewritten.",
     inputSchema: {
       type: 'object',
       properties: {
         name: { type: 'string', description: "The project's name, as the person says it." },
+        repository: {
+          type: 'string',
+          description:
+            'An existing repository to import (owner/name), chosen by the person; name, brief and phases are then left out.',
+        },
         idea: {
           type: 'string',
           description: "What the application is for, in the person's words.",
@@ -221,7 +235,7 @@ export const TOOLS = [
           },
         },
       },
-      required: ['name', 'idea'],
+      required: [],
     },
   },
   {

@@ -1,17 +1,24 @@
 import { Hono } from 'hono';
-import type { ProjectSheetResponse, ProjectsResponse, ProjectSummary } from '@pono/contracts';
+import type {
+  ImportableResponse,
+  ProjectSheetResponse,
+  ProjectsResponse,
+  ProjectSummary,
+} from '@pono/contracts';
 import { requireSession, sameOrigin, type AccountEnv } from '@pono/accounts';
 import { AppError, type Database } from '@pono/platform';
 import {
   createProject,
   findProject,
+  importableRepositories,
+  importProject,
   listProjects,
   resources,
   resumeProject,
   type Project,
   type ProjectsDeps,
 } from './application.ts';
-import { STEPS } from './domain.ts';
+import { stepsOf } from './domain.ts';
 
 export interface ProjectsRoutesOptions {
   db: Database;
@@ -28,6 +35,7 @@ function summary(project: Project): ProjectSummary {
     state: project.state,
     failedStep: project.failedStep,
     failure: project.failure,
+    origin: project.origin,
     createdAt: project.createdAt.toISOString(),
   };
 }
@@ -47,7 +55,7 @@ export function projectsRoutes({ db, deps, publicUrl }: ProjectsRoutesOptions): 
     const done = await resources(db, accountId, project.id);
     return {
       project: summary(project),
-      steps: STEPS.map((step) => {
+      steps: stepsOf(project.origin).map((step) => {
         const row = done.find((r) => r.step === step);
         return {
           step,
@@ -69,6 +77,19 @@ export function projectsRoutes({ db, deps, publicUrl }: ProjectsRoutesOptions): 
   app.post('/v1/projects', async (c) => {
     const body = await c.req.json().catch(() => null);
     const project = await createProject(ready(), c.get('account'), body);
+    return c.json<ProjectSheetResponse>(await sheet(c.get('account').id, project), 201);
+  });
+
+  // Declared before `/:slug`, which would take `importable` as a project name.
+  app.get('/v1/projects/importable', async (c) =>
+    c.json<ImportableResponse>({
+      repositories: await importableRepositories(ready(), c.get('account')),
+    }),
+  );
+
+  app.post('/v1/projects/import', async (c) => {
+    const body = await c.req.json().catch(() => null);
+    const project = await importProject(ready(), c.get('account'), body);
     return c.json<ProjectSheetResponse>(await sheet(c.get('account').id, project), 201);
   });
 
