@@ -723,3 +723,28 @@ anglais ni pages légales. Les starters de la v2 servent encore la v2.
 
 **Pourquoi** : chaque application commence au niveau exigé (langues, pages légales, formulaires
 honnêtes) au lieu de le reconstruire, et ce départ est prouvé à chaque changement.
+
+## D-038 — Comptes et paiement prêts dans le starter (2026-12-20, spec 023b)
+
+**Contexte** : D-037 renvoyait la connexion et le paiement à la 023b. REGLES §5 exige pour tout
+compte : mot de passe oublié, conditions acceptées et datées, mot de passe saisi deux fois, bouton
+afficher / masquer. Les règles de paiement Moneroo de la v2 (revérifier, enregistrer une fois) sont
+déjà validées. Seules des clés Moneroo de test existent pour un vrai essai.
+
+**Décision** :
+
+1. Trois fonctionnalités prêtes de plus : `database` (pool ouvert au premier besoin, migrations une
+   fois, rien au démarrage ni en boucle), `accounts` (REGLES §5 en entier ; scrypt ; session = jeton
+   dont seule l'empreinte est gardée ; inscription fermée tant que conditions et confidentialité ne
+   sont pas publiées) et `payments` (Moneroo : la page de retour et le webhook signé passent par la
+   même confirmation, revérifiée chez Moneroo, enregistrée une seule fois).
+2. Pas de fournisseur de paiement non essayé : Stripe n'est pas proposé tant qu'aucune clé n'a servi
+   à un essai réel.
+3. `pg` fait partie du starter (son verrou aussi) : `npm ci` marche avec ou sans ces fonctionnalités.
+4. La CI écrite pour chaque projet a un Postgres et `TEST_DATABASE_URL` : les tests qui touchent la
+   base y tournent ; sans cette variable, ils sont sautés.
+5. Un `domain.ts` ne charge aucun module Node (les écrans l'importent) ; le port de l'aperçu est lu
+   par `vite.config.ts` (même `npm start` partout).
+
+**Pourquoi** : une application qui a des comptes ou vend part du niveau exigé, prouvé sur une vraie
+base avec de vraies clés, au lieu de le réécrire à chaque projet.
