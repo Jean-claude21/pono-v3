@@ -22,6 +22,7 @@ export const INSTRUCTIONS = [
   'Speak to the person in their language. Frame before launching: ask at most a few short questions, then use request_change with their words.',
   'Never answer « yes » for the person: call decide only with what they said. Show what the agent did: use wait_progress and show_preview, and describe the captures you receive.',
   'The spec number is shown but never required: the person may name a spec by its title.',
+  "The project keeps its plan, decisions and lessons in its repository (project_files). A change to the plan is a change like any other: request_change, with the person's words.",
 ].join('\n');
 
 export const STATE: Record<string, string> = {
@@ -71,13 +72,30 @@ export const TOOLS = [
   {
     name: 'project_status',
     description:
-      'Where a project is: its specs, what the agent is doing, what waits for the person.',
+      'Where a project is: its phase in its plan (« phase n of m »), its specs, what the agent is doing, what waits for the person, its latest decisions.',
     inputSchema: {
       type: 'object',
       properties: { project: { type: 'string', description: "The project's name or slug." } },
       required: ['project'],
     },
     _meta: { ui: { resourceUri: 'ui://pono/progress' } },
+  },
+  {
+    name: 'project_files',
+    description:
+      "The project's own files: its brief, its plan (.pono/plan.yaml, phases and specs, with Pono's checks), its decisions, its lessons and the guide for agents. Read them before framing a change or answering « what did we decide? ». They change only through a spec (request_change).",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project: { type: 'string' },
+        file: {
+          type: 'string',
+          enum: ['brief', 'plan', 'decisions', 'learnings', 'agents'],
+          description: 'Only this file; all of them when left out.',
+        },
+      },
+      required: ['project'],
+    },
   },
   {
     name: 'request_change',

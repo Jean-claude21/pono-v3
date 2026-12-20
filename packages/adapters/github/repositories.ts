@@ -118,7 +118,7 @@ export function githubRepositories(
       if (tree.status !== 201) throw fail('write tree', tree.status, tree.data);
       if (tree.data.sha === baseTree) return; // already there: a resumed seed adds nothing
       const created = await settled(token, 'POST', `/repos/${fullName}/git/commits`, {
-        message: 'Add the brief, the roadmap and the ignore list',
+        message: 'Add the brief, the plan files and the ignore list',
         tree: tree.data.sha,
         parents: [parent],
       });

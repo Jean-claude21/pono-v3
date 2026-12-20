@@ -85,7 +85,7 @@ phases:
     specs:
       - id: '014'
         name: 'plan-files'
-        state: todo
+        state: done
       - id: '015'
         name: 'scoping-skills'
         state: todo

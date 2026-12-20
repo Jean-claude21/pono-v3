@@ -427,3 +427,28 @@ sur un projet existant viendra avec 022 import-project).
 
 **Action de l'auteur** : ajouter le droit « Workflows : lecture et écriture » à l'application GitHub
 de Pono et l'accepter sur l'installation ; sans elle, C9 reste en attente.
+
+## D-026 — Les fichiers du plan vivent dans le dépôt, Pono les lit et les vérifie (2026-12-20, spec 014)
+
+**Contexte** : la méthode de l'auteur (feuille de route, décisions, leçons) doit suivre le projet,
+lisible par tout assistant et tout agent, sans base de données de plus. Repris de la v2 (115) et de
+la règle du 2026-12-10 : le plan vit dans le dépôt, chaque changement passe par une PR.
+
+**Décision** :
+
+1. Cinq fichiers à la racine : `brief.md`, `.pono/plan.yaml`, `DECISIONS.md`, `LEARNINGS.md`,
+   `AGENTS.md` (le guide de tout agent), posés à la création.
+2. `.pono/plan.yaml` version 1 a un schéma dans `@pono/contracts` : phases (id, titre, sortie) et
+   specs (id, nom, état `todo`, `in_progress`, `waiting`, `done`, `abandoned`). C'est le format du
+   plan de Pono lui-même.
+3. Pono lit ces fichiers sur sa copie Git (`staging`, sinon `main`), quand on les demande : jamais
+   sur minuterie, rien en base. Le chat les reçoit par `project_status` (phase n sur m, prochaines
+   specs, trois dernières décisions) et par un nouvel outil `project_files`.
+4. L'agent reçoit la méthode à chaque spec : lire les fichiers avant de coder ; dans sa PR, mettre la
+   spec dans le plan, une décision par choix qui compte, une leçon par leçon utile.
+5. **Un plan mal écrit ne bloque jamais** : la PR part, son texte dit « plan lisible, phase n sur m »
+   ou chaque problème en une phrase (YAML illisible avec la ligne, champ manquant, état inconnu,
+   identifiant deux fois).
+
+**Pourquoi** : la personne change son plan en le demandant, comme tout le reste (une spec, une PR,
+son « oui ») ; aucun outil d'écriture de plus, aucune règle qui bloque.
