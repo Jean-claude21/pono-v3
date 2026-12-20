@@ -31,6 +31,7 @@ export function specStateClass(state: SpecState): string {
 export const SPEC_FAILURE: Record<string, () => string> = {
   not_mergeable: m.spec_failure_not_mergeable,
   conflict: m.spec_failure_conflict,
+  ci_red: m.spec_failure_ci_red,
 };
 export const specFailure = (code: string) => (SPEC_FAILURE[code] ?? m.spec_failure_start)();
 

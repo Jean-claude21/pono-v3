@@ -20,6 +20,7 @@ import {
   nextSpecBranch,
   projectBusy,
   pullRequestChecks,
+  startVerify,
   relayRoutes,
   resumeWorks,
   startWork,
@@ -29,7 +30,14 @@ import {
   worksOfSpec,
   type WorkDeps,
 } from '@pono/work';
-import { pullRequestClosed, specsRoutes, workEnded, type SpecsDeps } from '@pono/specs';
+import {
+  checksFailed as specChecksFailed,
+  pullRequestClosed,
+  specsRoutes,
+  verdictGiven,
+  workEnded,
+  type SpecsDeps,
+} from '@pono/specs';
 import { connectorRoutes } from '@pono/connector';
 import { roadmapRoutes } from '@pono/roadmap';
 import {
@@ -176,6 +184,7 @@ const specs: SpecsDeps | undefined =
             continueWork(work, person, workId, { prompt }, spec),
           merge: (projectId, number) => mergePullRequest(work, projectId, number),
           checks: (projectId, number) => pullRequestChecks(work, projectId, number),
+          verify: (person, input) => startVerify(work, person, input),
           works: async (specId) =>
             (await worksOfSpec(db, specId)).map((w) => ({
               id: w.id,
@@ -192,6 +201,8 @@ const specs: SpecsDeps | undefined =
 if (work && specs) {
   work.onWorkEnded = (ended) => workEnded(specs, ended);
   work.onPullRequestClosed = (event) => pullRequestClosed(specs, event);
+  work.onVerified = (verified) => verdictGiven(specs, verified);
+  work.onChecksFailed = (event) => specChecksFailed(specs, event);
 }
 
 // Monitoring: health checked when the administrator looks, never on a timer (D-023).

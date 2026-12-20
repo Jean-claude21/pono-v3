@@ -38,6 +38,14 @@ export interface SpecsWork {
     projectId: string,
     prNumber: number,
   ): Promise<{ state: 'none' | 'pending' | 'success' | 'failure'; url: string | null }>;
+  /**
+   * The separate verifier (spec 018): judges the criteria from captures; null when it cannot run
+   * now or the method turns it off.
+   */
+  verify?(
+    person: { id: string; login: string },
+    input: { slug: string; specId: string; criteria: readonly string[] },
+  ): Promise<{ workId: string } | null>;
   /** The works of a spec, most recent first. */
   works(specId: string): Promise<SpecWork[]>;
 }

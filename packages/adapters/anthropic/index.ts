@@ -38,6 +38,7 @@ export function claudeCodeRuntime(options: { fetch?: Fetch } = {}) {
     adapter: 'claude-agent-acp',
     modelPaths: ['/v1/messages', '/v1/messages/count_tokens'],
     mode: 'acceptEdits',
+    skillsDir: '.claude/skills',
     files(): { path: string; content: string }[] {
       return [];
     },

@@ -527,3 +527,31 @@ aussi comment écrire une spec, sans que Pono bloque (assistant d'abord).
 
 **Pourquoi** : la personne valide ce qu'elle lit avant que du code existe ; la méthode reste une
 donnée ; compter les cases cochées rend visible ce qui reste sans juger le travail à sa place.
+
+## D-030 — La qualité vient de la méthode : skill de design, l'agent regarde, un vérificateur séparé juge, la CI rouge fait reprendre (2026-12-20, spec 018)
+
+**Contexte** : la preuve P9 a montré qu'imposer la skill de design à l'agent fait passer la qualité
+de 6,5 à 8,3 (jugé à l'aveugle) ; C3 et C5 du 17 décembre demandent une CI rouge qui fait reprendre
+l'agent et un vérificateur séparé qui ne voit que les critères et les captures.
+
+**Décision** :
+
+1. La méthode a une section `quality` : skills à suivre, pages à regarder, vérificateur oui ou non,
+   reprises de CI (0 à 3). Une section absente vient de la méthode de base du même id, puis de
+   « other ». Aucune règle de qualité dans le code.
+2. Les skills sont des données de `packages/skills`, avec leur licence et leur source ; à chaque
+   travail elles sont écrites dans `~/.pono/skills` (lisibles par tout agent) et dans le dossier
+   natif de l'agent ; la consigne dit de les lire et suivre avant tout changement visible.
+3. L'agent a l'outil `look` : une page de son application, ordinateur ou téléphone, en image ; Pono
+   retient les pages regardées.
+4. Après une PR livrée, une **autre session** de l'agent de la personne, dans un dossier vide, sans
+   outil de Pono, reçoit les critères et les captures (pages de la méthode et pages regardées) et
+   rend un verdict par critère. C'est un avis : il ne bloque jamais le « oui ». Un autre modèle
+   pourra venir plus tard.
+5. Un webhook signé « contrôles en échec » sur la branche d'une spec à relire fait reprendre l'agent,
+   au plus `ci_retries` fois, puis la spec dit « CI encore rouge ». Si le vérificateur tourne, la
+   reprise attend sa fin (rappel à sa fin, aucune interrogation).
+
+**Pourquoi** : la méthode porte la qualité, donc elle doit rester une donnée que chacun peut
+régler ; un vérificateur qui ne voit pas le code juge ce que la personne verra ; un webhook évite de
+réveiller quoi que ce soit pour surveiller la CI.

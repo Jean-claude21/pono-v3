@@ -55,6 +55,19 @@ export interface WorkDeps {
   onFailure?: (code: string, error: unknown) => void;
   /** Told when a work has ended and its commits were delivered (specs follow their works). */
   onWorkEnded?: (work: { id: string; specId: string | null }) => Promise<void>;
+  /** Told when the separate verifier answered (spec 018): one verdict per criterion, or null. */
+  onVerified?: (verified: {
+    workId: string;
+    specId: string;
+    items: { criterion: number; verdict: 'pass' | 'fail' | 'unclear'; reason: string }[] | null;
+  }) => Promise<void>;
+  /** Told when a branch's checks ended red (spec 018): the failed checks and the method's retries. */
+  onChecksFailed?: (event: {
+    fullName: string;
+    branch: string;
+    failed: string[];
+    retries: number;
+  }) => Promise<void>;
   /** Told when the code host says a pull request was merged or closed. */
   onPullRequestClosed?: (event: {
     fullName: string;

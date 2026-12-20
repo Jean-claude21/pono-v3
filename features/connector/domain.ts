@@ -9,6 +9,11 @@ export interface SpecView {
   failure: string | null;
   /** The agent's usage limit stopped the last work (spec 017). */
   quota?: { until: Date | null } | null;
+  /** The separate verifier's verdict (spec 018). */
+  verdict?: {
+    state: 'running' | 'done' | 'unreadable';
+    items: { criterion: number; verdict: string; reason: string }[];
+  } | null;
 }
 
 /** What the assistant is told about Pono, once, when it connects. */
@@ -43,6 +48,7 @@ export const INSTRUCTIONS = [
   'Speak to the person in their language. For a new idea, frame it first with frame_project (method, five questions at most, brief and phases), and call start_project only once the person agrees.',
   "For a change, ask at most a few short questions, then write the spec: a short title, acceptance criteria and tasks (the method's spec rules say how many). Show it with propose_spec before any code: the person reads it and says yes (decide) or what to change. Use request_change directly only when the person already agreed this spec in the chat. Pono says the gaps from the method; it never refuses them.",
   'Never answer « yes » for the person: call decide only with what they said. Show what the agent did: use wait_progress and show_preview, and describe the captures you receive.',
+  'When a spec is ready to review, a separate verifier judges each criterion from captures: tell the person its verdict (a failed criterion first) before asking for « yes ». It is an opinion: the person decides. When the CI is red, Pono makes the agent resume by itself.',
   'The spec number is shown but never required: the person may name a spec by its title.',
   "The project keeps its plan, decisions and lessons in its repository (project_files). A change to the plan is a change like any other: request_change, with the person's words.",
   'The plan can carry days (YYYY-MM-DD): a milestone per phase, not_before and due per spec. When the person gives a date, ask for it in the change. They see the plan in the roadmap of the console (phases, board, calendar, milestones) and can subscribe their own calendar to it there.',
@@ -57,6 +63,15 @@ export const STATE: Record<string, string> = {
   abandoned: 'abandoned',
 };
 
+/** The verifier's verdict in words for the assistant (spec 018). */
+export function verdictText(verdict: NonNullable<SpecView['verdict']>): string {
+  if (verdict.state === 'running') return 'the separate verifier is looking at the captures';
+  if (verdict.state === 'unreadable') return 'the separate verifier could not answer';
+  return `separate verifier (an opinion, the person decides): ${verdict.items
+    .map((i) => `criterion ${i.criterion} ${i.verdict}${i.reason ? ` (${i.reason})` : ''}`)
+    .join('; ')}`;
+}
+
 export const specLine = (spec: SpecView) =>
   [
     `Spec ${spec.number} « ${spec.title} »: ${STATE[spec.state] ?? spec.state}`,
@@ -66,7 +81,12 @@ export const specLine = (spec: SpecView) =>
       : spec.gate === 'stuck'
         ? 'the last work pushed nothing: the person says what to do, or abandons'
         : null,
-    spec.failure ? `last step refused: ${spec.failure}` : null,
+    spec.verdict ? verdictText(spec.verdict) : null,
+    spec.failure === 'ci_red'
+      ? 'the CI is still red after the agent retried: the person looks at the checks and says what to change'
+      : spec.failure
+        ? `last step refused: ${spec.failure}`
+        : null,
   ]
     .filter(Boolean)
     .join(' — ');

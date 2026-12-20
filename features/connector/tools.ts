@@ -13,7 +13,7 @@ import {
 } from '@pono/work';
 import { AppError, type Database } from '@pono/platform';
 import {
-  baseMethods,
+  effectiveMethod,
   FRAMING_STEPS,
   listMethods,
   readMethod,
@@ -212,6 +212,8 @@ async function screenData(
           criteria: spec.criteria,
           tasks: spec.tasks,
           quota: spec.quota ? { until: spec.quota.until?.toISOString() ?? null } : null,
+          verdict: spec.verdict ? { state: spec.verdict.state, items: spec.verdict.items } : null,
+          failure: spec.failure,
         }
       : null,
     summary: work?.summary && work.state !== 'running' ? clip(work.summary, 1200) : null,
@@ -434,13 +436,9 @@ export async function callTool(
         );
         // The project's method says how a spec is written; a gap is said, never refused (C3).
         const files = await filesOf(deps, project.id);
-        const own = files?.texts.method ? readMethod(files.texts.method).method : null;
-        // A method written before spec 017 has no spec rules: those of the base method it copies.
-        const method = own?.spec
-          ? own
-          : own
-            ? { ...own, spec: baseMethods().find((b) => b.method.id === own.id)?.method.spec }
-            : null;
+        // The project's method, a missing section taken from Pono's base methods (018); nothing
+        // when the repository cannot be read now.
+        const method = files ? effectiveMethod(files.texts.method) : null;
         const gaps = specGaps(method?.spec, spec);
         const lines = [
           `${specLine(spec)}.`,

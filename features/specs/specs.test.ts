@@ -17,6 +17,9 @@ import {
   SPECS_MIGRATIONS,
   specsRoutes,
   titleOf,
+  checksFailed,
+  ciPrompt,
+  verdictGiven,
   workEnded,
   type SpecsDeps,
   type SpecWork,
@@ -57,6 +60,7 @@ function fakeWork() {
   const briefs: { number: string; request: string; criteria: readonly string[] }[] = [];
   let mergeAnswer: { merged: true } | { merged: false; reason: string } = { merged: true };
   let n = 0;
+  let lastAt = 0;
   const projectOfSlug = new Map<string, string>();
   const make = (specId: string, projectId: string, branch: string, prompt: string) => {
     n += 1;
@@ -66,7 +70,8 @@ function fakeWork() {
       state: 'running',
       summary: null,
       delivery: null,
-      createdAt: new Date(Date.now() + n),
+      // Real time, and strictly increasing: works are ordered, a verdict made after one is newer.
+      createdAt: new Date((lastAt = Math.max(Date.now(), lastAt + 1))),
       endedAt: null,
       specId,
       projectBusy: projectId,
@@ -76,9 +81,12 @@ function fakeWork() {
     busy.add(projectId);
     return { id };
   };
+  const verifies: { specId: string; criteria: readonly string[]; workId: string }[] = [];
   return {
     started,
     tasks,
+    verifies,
+    busy,
     merges,
     briefs,
     works,
@@ -117,6 +125,14 @@ function fakeWork() {
         return mergeAnswer;
       },
       checks: async () => ({ state: 'success' as const, url: 'https://code.test/checks' }),
+      verify: async (
+        _person: unknown,
+        input: { slug: string; specId: string; criteria: readonly string[] },
+      ) => {
+        const workId = `00000000-0000-4000-9000-${String(verifies.length + 1).padStart(12, '0')}`;
+        verifies.push({ specId: input.specId, criteria: input.criteria, workId });
+        return { workId };
+      },
       works: async (specId: string) =>
         [...works.values()]
           .filter((w) => w.specId === specId)
@@ -351,6 +367,109 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
       (await json<{ works: { resetsAt: string | null }[] }>(call(eve.cookie, `/v1/specs/${s.id}`)))
         .works[0]!.resetsAt,
     ).toBe(until.toISOString());
+  });
+
+  it('verifies a delivered spec separately, keeps the verdict, and hides a stale one (018: C5 to C7)', async () => {
+    const fay = await person('fay', 'flowers');
+    const s = await json<S>(
+      call(fay.cookie, '/v1/projects/flowers/specs', {
+        request: 'Bouquet page',
+        criteria: ['Bouquets show with prices', 'It reads on a phone'],
+        launch: true,
+      }),
+    );
+    await workEnded(deps, work.end(s.lastWork!.id, 11));
+    const v = work.verifies.at(-1)!;
+    expect(v).toMatchObject({
+      specId: s.id,
+      criteria: ['Bouquets show with prices', 'It reads on a phone'],
+    });
+    type V = { verdict: { state: string; items: { verdict: string }[] } | null; state: string };
+    const running = (await json<{ spec: V }>(call(fay.cookie, `/v1/specs/${s.id}`))).spec;
+    expect(running).toMatchObject({ state: 'to_review', verdict: { state: 'running', items: [] } });
+    await verdictGiven(deps, {
+      workId: v.workId,
+      specId: s.id,
+      items: [
+        { criterion: 1, verdict: 'pass', reason: 'Six bouquets with prices.' },
+        { criterion: 2, verdict: 'fail', reason: 'The grid overflows at 390 px.' },
+      ],
+    });
+    const done = (await json<{ spec: V }>(call(fay.cookie, `/v1/specs/${s.id}`))).spec;
+    expect(done.verdict).toMatchObject({ state: 'done' });
+    expect(done.verdict!.items.map((i) => i.verdict)).toEqual(['pass', 'fail']);
+    // The person can still say yes: the verdict is an opinion.
+    expect(done.state).toBe('to_review');
+    const journal = await db.query(
+      "select data from journal where kind = 'spec.verified' and account_id = $1",
+      [fay.account.id],
+    );
+    expect(journal.rows[0].data).toMatchObject({ pass: 1, fail: 1, unclear: 0, readable: true });
+    expect(JSON.stringify(journal.rows[0].data)).not.toContain('overflows');
+    // A new work on the spec: the old verdict says nothing of the code as it is now.
+    await json(
+      call(fay.cookie, `/v1/specs/${s.id}/decide`, { answer: 'change', comment: 'Fix the grid' }),
+    );
+    const after = (
+      await json<{ spec: V & { lastWork: { id: string } } }>(call(fay.cookie, `/v1/specs/${s.id}`))
+    ).spec;
+    expect(after.verdict).toBeNull();
+    // That work changed nothing: the verdict on the code as it is comes back.
+    await workEnded(deps, work.end(after.lastWork.id));
+    const unchanged = (await json<{ spec: V }>(call(fay.cookie, `/v1/specs/${s.id}`))).spec;
+    expect(unchanged).toMatchObject({ state: 'to_review', verdict: { state: 'done' } });
+  });
+
+  it('a red CI makes the agent resume, at most as the method says, then says so (018: C8)', async () => {
+    const gus = await person('gus', 'garage');
+    const s = await json<S>(
+      call(gus.cookie, '/v1/projects/garage/specs', { request: 'Garage page', launch: true }),
+    );
+    await workEnded(deps, work.end(s.lastWork!.id, 21));
+    const red = { fullName: 'me/garage', branch: s.branch, failed: ['checks'], retries: 1 };
+    const before = work.started.length;
+    await checksFailed(deps, red);
+    expect(work.started.length).toBe(before + 1);
+    expect(work.started.at(-1)!.prompt).toBe(ciPrompt(['checks']));
+    const again = (await json<{ spec: S }>(call(gus.cookie, `/v1/specs/${s.id}`))).spec;
+    expect(again.state).toBe('in_progress');
+    await workEnded(deps, work.end(again.lastWork!.id, 21));
+    // Second red CI: no retry left, the spec says the CI is still red and keeps « yes » open.
+    await checksFailed(deps, red);
+    expect(work.started.length).toBe(before + 1);
+    const last = (await json<{ spec: S }>(call(gus.cookie, `/v1/specs/${s.id}`))).spec;
+    expect(last).toMatchObject({ state: 'to_review', failure: 'ci_red', gate: 'review' });
+    // A red CI on a branch Pono does not know changes nothing.
+    await checksFailed(deps, { ...red, branch: '999-unknown' });
+  });
+
+  it('a red CI that comes while the verifier runs waits for its end (018: C8)', async () => {
+    const hal = await person('hal', 'hats');
+    const s = await json<S>(
+      call(hal.cookie, '/v1/projects/hats/specs', {
+        request: 'Hats page',
+        criteria: ['Hats show'],
+        launch: true,
+      }),
+    );
+    await workEnded(deps, work.end(s.lastWork!.id, 31));
+    const v = work.verifies.at(-1)!;
+    work.busy.add(hal.projectId); // the verifier is running
+    const before = work.started.length;
+    await checksFailed(deps, {
+      fullName: 'me/hats',
+      branch: s.branch,
+      failed: ['checks'],
+      retries: 2,
+    });
+    expect(work.started.length).toBe(before);
+    work.busy.delete(hal.projectId);
+    await verdictGiven(deps, { workId: v.workId, specId: s.id, items: null });
+    expect(work.started.length).toBe(before + 1);
+    const spec = (
+      await json<{ spec: S & { verdict: unknown } }>(call(hal.cookie, `/v1/specs/${s.id}`))
+    ).spec;
+    expect(spec.state).toBe('in_progress');
   });
 
   it('lets only one of two simultaneous decisions pass (C5, found in the real run)', async () => {

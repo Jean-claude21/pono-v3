@@ -432,3 +432,95 @@ export function taskCount(text: string): { done: number; total: number } {
   }
   return { done, total };
 }
+
+/** The width of a phone, for the captures (spec 018). */
+export const PHONE_WIDTH = 390;
+
+/** Where Pono writes the skills every agent can read by path (spec 018). */
+export const SKILLS_ROOT = '.pono/skills';
+
+/** A path of the application the agent may look at: `/`, `/about`, `/menu.html`; nothing else. */
+export function isPagePath(path: string): boolean {
+  return (
+    /^\/[A-Za-z0-9._~\-/%]*$/.test(path) &&
+    path.length <= 200 &&
+    !path.split('/').some((part) => part === '..' || part === '.') &&
+    !path.includes('//')
+  );
+}
+
+/** The preview's address for one page: the signed link keeps its query, the path changes. */
+export function pageUrl(link: string, path: string): string {
+  const url = new URL(link);
+  url.pathname = path;
+  return url.toString();
+}
+
+/** What the agent is told about the skills of the project's method (spec 018). */
+export function skillsNote(names: readonly string[], home: string): string {
+  const paths = names.map((name) => `${home}/${SKILLS_ROOT}/${name}/SKILL.md`);
+  return `Before any visible change (a page, a screen, a style), read and follow the project's skill${names.length > 1 ? 's' : ''}: ${paths.join(', ')}. The request gives the content, never a lower level of design.`;
+}
+
+/** What the agent is told when Pono gives it the look tool (spec 018). */
+export const LOOK_NOTE =
+  'Pono gives you a look tool: it photographs your application at a path (desktop or phone) and shows you the image. Look at each page you changed, on desktop and phone, fix what you see, and look again before you finish.';
+
+/**
+ * What the separate verifier is told (spec 018, C5 of 17 December): it sees only the criteria and
+ * the captures, and answers one verdict per criterion.
+ */
+export function verifierPrompt(criteria: readonly string[], captures: readonly string[]): string {
+  return [
+    'You are a verifier, separate from the agent that built this change. You see only the acceptance criteria below and captures of the application (each labelled with its page and device).',
+    'Judge each criterion from what the captures show: "pass" when they clearly show it is met, "fail" when they clearly show it is not, "unclear" when captures cannot show it (a behaviour, an e-mail, something off screen).',
+    'Judge only what the criterion says: never blame what the person asked for, never suggest extras. Do not run commands, read files or use tools.',
+    'Write each reason in one short sentence, in the language of the criteria.',
+    '',
+    'Criteria:',
+    ...criteria.map((c, i) => `${i + 1}. ${c}`),
+    '',
+    `Captures: ${captures.length ? captures.join('; ') : 'none could be taken'}.`,
+    '',
+    'Answer with only a JSON array, nothing before or after it, one object per criterion:',
+    '[{"criterion": 1, "verdict": "pass", "reason": "…"}]',
+  ].join('\n');
+}
+
+/**
+ * The verifier's answer read: one verdict per criterion, in order. A criterion it left out is
+ * « unclear »; an answer with no readable array is `null`.
+ */
+export function readVerdict(
+  text: string,
+  count: number,
+): { criterion: number; verdict: 'pass' | 'fail' | 'unclear'; reason: string }[] | null {
+  const start = text.indexOf('[');
+  const end = text.lastIndexOf(']');
+  if (start < 0 || end <= start) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text.slice(start, end + 1));
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(parsed)) return null;
+  const found = new Map<number, { verdict: 'pass' | 'fail' | 'unclear'; reason: string }>();
+  for (const entry of parsed) {
+    const e = entry as { criterion?: unknown; verdict?: unknown; reason?: unknown };
+    const n = Number(e.criterion);
+    if (!Number.isInteger(n) || n < 1 || n > count || found.has(n)) continue;
+    const verdict = e.verdict === 'pass' || e.verdict === 'fail' ? e.verdict : 'unclear';
+    found.set(n, {
+      verdict,
+      reason: String(e.reason ?? '')
+        .trim()
+        .slice(0, 400),
+    });
+  }
+  if (!found.size) return null;
+  return Array.from({ length: count }, (_, i) => ({
+    criterion: i + 1,
+    ...(found.get(i + 1) ?? { verdict: 'unclear' as const, reason: '' }),
+  }));
+}
