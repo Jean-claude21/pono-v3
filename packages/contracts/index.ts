@@ -338,15 +338,34 @@ export type MinutesResponse = z.infer<typeof MinutesResponse>;
  * order, each with its specs; changed only by pull request. Unknown fields are kept and ignored.
  */
 export const PLAN_STATES = ['todo', 'in_progress', 'waiting', 'done', 'abandoned'] as const;
+/**
+ * A date of the plan (spec 016): written `YYYY-MM-DD`. Kept as written here; whether it is a real day
+ * is checked with the plan's other problems, so one wrong date never hides the whole plan.
+ */
+const PlanDate = z.preprocess(
+  (value) =>
+    value instanceof Date
+      ? value.toISOString().slice(0, 10)
+      : value == null
+        ? undefined
+        : String(value),
+  z.string().optional(),
+);
 export const PlanSpec = z.looseObject({
   id: z.union([z.string().min(1), z.number()]).transform(String),
   name: z.string().min(1),
   state: z.enum(PLAN_STATES),
+  /** Not to start before this day. */
+  not_before: PlanDate,
+  /** To finish by this day. */
+  due: PlanDate,
 });
 export const PlanPhase = z.looseObject({
   id: z.union([z.string().min(1), z.number()]).transform(String),
   title: z.string().min(1),
   exit: z.string().optional(),
+  /** The day the phase should be finished. */
+  milestone: PlanDate,
   specs: z
     .array(PlanSpec)
     .nullish()
@@ -403,3 +422,82 @@ export const MethodFile = z.looseObject({
     .transform((r) => r ?? []),
 });
 export type MethodFile = z.infer<typeof MethodFile>;
+
+/** A spec of the roadmap: the plan's entry, joined to Pono's spec of the same number (spec 016). */
+export const ROADMAP_COLUMNS = ['todo', 'doing', 'decide', 'done', 'abandoned'] as const;
+export const RoadmapSpec = z.object({
+  id: z.string(),
+  name: z.string(),
+  column: z.enum(ROADMAP_COLUMNS),
+  notBefore: z.string().nullable(),
+  due: z.string().nullable(),
+  /** The phase's number, 1-based; null for a spec of Pono the plan does not list. */
+  phase: z.number().nullable(),
+  pono: z
+    .object({
+      id: z.string(),
+      number: z.string(),
+      title: z.string(),
+      state: SpecResponse.shape.state,
+      gate: SpecResponse.shape.gate,
+      prNumber: z.number().nullable(),
+      prUrl: z.string().nullable(),
+    })
+    .nullable(),
+});
+export type RoadmapSpec = z.infer<typeof RoadmapSpec>;
+
+export const RoadmapPhase = z.object({
+  number: z.number(),
+  id: z.string(),
+  title: z.string(),
+  exit: z.string().nullable(),
+  milestone: z.string().nullable(),
+  status: z.enum(['done', 'current', 'planned']),
+  specs: z.array(RoadmapSpec),
+  done: z.number(),
+});
+export type RoadmapPhase = z.infer<typeof RoadmapPhase>;
+
+export const RoadmapEvent = z.object({
+  date: z.string(),
+  kind: z.enum(['milestone', 'due', 'not_before', 'staging']),
+  title: z.string(),
+  phase: z.number().nullable(),
+  spec: z.string().nullable(),
+});
+export type RoadmapEvent = z.infer<typeof RoadmapEvent>;
+
+/** The project's roadmap, read in `.pono/plan.yaml` (spec 016). */
+export const Roadmap = z.object({
+  phases: z.array(RoadmapPhase),
+  /** The current phase's number; null when every phase is finished or none exists. */
+  current: z.number().nullable(),
+  specs: z.object({ done: z.number(), total: z.number() }),
+  /** Pono's specs the plan does not list. */
+  outside: z.array(RoadmapSpec),
+  /** The spec waiting for the person's word, the first of them. */
+  decision: RoadmapSpec.nullable(),
+  /** The next milestone not passed: the current phase's, else the next one written. */
+  milestone: z.object({ date: z.string(), phase: z.number() }).nullable(),
+  events: z.array(RoadmapEvent),
+});
+export type Roadmap = z.infer<typeof Roadmap>;
+
+export const RoadmapResponse = z.object({
+  project: z.object({ slug: z.string(), name: z.string() }),
+  /** False when the repository cannot be read now. */
+  readable: z.boolean(),
+  /** The branch read: `staging`, else `main`. */
+  ref: z.string().nullable(),
+  /** `.pono/plan.yaml` as it is in the repository; null when missing. */
+  text: z.string().nullable(),
+  problems: z.array(z.string()),
+  roadmap: Roadmap.nullable(),
+  /** The calendar address: only when it was made; the address itself is shown once. */
+  calendar: z.object({ createdAt: z.string() }).nullable(),
+});
+export type RoadmapResponse = z.infer<typeof RoadmapResponse>;
+
+export const CalendarResponse = z.object({ url: z.string(), createdAt: z.string() });
+export type CalendarResponse = z.infer<typeof CalendarResponse>;

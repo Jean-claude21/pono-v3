@@ -23,6 +23,7 @@ export const INSTRUCTIONS = [
   'Never answer « yes » for the person: call decide only with what they said. Show what the agent did: use wait_progress and show_preview, and describe the captures you receive.',
   'The spec number is shown but never required: the person may name a spec by its title.',
   "The project keeps its plan, decisions and lessons in its repository (project_files). A change to the plan is a change like any other: request_change, with the person's words.",
+  'The plan can carry days (YYYY-MM-DD): a milestone per phase, not_before and due per spec. When the person gives a date, ask for it in the change. They see the plan in the roadmap of the console (phases, board, calendar, milestones) and can subscribe their own calendar to it there.',
 ].join('\n');
 
 export const STATE: Record<string, string> = {

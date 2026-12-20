@@ -478,3 +478,28 @@ changer. L'auteur veut aussi qu'un développeur apporte sa propre façon de trav
 
 **Pourquoi** : une donnée se vérifie avant usage, ne s'exécute pas, s'écrit depuis n'importe quel
 assistant, et une seule mécanique servira au cadrage, aux specs, à la qualité et au bilan.
+
+## D-028 — La feuille de route est une lecture du plan, jamais une seconde source (2026-12-20, spec 016)
+
+**Contexte** : la maquette validée le 2026-12-12 (v2, 134) montre la feuille de route en quatre vues
+plus le fichier. La v3 a déjà le plan dans le dépôt (D-026) et les specs dans Pono : il fallait les
+montrer ensemble sans créer un second endroit où le plan vivrait.
+
+**Décision** :
+
+1. La feuille de route est **calculée** à chaque lecture : `.pono/plan.yaml` sur `staging` (sinon
+   `main`), joint aux specs de Pono par numéro (« 016 », « 16 »). Rien n'est gardé en base.
+2. Le **tableau** suit l'état vivant de Pono d'abord (une PR à relire est « À décider » même si le
+   plan dit `todo`), puis ce que dit le plan. Une spec de Pono absente du plan est montrée « hors
+   plan », jamais cachée.
+3. Une phase est **finie** quand toutes ses specs sont faites ou abandonnées ; une phase sans spec ne
+   l'est pas.
+4. Trois **dates facultatives** : `milestone` (phase), `not_before` et `due` (spec), écrites
+   `AAAA-MM-JJ`. Une date fausse est un problème en une phrase et n'efface pas le reste du plan.
+5. L'**adresse d'agenda** (iCalendar) est créée sur demande, montrée une fois ; seul le condensé de
+   son jeton est gardé. Une nouvelle adresse rend l'ancienne muette. L'agenda lit le plan quand il
+   le demande : aucune tâche planifiée, aucun réveil de la base en dehors de ses demandes.
+6. La console ne change pas le plan : il change par l'assistant, une spec et une PR (D-026).
+
+**Pourquoi** : une seule source évite les écarts ; lire l'état vivant de Pono rend le tableau juste
+entre deux PR ; une adresse dont seul le condensé est gardé ne fuit pas si la base fuit.

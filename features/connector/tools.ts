@@ -13,7 +13,14 @@ import {
 } from '@pono/work';
 import { AppError, type Database } from '@pono/platform';
 import { FRAMING_STEPS, listMethods, readMethod, saveMethod } from '@pono/methods';
-import { planLine, PLAN_FILE_KEYS, PLAN_FILES, type PlanFileKey, type PlanFiles } from '@pono/plan';
+import {
+  planLine,
+  PLAN_FILE_KEYS,
+  PLAN_FILES,
+  roadmap,
+  type PlanFileKey,
+  type PlanFiles,
+} from '@pono/plan';
 
 export interface ConnectorDeps {
   db: Database;
@@ -101,6 +108,42 @@ function planLines(files: PlanFiles | null): string[] {
       `Latest decisions (${files.decisions.length} in all): ${files.decisions.slice(-3).reverse().join(' | ')}`,
     );
   return lines;
+}
+
+/**
+ * The phases band of the progress screen (spec 016, C8): one cell per spec, coloured by where it
+ * stands; null when the plan cannot be read.
+ */
+function phasesBand(
+  files: PlanFiles | null,
+  specs: Awaited<ReturnType<typeof listSpecs>>,
+  url: string | null,
+) {
+  const plan = files?.plan?.plan;
+  if (!plan || !plan.phases.length) return null;
+  const facts = specs.map((s) => ({
+    id: s.id,
+    number: s.number,
+    title: s.title,
+    state: s.state,
+    gate: s.gate,
+    prNumber: s.prNumber,
+    prUrl: s.prUrl,
+    updatedAt: s.updatedAt.toISOString(),
+  }));
+  const map = roadmap(plan, facts, new Date().toISOString().slice(0, 10));
+  return {
+    current: map.current,
+    total: map.phases.length,
+    phases: map.phases.map((p) => ({
+      number: p.number,
+      title: p.title,
+      status: p.status,
+      milestone: p.milestone,
+      cells: p.specs.map((s) => s.column),
+    })),
+    url,
+  };
 }
 
 /** What the screens show: the spec the person cares about now, the last steps with their captures. */
@@ -316,14 +359,23 @@ export async function callTool(
             ? `The agent is working now (since ${live.createdAt.toISOString()}).`
             : 'No agent working now.',
           ...(specs.length ? specs.map(specLine) : ['No spec yet.']),
-          ...(name === 'project_status' && project.state === 'ready'
-            ? planLines(await filesOf(deps, project.id))
-            : []),
         ];
+        const files =
+          name === 'project_status' && project.state === 'ready'
+            ? await filesOf(deps, project.id)
+            : null;
+        if (name === 'project_status' && project.state === 'ready') lines.push(...planLines(files));
+        const base = (deps.publicUrl ?? '').replace(/\/$/, '');
         return name === 'project_status'
           ? {
               ...text(lines.join('\n')),
-              structuredContent: await screenData(deps, person, project, 'progress'),
+              structuredContent: await screenData(deps, person, project, 'progress', {
+                plan: phasesBand(
+                  files,
+                  specs,
+                  base ? `${base}/projects/${project.slug}/roadmap` : null,
+                ),
+              }),
             }
           : text(lines.join('\n'));
       }

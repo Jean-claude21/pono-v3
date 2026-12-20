@@ -3,6 +3,7 @@
 import { ACCOUNTS_MIGRATIONS } from '@pono/accounts';
 import { KEYS_MIGRATIONS } from '@pono/keys';
 import { METHODS_MIGRATIONS } from '@pono/methods';
+import { ROADMAP_MIGRATIONS } from '@pono/roadmap';
 import { PROJECTS_MIGRATIONS } from '@pono/projects';
 import { WORK_MIGRATIONS } from '@pono/work';
 import { SPECS_MIGRATIONS } from '@pono/specs';
@@ -34,6 +35,7 @@ try {
     PROJECTS_MIGRATIONS,
     WORK_MIGRATIONS,
     SPECS_MIGRATIONS,
+    ROADMAP_MIGRATIONS,
     CONNECTOR_MIGRATIONS,
     MONITORING_MIGRATIONS,
   ]);

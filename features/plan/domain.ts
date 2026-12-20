@@ -1,4 +1,5 @@
 import { PlanFile, type ParsedYaml } from '@pono/contracts';
+import { dateProblems } from './domain-roadmap.ts';
 
 /** The plan files of a project, at the root of its repository (spec 014, D-026). */
 export const PLAN_FILES = {
@@ -51,7 +52,7 @@ export function checkPlan(parsed: ParsedYaml): PlanCheck {
       problems: result.error.issues.map((issue) => `${where(issue.path)}: ${issue.message}`),
     };
   const plan = result.data;
-  const problems: string[] = [];
+  const problems: string[] = dateProblems(plan);
   const seen = (kind: string, ids: string[]) => {
     const once = new Set<string>();
     for (const id of ids) {
@@ -129,6 +130,6 @@ export function entries(markdown: string): string[] {
  */
 export const AGENT_NOTE = [
   `Project files: read ${PLAN_FILES.agents}, ${PLAN_FILES.brief}, ${PLAN_FILES.plan}, ${PLAN_FILES.method}, ${PLAN_FILES.decisions} and ${PLAN_FILES.learnings} before coding, when they exist; follow the decisions already made and every requirement of the method.`,
-  `In the same commits as your code: list this spec in ${PLAN_FILES.plan} under the right phase (format version 1: phases with id, title, exit, and specs with id, name, state among todo, in_progress, waiting, done, abandoned) and mark it done (when the plan already lists it, mark that entry done and give it the spec number as id instead of adding it twice); add a phase only if the request asks for it.`,
+  `In the same commits as your code: list this spec in ${PLAN_FILES.plan} under the right phase (format version 1: phases with id, title, exit and an optional milestone day, and specs with id, name, state among todo, in_progress, waiting, done, abandoned, and optional not_before and due days; days are written YYYY-MM-DD) and mark it done (when the plan already lists it, mark that entry done and give it the spec number as id instead of adding it twice); add a phase only if the request asks for it.`,
   `Add one entry to ${PLAN_FILES.decisions} for each choice that matters (« ## D-NNN — title (date, spec) », then context, decision, why), and one to ${PLAN_FILES.learnings} for each lesson worth keeping. Create a file that is missing.`,
 ].join(' ');
