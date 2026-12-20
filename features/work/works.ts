@@ -48,13 +48,23 @@ import {
 } from './domain.ts';
 import type { AgentRuntime, BridgeEntry, BridgeLink } from './ports.ts';
 import { BRANCH_PATTERN, nextBranch, prTitle, type Refusal } from './git.ts';
-import { filesAt, namesIn, pushChecked, refreshMirror, sendCode, takeBack } from './changes.ts';
+import {
+  STAGING,
+  filesAt,
+  namesIn,
+  pushChecked,
+  refreshMirror,
+  sendCode,
+  takeBack,
+} from './changes.ts';
 import { photograph } from './previews.ts';
 import {
   isPagePath,
   LOOK_NOTE,
   PHONE_WIDTH,
   readVerdict,
+  readReview,
+  reviewerPrompt,
   SHARE_PROGRESS_NOTE,
   verifierPrompt,
   SKILLS_ROOT,
@@ -189,6 +199,8 @@ class Session {
       externalId?: string | null;
       /** A verification (spec 018): delivers nothing; its answer is the verdict. */
       verify?: { specId: string; criteria: number };
+      /** A review (spec 019): delivers nothing; its answer is the review. */
+      review?: { specId: string; propose: boolean };
     },
     readonly runtime: AgentRuntime,
     readonly bridge: { url: string; key: string },
@@ -415,6 +427,7 @@ class Session {
     // An agent that died leaves its sandbox, and its commits, in place: they are taken back too.
     if (
       !this.work.verify &&
+      !this.work.review &&
       (DELIVERED_STATES.includes(state) || detail.failure === 'agent_exited')
     ) {
       await deliver(this.deps, this.work.id, summary, (work) => this.emit({ work })).catch(
@@ -463,6 +476,16 @@ class Session {
           items: state === 'done' && summary ? readVerdict(summary, criteria) : null,
         })
         .catch((error) => this.deps.onFailure?.('verified_hook', error));
+    } else if (row && this.work.review) {
+      const { specId, propose } = this.work.review;
+      await this.deps
+        .onReviewed?.({
+          workId: this.work.id,
+          specId,
+          answer: state === 'done' && summary ? readReview(summary) : null,
+          propose,
+        })
+        .catch((error) => this.deps.onFailure?.('reviewed_hook', error));
     } else if (row) {
       const ended = await readWork(this.deps.db, this.work.id);
       this.emit({ work: ended });
@@ -1246,6 +1269,114 @@ export async function startVerify(
     ],
   }).catch(async (error) => {
     deps.onFailure?.('verify_failed', error);
+    await session.finish('failed', { failure: 'agent_error' });
+  });
+  return { workId: id };
+}
+
+/**
+ * The review of a spec now on staging (spec 019): a separate session of the person's agent, in an
+ * empty folder and without tools, reads the spec, the verifier's words and the project's files on
+ * staging, then answers the method's review points. Null when it cannot run now (never blocks).
+ */
+export async function startReview(
+  deps: WorkDeps,
+  person: Person,
+  input: {
+    slug: string;
+    specId: string;
+    spec: { number: string; title: string; request: string; criteria: readonly string[] };
+    verdict: string | null;
+  },
+): Promise<{ workId: string } | null> {
+  const changes = deps.changes;
+  if (!changes) return null;
+  const project = await findProject(deps.db, person.id, input.slug);
+  const last = await withAccount(deps.db, person.id, async (c) => {
+    const found = await c.query<{ agent: 'claude' | 'codex'; busy: boolean }>(
+      `select w.agent,
+         exists (select 1 from works b where b.project_id = $1 and b.state in ('starting', 'running')) as busy
+       from works w where w.spec_id = $2 and w.kind = 'build' order by w.created_at desc limit 1`,
+      [project.id, input.specId],
+    );
+    return found.rows[0];
+  });
+  if (!last || last.busy) return null;
+  const runtime = deps.runtimes.find((r) => r.agent === last.agent);
+  if (!runtime) return null;
+  const sandbox = await sandboxOf(deps, person, input.slug);
+  if (sandbox.state !== 'running' || !sandbox.externalId) return null;
+  const externalId = sandbox.externalId;
+  const { fullName } = await resourcesOf(deps.db, project.id);
+  if (!fullName) return null;
+  const { token } = await changes.code.repositoryToken(fullName);
+  const mirror = await refreshMirror({ ...changes, host: deps.host }, fullName, token);
+  const files = await filesAt(mirror, STAGING, [
+    PLAN_FILES.brief,
+    PLAN_FILES.plan,
+    PLAN_FILES.method,
+    PLAN_FILES.decisions,
+    PLAN_FILES.learnings,
+  ]);
+  const method = effectiveMethod(files[PLAN_FILES.method]?.trim() || null).review;
+  const bridge = await ensureBridge(deps, project, externalId);
+  const reviewDir = `${deps.host.base.home}/review`;
+  await deps.host.run(externalId, `rm -rf ${reviewDir} && mkdir -p ${reviewDir}`, 20_000);
+  const { environment } = await issuePass(deps, person, input.slug, last.agent);
+  const health = await deps.bridge.health(bridge.url);
+  const since = health?.seq ?? 0;
+  const id = await withAccount(deps.db, person.id, async (c) => {
+    const inserted = await c.query<{ id: string }>(
+      `insert into works (project_id, account_id, agent, request, state, base_seq, last_seq, spec_id, kind)
+       values ($1, $2, $3, $4, 'starting', $5, $5, $6, 'review') returning id`,
+      [project.id, person.id, last.agent, 'Review the spec', since, input.specId],
+    );
+    await recordJournal(c, {
+      accountId: person.id,
+      actor: 'pono',
+      kind: 'work.review_started',
+      subject: project.slug,
+      data: { work: inserted.rows[0]!.id },
+    });
+    return inserted.rows[0]!.id;
+  });
+  const session = new Session(
+    deps,
+    {
+      id,
+      accountId: person.id,
+      projectId: project.id,
+      slug: project.slug,
+      agent: last.agent,
+      externalId,
+      review: { specId: input.specId, propose: method.next === 'propose' },
+    },
+    runtime,
+    bridge,
+    since,
+  );
+  active.set(id, session);
+  void drive(session, {
+    env: agentEnvironment(deps.host.base, environment),
+    files: runtime.files(deps.relayUrl),
+    dir: reviewDir,
+    prompt: '',
+    notes: [],
+    tools: null,
+    blocks: [
+      {
+        type: 'text',
+        text: reviewerPrompt({
+          spec: input.spec,
+          verdict: input.verdict,
+          points: method.points,
+          next: method.next,
+          files,
+        }),
+      },
+    ],
+  }).catch(async (error) => {
+    deps.onFailure?.('review_failed', error);
     await session.finish('failed', { failure: 'agent_error' });
   });
   return { workId: id };

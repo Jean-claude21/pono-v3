@@ -216,6 +216,16 @@ async function screenData(
           tasks: spec.tasks,
           quota: spec.quota ? { until: spec.quota.until?.toISOString() ?? null } : null,
           verdict: spec.verdict ? { state: spec.verdict.state, items: spec.verdict.items } : null,
+          review: spec.review
+            ? {
+                state: spec.review.state,
+                summary: spec.review.summary,
+                lessons: spec.review.lessons,
+                planChanges: spec.review.planChanges,
+                next: spec.review.next,
+              }
+            : null,
+          proposedBy: spec.proposedBy,
           failure: spec.failure,
         }
       : null,

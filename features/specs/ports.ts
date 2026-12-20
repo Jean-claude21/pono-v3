@@ -46,6 +46,19 @@ export interface SpecsWork {
     person: { id: string; login: string },
     input: { slug: string; specId: string; criteria: readonly string[] },
   ): Promise<{ workId: string } | null>;
+  /**
+   * The review of a spec once on staging (spec 019): a separate session reads the spec, its
+   * verdict and the project's files on staging. Null when it cannot run now.
+   */
+  review?(
+    person: { id: string; login: string },
+    input: {
+      slug: string;
+      specId: string;
+      spec: { number: string; title: string; request: string; criteria: readonly string[] };
+      verdict: string | null;
+    },
+  ): Promise<{ workId: string } | null>;
   /** The works of a spec, most recent first. */
   works(specId: string): Promise<SpecWork[]>;
 }

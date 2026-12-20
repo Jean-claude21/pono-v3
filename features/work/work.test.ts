@@ -36,6 +36,7 @@ import {
   type SandboxHost,
   type WorkDeps,
   startVerify,
+  startReview,
 } from './index.ts';
 
 const adminUrl = process.env.PONO_TEST_DATABASE_URL;
@@ -238,6 +239,20 @@ function fakeBridge() {
       out({ jsonrpc: '2.0', id: msg.id, result: { sessionId: 's1' } });
     else if (msg.method === 'session/set_mode') out({ jsonrpc: '2.0', id: msg.id, result: {} });
     else if (
+      msg.method === 'session/prompt' &&
+      JSON.stringify(msg.params).includes('You write the review')
+    ) {
+      // The review (019): it answers the review and ends.
+      promptId = msg.id ?? null;
+      update({
+        sessionUpdate: 'agent_message_chunk',
+        content: {
+          type: 'text',
+          text: '{"summary":"Les deux critères tiennent.","lessons":["Garder les crédits."],"planChanges":[],"next":{"title":"Contact","request":"Une page contact","criteria":["L’adresse s’affiche"],"tasks":["Écrire la page"]}}',
+        },
+      });
+      finishPrompt('end_turn');
+    } else if (
       msg.method === 'session/prompt' &&
       JSON.stringify(msg.params).includes('You are a verifier')
     ) {
@@ -1421,6 +1436,44 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
       const prsBefore = git.prs.length;
       expect(git.prs.length).toBe(prsBefore);
       delete deps.onVerified;
+
+      // The review (019: C2): another separate session, in an empty folder, without tools, that
+      // reads the project's files on staging; its answer goes to the specs, and it delivers nothing.
+      const reviews: unknown[] = [];
+      deps.onReviewed = async (reviewed) => {
+        reviews.push(reviewed);
+      };
+      const reviewed = await startReview(
+        deps,
+        { id: pia.account.id, login: 'pia' },
+        {
+          slug: 'shop',
+          specId,
+          spec: { number: '001', title: 'Gallery', request: 'A gallery', criteria: ['Six images'] },
+          verdict: 'criterion 1 pass',
+        },
+      );
+      expect(reviewed?.workId).toBeTruthy();
+      await until(async () => reviews.length === 1, 'review');
+      expect(reviews[0]).toMatchObject({
+        workId: reviewed!.workId,
+        specId,
+        propose: true,
+        answer: { summary: 'Les deux critères tiennent.', next: { title: 'Contact' } },
+      });
+      const reviewSession = agents.received.filter((m) => m.msg?.method === 'session/new').at(-1)!;
+      expect(reviewSession.msg!.params).toMatchObject({
+        cwd: `${hosts.host.base.home}/review`,
+        mcpServers: [],
+      });
+      const reviewAsked = agents.received.filter((m) => m.msg?.method === 'session/prompt').at(-1)!;
+      const reviewText = (reviewAsked.msg!.params as { prompt: { text?: string }[] }).prompt[0]!
+        .text!;
+      expect(reviewText).toContain('Spec 001: Gallery');
+      expect(reviewText).toContain('Verifier: criterion 1 pass');
+      expect(reviewText).toContain('--- DECISIONS.md');
+      expect(git.prs.length).toBe(prsBefore);
+      delete deps.onReviewed;
       // A revoked pass: the tool refuses (the sandbox stopped).
       await send(pia.cookie, '/v1/projects/shop/sandbox/stop');
       expect(

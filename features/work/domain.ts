@@ -524,3 +524,98 @@ export function readVerdict(
     ...(found.get(i + 1) ?? { verdict: 'unclear' as const, reason: '' }),
   }));
 }
+
+/** The review's answer (spec 019), as the specs keep it. */
+export interface ReviewReading {
+  summary: string;
+  lessons: string[];
+  planChanges: string[];
+  next: { title: string; request: string; criteria: string[]; tasks: string[] } | null;
+}
+
+/** The project's files the review reads on staging, each cut to keep the prompt small. */
+export const REVIEW_FILE_LIMIT = 12_000;
+
+/**
+ * The prompt of the review session (spec 019): separate from the agent that built the spec, in an
+ * empty folder, without tools. It reads the spec, the verifier's words and the project's files on
+ * staging, answers the method's points, and may write the next spec. It never validates anything.
+ */
+export function reviewerPrompt(input: {
+  spec: { number: string; title: string; request: string; criteria: readonly string[] };
+  verdict: string | null;
+  points: readonly string[];
+  next: 'propose' | 'signal';
+  files: Record<string, string | null>;
+}): string {
+  const files = Object.entries(input.files)
+    .filter((entry): entry is [string, string] => Boolean(entry[1]?.trim()))
+    .map(([path, text]) => {
+      const cut = text.length > REVIEW_FILE_LIMIT;
+      return `--- ${path}${cut ? ' (cut)' : ''}\n${cut ? text.slice(0, REVIEW_FILE_LIMIT) : text}`;
+    });
+  return [
+    'You write the review of a spec that just reached the staging branch. You are separate from the agent that built it. Do not run commands, read other files or use tools: everything you need is below.',
+    'Answer the points of the method, in the language of the spec. Be short and concrete: what happened, not praise.',
+    'Never validate, launch or promise anything: the person decides. The plan only changes through the next spec, once the person says yes.',
+    '',
+    `Spec ${input.spec.number}: ${input.spec.title}`,
+    `Request: ${input.spec.request}`,
+    'Criteria:',
+    ...input.spec.criteria.map((c, i) => `${i + 1}. ${c}`),
+    `Verifier: ${input.verdict ?? 'no verdict'}`,
+    '',
+    'Points of the method:',
+    ...input.points.map((p, i) => `${i + 1}. ${p}`),
+    '',
+    'Project files on staging:',
+    ...(files.length ? files : ['(none)']),
+    '',
+    input.next === 'propose'
+      ? "Then write the next spec of the plan, small enough for one pull request: a title, a request in the person's words, 2 to 6 criteria each checkable pass or fail, 1 to 8 tasks. Use null when the plan is complete."
+      : 'Do not write a next spec: "next" is null.',
+    '',
+    'Answer with only a JSON object, nothing before or after it:',
+    '{"summary": "2 to 4 sentences", "lessons": ["…"], "planChanges": ["…"], "next": {"title": "…", "request": "…", "criteria": ["…"], "tasks": ["…"]}}',
+  ].join('\n');
+}
+
+const texts = (value: unknown, max: number, size: number): string[] =>
+  Array.isArray(value)
+    ? value
+        .map((v) => (typeof v === 'string' ? v.trim().slice(0, size) : ''))
+        .filter(Boolean)
+        .slice(0, max)
+    : [];
+
+/** The review's answer read; null when no readable object with a summary is found. */
+export function readReview(text: string): ReviewReading | null {
+  const start = text.indexOf('{');
+  const end = text.lastIndexOf('}');
+  if (start < 0 || end <= start) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text.slice(start, end + 1));
+  } catch {
+    return null;
+  }
+  if (!parsed || typeof parsed !== 'object') return null;
+  const p = parsed as Record<string, unknown>;
+  const summary = typeof p.summary === 'string' ? p.summary.trim().slice(0, 1200) : '';
+  if (!summary) return null;
+  let next: ReviewReading['next'] = null;
+  const n = p.next as Record<string, unknown> | null | undefined;
+  if (n && typeof n === 'object') {
+    const title = typeof n.title === 'string' ? n.title.trim().slice(0, 120) : '';
+    const request = typeof n.request === 'string' ? n.request.trim().slice(0, 3000) : '';
+    const criteria = texts(n.criteria, 12, 300);
+    const tasks = texts(n.tasks, 20, 300);
+    if (title && request && criteria.length) next = { title, request, criteria, tasks };
+  }
+  return {
+    summary,
+    lessons: texts(p.lessons, 6, 400),
+    planChanges: texts(p.planChanges, 6, 400),
+    next,
+  };
+}

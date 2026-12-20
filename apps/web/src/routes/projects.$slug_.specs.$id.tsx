@@ -11,6 +11,7 @@ import { Shell } from '@/shell/Shell.tsx';
 import { Markdown } from '@/works/Markdown.tsx';
 import { Facts } from '@/works/Facts.tsx';
 import { Criteria } from '@/specs/Criteria.tsx';
+import { Review } from '@/specs/Review.tsx';
 import {
   dateTime,
   WORK_STATE_LABEL,
@@ -131,6 +132,14 @@ function SpecPage() {
             <div className="box-b works-b">
               {gateNote(spec) ? <p className="msg">{gateNote(spec)}</p> : null}
               <dl className="sheet">
+                {spec.review ? (
+                  <div>
+                    <dt>{m.review_title()}</dt>
+                    <dd>
+                      <Review slug={slug} review={spec.review} />
+                    </dd>
+                  </div>
+                ) : null}
                 <div>
                   <dt>{m.spec_request()}</dt>
                   <dd className="work-request">{spec.request}</dd>

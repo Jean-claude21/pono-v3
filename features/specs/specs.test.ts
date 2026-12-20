@@ -20,7 +20,10 @@ import {
   checksFailed,
   ciPrompt,
   verdictGiven,
+  reviewGiven,
+  nextRequest,
   workEnded,
+  type ReviewAnswer,
   type SpecsDeps,
   type SpecWork,
 } from './index.ts';
@@ -82,7 +85,9 @@ function fakeWork() {
     return { id };
   };
   const verifies: { specId: string; criteria: readonly string[]; workId: string }[] = [];
+  const reviews: { specId: string; verdict: string | null; workId: string }[] = [];
   return {
+    reviews,
     started,
     tasks,
     verifies,
@@ -131,6 +136,14 @@ function fakeWork() {
       ) => {
         const workId = `00000000-0000-4000-9000-${String(verifies.length + 1).padStart(12, '0')}`;
         verifies.push({ specId: input.specId, criteria: input.criteria, workId });
+        return { workId };
+      },
+      review: async (
+        _person: unknown,
+        input: { slug: string; specId: string; verdict: string | null },
+      ) => {
+        const workId = `00000000-0000-4000-a000-${String(reviews.length + 1).padStart(12, '0')}`;
+        reviews.push({ specId: input.specId, verdict: input.verdict, workId });
         return { workId };
       },
       works: async (specId: string) =>
@@ -470,6 +483,116 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
       await json<{ spec: S & { verdict: unknown } }>(call(hal.cookie, `/v1/specs/${s.id}`))
     ).spec;
     expect(spec.state).toBe('in_progress');
+  });
+
+  it('reviews a spec once on staging and proposes the next, which waits for « yes » (019: C2 to C5)', async () => {
+    const gil = await person('gil', 'garage');
+    const s = await json<S>(
+      call(gil.cookie, '/v1/projects/garage/specs', {
+        request: 'Opening hours page',
+        criteria: ['Hours show for each day'],
+        launch: true,
+      }),
+    );
+    await workEnded(deps, work.end(s.lastWork!.id, 21));
+    const startedBefore = work.started.length;
+    const merged = await json<S>(call(gil.cookie, `/v1/specs/${s.id}/decide`, { answer: 'yes' }));
+    expect(merged.state).toBe('on_staging');
+    const r = work.reviews.at(-1)!;
+    expect(r.specId).toBe(s.id);
+    type R = {
+      review: {
+        state: string;
+        summary: string | null;
+        lessons: string[];
+        next: { number: string; title: string } | null;
+      } | null;
+      proposedBy: string;
+      state: string;
+    };
+    const running = (await json<{ spec: R }>(call(gil.cookie, `/v1/specs/${s.id}`))).spec;
+    expect(running.review).toMatchObject({ state: 'running', summary: null, next: null });
+    const answer = {
+      summary: 'Hours show for each day; the verifier agreed.',
+      lessons: ['Keep hours in one data file.'],
+      planChanges: ['Move the contact page before the gallery.'],
+      next: {
+        title: 'Contact page',
+        request: 'A contact page with the address and a map',
+        criteria: ['The address shows', 'The map opens'],
+        tasks: ['Write the page'],
+      },
+    };
+    await reviewGiven(deps, { workId: r.workId, specId: s.id, answer, propose: true });
+    const done = (await json<{ spec: R }>(call(gil.cookie, `/v1/specs/${s.id}`))).spec;
+    expect(done.review).toMatchObject({
+      state: 'done',
+      summary: answer.summary,
+      lessons: answer.lessons,
+      next: { title: 'Contact page' },
+    });
+    const list = await json<{
+      specs: (S & { proposedBy: string; title: string; request: string })[];
+    }>(call(gil.cookie, '/v1/projects/garage/specs'));
+    const next = list.specs.find((x) => x.title === 'Contact page')!;
+    // B3: proposed, never launched.
+    expect(next).toMatchObject({ state: 'proposed', proposedBy: 'review' });
+    expect(work.started.length).toBe(startedBefore);
+    expect(next.request).toBe(nextRequest(answer));
+    expect(next.request).toContain('LEARNINGS.md');
+    const journal = await db.query(
+      "select actor, data from journal where kind = 'spec.reviewed' and account_id = $1",
+      [gil.account.id],
+    );
+    expect(journal.rows[0]).toMatchObject({
+      actor: 'pono',
+      data: { readable: true, lessons: 1, proposed: true },
+    });
+    expect(JSON.stringify(journal.rows[0].data)).not.toContain('Hours');
+    // A second answer for the same review changes nothing.
+    await reviewGiven(deps, { workId: r.workId, specId: s.id, answer, propose: true });
+    const again = await json<{ specs: { title: string }[] }>(
+      call(gil.cookie, '/v1/projects/garage/specs'),
+    );
+    expect(again.specs.filter((x) => x.title === 'Contact page')).toHaveLength(1);
+    // Others never see it.
+    const hal = await person('hal', 'harbour');
+    expect((await call(hal.cookie, `/v1/specs/${s.id}`)).status).toBe(404);
+  });
+
+  it('a review in « signal » proposes nothing; an unreadable one says so (019: C3, C4)', async () => {
+    const ivy = await person('ivy', 'inn');
+    for (const [answer, propose, state] of [
+      [
+        {
+          summary: 'Fine.',
+          lessons: [],
+          planChanges: [],
+          next: { title: 'Rooms', request: 'Rooms page', criteria: ['Rooms show'], tasks: [] },
+        },
+        false,
+        'done',
+      ],
+      [null, true, 'unreadable'],
+    ] as [ReviewAnswer | null, boolean, string][]) {
+      const s = await json<S>(
+        call(ivy.cookie, '/v1/projects/inn/specs', { request: `Page ${state}`, launch: true }),
+      );
+      await workEnded(deps, work.end(s.lastWork!.id, state === 'done' ? 31 : 32));
+      await json(call(ivy.cookie, `/v1/specs/${s.id}/decide`, { answer: 'yes' }));
+      const r = work.reviews.at(-1)!;
+      await reviewGiven(deps, { workId: r.workId, specId: s.id, answer, propose });
+      const spec = (
+        await json<{ spec: { review: { state: string; next: unknown } } }>(
+          call(ivy.cookie, `/v1/specs/${s.id}`),
+        )
+      ).spec;
+      expect(spec.review).toMatchObject({ state, next: null });
+    }
+    const list = await json<{ specs: { title: string }[] }>(
+      call(ivy.cookie, '/v1/projects/inn/specs'),
+    );
+    expect(list.specs.map((x) => x.title)).not.toContain('Rooms');
   });
 
   it('lets only one of two simultaneous decisions pass (C5, found in the real run)', async () => {
