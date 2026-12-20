@@ -48,6 +48,16 @@ label{font-size:12px;color:var(--text-3)}
 .note{font-size:12.5px;color:var(--text-2);margin-top:8px}
 .shot{margin:0}.shot img{display:block;width:100%;max-height:520px;object-fit:cover;object-position:top;border:1px solid var(--b1);background:var(--bg)}
 .shot figcaption{font-size:12.5px;color:var(--text-2);margin-top:6px}
+.band-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:8px}
+.band-h b{font-size:13px;font-weight:600}
+.band{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);margin:0;padding:0;list-style:none;border:1px solid var(--b1)}
+.band li{padding:8px 10px;min-width:0}.band li+li{border-left:1px solid var(--b1)}
+.band li.now{background:var(--bg);box-shadow:inset 0 2px 0 var(--acc)}
+.band small{display:block;font-size:11px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.band strong{display:block;font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cells{display:flex;flex-wrap:wrap;gap:3px;margin-top:6px}.cells i{width:12px;height:7px;background:var(--b1)}
+.cells .doing{background:var(--orange)}.cells .decide{background:var(--acc)}.cells .done{background:var(--green)}.cells .abandoned{background:transparent;box-shadow:inset 0 0 0 1px var(--b1)}
+@media (max-width:420px){.band{grid-auto-flow:row}.band li+li{border-left:0;border-top:1px solid var(--b1)}}
 `;
 
 /** The host bridge and the shared helpers, then the screen's own rendering. */
@@ -85,8 +95,22 @@ async function decide(answer,comment,box){
   msg.textContent=failed?t('screen_refused',{reason:((r&&r.content&&r.content[0]&&r.content[0].text)||'').replace(/^Pono refused: /,'')}):t('screen_sent');
   if(failed)for(const b of box.querySelectorAll('button'))b.disabled=false;resize();
 }
+function band(p){
+  const box=el('div','sec');const h=el('div','band-h');
+  h.append(el('b',null,p.current?t('screen_phase_of',{n:p.current,m:p.total}):t('screen_phases_done')));
+  if(p.url){const a=el('a',null,t('screen_open_roadmap'));a.href=p.url;a.onclick=(e)=>{e.preventDefault();open(p.url);};h.append(a);}
+  const ol=el('ol','band');
+  for(const ph of p.phases){
+    const li=el('li',ph.status==='current'?'now':null);
+    const when=ph.milestone?' · '+t('screen_phase_until',{date:new Date(ph.milestone+'T00:00:00Z').toLocaleDateString(lang,{day:'numeric',month:'short',timeZone:'UTC'})}):'';
+    li.append(el('small',null,t('screen_phase_n',{n:ph.number})+' · '+t('screen_phase_'+ph.status)+when),el('strong',null,ph.title));
+    const cells=el('span','cells');for(const c of ph.cells)cells.append(el('i',c));li.append(cells);ol.append(li);
+  }
+  box.append(h,ol);return box;
+}
 function render(d){
   const app=document.getElementById('app');app.replaceChildren(head(d));
+  if(d.plan)app.append(band(d.plan));
   const steps=el('div','sec');steps.append(el('h2',null,t('screen_steps')));
   if(d.steps.some((s)=>s.image))steps.append(stepsOf(d.steps));else steps.append(el('p','mute',t(d.spec?'screen_no_steps':'screen_no_spec')));
   app.append(steps);

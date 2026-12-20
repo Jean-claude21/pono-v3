@@ -11,4 +11,12 @@ export {
   type PlanFileKey,
   type PlanSummary,
 } from './domain.ts';
+export {
+  calendarFile,
+  dateProblems,
+  isDay,
+  roadmap,
+  type CalendarWords,
+  type SpecFact,
+} from './domain-roadmap.ts';
 export { planFiles, readPlan, readYaml, type PlanFiles } from './read.ts';

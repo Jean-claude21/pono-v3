@@ -83,6 +83,9 @@ importers:
       '@pono/projects':
         specifier: workspace:*
         version: link:../../features/projects
+      '@pono/roadmap':
+        specifier: workspace:*
+        version: link:../../features/roadmap
       '@pono/specs':
         specifier: workspace:*
         version: link:../../features/specs
@@ -322,6 +325,43 @@ importers:
       '@pono/plan':
         specifier: workspace:*
         version: link:../plan
+      '@pono/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
+
+  features/roadmap:
+    dependencies:
+      '@pono/accounts':
+        specifier: workspace:*
+        version: link:../accounts
+      '@pono/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@pono/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
+      '@pono/plan':
+        specifier: workspace:*
+        version: link:../plan
+      '@pono/platform':
+        specifier: workspace:*
+        version: link:../../packages/platform
+      '@pono/projects':
+        specifier: workspace:*
+        version: link:../projects
+      '@pono/specs':
+        specifier: workspace:*
+        version: link:../specs
+      '@pono/work':
+        specifier: workspace:*
+        version: link:../work
+      hono:
+        specifier: ^4.13.12
+        version: 4.13.27
+      zod:
+        specifier: ^4.6.6
+        version: 4.6.7
+    devDependencies:
       '@pono/testing':
         specifier: workspace:*
         version: link:../../packages/testing

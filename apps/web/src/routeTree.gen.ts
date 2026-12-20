@@ -20,6 +20,7 @@ import { Route as LegalPageRouteImport } from './routes/legal.$page'
 import { Route as ProjectsIndexRouteImport } from './routes/projects.index'
 import { Route as ProjectsSlugRouteImport } from './routes/projects.$slug'
 import { Route as ProjectsNewRouteImport } from './routes/projects.new'
+import { Route as ProjectsSlugRoadmapRouteImport } from './routes/projects.$slug_.roadmap'
 import { Route as ProjectsSlugSpecsIdRouteImport } from './routes/projects.$slug_.specs.$id'
 import { Route as ProjectsSlugWorksIdRouteImport } from './routes/projects.$slug_.works.$id'
 
@@ -78,6 +79,11 @@ const ProjectsNewRoute = ProjectsNewRouteImport.update({
   path: '/projects/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProjectsSlugRoadmapRoute = ProjectsSlugRoadmapRouteImport.update({
+  id: '/projects/$slug_/roadmap',
+  path: '/projects/$slug/roadmap',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProjectsSlugSpecsIdRoute = ProjectsSlugSpecsIdRouteImport.update({
   id: '/projects/$slug_/specs/$id',
   path: '/projects/$slug/specs/$id',
@@ -101,6 +107,7 @@ export interface FileRoutesByFullPath {
   '/projects/$slug': typeof ProjectsSlugRoute
   '/projects/new': typeof ProjectsNewRoute
   '/projects/': typeof ProjectsIndexRoute
+  '/projects/$slug/roadmap': typeof ProjectsSlugRoadmapRoute
   '/projects/$slug/specs/$id': typeof ProjectsSlugSpecsIdRoute
   '/projects/$slug/works/$id': typeof ProjectsSlugWorksIdRoute
 }
@@ -116,6 +123,7 @@ export interface FileRoutesByTo {
   '/projects/$slug': typeof ProjectsSlugRoute
   '/projects/new': typeof ProjectsNewRoute
   '/projects': typeof ProjectsIndexRoute
+  '/projects/$slug/roadmap': typeof ProjectsSlugRoadmapRoute
   '/projects/$slug/specs/$id': typeof ProjectsSlugSpecsIdRoute
   '/projects/$slug/works/$id': typeof ProjectsSlugWorksIdRoute
 }
@@ -132,6 +140,7 @@ export interface FileRoutesById {
   '/projects/$slug': typeof ProjectsSlugRoute
   '/projects/new': typeof ProjectsNewRoute
   '/projects/': typeof ProjectsIndexRoute
+  '/projects/$slug_/roadmap': typeof ProjectsSlugRoadmapRoute
   '/projects/$slug_/specs/$id': typeof ProjectsSlugSpecsIdRoute
   '/projects/$slug_/works/$id': typeof ProjectsSlugWorksIdRoute
 }
@@ -149,6 +158,7 @@ export interface FileRouteTypes {
     | '/projects/$slug'
     | '/projects/new'
     | '/projects/'
+    | '/projects/$slug/roadmap'
     | '/projects/$slug/specs/$id'
     | '/projects/$slug/works/$id'
   fileRoutesByTo: FileRoutesByTo
@@ -164,6 +174,7 @@ export interface FileRouteTypes {
     | '/projects/$slug'
     | '/projects/new'
     | '/projects'
+    | '/projects/$slug/roadmap'
     | '/projects/$slug/specs/$id'
     | '/projects/$slug/works/$id'
   id:
@@ -179,6 +190,7 @@ export interface FileRouteTypes {
     | '/projects/$slug'
     | '/projects/new'
     | '/projects/'
+    | '/projects/$slug_/roadmap'
     | '/projects/$slug_/specs/$id'
     | '/projects/$slug_/works/$id'
   fileRoutesById: FileRoutesById
@@ -195,6 +207,7 @@ export interface RootRouteChildren {
   ProjectsSlugRoute: typeof ProjectsSlugRoute
   ProjectsNewRoute: typeof ProjectsNewRoute
   ProjectsIndexRoute: typeof ProjectsIndexRoute
+  ProjectsSlugRoadmapRoute: typeof ProjectsSlugRoadmapRoute
   ProjectsSlugSpecsIdRoute: typeof ProjectsSlugSpecsIdRoute
   ProjectsSlugWorksIdRoute: typeof ProjectsSlugWorksIdRoute
 }
@@ -278,6 +291,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProjectsNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/projects/$slug_/roadmap': {
+      id: '/projects/$slug_/roadmap'
+      path: '/projects/$slug/roadmap'
+      fullPath: '/projects/$slug/roadmap'
+      preLoaderRoute: typeof ProjectsSlugRoadmapRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/projects/$slug_/specs/$id': {
       id: '/projects/$slug_/specs/$id'
       path: '/projects/$slug/specs/$id'
@@ -307,6 +327,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProjectsSlugRoute: ProjectsSlugRoute,
   ProjectsNewRoute: ProjectsNewRoute,
   ProjectsIndexRoute: ProjectsIndexRoute,
+  ProjectsSlugRoadmapRoute: ProjectsSlugRoadmapRoute,
   ProjectsSlugSpecsIdRoute: ProjectsSlugSpecsIdRoute,
   ProjectsSlugWorksIdRoute: ProjectsSlugWorksIdRoute,
 }

@@ -91,7 +91,7 @@ phases:
         state: done
       - id: '016'
         name: 'roadmap'
-        state: todo
+        state: done
       - id: '017'
         name: 'spec-authoring'
         state: todo
