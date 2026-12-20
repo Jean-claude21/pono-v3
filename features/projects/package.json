@@ -12,11 +12,13 @@
   "dependencies": {
     "@pono/accounts": "workspace:*",
     "@pono/contracts": "workspace:*",
+    "@pono/methods": "workspace:*",
     "@pono/platform": "workspace:*",
     "hono": "^4.13.12",
     "zod": "^4.6.6"
   },
   "devDependencies": {
+    "@pono/plan": "workspace:*",
     "@pono/testing": "workspace:*"
   }
 }

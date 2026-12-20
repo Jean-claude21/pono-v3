@@ -71,6 +71,9 @@ importers:
       '@pono/keys':
         specifier: workspace:*
         version: link:../../features/keys
+      '@pono/methods':
+        specifier: workspace:*
+        version: link:../../features/methods
       '@pono/monitoring':
         specifier: workspace:*
         version: link:../../features/monitoring
@@ -176,6 +179,9 @@ importers:
       '@pono/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
+      '@pono/methods':
+        specifier: workspace:*
+        version: link:../methods
       '@pono/plan':
         specifier: workspace:*
         version: link:../plan
@@ -223,6 +229,31 @@ importers:
         specifier: ^4.6.6
         version: 4.6.7
     devDependencies:
+      '@pono/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
+
+  features/methods:
+    dependencies:
+      '@pono/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@pono/plan':
+        specifier: workspace:*
+        version: link:../plan
+      '@pono/platform':
+        specifier: workspace:*
+        version: link:../../packages/platform
+      yaml:
+        specifier: ^2.9.1
+        version: 2.9.1
+      zod:
+        specifier: ^4.6.6
+        version: 4.6.7
+    devDependencies:
+      '@pono/accounts':
+        specifier: workspace:*
+        version: link:../accounts
       '@pono/testing':
         specifier: workspace:*
         version: link:../../packages/testing
@@ -275,6 +306,9 @@ importers:
       '@pono/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@pono/methods':
+        specifier: workspace:*
+        version: link:../methods
       '@pono/platform':
         specifier: workspace:*
         version: link:../../packages/platform
@@ -285,6 +319,9 @@ importers:
         specifier: ^4.6.6
         version: 4.6.7
     devDependencies:
+      '@pono/plan':
+        specifier: workspace:*
+        version: link:../plan
       '@pono/testing':
         specifier: workspace:*
         version: link:../../packages/testing
@@ -325,6 +362,9 @@ importers:
       '@pono/keys':
         specifier: workspace:*
         version: link:../keys
+      '@pono/methods':
+        specifier: workspace:*
+        version: link:../methods
       '@pono/plan':
         specifier: workspace:*
         version: link:../plan

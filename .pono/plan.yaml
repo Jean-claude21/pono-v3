@@ -87,8 +87,8 @@ phases:
         name: 'plan-files'
         state: done
       - id: '015'
-        name: 'scoping-skills'
-        state: todo
+        name: 'methods'
+        state: done
       - id: '016'
         name: 'roadmap'
         state: todo

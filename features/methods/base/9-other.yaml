@@ -1,0 +1,18 @@
+# A base method of Pono (spec 015). A person may copy it and write their own.
+version: 1
+id: other
+label: Something else
+when: None of the other methods fits.
+questions:
+  - Who is it for?
+  - What must people be able to do? The main things, one per line.
+  - How will you know it works (one or two signs)?
+  - What tone and style?
+  - What must it avoid?
+phases:
+  - title: First version
+    exit: The main use works from start to end.
+    specs: [The main use]
+  - title: Online
+    exit: Legal pages if public, the application at its address.
+    specs: [Legal pages, Address and launch]

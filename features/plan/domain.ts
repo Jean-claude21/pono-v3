@@ -1,4 +1,4 @@
-import { PlanFile } from '@pono/contracts';
+import { PlanFile, type ParsedYaml } from '@pono/contracts';
 
 /** The plan files of a project, at the root of its repository (spec 014, D-026). */
 export const PLAN_FILES = {
@@ -7,13 +7,12 @@ export const PLAN_FILES = {
   decisions: 'DECISIONS.md',
   learnings: 'LEARNINGS.md',
   agents: 'AGENTS.md',
+  method: '.pono/method.yaml',
 } as const;
 export type PlanFileKey = keyof typeof PLAN_FILES;
 export const PLAN_FILE_KEYS = Object.keys(PLAN_FILES) as PlanFileKey[];
 
-/** What reading the YAML gave: a value, or where it broke. */
-export type ParsedYaml =
-  { ok: true; value: unknown } | { ok: false; line: number | null; message: string };
+export type { ParsedYaml };
 
 export interface PlanCheck {
   plan: PlanFile | null;
@@ -129,7 +128,7 @@ export function entries(markdown: string): string[] {
  * keeps them current in the same pull request as its code.
  */
 export const AGENT_NOTE = [
-  `Project files: read ${PLAN_FILES.agents}, ${PLAN_FILES.brief}, ${PLAN_FILES.plan}, ${PLAN_FILES.decisions} and ${PLAN_FILES.learnings} before coding, when they exist, and follow the decisions already made.`,
-  `In the same commits as your code: list this spec in ${PLAN_FILES.plan} under the right phase (format version 1: phases with id, title, exit, and specs with id, name, state among todo, in_progress, waiting, done, abandoned) and mark it done; add a phase only if the request asks for it.`,
+  `Project files: read ${PLAN_FILES.agents}, ${PLAN_FILES.brief}, ${PLAN_FILES.plan}, ${PLAN_FILES.method}, ${PLAN_FILES.decisions} and ${PLAN_FILES.learnings} before coding, when they exist; follow the decisions already made and every requirement of the method.`,
+  `In the same commits as your code: list this spec in ${PLAN_FILES.plan} under the right phase (format version 1: phases with id, title, exit, and specs with id, name, state among todo, in_progress, waiting, done, abandoned) and mark it done (when the plan already lists it, mark that entry done and give it the spec number as id instead of adding it twice); add a phase only if the request asks for it.`,
   `Add one entry to ${PLAN_FILES.decisions} for each choice that matters (« ## D-NNN — title (date, spec) », then context, decision, why), and one to ${PLAN_FILES.learnings} for each lesson worth keeping. Create a file that is missing.`,
 ].join(' ');

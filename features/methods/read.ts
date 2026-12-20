@@ -1,0 +1,42 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { stringify } from 'yaml';
+import type { MethodFile } from '@pono/contracts';
+import { readYaml } from '@pono/plan';
+import { checkMethod, type MethodCheck } from './domain.ts';
+
+/** A method Pono can use: its checked data, its text as written, and whose it is. */
+export interface KnownMethod {
+  method: MethodFile;
+  text: string;
+  /** True for the person's own methods; false for Pono's base methods. */
+  mine: boolean;
+}
+
+/** Reads and checks a method's YAML text. */
+export function readMethod(text: string): MethodCheck {
+  return checkMethod(readYaml(text));
+}
+
+const BASE_DIR = join(import.meta.dirname, 'base');
+let base: KnownMethod[] | null = null;
+
+/** Pono's base methods: the files of `base/`, in the order of their names. */
+export function baseMethods(): KnownMethod[] {
+  if (base) return base;
+  base = readdirSync(BASE_DIR)
+    .filter((name) => name.endsWith('.yaml'))
+    .sort()
+    .map((name) => {
+      const text = readFileSync(join(BASE_DIR, name), 'utf8');
+      const { method, problems } = readMethod(text);
+      if (!method || problems.length) throw new Error(`base method ${name}: ${problems.join(' ')}`);
+      return { method, text, mine: false };
+    });
+  return base;
+}
+
+/** The YAML of a method given as data (from the chat), with the line that says whose it is. */
+export function methodText(value: unknown): string {
+  return `# A method written with Pono (spec 015).\n${stringify(value, { lineWidth: 0 })}`;
+}

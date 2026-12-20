@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { METHODS_MIGRATIONS } from '@pono/methods';
 import { Script } from 'node:vm';
 import { Hono } from 'hono';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -36,6 +37,7 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
     await runMigrations(db, [
       PLATFORM_MIGRATIONS,
       ACCOUNTS_MIGRATIONS,
+      METHODS_MIGRATIONS,
       KEYS_MIGRATIONS,
       PROJECTS_MIGRATIONS,
       WORK_MIGRATIONS,
@@ -293,6 +295,8 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
     };
     expect(tools.result.tools.map((t) => t.name)).toEqual([
       'list_projects',
+      'frame_project',
+      'save_method',
       'start_project',
       'project_status',
       'project_files',
@@ -356,6 +360,58 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
     const denied = await call(other.tokens.access_token, 'project_status', { project: 'cafe' });
     expect(denied).toMatchObject({ isError: true });
     expect(denied.content[0]!.text).toContain('project_not_found');
+  });
+
+  it('frames with methods: base and own ones, saved after a check (015: C4, C5)', async () => {
+    const io = await person('io');
+    const { tokens } = await connect(io.cookie);
+    const list = (await call(tokens.access_token, 'frame_project', {})).content[0]!.text!;
+    expect(list).toContain('- shop: Online shop.');
+    expect(list).toContain('save_method');
+    const shop = (await call(tokens.access_token, 'frame_project', { method: 'shop' })).content[0]!
+      .text!;
+    expect(shop).toContain('Questions (only those the idea leaves open):');
+    expect(shop).toContain('1. The catalogue:');
+    expect(shop).toContain('Requirements the agent will follow:');
+    expect(shop).toContain('call start_project with name, idea, method, brief and phases');
+
+    const refused = (
+      await call(tokens.access_token, 'save_method', {
+        method: {
+          version: 1,
+          id: 'io-way',
+          label: 'Io',
+          questions: ['1', '2', '3', '4', '5', '6'],
+        },
+      })
+    ).content[0]!.text!;
+    expect(refused).toBe(
+      'Nothing was kept: the method has problems to fix.\n- field questions: five questions at most',
+    );
+    const kept = (
+      await call(tokens.access_token, 'save_method', {
+        method: {
+          version: 1,
+          id: 'io-way',
+          label: 'Io way',
+          when: 'My way.',
+          questions: ['Which client?'],
+          phases: [{ title: 'Mockup', specs: ['Mockup page'] }],
+          requirements: ['A mockup is approved before code.'],
+        },
+      })
+    ).content[0]!.text!;
+    expect(kept).toBe(
+      "Method « Io way » (io-way) kept in the person's library: 1 question(s), 1 phase(s), 1 requirement(s). Use it with start_project (method: io-way).",
+    );
+    expect((await call(tokens.access_token, 'frame_project', {})).content[0]!.text).toContain(
+      "- io-way: Io way (the person's own). My way.",
+    );
+    const other = await person('ivo');
+    const { tokens: theirs } = await connect(other.cookie);
+    expect((await call(theirs.access_token, 'frame_project', {})).content[0]!.text).not.toContain(
+      'io-way',
+    );
   });
 
   it('answers with the latest capture as an image, and does not wait without a live work (C5)', async () => {

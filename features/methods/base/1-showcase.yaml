@@ -1,0 +1,23 @@
+# A base method of Pono (spec 015). A person may copy it and write their own.
+version: 1
+id: showcase
+label: Showcase site
+when: Present an activity, a place or a person, and be contacted.
+questions:
+  - Who is it for (the people who will visit it, and the owner)?
+  - Which pages, and what should a visitor do (call, write, come, book elsewhere)?
+  - Which content exists already (texts, photos, logo), and in which languages?
+  - What tone and style (and any site or brand you like)?
+  - What must it avoid?
+phases:
+  - title: The site in its first shape
+    exit: Home, the main pages and a contact form, readable on a phone.
+    specs: [Home and main pages, Contact form]
+  - title: Content and trust
+    exit: Real texts and photos, legal pages, every page in each chosen language.
+    specs: [Real content and photos, Legal pages, Languages]
+  - title: Online
+    exit: The site lives at its address and can be found.
+    specs: [Address and search engines]
+requirements:
+  - Every page reads well on a phone first.

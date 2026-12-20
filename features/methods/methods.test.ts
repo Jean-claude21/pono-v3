@@ -1,0 +1,133 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ACCOUNTS_MIGRATIONS, signIn } from '@pono/accounts';
+import { createDatabase, PLATFORM_MIGRATIONS, runMigrations, type Database } from '@pono/platform';
+import { createTestDatabase, type TestDatabase } from '@pono/testing';
+import {
+  baseMethods,
+  findMethod,
+  listMethods,
+  METHODS_MIGRATIONS,
+  readMethod,
+  saveMethod,
+} from './index.ts';
+
+describe('methods as data (015)', () => {
+  it('ships six base methods, each without a problem (C2)', () => {
+    const methods = baseMethods();
+    expect(methods.map((m) => m.method.id)).toEqual([
+      'showcase',
+      'booking',
+      'shop',
+      'accounts',
+      'internal',
+      'other',
+    ]);
+    for (const { method, text } of methods) {
+      expect(readMethod(text).problems).toEqual([]);
+      expect(method.questions.length).toBeGreaterThan(0);
+      expect(method.questions.length).toBeLessThanOrEqual(5);
+      expect(method.phases.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('says each problem in one sentence (C1)', () => {
+    expect(readMethod('version: 1\nid: x\n label: y').problems[0]).toMatch(
+      /^The YAML cannot be read \(line \d+\): /,
+    );
+    const six = readMethod(
+      `version: 1\nid: mine\nlabel: Mine\nquestions: [a, b, c, d, e, f]\n`,
+    ).problems;
+    expect(six).toEqual(['field questions: five questions at most']);
+    const shape = readMethod('version: 1\nid: My Method\nphases:\n  - exit: x\n').problems;
+    expect(shape.join(' ')).toContain('field id: lowercase letters, digits and single dashes');
+    expect(shape.join(' ')).toContain('field label');
+    expect(shape.join(' ')).toContain('phase 1, field title');
+    expect(
+      readMethod('version: 1\nid: a\nlabel: A\nphases:\n  - title: Same\n  - title: same\n')
+        .problems,
+    ).toEqual(['The phase « same » is written twice.']);
+    // Sections added by later specs are kept, not refused.
+    expect(readMethod('version: 1\nid: a\nlabel: A\nreview: { every: 3 }\n').problems).toEqual([]);
+  });
+
+  it('holds no question or phase in code: the engine only reads data (C3)', () => {
+    const root = join(import.meta.dirname, '..');
+    const code: string[] = [];
+    const walk = (dir: string) => {
+      for (const name of readdirSync(dir)) {
+        if (name === 'node_modules' || name === 'base') continue;
+        const path = join(dir, name);
+        if (statSync(path).isDirectory()) walk(path);
+        else if (name.endsWith('.ts') && !name.endsWith('.test.ts'))
+          code.push(readFileSync(path, 'utf8'));
+      }
+    };
+    walk(root);
+    const all = code.join('\n');
+    for (const { method } of baseMethods()) {
+      for (const q of method.questions) expect(all).not.toContain(q);
+      for (const p of method.phases) expect(all).not.toContain(p.exit ?? '§');
+    }
+  });
+});
+
+const adminUrl = process.env.PONO_TEST_DATABASE_URL;
+
+describe.skipIf(!adminUrl)("each person's methods on a real Postgres (C5)", () => {
+  let test: TestDatabase;
+  let db: Database;
+  beforeAll(async () => {
+    test = await createTestDatabase(adminUrl!);
+    db = createDatabase(test.url);
+    await runMigrations(db, [PLATFORM_MIGRATIONS, ACCOUNTS_MIGRATIONS, METHODS_MIGRATIONS]);
+  });
+  afterAll(async () => {
+    await db?.end();
+    await test?.drop();
+  });
+  const person = async (login: string) =>
+    (
+      await signIn(
+        db,
+        { provider: 'fake', subject: login, login, name: null, email: null },
+        { adminLogins: [] },
+      )
+    ).account;
+
+  it('keeps a checked method, replaces it by id, refuses a base id, shows it to its owner only', async () => {
+    const ada = await person('ada');
+    const bob = await person('bob');
+    const mine = {
+      version: 1,
+      id: 'ada-flow',
+      label: 'Ada flow',
+      when: 'My client sites.',
+      questions: ['Which client?'],
+      phases: [
+        { title: 'Mockup first', exit: 'The client approved the mockup.', specs: ['Mockup'] },
+      ],
+      requirements: ['Every page has a mockup approved before code.'],
+    };
+    const first = await saveMethod(db, ada, mine);
+    expect(first).toMatchObject({ replaced: false, saved: { mine: true } });
+    expect(first.saved!.text).toContain('id: ada-flow');
+    const again = await saveMethod(db, ada, { ...mine, label: 'Ada flow 2' });
+    expect(again).toMatchObject({ replaced: true });
+    expect((await findMethod(db, ada.id, 'ada-flow'))!.method.label).toBe('Ada flow 2');
+    expect((await listMethods(db, ada.id)).map((m) => m.method.id)).toContain('ada-flow');
+    expect(await findMethod(db, bob.id, 'ada-flow')).toBeNull();
+    expect((await listMethods(db, bob.id)).length).toBe(6);
+
+    expect((await saveMethod(db, ada, { ...mine, id: 'shop' })).problems).toEqual([
+      'The id « shop » belongs to a base method of Pono: give your method another id.',
+    ]);
+    const broken = await saveMethod(db, ada, 'version: 1\nid: bad\n');
+    expect(broken.problems!.join(' ')).toContain('field label');
+    expect(await findMethod(db, ada.id, 'bad')).toBeNull();
+    // YAML text is kept as written.
+    const text = 'version: 1\nid: plain\nlabel: Plain\n# kept as written\n';
+    expect((await saveMethod(db, ada, text)).saved!.text).toBe(text);
+  });
+});

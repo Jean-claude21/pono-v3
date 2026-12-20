@@ -15,10 +15,34 @@ export type Step = (typeof STEPS)[number];
 export const PROJECT_STATES = ['creating', 'ready', 'failed'] as const;
 export type ProjectState = (typeof PROJECT_STATES)[number];
 
-/** What the person gives to create a project. */
+const answer = z.string().trim().max(600);
+
+/** The answers of the framing (spec 015): each optional, none required. */
+export const ProjectBrief = z.object({
+  audience: answer.optional(),
+  uses: z.array(z.string().trim().min(1).max(200)).max(15).optional(),
+  success: answer.optional(),
+  tone: answer.optional(),
+  avoid: answer.optional(),
+});
+export type ProjectBrief = z.infer<typeof ProjectBrief>;
+
+/** A phase of the first plan, as the person agreed it in the chat. */
+export const PhaseInput = z.object({
+  title: z.string().trim().min(1).max(100),
+  exit: z.string().trim().max(300).optional(),
+  specs: z.array(z.string().trim().min(1).max(150)).max(15).default([]),
+});
+export type PhaseInput = z.infer<typeof PhaseInput>;
+
+/** What the person gives to create a project; the framing is optional (spec 015). */
 export const NewProject = z.object({
   name: z.string().trim().min(2).max(60),
   idea: z.string().trim().max(500).default(''),
+  /** The id of a base method or of one of the person's own (spec 015). */
+  method: z.string().trim().max(40).optional(),
+  brief: ProjectBrief.optional(),
+  phases: z.array(PhaseInput).max(12).optional(),
 });
 export type NewProject = z.infer<typeof NewProject>;
 
@@ -58,22 +82,80 @@ export function databaseContext(projectId: string, step: Step): string {
   return `project:${projectId}:${step}`;
 }
 
+/** The framing kept with the project until its files are written (spec 015, C7). */
+export interface ProjectFrame {
+  /** The method chosen, as it was when the project started: copied to `.pono/method.yaml`. */
+  method: { id: string; label: string; text: string } | null;
+  brief: ProjectBrief;
+  phases: PhaseInput[];
+}
+
+/** `brief.md`: the idea, then each answer given; an answer left out writes no section. */
+export function briefText(idea: string, frame: ProjectFrame | null): string {
+  if (!frame)
+    return `# Brief\n\n## Idea\n\n${idea}\n\n## Scoping\n\nWritten with the person when the project is scoped.\n`;
+  const { brief } = frame;
+  const sections: [string, string | undefined][] = [
+    ['Idea', idea],
+    ['Method', frame.method?.label],
+    ['For whom', brief.audience],
+    ['Main uses', brief.uses?.length ? brief.uses.map((u) => `- ${u}`).join('\n') : undefined],
+    ['Success', brief.success],
+    ['Tone and style', brief.tone],
+    ['To avoid', brief.avoid],
+  ];
+  return [
+    '# Brief',
+    '',
+    ...sections
+      .filter(([, text]) => text)
+      .flatMap(([title, text]) => [`## ${title}`, '', text!, '']),
+  ].join('\n');
+}
+
+/** `.pono/plan.yaml` version 1: the phases agreed, every spec still to do. */
+export function planText(name: string, phases: readonly PhaseInput[]): string {
+  const q = (value: string) => JSON.stringify(value);
+  const lines = [
+    "# The project's roadmap, read by Pono and the agent.",
+    'version: 1',
+    `project: ${q(name)}`,
+  ];
+  if (!phases.length) return [...lines, 'phases: []', ''].join('\n');
+  lines.push('phases:');
+  phases.forEach((phase, i) => {
+    lines.push(`  - id: ${q(`p${i + 1}`)}`, `    title: ${q(phase.title)}`);
+    if (phase.exit) lines.push(`    exit: ${q(phase.exit)}`);
+    if (!phase.specs.length) {
+      lines.push('    specs: []');
+      return;
+    }
+    lines.push('    specs:');
+    phase.specs.forEach((spec, j) =>
+      lines.push(
+        `      - id: ${q(`p${i + 1}.${j + 1}`)}`,
+        `        name: ${q(spec)}`,
+        '        state: todo',
+      ),
+    );
+  });
+  return [...lines, ''].join('\n');
+}
+
 /** The files of the first commit: what the agent and the chat read first. */
 export function startingFiles(project: {
   name: string;
   idea: string;
+  frame?: ProjectFrame | null;
 }): { path: string; content: string }[] {
   const idea = project.idea || '—';
   return [
     { path: 'README.md', content: `# ${project.name}\n\n${idea}\n` },
-    {
-      path: 'brief.md',
-      content: `# Brief\n\n## Idea\n\n${idea}\n\n## Scoping\n\nWritten with the person when the project is scoped.\n`,
-    },
-    {
-      path: '.pono/plan.yaml',
-      content: `# The project's roadmap, read by Pono and the agent.\nversion: 1\nproject: ${JSON.stringify(project.name)}\nphases: []\n`,
-    },
+    { path: 'brief.md', content: briefText(idea, project.frame ?? null) },
+    { path: '.pono/plan.yaml', content: planText(project.name, project.frame?.phases ?? []) },
+    ...(project.frame?.method
+      ? [{ path: '.pono/method.yaml', content: project.frame.method.text }]
+      : []),
     {
       path: 'DECISIONS.md',
       content: `# Decisions\n\nOne entry per choice that matters, newest last: « ## D-NNN — title (date, spec) », then context, decision and why.\n`,

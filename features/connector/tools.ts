@@ -12,6 +12,7 @@ import {
   type WorkDeps,
 } from '@pono/work';
 import { AppError, type Database } from '@pono/platform';
+import { FRAMING_STEPS, listMethods, readMethod, saveMethod } from '@pono/methods';
 import { planLine, PLAN_FILE_KEYS, PLAN_FILES, type PlanFileKey, type PlanFiles } from '@pono/plan';
 
 export interface ConnectorDeps {
@@ -62,6 +63,12 @@ function filesText(files: PlanFiles, only?: PlanFileKey): string {
     if (body === null) {
       parts.push('(missing: the agent creates it with its next spec)');
       continue;
+    }
+    if (key === 'method') {
+      const { problems } = readMethod(body);
+      parts.push(
+        problems.length ? `Problems to fix: ${problems.join(' ')}` : 'The method reads well.',
+      );
     }
     if (key === 'plan' && files.plan) {
       parts.push(
@@ -216,15 +223,85 @@ export async function callTool(
         }
         return text(lines.join('\n'));
       }
+      case 'frame_project': {
+        const methods = await listMethods(deps.db, person.id);
+        const known = methods.find((m) => m.method.id === args.method);
+        if (!known)
+          return text(
+            [
+              'Methods (pick the one that fits the idea, then call frame_project with its id):',
+              ...methods.map(
+                (m) =>
+                  `- ${m.method.id}: ${m.method.label}${m.mine ? " (the person's own)" : ''}. ${m.method.when}`,
+              ),
+              'The person may also write their own method: save_method.',
+            ].join('\n'),
+          );
+        const { method } = known;
+        return text(
+          [
+            `${method.label} (${method.id})${known.mine ? ", the person's own method" : ''}. ${method.when}`,
+            '',
+            'Questions (only those the idea leaves open):',
+            ...method.questions.map((q, i) => `${i + 1}. ${q}`),
+            '',
+            'Phases (the workflow of this method; adjust them with the person):',
+            ...method.phases.map(
+              (p, i) => `${i + 1}. ${p.title}: ${p.exit ?? ''} Specs: ${p.specs.join('; ')}.`,
+            ),
+            ...(method.requirements.length
+              ? [
+                  '',
+                  'Requirements the agent will follow:',
+                  ...method.requirements.map((r) => `- ${r}`),
+                ]
+              : []),
+            '',
+            ...FRAMING_STEPS,
+          ].join('\n'),
+        );
+      }
+      case 'save_method': {
+        const result = await saveMethod(deps.db, person, args.method);
+        if (result.problems)
+          return text(
+            [
+              'Nothing was kept: the method has problems to fix.',
+              ...result.problems.map((p) => `- ${p}`),
+            ].join('\n'),
+          );
+        const { method } = result.saved;
+        return text(
+          `Method « ${method.label} » (${method.id}) ${result.replaced ? 'replaced' : 'kept'} in the person's library: ${method.questions.length} question(s), ${method.phases.length} phase(s), ${method.requirements.length} requirement(s). Use it with start_project (method: ${method.id}).`,
+        );
+      }
       case 'start_project': {
         const project = await createProject(need(deps.projects, 'projects_unconfigured'), person, {
           name: args.name,
           idea: args.idea,
+          ...(args.method !== undefined ? { method: args.method } : {}),
+          ...(args.brief !== undefined ? { brief: args.brief } : {}),
+          ...(args.phases !== undefined ? { phases: args.phases } : {}),
         });
+        if (project.state !== 'ready')
+          return text(
+            `Project « ${project.name} » stopped at ${project.failedStep}: ${project.failure}.`,
+          );
+        const phases = project.frame?.phases ?? [];
+        const brief = project.frame?.brief;
         return text(
-          project.state === 'ready'
-            ? `Project « ${project.name} » is ready (${project.slug}): repository, production and staging databases. Next: frame the first change, then request_change.`
-            : `Project « ${project.name} » stopped at ${project.failedStep}: ${project.failure}.`,
+          [
+            `Project « ${project.name} » is ready (${project.slug}): repository with its brief and plan, production and staging databases.`,
+            ...(project.frame?.method ? [`Method: ${project.frame.method.label}`] : []),
+            ...(brief?.audience ? [`For whom: ${brief.audience}`] : []),
+            ...(brief?.uses?.length ? [`Main uses: ${brief.uses.join('; ')}`] : []),
+            phases.length
+              ? `Plan: phase 1 of ${phases.length}, « ${phases[0]!.title} »; first specs: ${phases[0]!.specs.join('; ') || 'none yet'}.`
+              : 'Plan: no phase yet.',
+            phases.length
+              ? 'Next: propose the first spec of phase 1 to the person, then request_change with their words.'
+              : 'Next: frame the first change, then request_change.',
+          ].join('\n'),
         );
       }
       case 'project_status':

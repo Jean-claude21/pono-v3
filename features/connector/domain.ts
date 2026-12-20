@@ -19,7 +19,7 @@ const REQUEST_TEXT =
 
 export const INSTRUCTIONS = [
   "Pono builds the person's application with their own coding agent, one spec at a time: one branch, one pull request to staging.",
-  'Speak to the person in their language. Frame before launching: ask at most a few short questions, then use request_change with their words.',
+  'Speak to the person in their language. For a new idea, frame it first with frame_project (method, five questions at most, brief and phases), and call start_project only once the person agrees. For a change, ask at most a few short questions, then use request_change with their words.',
   'Never answer « yes » for the person: call decide only with what they said. Show what the agent did: use wait_progress and show_preview, and describe the captures you receive.',
   'The spec number is shown but never required: the person may name a spec by its title.',
   "The project keeps its plan, decisions and lessons in its repository (project_files). A change to the plan is a change like any other: request_change, with the person's words.",
@@ -54,9 +54,60 @@ export const TOOLS = [
     inputSchema: { type: 'object', properties: {} },
   },
   {
+    name: 'frame_project',
+    description:
+      "Pono's method to frame a new idea before start_project. Without a method: the methods (Pono's base ones and the person's own). With a method: its questions (five at most), its phases and its requirements.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        method: { type: 'string', description: 'The id of the method that fits the idea.' },
+      },
+    },
+  },
+  {
+    name: 'save_method',
+    description:
+      "Keeps one of the person's own methods in their library, to frame and build their projects their way. Pono checks it first and keeps nothing while it has a problem. The same id replaces their method; a base method's id is refused. A method only adds requirements: Pono's own guards always apply.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        method: {
+          type: 'object',
+          description: 'The method, version 1.',
+          properties: {
+            version: { type: 'number', enum: [1] },
+            id: { type: 'string', description: 'Lowercase letters, digits and dashes.' },
+            label: { type: 'string' },
+            when: { type: 'string', description: 'When this method fits.' },
+            questions: { type: 'array', items: { type: 'string' }, description: 'Five at most.' },
+            phases: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  title: { type: 'string' },
+                  exit: { type: 'string' },
+                  specs: { type: 'array', items: { type: 'string' } },
+                },
+                required: ['title'],
+              },
+            },
+            requirements: {
+              type: 'array',
+              items: { type: 'string' },
+              description: 'Rules the agent follows on every spec of projects using this method.',
+            },
+          },
+          required: ['version', 'id', 'label'],
+        },
+      },
+      required: ['method'],
+    },
+  },
+  {
     name: 'start_project',
     description:
-      "Creates a project: a repository in the person's code host account, a production and a staging database. Takes about fifteen seconds.",
+      "Creates a project once the person agreed its brief and phases (see frame_project): a repository in the person's code host account with the brief and the plan, a production and a staging database. Takes about fifteen seconds.",
     inputSchema: {
       type: 'object',
       properties: {
@@ -64,6 +115,35 @@ export const TOOLS = [
         idea: {
           type: 'string',
           description: "What the application is for, in the person's words.",
+        },
+        method: {
+          type: 'string',
+          description: 'The id of the method chosen with frame_project.',
+        },
+        brief: {
+          type: 'object',
+          description: "The person's answers, in their words; leave out what was not said.",
+          properties: {
+            audience: { type: 'string', description: 'For whom.' },
+            uses: { type: 'array', items: { type: 'string' }, description: 'Main uses, one each.' },
+            success: { type: 'string', description: 'How they will know it works.' },
+            tone: { type: 'string', description: 'Tone and style.' },
+            avoid: { type: 'string', description: 'What to avoid.' },
+          },
+        },
+        phases: {
+          type: 'array',
+          description:
+            "The phases agreed with the person, in order; the method's phases when left out.",
+          items: {
+            type: 'object',
+            properties: {
+              title: { type: 'string' },
+              exit: { type: 'string', description: 'What is true when the phase is finished.' },
+              specs: { type: 'array', items: { type: 'string' } },
+            },
+            required: ['title'],
+          },
         },
       },
       required: ['name', 'idea'],
@@ -83,14 +163,14 @@ export const TOOLS = [
   {
     name: 'project_files',
     description:
-      "The project's own files: its brief, its plan (.pono/plan.yaml, phases and specs, with Pono's checks), its decisions, its lessons and the guide for agents. Read them before framing a change or answering « what did we decide? ». They change only through a spec (request_change).",
+      "The project's own files: its brief, its plan (.pono/plan.yaml, phases and specs, with Pono's checks), its decisions, its lessons, the guide for agents and its method (.pono/method.yaml). Read them before framing a change or answering « what did we decide? ». They change only through a spec (request_change).",
     inputSchema: {
       type: 'object',
       properties: {
         project: { type: 'string' },
         file: {
           type: 'string',
-          enum: ['brief', 'plan', 'decisions', 'learnings', 'agents'],
+          enum: ['brief', 'plan', 'decisions', 'learnings', 'agents', 'method'],
           description: 'Only this file; all of them when left out.',
         },
       },

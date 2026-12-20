@@ -452,3 +452,29 @@ la règle du 2026-12-10 : le plan vit dans le dépôt, chaque changement passe p
 
 **Pourquoi** : la personne change son plan en le demandant, comme tout le reste (une spec, une PR,
 son « oui ») ; aucun outil d'écriture de plus, aucune règle qui bloque.
+
+## D-027 — La méthode est une donnée, pas du code (2026-12-20, spec 015)
+
+**Contexte** : le cadrage (cinq questions, phases du projet) aurait pu s'écrire en dur, type par
+type. C'est l'erreur de la v2 : des règles empilées dans le code, que personne d'autre ne peut
+changer. L'auteur veut aussi qu'un développeur apporte sa propre façon de travailler.
+
+**Décision** (choisie par l'auteur le 2026-12-20, option B) :
+
+1. Une **méthode** est un fichier YAML vérifié par un schéma (`MethodFile` version 1) : `id`,
+   `label`, `when`, `questions` (cinq au plus), `phases` (le workflow), `requirements`. Les champs
+   inconnus sont gardés : 017, 018 et 019 y ajouteront leurs sections.
+2. Pono fournit six **méthodes de base** en fichiers (`features/methods/base/`). Aucune question ni
+   phase n'est dans le code : un test le vérifie.
+3. Chacun garde **ses méthodes** dans sa bibliothèque (`save_method` depuis le chat) : vérifiées
+   avant d'être gardées, visibles de lui seul, un id de base refusé.
+4. La méthode choisie est **copiée dans le dépôt** (`.pono/method.yaml`) avec la fiche (`brief.md`)
+   et le premier plan en phases. L'agent suit ses exigences ; la changer pour un projet passe par
+   une spec et une PR, contrôlée dans le texte de la PR sans bloquer.
+5. **Le moteur reste du code de Pono, les scripts restent dans le projet** : Pono n'exécute jamais un
+   script venu d'une méthode ; les contrôles tournent dans la CI du projet ou dans le sandbox.
+6. Une méthode **ne fait qu'ajouter** : elle ne porte aucune garde de Pono (CI, secrets, « oui »
+   avant staging), donc ne peut en retirer aucune.
+
+**Pourquoi** : une donnée se vérifie avant usage, ne s'exécute pas, s'écrit depuis n'importe quel
+assistant, et une seule mécanique servira au cadrage, aux specs, à la qualité et au bilan.

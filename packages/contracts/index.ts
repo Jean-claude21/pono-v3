@@ -361,3 +361,45 @@ export const PlanFile = z.looseObject({
     .transform((phases) => phases ?? []),
 });
 export type PlanFile = z.infer<typeof PlanFile>;
+
+/** What reading a YAML file gave: a value, or where it broke (specs 014, 015). */
+export type ParsedYaml =
+  { ok: true; value: unknown } | { ok: false; line: number | null; message: string };
+
+/**
+ * A method, version 1 (spec 015, D-027): how a kind of project is framed and built, as data. Pono
+ * ships base methods; a person writes their own. A method only adds: it holds none of Pono's guards.
+ * Unknown fields are kept, for the sections later specs add (spec, quality, review).
+ */
+export const MethodPhase = z.looseObject({
+  title: z.string().trim().min(1).max(100),
+  exit: z.string().trim().max(300).optional(),
+  specs: z
+    .array(z.string().trim().min(1).max(150))
+    .max(15)
+    .nullish()
+    .transform((specs) => specs ?? []),
+});
+export const METHOD_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+export const MethodFile = z.looseObject({
+  version: z.literal(1),
+  id: z.string().max(40).regex(METHOD_ID, 'lowercase letters, digits and single dashes'),
+  label: z.string().trim().min(1).max(60),
+  when: z.string().trim().max(300).default(''),
+  questions: z
+    .array(z.string().trim().min(1).max(200))
+    .max(5, 'five questions at most')
+    .nullish()
+    .transform((q) => q ?? []),
+  phases: z
+    .array(MethodPhase)
+    .max(12)
+    .nullish()
+    .transform((p) => p ?? []),
+  requirements: z
+    .array(z.string().trim().min(1).max(300))
+    .max(20)
+    .nullish()
+    .transform((r) => r ?? []),
+});
+export type MethodFile = z.infer<typeof MethodFile>;
