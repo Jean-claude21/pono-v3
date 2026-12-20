@@ -35,6 +35,7 @@ export {
   nextSpecBranch,
   projectBusy,
   projectFiles,
+  refreshAppSecrets,
   pullRequestChecks,
   shareProgress,
   worksOfSpec,

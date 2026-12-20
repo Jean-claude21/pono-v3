@@ -1,6 +1,7 @@
 import { createProject, listProjects, type ProjectsDeps } from '@pono/projects';
 import { decideSpec, listSpecs, proposeSpec, type SpecsDeps } from '@pono/specs';
 import { addPhoto, photosOfProject, type ImagesDeps } from '@pono/images';
+import { listSecrets, requestSecretFor, type SecretsDeps } from '@pono/secrets';
 import {
   captureKeys,
   captureOf,
@@ -39,6 +40,8 @@ export interface ConnectorDeps {
   work?: WorkDeps | undefined;
   /** The person's photos (spec 018b); absent, add_photo is refused. */
   images?: ImagesDeps | undefined;
+  /** The application's secrets (spec 021); absent, project_secrets is refused. */
+  secrets?: SecretsDeps | undefined;
 }
 
 interface Person {
@@ -419,6 +422,13 @@ export async function callTool(
             `Photos: ${photos.count} of ${photos.limit}. The person adds them with add_photo, or in the console:${link || ' the project page'}.`,
           );
         }
+        if (name === 'project_status' && project.state === 'ready' && deps.secrets) {
+          const listed = await listSecrets(deps.secrets, person, project.slug);
+          if (listed.requests.length)
+            lines.push(
+              `Secrets asked, waiting for the person: ${listed.requests.map((r) => r.name).join(', ')}. They give them in the console: ${base ? `${base}/projects/${project.slug}#secrets` : 'the project page'}.`,
+            );
+        }
         return name === 'project_status'
           ? {
               ...text(lines.join('\n')),
@@ -431,6 +441,55 @@ export async function callTool(
               }),
             }
           : text(lines.join('\n'));
+      }
+      case 'project_secrets': {
+        const project = await projectOf(deps, person, args.project);
+        const secrets = need(deps.secrets, 'secrets_unconfigured');
+        const base = (deps.publicUrl ?? '').replace(/\/$/, '');
+        const where = base ? `${base}/projects/${project.slug}#secrets` : 'the project page';
+        if (typeof args.name === 'string' && args.name.trim()) {
+          try {
+            const asked = await requestSecretFor(secrets, person, project.slug, {
+              name: args.name,
+              reason: args.reason,
+              host: args.service,
+              scope: args.production === true ? 'production' : 'development',
+            });
+            if (asked.state === 'given')
+              return text(
+                `${asked.name} is already given for ${project.name}. To replace it: ${where}.`,
+              );
+            return text(
+              `Asked for ${asked.name} (${asked.scope}). The person pastes it here, never in the chat: ${where}. The agent gets it at its next start, or at once if it is working.`,
+            );
+          } catch (error) {
+            const code = error instanceof AppError ? error.code : '';
+            const why: Record<string, string> = {
+              secret_name_invalid:
+                'the name must be an environment variable: upper-case letters, digits and _',
+              secret_name_reserved: 'this name belongs to the sandbox or to Pono',
+              secret_host_invalid:
+                'the service must be a public host name, such as api.example.com',
+            };
+            return {
+              ...text(`Not asked: ${why[code] ?? 'the request was refused'}.`),
+              isError: true,
+            };
+          }
+        }
+        const listed = await listSecrets(secrets, person, project.slug);
+        const lines = [
+          listed.secrets.length
+            ? `Secrets given (values never shown): ${listed.secrets.map((s) => `${s.name} (${s.scope}${s.host ? `, ${s.host}` : ''})`).join(', ')}.`
+            : 'No secret given yet.',
+          ...(listed.requests.length
+            ? [
+                `Asked, waiting for the person: ${listed.requests.map((r) => `${r.name}${r.reason ? ` — ${r.reason}` : ''}`).join('; ')}.`,
+              ]
+            : []),
+          `The person gives, replaces or removes them in the console: ${where}.`,
+        ];
+        return text(lines.join('\n'));
       }
       case 'add_photo': {
         const project = await projectOf(deps, person, args.project);

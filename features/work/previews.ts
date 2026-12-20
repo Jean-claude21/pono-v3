@@ -1,5 +1,33 @@
+import { envCheckCommand, envFile, envMismatches } from '@pono/secrets';
 import { pageUrl, PREVIEW_PORT } from './domain.ts';
 import type { Camera, SandboxHost } from './ports.ts';
+
+/** The application's secrets (spec 021), and the branch's database, as sh files in the sandbox. */
+export const APP_ENV_FILE = '~/pono/app.env';
+export const BRANCH_ENV_FILE = '~/pono/branch.env';
+
+/**
+ * Writes one variables file (mode 600), single-quoted, then loads it in the sandbox and checks each
+ * value arrived whole (evolutions-v3, T3). Returns the names that did not; the values never come
+ * back from the sandbox, only their lengths.
+ */
+export async function writeEnvFile(
+  host: SandboxHost,
+  externalId: string,
+  file: string,
+  variables: Record<string, string>,
+): Promise<{ ok: boolean; mismatches: string[] }> {
+  const content = Buffer.from(envFile(variables)).toString('base64');
+  const result = await host.run(
+    externalId,
+    `mkdir -p ~/pono && (umask 077 && echo ${content} | base64 -d > ${file}) && chmod 600 ${file} && ${envCheckCommand(file, Object.keys(variables))}`,
+    30_000,
+  );
+  if (!result.stdout.includes('app-env-ok'))
+    return { ok: false, mismatches: Object.keys(variables) };
+  const mismatches = envMismatches(result.stdout, variables);
+  return { ok: mismatches.length === 0, mismatches };
+}
 
 /**
  * The application of a work, live in the sandbox (spec 010, proof P10): started on the preview
@@ -8,16 +36,34 @@ import type { Camera, SandboxHost } from './ports.ts';
 export const PREVIEW_SH = `#!/bin/sh
 # Pono preview: the work folder's application on port ${PREVIEW_PORT}, started again at each call.
 DIR="$1"
-[ -f ~/pono/preview.pid ] && kill -- -$(cat ~/pono/preview.pid) 2>/dev/null
-sleep 0.3
+# One start at a time: two overlapping starts (look, share_progress) left an orphan on the port.
+if command -v flock >/dev/null 2>&1; then exec 9>~/pono/preview.lock; flock -w 60 9; fi
+# Every application started before, then whatever still holds the port (spec 021).
+[ -f ~/pono/preview.pid ] && echo "$(cat ~/pono/preview.pid)" >> ~/pono/preview.pids
+if [ -f ~/pono/preview.pids ]; then
+  while read -r p; do [ -n "$p" ] && kill -- -"$p" 2>/dev/null; done < ~/pono/preview.pids
+  : > ~/pono/preview.pids
+fi
+holders() {
+  if command -v lsof >/dev/null 2>&1; then lsof -t -iTCP:${PREVIEW_PORT} -sTCP:LISTEN 2>/dev/null
+  elif command -v ss >/dev/null 2>&1; then ss -ltnpH "sport = :${PREVIEW_PORT}" 2>/dev/null | sed -n 's/.*pid=\\([0-9]*\\).*/\\1/p'
+  fi
+}
+# Only the process on the port, never its group: an agent's own server shares the agent's group.
+for p in $(holders); do kill "$p" 2>/dev/null; done
+for i in 1 2 3 4 5 6 7 8 9 10; do [ -z "$(holders)" ] && break; sleep 0.3; done
+# The application's variables (spec 021): the branch's database, then the secrets.
+[ -f ~/pono/branch.env ] && . ~/pono/branch.env
+[ -f ~/pono/app.env ] && . ~/pono/app.env
 cd "$DIR" || exit 1
 if [ -f package.json ] && node -e "process.exit(require('./package.json').scripts && require('./package.json').scripts.start ? 0 : 1)"; then
   [ -d node_modules ] || npm install --no-audit --no-fund > ~/pono/preview-install.log 2>&1
-  PORT=${PREVIEW_PORT} setsid npm start > ~/pono/preview.log 2>&1 &
+  PORT=${PREVIEW_PORT} setsid npm start > ~/pono/preview.log 2>&1 9>&- &
 else
-  setsid node ~/pono/static.cjs "$DIR" ${PREVIEW_PORT} > ~/pono/preview.log 2>&1 &
+  setsid node ~/pono/static.cjs "$DIR" ${PREVIEW_PORT} > ~/pono/preview.log 2>&1 9>&- &
 fi
 echo $! > ~/pono/preview.pid
+echo $! >> ~/pono/preview.pids
 `;
 
 /** A folder of plain files, served as they are (for projects without « npm start »). */

@@ -1691,3 +1691,133 @@ a.rm-ev:hover {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* The secrets of the application (spec 021): requests first, then the sealed names. */
+.secrets-b {
+  display: grid;
+  gap: 12px;
+}
+.field-l {
+  font-size: 12px;
+  color: var(--text-3);
+}
+.sec-name {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+.sec-scope {
+  padding: 1px 6px;
+  border: 1px solid var(--b1);
+  border-radius: 2px;
+  font-size: 11.5px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.sec-asked,
+.sec-list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sec-ask {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--acc);
+  background: var(--acc-soft);
+  border-radius: 2px;
+}
+.sec-ask + .sec-ask {
+  margin-top: 8px;
+}
+.sec-ask-t,
+.sec-row-t {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.sec-reason {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text);
+}
+.sec-ask .acts,
+.sec-row .acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sec-row {
+  display: grid;
+  gap: 6px;
+  padding: 10px 0;
+  border-top: 1px solid var(--b1);
+}
+.sec-row:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.sec-row-t .sp {
+  flex: 1;
+}
+.sec-sealed {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--text-3);
+}
+.sec-sealed .ico {
+  width: 14px;
+  height: 14px;
+}
+.sec-host {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-3);
+  overflow-wrap: anywhere;
+}
+.sec-form {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--b1);
+  border-radius: 2px;
+  background: var(--card);
+}
+.sec-form .seg {
+  align-self: start;
+}
+.sec-form .acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.now-asked {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--acc);
+  background: var(--acc-soft);
+  border-radius: 2px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.now-asked .ico {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+}
+.now-asked a {
+  color: var(--acc);
+  font-weight: 550;
+}

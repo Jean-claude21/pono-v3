@@ -109,7 +109,7 @@ phases:
         state: done
       - id: '021'
         name: 'app-secrets'
-        state: todo
+        state: done
       - id: '022'
         name: 'import-project'
         state: todo
