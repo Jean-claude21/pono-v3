@@ -471,5 +471,20 @@
   "screen_none": "Aucun pour l’instant",
   "screen_validate_yes": "Oui, lance-la",
   "screen_validate_note": "Pour changer quelque chose, dis-le à ton assistant.",
-  "work_facts_tasks": "Tâches cochées : {done} sur {total}"
+  "work_facts_tasks": "Tâches cochées : {done} sur {total}",
+  "verdict_pass": "Réussi",
+  "verdict_fail": "Échoué",
+  "verdict_unclear": "Incertain",
+  "verdict_running": "Le vérificateur séparé regarde les captures…",
+  "verdict_unreadable": "Le vérificateur séparé n’a pas pu répondre : relis toi-même les critères.",
+  "verdict_done": "Vérifié à part sur les captures : réussis {pass}, échoués {fail}, incertains {unclear}. C’est un avis, ta relecture décide.",
+  "spec_failure_ci_red": "La CI est encore rouge après les reprises de l’agent : regarde les contrôles, puis dis ce qu’il faut changer.",
+  "screen_verdict": "Avis du vérificateur séparé",
+  "screen_verdict_running": "Il regarde les captures…",
+  "screen_verdict_unreadable": "Il n’a pas pu répondre : relis toi-même les critères.",
+  "screen_verdict_note": "C’est un avis tiré des captures : ta relecture décide.",
+  "screen_verdict_pass": "Réussi",
+  "screen_verdict_fail": "Échoué",
+  "screen_verdict_unclear": "Incertain",
+  "screen_ci_red": "La CI est encore rouge après les reprises de l’agent : regarde les contrôles, puis dis ce qu’il faut changer."
 }

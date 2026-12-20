@@ -56,6 +56,8 @@ export interface AgentRuntime {
   readonly mode: string | null;
   /** The agent's own variables: the pass instead of a token, the relay instead of the provider. */
   environment(pass: string, relayUrl: string): Record<string, string>;
+  /** Where the agent finds its skills natively, relative to its home (spec 018). */
+  readonly skillsDir?: string;
   /** Configuration files the agent reads (paths relative to its home). */
   files(relayUrl: string): AgentFile[];
   /** Sends one model call to the provider with the real connection; the answer streams back. */
@@ -130,12 +132,22 @@ export interface CodeHost {
     body: string,
     headers: Headers,
   ): { fullName: string; branch: string; merged: boolean } | null;
+  /** A verified delivery saying a branch's checks ended red (spec 018), else `null`. */
+  failedChecks(
+    body: string,
+    headers: Headers,
+  ): { fullName: string; branch: string; prNumber: number | null } | null;
   /** The state of the pull request's checks, as the host reports them (spec 010). */
   checks(
     token: string,
     fullName: string,
     number: number,
-  ): Promise<{ state: 'none' | 'pending' | 'success' | 'failure'; url: string | null }>;
+  ): Promise<{
+    state: 'none' | 'pending' | 'success' | 'failure';
+    url: string | null;
+    /** The names of the checks that ended red (spec 018). */
+    failed?: string[];
+  }>;
   /** Merges the pull request into its base; refused by the host when its rules say so. */
   merge(
     token: string,
@@ -158,5 +170,9 @@ export interface DatabaseBranches {
 
 /** Photographs a page (spec 010): the application of the work, as a compressed image. */
 export interface Camera {
-  capture(url: string): Promise<{ bytes: Buffer; mime: string } | null>;
+  /** A capture of the page, at `width` pixels wide (desktop by default). */
+  capture(
+    url: string,
+    options?: { width?: number },
+  ): Promise<{ bytes: Buffer; mime: string } | null>;
 }

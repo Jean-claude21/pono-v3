@@ -18,7 +18,7 @@ Elles ne bloquent que les specs qui en dépendent (indiquées entre parenthèses
 | E3  | T4 : injection et exfiltration                                                                                                  | 006                   | ✅ 18 décembre |
 | E4  | T5 : application GitHub (jeton d'une heure, un dépôt, aucun workflow)                                                           | 008                   | ✅ 17 décembre |
 | E5  | Base depuis le sandbox (5432 ou pilote HTTP) et branche Neon par spec                                                           | 008                   | ✅ 18 décembre |
-| E6  | Vérificateur séparé, essai à l'aveugle                                                                                          | 018                   | ⏳             |
+| E6  | Vérificateur séparé, essai à l'aveugle                                                                                          | 018                   | ✅ 20 décembre |
 | E7  | Structure validée et OK final de l'auteur                                                                                       | —                     | ✅ 17 décembre |
 | E8  | Connecteur avec OAuth dans ChatGPT et claude.ai, écran compris                                                                  | 011                   | ✅ 20 décembre |
 | E9  | Connexion GitHub réelle de la v3 : application GitHub (OAuth) avec l'adresse de retour de la v3, créée par l'auteur dans GitHub | 003 (essai réel), 008 | ✅ 17 décembre |
@@ -73,7 +73,7 @@ tournent que dans le projet (CI, sandbox). 017, 018 et 019 ajoutent leur section
 | 015 methods         | méthodes écrites en données (schéma) : cadrage (5 questions au plus), phases du workflow, exigences ; six méthodes de base ; la personne écrit les siennes ; fiche et premier plan                   | ✅   |
 | 016 roadmap         | feuille de route en Phases, Tableau, Calendrier, Jalons, Texte ; dates facultatives ; adresse d'agenda ; bande des phases dans le chat                                                               | ✅   |
 | 017 spec-authoring  | spec, critères, `tasks.md` montrés avant le code ; écran « spec à valider » ; section « spec » de la méthode ; dire « limite d’usage atteinte, reprise à… » au lieu de « rien poussé » (constat 016) | ✅   |
-| 018 quality-loop    | skill de design obligatoire, navigateur dans le sandbox et relecture en captures par l'agent, CI rouge → reprise, vérificateur séparé ; section « qualité » de la méthode                            | ⏳   |
+| 018 quality-loop    | skill de design obligatoire, navigateur dans le sandbox et relecture en captures par l'agent, CI rouge → reprise, vérificateur séparé ; section « qualité » de la méthode                            | ✅   |
 | 018b image-sources  | images du site : photos de la personne, banques libres, génération ; fichier des crédits dans le dépôt                                                                                               | ⏳   |
 | 019 plan-loop       | bilan, plan réajusté, décisions et leçons, spec suivante proposée ; section « bilan » de la méthode                                                                                                  | ⏳   |
 | 020 project-page    | page du projet : aperçu, fil, captures, « oui »                                                                                                                                                      | ⏳   |

@@ -58,6 +58,7 @@ export function codexRuntime(options: { fetch?: Fetch; model?: string } = {}) {
     adapter: 'codex-acp',
     modelPaths: ['/codex/responses'],
     mode: null,
+    skillsDir: '.codex/skills',
     environment(pass: string): Record<string, string> {
       return { PONO_PASS: pass, CODEX_HOME: '/home/node/.codex' };
     },

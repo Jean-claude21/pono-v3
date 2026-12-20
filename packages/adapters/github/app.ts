@@ -120,7 +120,11 @@ export function githubApp(options: {
       token: string,
       fullName: string,
       number: number,
-    ): Promise<{ state: 'none' | 'pending' | 'success' | 'failure'; url: string | null }> {
+    ): Promise<{
+      state: 'none' | 'pending' | 'success' | 'failure';
+      url: string | null;
+      failed: string[];
+    }> {
       const pr = await call<{ head: { sha: string }; html_url: string }>(
         'GET',
         `/repos/${fullName}/pulls/${number}`,
@@ -128,20 +132,20 @@ export function githubApp(options: {
       );
       const runs = await call<{
         total_count: number;
-        check_runs: { status: string; conclusion: string | null }[];
+        check_runs: { name: string; status: string; conclusion: string | null }[];
       }>(
         'GET',
         `/repos/${fullName}/commits/${pr.head.sha}/check-runs?per_page=100`,
         `Bearer ${token}`,
       );
       const url = `${pr.html_url}/checks`;
-      if (!runs.total_count) return { state: 'none', url: null };
+      if (!runs.total_count) return { state: 'none', url: null, failed: [] };
       if (runs.check_runs.some((run) => run.status !== 'completed'))
-        return { state: 'pending', url };
-      const bad = runs.check_runs.some(
-        (run) => !['success', 'neutral', 'skipped'].includes(run.conclusion ?? ''),
-      );
-      return { state: bad ? 'failure' : 'success', url };
+        return { state: 'pending', url, failed: [] };
+      const failed = runs.check_runs
+        .filter((run) => !['success', 'neutral', 'skipped'].includes(run.conclusion ?? ''))
+        .map((run) => run.name);
+      return { state: failed.length ? 'failure' : 'success', url, failed };
     },
     async merge(
       token: string,
@@ -182,6 +186,30 @@ export function githubApp(options: {
       const branch = event.pull_request?.head?.ref;
       return event.action === 'closed' && fullName && branch
         ? { fullName, branch, merged: event.pull_request?.merged === true }
+        : null;
+    },
+    failedChecks(
+      body: string,
+      headers: Headers,
+    ): { fullName: string; branch: string; prNumber: number | null } | null {
+      if (headers.get('x-github-event') !== 'check_suite') return null;
+      const event = JSON.parse(body) as {
+        action?: string;
+        repository?: { full_name?: string };
+        check_suite?: {
+          head_branch?: string | null;
+          conclusion?: string | null;
+          pull_requests?: { number?: number }[];
+        };
+      };
+      const suite = event.check_suite;
+      const fullName = event.repository?.full_name;
+      const branch = suite?.head_branch;
+      const red = ['failure', 'timed_out', 'action_required', 'startup_failure'].includes(
+        suite?.conclusion ?? '',
+      );
+      return event.action === 'completed' && red && fullName && branch
+        ? { fullName, branch, prNumber: suite?.pull_requests?.[0]?.number ?? null }
         : null;
     },
   };

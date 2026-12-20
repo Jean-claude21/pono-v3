@@ -44,6 +44,8 @@ export {
   forgetSessions,
   listWorks,
   resumeWorks,
+  checksFailed,
+  startVerify,
   startWork,
   workItems,
   workOf,

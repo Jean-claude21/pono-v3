@@ -97,7 +97,7 @@ phases:
         state: done
       - id: '018'
         name: 'quality-loop'
-        state: todo
+        state: done
       - id: '018b'
         name: 'image-sources'
         state: todo

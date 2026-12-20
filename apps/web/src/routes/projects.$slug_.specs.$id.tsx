@@ -10,6 +10,7 @@ import * as m from '@/paraglide/messages.js';
 import { Shell } from '@/shell/Shell.tsx';
 import { Markdown } from '@/works/Markdown.tsx';
 import { Facts } from '@/works/Facts.tsx';
+import { Criteria } from '@/specs/Criteria.tsx';
 import {
   dateTime,
   WORK_STATE_LABEL,
@@ -138,11 +139,7 @@ function SpecPage() {
                   <div>
                     <dt>{m.spec_criteria()}</dt>
                     <dd>
-                      <ul className="spec-criteria">
-                        {spec.criteria.map((c, i) => (
-                          <li key={i}>{c}</li>
-                        ))}
-                      </ul>
+                      <Criteria spec={spec} />
                     </dd>
                   </div>
                 ) : null}

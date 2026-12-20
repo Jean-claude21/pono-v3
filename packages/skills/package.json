@@ -1,0 +1,12 @@
+{
+  "name": "@pono/skills",
+  "private": true,
+  "type": "module",
+  "description": "Skills Pono installs in the sandbox for the agent (spec 018): data, with their licence and source.",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}
