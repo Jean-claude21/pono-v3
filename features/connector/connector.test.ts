@@ -165,7 +165,11 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
   const call = async (access: string, name: string, args: Record<string, unknown>) =>
     (
       (await (await mcp(access, 'tools/call', { name, arguments: args })).json()) as {
-        result: { content: { type: string; text?: string; data?: string }[]; isError?: boolean };
+        result: {
+          content: { type: string; text?: string; data?: string }[];
+          isError?: boolean;
+          structuredContent?: Record<string, unknown>;
+        };
       }
     ).result;
 
@@ -319,8 +323,28 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
     const proposed = await call(tokens.access_token, 'propose_spec', {
       project: 'Cafe',
       request: 'Contact page',
+      title: 'Contact page',
+      criteria: ['The form sends a message', 'The page reads on a phone'],
+      tasks: ['Write the page', 'Send the form'],
     });
     expect(proposed.content[0]!.text).toContain('Spec 002');
+    expect(proposed.content[0]!.text).toContain('Criteria: 2. Tasks: 2.');
+    // The spec shown in the chat before any code, with its Yes button (017, C5).
+    expect(proposed.structuredContent).toMatchObject({
+      screen: 'progress',
+      spec: {
+        number: '002',
+        title: 'Contact page',
+        gate: 'validate',
+        criteria: ['The form sends a message', 'The page reads on a phone'],
+        tasks: ['Write the page', 'Send the form'],
+        quota: null,
+      },
+      gaps: [],
+      // Never the steps or the summary of another spec.
+      steps: [],
+      summary: null,
+    });
     // The first work pushes a PR: to review; the person's « yes » given through the assistant.
     const specRow = (
       await db.query(
@@ -529,6 +553,7 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
     );
     expect(screens).toEqual({
       project_status: 'ui://pono/progress',
+      propose_spec: 'ui://pono/progress',
       wait_progress: 'ui://pono/progress',
       show_preview: 'ui://pono/preview',
     });

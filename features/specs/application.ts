@@ -33,6 +33,7 @@ export interface Spec {
   title: string;
   request: string;
   criteria: string[];
+  tasks: string[];
   agent: 'claude' | 'codex';
   state: SpecState;
   position: number;
@@ -41,6 +42,8 @@ export interface Spec {
   failure: string | null;
   gate: Gate | null;
   lastWork: SpecWork | null;
+  /** The agent's usage limit stopped the last work: when it lifts, if known (spec 017). */
+  quota: { until: Date | null } | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -55,6 +58,7 @@ interface SpecRow {
   title: string;
   request: string;
   criteria: string[];
+  tasks: string[];
   agent: 'claude' | 'codex';
   state: SpecState;
   position: number;
@@ -67,7 +71,7 @@ interface SpecRow {
 }
 
 const COLUMNS = `s.id, s.project_id, s.account_id, p.slug, s.number, s.branch, s.title, s.request,
-  s.criteria, s.agent, s.state, s.position, s.pr_number, s.pr_url, s.failure, s.created_at, s.updated_at, s.version`;
+  s.criteria, s.tasks, s.agent, s.state, s.position, s.pr_number, s.pr_url, s.failure, s.created_at, s.updated_at, s.version`;
 
 async function toSpec(deps: SpecsDeps, row: SpecRow): Promise<Spec> {
   const works = await deps.work.works(row.id);
@@ -81,6 +85,7 @@ async function toSpec(deps: SpecsDeps, row: SpecRow): Promise<Spec> {
     title: row.title,
     request: row.request,
     criteria: row.criteria,
+    tasks: row.tasks,
     agent: row.agent,
     state: row.state,
     position: Number(row.position),
@@ -89,6 +94,10 @@ async function toSpec(deps: SpecsDeps, row: SpecRow): Promise<Spec> {
     failure: row.failure,
     gate: gateOf(row.state, ended),
     lastWork,
+    quota:
+      lastWork?.state === 'waiting_quota' && row.state === 'in_progress'
+        ? { until: lastWork.resetsAt ?? null }
+        : null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -180,8 +189,8 @@ export async function proposeSpec(
   const branch = await deps.work.nextBranch(project.id, spec.request, taken);
   const id = await withAccount(deps.db, person.id, async (c) => {
     const inserted = await c.query<{ id: string }>(
-      `insert into specs (project_id, account_id, number, branch, title, request, criteria, agent, state, position)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9,
+      `insert into specs (project_id, account_id, number, branch, title, request, criteria, tasks, agent, state, position)
+       values ($1, $2, $3, $4, $5, $6, $7, $10, $8, $9,
          coalesce((select max(position) from specs where project_id = $1), 0) + 1)
        returning id`,
       [
@@ -194,6 +203,7 @@ export async function proposeSpec(
         JSON.stringify(spec.criteria),
         agent,
         spec.launch ? 'validated' : 'proposed',
+        JSON.stringify(spec.tasks),
       ],
     );
     const specId = inserted.rows[0]!.id;
@@ -271,6 +281,7 @@ export async function decideSpec(
         title: row.title,
         request: row.request,
         criteria: row.criteria,
+        tasks: row.tasks,
       });
     } catch (error) {
       await setState(deps.db, id, {
@@ -353,6 +364,7 @@ export async function pump(deps: SpecsDeps, projectId: string): Promise<void> {
         title: next.title,
         request: next.request,
         criteria: next.criteria,
+        tasks: next.tasks,
         branch: next.branch,
       },
     );

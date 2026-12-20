@@ -21,3 +21,9 @@ phases:
     specs: [Dashboard, Exports]
 requirements:
   - Every change to a record says who made it and when.
+spec:
+  criteria: { min: 2, max: 8 }
+  tasks: { min: 1, max: 12 }
+  rules:
+    - One criterion says who did each change and when, if data changes.
+    - Each task is one change a person can check.

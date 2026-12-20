@@ -17,7 +17,13 @@ import {
   workStateClass,
   type WorkState,
 } from '@/works/labels.ts';
-import { GATE_NOTE, SPEC_STATE_LABEL, specFailure, specStateClass } from '@/specs/labels.ts';
+import {
+  GATE_NOTE,
+  gateNote,
+  SPEC_STATE_LABEL,
+  specFailure,
+  specStateClass,
+} from '@/specs/labels.ts';
 
 const loadSpec = createServerFn({ method: 'GET' })
   .validator((id: string) => id)
@@ -122,7 +128,7 @@ function SpecPage() {
               </span>
             </header>
             <div className="box-b works-b">
-              {spec.gate ? <p className="msg">{GATE_NOTE[spec.gate]()}</p> : null}
+              {gateNote(spec) ? <p className="msg">{gateNote(spec)}</p> : null}
               <dl className="sheet">
                 <div>
                   <dt>{m.spec_request()}</dt>
@@ -137,6 +143,18 @@ function SpecPage() {
                           <li key={i}>{c}</li>
                         ))}
                       </ul>
+                    </dd>
+                  </div>
+                ) : null}
+                {spec.tasks.length ? (
+                  <div>
+                    <dt>{m.spec_tasks()}</dt>
+                    <dd>
+                      <ol className="spec-criteria">
+                        {spec.tasks.map((task, i) => (
+                          <li key={i}>{task}</li>
+                        ))}
+                      </ol>
                     </dd>
                   </div>
                 ) : null}

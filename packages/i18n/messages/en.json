@@ -460,5 +460,16 @@
   "screen_phase_planned": "planned",
   "screen_phase_done": "finished",
   "screen_open_roadmap": "Roadmap",
-  "screen_phase_n": "Phase {n}"
+  "screen_phase_n": "Phase {n}",
+  "spec_tasks": "Tasks",
+  "spec_gate_quota": "The agent reached its usage limit: it can resume {time}. Say « change » then to relaunch it.",
+  "spec_gate_quota_unknown": "The agent reached its usage limit: relaunch it later with « change ».",
+  "screen_quota": "The agent reached its usage limit: it can resume {time}.",
+  "screen_criteria": "Criteria",
+  "screen_tasks": "Tasks",
+  "screen_gaps": "Gaps from the method",
+  "screen_none": "None yet",
+  "screen_validate_yes": "Yes, start it",
+  "screen_validate_note": "To change something, tell your assistant.",
+  "work_facts_tasks": "Tasks ticked: {done} of {total}"
 }

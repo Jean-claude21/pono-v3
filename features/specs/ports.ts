@@ -5,6 +5,7 @@ export interface SpecBrief {
   title: string;
   request: string;
   criteria: readonly string[];
+  tasks: readonly string[];
 }
 
 /** What a spec needs from the works (implemented by the work feature, wired in main.ts). */
@@ -44,6 +45,8 @@ export interface SpecsWork {
 export interface SpecWork {
   id: string;
   state: string;
+  /** When the agent's usage limit lifts, for a work it stopped (spec 017). */
+  resetsAt?: Date | null;
   summary: string | null;
   delivery: { state: string; prNumber?: number; prUrl?: string } | null;
   createdAt: Date;

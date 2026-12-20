@@ -11,6 +11,7 @@ import {
   METHODS_MIGRATIONS,
   readMethod,
   saveMethod,
+  specGaps,
 } from './index.ts';
 
 describe('methods as data (015)', () => {
@@ -70,6 +71,36 @@ describe('methods as data (015)', () => {
       for (const q of method.questions) expect(all).not.toContain(q);
       for (const p of method.phases) expect(all).not.toContain(p.exit ?? '§');
     }
+  });
+});
+
+describe('spec rules of a method (017)', () => {
+  it('every base method has a spec section with bounds and rules (C1, C2)', () => {
+    for (const { method } of baseMethods()) {
+      expect(method.spec?.criteria?.min).toBeGreaterThan(0);
+      expect(method.spec?.tasks?.max).toBeGreaterThan(0);
+      expect(method.spec?.rules.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('refuses bounds upside down and too many rules', () => {
+    expect(
+      readMethod('version: 1\nid: a\nlabel: A\nspec: { criteria: { min: 5, max: 2 } }\n').problems,
+    ).toEqual(['field spec, field criteria: min is above max']);
+    const many = Array.from({ length: 13 }, (_, i) => `    - rule ${i}`).join('\n');
+    expect(
+      readMethod(`version: 1\nid: a\nlabel: A\nspec:\n  rules:\n${many}\n`).problems.length,
+    ).toBe(1);
+  });
+
+  it('says each gap in one sentence and never refuses (C3)', () => {
+    const section = { criteria: { min: 2, max: 3 }, tasks: { min: 1, max: 2 }, rules: [] };
+    expect(specGaps(section, { criteria: ['a'], tasks: ['x', 'y', 'z'] })).toEqual([
+      'The method asks for 2 criteria at least; this spec has 1.',
+      'The method asks for 2 tasks at most; this spec has 3.',
+    ]);
+    expect(specGaps(section, { criteria: ['a', 'b'], tasks: ['x'] })).toEqual([]);
+    expect(specGaps(undefined, { criteria: [], tasks: [] })).toEqual([]);
   });
 });
 

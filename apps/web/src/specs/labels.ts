@@ -37,3 +37,20 @@ export const specFailure = (code: string) => (SPEC_FAILURE[code] ?? m.spec_failu
 /** The gates that wait for the person (shown under « To decide »). */
 export const needsPerson = (spec: SpecResponse) =>
   spec.gate === 'validate' || spec.gate === 'review' || spec.gate === 'stuck';
+
+/** When the agent's usage limit was reached, with the time it resumes (spec 017). */
+export function quotaNote(until: string | null): string {
+  if (!until) return m.spec_gate_quota_unknown();
+  const time = new Date(until).toLocaleString(undefined, {
+    weekday: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  return m.spec_gate_quota({ time });
+}
+
+/** What the person reads about a spec's gate: the usage limit first, when it is the reason. */
+export function gateNote(spec: Pick<SpecResponse, 'gate' | 'quota'>): string | null {
+  if (spec.quota) return quotaNote(spec.quota.until);
+  return spec.gate ? GATE_NOTE[spec.gate]() : null;
+}

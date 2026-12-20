@@ -21,3 +21,9 @@ phases:
     specs: [Legal pages and sales terms, Order emails, Address and launch]
 requirements:
   - Prices and totals are computed on the server, never trusted from the browser.
+spec:
+  criteria: { min: 2, max: 8 }
+  tasks: { min: 1, max: 12 }
+  rules:
+    - One criterion says how the total is computed and checked.
+    - Each task is one change a person can check.

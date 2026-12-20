@@ -21,3 +21,9 @@ phases:
     specs: [Legal pages, Address and launch]
 requirements:
   - Two people can never book the same time.
+spec:
+  criteria: { min: 2, max: 8 }
+  tasks: { min: 1, max: 12 }
+  rules:
+    - One criterion says what happens when two people pick the same time.
+    - Each task is one change a person can check.

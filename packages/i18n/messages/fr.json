@@ -460,5 +460,16 @@
   "screen_phase_planned": "prévue",
   "screen_phase_done": "finie",
   "screen_open_roadmap": "Feuille de route",
-  "screen_phase_n": "Phase {n}"
+  "screen_phase_n": "Phase {n}",
+  "spec_tasks": "Tâches",
+  "spec_gate_quota": "L’agent a atteint sa limite d’usage : il pourra reprendre {time}. Dis « changer » à ce moment pour le relancer.",
+  "spec_gate_quota_unknown": "L’agent a atteint sa limite d’usage : relance-le plus tard avec « changer ».",
+  "screen_quota": "Limite d’usage de l’agent atteinte : reprise possible {time}.",
+  "screen_criteria": "Critères",
+  "screen_tasks": "Tâches",
+  "screen_gaps": "Écarts avec la méthode",
+  "screen_none": "Aucun pour l’instant",
+  "screen_validate_yes": "Oui, lance-la",
+  "screen_validate_note": "Pour changer quelque chose, dis-le à ton assistant.",
+  "work_facts_tasks": "Tâches cochées : {done} sur {total}"
 }

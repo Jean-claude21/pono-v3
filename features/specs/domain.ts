@@ -43,6 +43,8 @@ export const NewSpec = z.object({
   request: z.string().trim().min(3).max(8000),
   title: z.string().trim().min(3).max(120).optional(),
   criteria: z.array(z.string().trim().min(3).max(300)).max(20).default([]),
+  /** The steps it is built in (spec 017). */
+  tasks: z.array(z.string().trim().min(3).max(300)).max(20).default([]),
   agent: z.enum(['claude', 'codex']).optional(),
   /** The person launches it now (her word validates it); else it waits for her « yes ». */
   launch: z.boolean().default(false),

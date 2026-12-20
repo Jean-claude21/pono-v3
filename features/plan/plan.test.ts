@@ -47,7 +47,7 @@ describe('the plan file (014)', () => {
       '  - id: p0\n    title: Base\n    specs:\n      - { id: "001", name: one, state: done }\n',
     ).summary!;
     expect(finished.current).toBeNull();
-    expect(planLine(finished)).toBe('Plan: all 1 phases are finished.');
+    expect(planLine(finished)).toBe('Plan: its one phase is finished.');
     expect(planLine(readPlan('version: 1\nproject: x\nphases: []\n').summary!)).toBe(
       'Plan: no phase yet.',
     );

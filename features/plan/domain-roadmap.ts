@@ -35,6 +35,8 @@ export interface SpecFact {
   prUrl: string | null;
   /** When it last changed, ISO. */
   updatedAt: string;
+  /** The agent's usage limit stopped its last work (spec 017). */
+  quota?: { until: string | null } | null;
 }
 
 /** « 016 », « 16 » and 16 name the same spec. */
@@ -67,6 +69,7 @@ const ponoOf = (fact: SpecFact | undefined): RoadmapSpec['pono'] =>
         gate: fact.gate,
         prNumber: fact.prNumber,
         prUrl: fact.prUrl,
+        quota: fact.quota ?? null,
       }
     : null;
 

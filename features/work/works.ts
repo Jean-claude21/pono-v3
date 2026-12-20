@@ -27,6 +27,8 @@ import {
   type FeedItem,
   type ModelRefusal,
   type WorkState,
+  specFilesNote,
+  taskCount,
 } from './domain.ts';
 import type { AgentRuntime, BridgeEntry, BridgeLink } from './ports.ts';
 import { BRANCH_PATTERN, nextBranch, prTitle, type Refusal } from './git.ts';
@@ -69,7 +71,13 @@ export type Delivered =
       prUrl: string;
       commits: number;
       /** What Pono checked itself (spec 010). */
-      facts?: { files: number; insertions: number; deletions: number; preview: number | null };
+      facts?: {
+        files: number;
+        insertions: number;
+        deletions: number;
+        preview: number | null;
+        tasks?: { done: number; total: number };
+      };
     };
 
 export interface WorkItem {
@@ -528,7 +536,11 @@ export async function deliver(
         )
         .catch(() => ({ stdout: '' }));
       const preview = Number(probe.stdout.trim()) || null;
-      const facts = { ...back.stats, preview };
+      // The spec's tasks, as the agent ticked them (spec 017).
+      const tasksPath = `specs/${row.branch}/tasks.md`;
+      const tasksText = (await filesAt(mirror, back.sha, [tasksPath]))[tasksPath];
+      const tasks = tasksText ? taskCount(tasksText) : null;
+      const facts = { ...back.stats, preview, ...(tasks?.total ? { tasks } : {}) };
       const names = await namesIn(mirror);
       const base = names.includes('staging') ? 'staging' : 'main';
       // The plan changed: Pono says whether it reads, never blocks (spec 014, C9).
@@ -551,6 +563,9 @@ export async function deliver(
           'Checked by Pono:',
           `- ${back.commits} commit(s), ${facts.files} file(s), +${facts.insertions} / -${facts.deletions} lines`,
           '- no CI file, no secret, size under the limit',
+          ...(tasks && tasks.total
+            ? [`- tasks ticked: ${tasks.done} of ${tasks.total} (${tasksPath})`]
+            : []),
           ...(planCheck
             ? planCheck.problems.length
               ? [
@@ -762,6 +777,8 @@ export async function startWork(
       title: string;
       request?: string;
       criteria: readonly string[];
+      /** The spec's tasks (spec 017): the agent writes them down and ticks them. */
+      tasks?: readonly string[];
     };
     /** A follow-up work keeps the spec of the work it continues. */
     specId?: string;
@@ -913,6 +930,10 @@ export async function startWork(
                   `Its acceptance criteria: ${options.spec.criteria.map((c, i) => `(${i + 1}) ${c}`).join(' ')}`,
                 ]
               : []),
+            ...(options.spec.tasks?.length
+              ? [`Its tasks: ${options.spec.tasks.map((t, i) => `(${i + 1}) ${t}`).join(' ')}`]
+              : []),
+            ...(branch ? [specFilesNote(branch)] : []),
           ]
         : []),
       ...(branch
@@ -1005,6 +1026,7 @@ export async function continueWork(
     title: string;
     request: string;
     criteria: readonly string[];
+    tasks?: readonly string[];
   },
 ): Promise<Work> {
   const work = await workOf(deps, person, id);
