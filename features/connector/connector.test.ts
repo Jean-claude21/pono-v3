@@ -55,7 +55,7 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
       work: {
         nextBranch: async (_p, request, taken) =>
           `${String(taken.length + 1).padStart(3, '0')}-${request.split(' ')[0]!.toLowerCase()}`,
-        agents: async () => ['claude'],
+        agents: async () => ['claude', 'codex'],
         busy: async () => false,
         start: async (_person, _slug, _input, spec) => {
           n += 1;
@@ -352,6 +352,14 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
     });
     expect(launched.content[0]!.text).toContain('Spec 001');
     expect(launched.content[0]!.text).toContain('The agent started');
+    // The person names the agent in the chat (024b): the spec is built by that one, and says so.
+    const named = await call(tokens.access_token, 'propose_spec', {
+      project: 'cafe',
+      request: 'Opening hours',
+      agent: 'codex',
+    });
+    expect(named.content[0]!.text).toMatch(/^Spec 002 « Opening hours » \(codex\): proposed/);
+    await db.query("delete from specs where title = 'Opening hours'");
     const proposed = await call(tokens.access_token, 'propose_spec', {
       project: 'Cafe',
       request: 'Contact page',

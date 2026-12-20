@@ -83,6 +83,7 @@ tournent que dans le projet (CI, sandbox). 017, 018 et 019 ajoutent leur section
 | 023 starters        | starter « Application Pono » (fr/en, pages légales sur faits) ; contact et e-mails prêts (D-037)                                                                                                     | ✅   |
 | 023b auth-payments  | fonctionnalités prêtes connexion (mot de passe oublié, conditions, double saisie, afficher/masquer) et paiement                                                                                      | ✅   |
 | 024 quality-bench   | applications de référence reconstruites et jugées à l'aveugle à chaque changement de skill                                                                                                           | ✅   |
+| 024b chat-agent     | choisir l'agent d'une spec depuis le chat ; la ligne de la spec dit son agent (constat J2)                                                                                                           | ✅   |
 
 Fin de P1 (J2) : une application à plusieurs rôles, une dizaine de specs enchaînées depuis
 ChatGPT, qualité tenue de la première à la dernière. Dès J2, Pono se construit avec Pono.
