@@ -1,7 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { BRANDS, Icon } from '@pono/design';
-import type { SpecListResponse, WorkDetailResponse, WorkItemResponse } from '@pono/contracts';
+import type {
+  SecretsResponse,
+  SpecListResponse,
+  WorkDetailResponse,
+  WorkItemResponse,
+} from '@pono/contracts';
 import { sendJson } from '@/account/viewer.ts';
 import * as m from '@/paraglide/messages.js';
 import { VerdictLine } from '@/specs/Criteria.tsx';
@@ -71,9 +76,31 @@ function useWork(workId: string | null) {
  * the latest capture large, the live feed, and the decision in place. Shown only when a spec is
  * being built or waits for the person.
  */
+/**
+ * The secrets the agent or the assistant asked for (spec 021), read again when the work moves: a
+ * request made during the work shows up without reloading.
+ */
+function useAsked(slug: string, moved: number): string[] {
+  const [names, setNames] = useState<string[]>([]);
+  useEffect(() => {
+    let alive = true;
+    fetch(`/v1/projects/${slug}/secrets`, { credentials: 'same-origin' })
+      .then((r) => (r.ok ? (r.json() as Promise<SecretsResponse>) : null))
+      .catch(() => null)
+      .then((read) => {
+        if (alive && read) setNames(read.requests.map((r) => r.name));
+      });
+    return () => {
+      alive = false;
+    };
+  }, [slug, moved]);
+  return names;
+}
+
 export function NowCard({ slug, specs }: Readonly<{ slug: string; specs: readonly Spec[] }>) {
   const spec = specNow(specs);
   const detail = useWork(spec?.lastWork?.id ?? null);
+  const asked = useAsked(slug, detail?.items.length ?? 0);
   const router = useRouter();
   const [shown, setShown] = useState<string | null>(null);
   const [busy, setBusy] = useState<null | string>(null);
@@ -162,6 +189,15 @@ export function NowCard({ slug, specs }: Readonly<{ slug: string; specs: readonl
           </span>
         </div>
         {gateNote(spec) ? <p className="msg">{gateNote(spec)}</p> : null}
+        {asked.length ? (
+          <p className="now-asked" role="status">
+            <Icon name="i-shield" />
+            <span>
+              {m.now_secrets_asked({ names: asked.join(', ') })}{' '}
+              <a href="#secrets">{m.now_secrets_give()}</a>
+            </span>
+          </p>
+        ) : null}
 
         {!spec.lastWork ? (
           <dl className="sheet now-proposal">

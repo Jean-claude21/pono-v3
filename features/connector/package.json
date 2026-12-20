@@ -18,6 +18,7 @@
     "@pono/plan": "workspace:*",
     "@pono/platform": "workspace:*",
     "@pono/projects": "workspace:*",
+    "@pono/secrets": "workspace:*",
     "@pono/specs": "workspace:*",
     "@pono/work": "workspace:*",
     "hono": "^4.13.12",

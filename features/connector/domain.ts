@@ -62,6 +62,7 @@ export const INSTRUCTIONS = [
   'Once a spec is on staging, a separate review writes what held, what the plan should change and the lesson, and may propose the next spec: tell the person, show that spec with its criteria, and wait for their « yes ». The review never validates anything.',
   'The spec number is shown but never required: the person may name a spec by its title.',
   "Images: the agent uses the person's photos first, then free photos (credited), then generated images. When the person gives a photo, add it with add_photo; when you cannot pass it, give them the link to the project's photos in the console (project_status says it).",
+  'Secrets: when the application needs a key (e-mail, payment…), ask for it with project_secrets and give the person the console link it returns. Never ask them to paste a key in the chat; if they do, tell them to give it in the console and to replace it at the service, since the chat keeps it.',
   "The project keeps its plan, decisions and lessons in its repository (project_files). A change to the plan is a change like any other: request_change, with the person's words.",
   'The plan can carry days (YYYY-MM-DD): a milestone per phase, not_before and due per spec. When the person gives a date, ask for it in the change. They see the plan in the roadmap of the console (phases, board, calendar, milestones) and can subscribe their own calendar to it there.',
 ].join('\n');
@@ -324,6 +325,36 @@ export const TOOLS = [
       required: ['project'],
     },
     _meta: { ui: { resourceUri: 'ui://pono/progress' } },
+  },
+  {
+    name: 'project_secrets',
+    description:
+      "The secrets of a project's application (API keys of an e-mail or payment service…): without a name, lists the names given and those asked; with a name, asks the person for it. The person pastes the value in Pono's console (link given), never in the chat. No value is ever shown.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project: { type: 'string' },
+        name: {
+          type: 'string',
+          description:
+            'To ask for one: the environment variable, upper-case (such as MAIL_API_KEY).',
+        },
+        reason: {
+          type: 'string',
+          description: 'What it is for and where the person finds it, in their language.',
+        },
+        service: {
+          type: 'string',
+          description: 'The host the application calls with it, such as api.example.com.',
+        },
+        production: {
+          type: 'boolean',
+          description:
+            'True for the production value (kept for the release, never in the sandbox).',
+        },
+      },
+      required: ['project'],
+    },
   },
   {
     name: 'add_photo',

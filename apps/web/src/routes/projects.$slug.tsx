@@ -24,6 +24,7 @@ import { Shell } from '@/shell/Shell.tsx';
 import { WorksCard } from '@/works/WorksCard.tsx';
 import { SpecsCard } from '@/specs/SpecsCard.tsx';
 import { PhotosCard } from '@/projects/PhotosCard.tsx';
+import { SecretsCard } from '@/projects/SecretsCard.tsx';
 import { NowCard } from '@/projects/NowCard.tsx';
 import { RoadmapCard } from '@/roadmap/RoadmapCard.tsx';
 
@@ -193,6 +194,7 @@ function ProjectSheet() {
           ) : null}
           {project.state === 'ready' ? <RoadmapCard slug={project.slug} /> : null}
           {project.state === 'ready' ? <PhotosCard slug={project.slug} /> : null}
+          {project.state === 'ready' ? <SecretsCard slug={project.slug} /> : null}
           {project.state === 'ready' && sandbox && works && works.works.length ? (
             <WorksCard slug={project.slug} initial={works} launcher={false} />
           ) : null}

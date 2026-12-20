@@ -37,6 +37,7 @@ import {
   generateImageFor,
   lookAt,
   placeImageFor,
+  requestSecretFor,
   shareProgress,
   cancelWork,
   continueWork,
@@ -314,6 +315,33 @@ const IMAGE_TOOLS = [
   },
 ];
 
+/** The secrets tool for the agent (spec 021): asks the person; the value never comes through it. */
+const REQUEST_SECRET_TOOL = {
+  name: 'request_secret',
+  description:
+    "Ask the person for a secret the application needs (an API key of an e-mail or payment service, for instance). They give it in Pono's console; it then reaches your environment and ~/pono/app.env. Never ask for it in a message, never write a value anywhere.",
+  inputSchema: {
+    type: 'object',
+    properties: {
+      name: {
+        type: 'string',
+        description: 'The environment variable, upper-case (such as MAIL_API_KEY).',
+      },
+      reason: {
+        type: 'string',
+        description:
+          'One sentence for the person, in the language of the request: what it is for and where to find it.',
+      },
+      service: {
+        type: 'string',
+        description:
+          'The host the application calls with it (such as api.example.com): opened in the sandbox.',
+      },
+    },
+    required: ['name', 'reason'],
+  },
+};
+
 const REFUSED = { error: { code: 'agent_disconnected' } };
 
 /**
@@ -346,7 +374,12 @@ export function relayRoutes({ deps }: { deps: WorkDeps | undefined }): Hono {
       });
     if (msg.method === 'tools/list')
       return answer({
-        tools: [SHARE_PROGRESS_TOOL, LOOK_TOOL, ...(deps?.images ? IMAGE_TOOLS : [])],
+        tools: [
+          SHARE_PROGRESS_TOOL,
+          LOOK_TOOL,
+          ...(deps?.images ? IMAGE_TOOLS : []),
+          ...(deps?.secrets ? [REQUEST_SECRET_TOOL] : []),
+        ],
       });
     const args = msg.params?.arguments ?? {};
     if (msg.method === 'tools/call' && msg.params?.name === 'find_images') {
@@ -361,6 +394,10 @@ export function relayRoutes({ deps }: { deps: WorkDeps | undefined }): Hono {
     if (msg.method === 'tools/call' && msg.params?.name === 'place_image')
       return answer({
         content: [{ type: 'text', text: await placeImageFor(granted.projectId, args) }],
+      });
+    if (msg.method === 'tools/call' && msg.params?.name === 'request_secret')
+      return answer({
+        content: [{ type: 'text', text: await requestSecretFor(granted.projectId, args) }],
       });
     if (msg.method === 'tools/call' && msg.params?.name === 'generate_image')
       return answer({

@@ -630,3 +630,27 @@ décider.
 
 **Pourquoi** : « où on en est, et qu'est-ce que je dois faire ? » trouve sa réponse en une page, sur
 téléphone comme sur ordinateur, avec les mêmes décisions que dans le chat.
+
+## D-034 — Les secrets de l'application : scellés, demandés, jamais relus (2026-12-20, spec 021)
+
+**Contexte** : validé avant la v3 : un seul « secrets du projet » au lieu des clés et variables de
+la v2 ; variables écrites entre guillemets et vérifiées (T3) ; aucune variable de production dans le
+sandbox (P4.4). À l'essai de la 020, l'agent avait besoin d'une clé d'e-mails sans pouvoir la
+demander.
+
+**Décision** :
+
+1. Un secret = un nom, une portée (développement ou production), un service facultatif et une
+   valeur scellée (AES-256-GCM, contexte lié au projet, au nom et à la portée). Aucune route, aucun
+   outil, aucun journal ne rend la valeur : on la remplace ou on la retire.
+2. Les secrets de développement vont dans le sandbox (`~/pono/app.env`, guillemets simples,
+   longueurs vérifiées sur place) et dans l'environnement de l'agent ; leurs services entrent dans
+   la liste réseau. La production n'y entre jamais.
+3. L'agent demande avec `request_secret`, l'assistant avec `project_secrets` (un seul outil :
+   lister ou demander) ; la valeur se colle dans la console, jamais dans le chat.
+4. Toute valeur du projet, des deux portées, bloque une poussée qui la contient.
+5. L'aperçu : un démarrage à la fois, les anciens et le détenteur du port arrêtés (un orphelin
+   cachait `npm start` depuis la 010).
+
+**Pourquoi** : la personne donne une clé une fois, à un seul endroit sûr, et l'application s'en sert
+tout de suite ; l'agent n'a pas à inventer un contournement, et rien ne fuit dans le dépôt.

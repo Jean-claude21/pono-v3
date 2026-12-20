@@ -1,6 +1,8 @@
 import { execFile } from 'node:child_process';
 import { METHODS_MIGRATIONS } from '@pono/methods';
 import { IMAGES_MIGRATIONS } from '@pono/images';
+import { SECRETS_MIGRATIONS, setSecret, type SecretsDeps } from '@pono/secrets';
+import { PREVIEW_SH } from './previews.ts';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -380,6 +382,7 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
       PROJECTS_MIGRATIONS,
       WORK_MIGRATIONS,
       IMAGES_MIGRATIONS,
+      SECRETS_MIGRATIONS,
     ]);
     deps = {
       db,
@@ -1517,5 +1520,108 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
       expect((await hook(closed, 'good')).status).toBe(200);
       expect(dbs.removed).toEqual(['br-1']);
     });
+
+    it("gives the application's secrets to the sandbox and the preview, never in a commit (021: C4, C5, C6, C8)", async () => {
+      const secrets: SecretsDeps = { db, vault };
+      deps.secrets = secrets;
+      try {
+        agents.state.hang = true;
+        const una = await project('una');
+        const tricky = "re_a&b'c$HOME";
+        await setSecret(secrets, una.account, 'shop', {
+          name: 'MAIL_API_KEY',
+          value: tricky,
+          host: 'api.mail.example',
+        });
+        await setSecret(secrets, una.account, 'shop', {
+          name: 'MAIL_API_KEY',
+          value: 'production-only-value',
+          scope: 'production',
+        });
+        const work = (await (
+          await launch(una.cookie, { prompt: 'Send the contact form by e-mail', agent: 'claude' })
+        ).json()) as WorkAnswer & { branch: string };
+        // The agent has the development value, never the production one.
+        const start = lastStart();
+        expect(start.env!.MAIL_API_KEY).toBe(tricky);
+        expect(JSON.stringify(start)).not.toContain('production-only-value');
+        // The files, single-quoted, read back whole by sh; the network opens the service.
+        const appEnv = (await sh(`cat "${git.home}/pono/app.env"`)).stdout;
+        expect(appEnv).toContain(`export MAIL_API_KEY='re_a&b'\\''c$HOME'`);
+        expect(appEnv).not.toContain('production-only-value');
+        expect((await sh(`. "${git.home}/pono/app.env" && printf %s "$MAIL_API_KEY"`)).stdout).toBe(
+          tricky,
+        );
+        expect((await sh(`cat "${git.home}/pono/branch.env"`)).stdout).toMatch(
+          /^export DATABASE_URL='postgres:\/\/app:pw\d+-secretvalue@ep-\d+\.db\.test\/app'$/m,
+        );
+        expect(
+          (await db.query('select network from sandboxes where project_id = $1', [una.projectId]))
+            .rows[0].network,
+        ).toContain('api.mail.example');
+        // The preview loads both files before starting the application.
+        // One start at a time, earlier starts and any holder of the port stopped, the lock not
+        // passed to the application (021: an orphan on the port hid npm start).
+        expect(PREVIEW_SH).toContain('flock -w 60 9');
+        expect(PREVIEW_SH).toContain('preview.pids');
+        expect(PREVIEW_SH).toMatch(/npm start > ~\/pono\/preview\.log 2>&1 9>&- &/);
+        expect(PREVIEW_SH).toMatch(
+          /\. ~\/pono\/branch\.env[\s\S]*\. ~\/pono\/app\.env[\s\S]*npm start/,
+        );
+        const prompt = JSON.stringify(
+          agents.received.filter((m) => m.msg?.method === 'session/prompt').at(-1),
+        );
+        expect(prompt).toContain('MAIL_API_KEY');
+        expect(prompt).not.toContain(tricky);
+
+        // request_secret through Pono's MCP server: recorded once, for the console.
+        const pass = start.env!.AGENT_TOKEN!;
+        const ask = async (args: Record<string, unknown>) =>
+          (
+            (await (
+              await app.request('/relay/mcp', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json', authorization: `Bearer ${pass}` },
+                body: JSON.stringify({
+                  jsonrpc: '2.0',
+                  id: 7,
+                  method: 'tools/call',
+                  params: { name: 'request_secret', arguments: args },
+                }),
+              })
+            ).json()) as { result: { content: { text: string }[] } }
+          ).result.content[0]!.text;
+        expect(await ask({ name: 'PAY_KEY', reason: 'Pour le paiement' })).toContain(
+          'Asked the person for PAY_KEY',
+        );
+        expect(await ask({ name: 'MAIL_API_KEY', reason: 'x' })).toContain('already given');
+        expect(await ask({ name: 'PATH', reason: 'x' })).toContain('belongs to the sandbox');
+        const requests = await db.query(
+          'select name, source from secret_requests where project_id = $1 and closed_at is null',
+          [una.projectId],
+        );
+        expect(requests.rows).toEqual([{ name: 'PAY_KEY', source: 'agent' }]);
+
+        // A commit that holds a value (either scope) is refused, the value never written down.
+        const done = await finishWith(
+          una,
+          work.id,
+          `printf 'key=%s\\n' 'production-only-value' > mail.cfg && git add . && git commit -qm mail`,
+        );
+        expect(done.delivery).toEqual({
+          state: 'refused',
+          refusals: [{ rule: 'secret', path: 'mail.cfg', kind: 'known_secret' }],
+        });
+        const kept = JSON.stringify([
+          (await db.query('select * from works')).rows,
+          (await db.query('select * from journal')).rows,
+          (await db.query('select * from app_secrets')).rows,
+        ]);
+        expect(kept).not.toContain('production-only-value');
+        expect(kept).not.toContain(tricky);
+      } finally {
+        delete deps.secrets;
+      }
+    }, 60_000);
   });
 });
