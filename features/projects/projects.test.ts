@@ -46,6 +46,10 @@ function fakeHosts() {
     async seed() {
       once('seed');
     },
+    async pipeline() {
+      once('pipeline');
+      return 'installed';
+    },
     async branch() {
       once('branch');
     },
@@ -136,6 +140,7 @@ describe.skipIf(!adminUrl)('projects on a real Postgres', () => {
     expect(sheet.steps.find((s: { step: string }) => s.step === 'repository').url).toBe(
       'https://repos.test/ada/shop-one',
     );
+    expect(sheet.steps.find((s: { step: string }) => s.step === 'ci').detail).toBe('installed');
     expect(sheet.steps.find((s: { step: string }) => s.step === 'protection').detail).toBe(
       'unavailable',
     );

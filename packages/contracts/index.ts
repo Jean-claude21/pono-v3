@@ -68,6 +68,7 @@ const ProjectState = z.enum(['creating', 'ready', 'failed']);
 const ProjectStep = z.enum([
   'repository',
   'seed',
+  'ci',
   'staging_branch',
   'protection',
   'database_production',

@@ -222,6 +222,12 @@ async function runStep(
       await deps.repositories.seed(token, await repository(), startingFiles(project));
       return {};
     }
+    case 'ci': {
+      const token = await deps.repositoryToken(person.id);
+      return {
+        detail: await deps.repositories.pipeline(token, await repository()),
+      };
+    }
     case 'staging_branch': {
       const token = await deps.repositoryToken(person.id);
       await deps.repositories.branch(token, await repository(), 'staging');
