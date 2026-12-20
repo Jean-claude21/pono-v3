@@ -230,6 +230,12 @@ export function githubRepositories(
       };
     },
 
+    /** Deletes a repository (spec 022b), only on the person's word; already gone counts as done. */
+    async remove(token: string, fullName: string) {
+      const { status, data } = await call(token, 'DELETE', `/repos/${fullName}`);
+      if (status !== 204 && status !== 404) throw fail('delete repository', status, data);
+    },
+
     /** Whether a branch already has a workflow (spec 022): its CI is then kept as it is. */
     async ownChecks(token: string, fullName: string, branch: string) {
       return (await branchPaths(token, fullName, branch)).some((p) =>

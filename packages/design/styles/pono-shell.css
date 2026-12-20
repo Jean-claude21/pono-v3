@@ -1911,3 +1911,20 @@ a.rm-ev:hover {
 .project-plan ul + p {
   margin-top: 12px;
 }
+
+/* Deleting a project (spec 022b). */
+.del-intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.del-intro .st-note {
+  flex: 1 1 260px;
+  margin: 0;
+}
+.btn.danger:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

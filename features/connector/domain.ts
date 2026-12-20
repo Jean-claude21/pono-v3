@@ -65,6 +65,7 @@ export const INSTRUCTIONS = [
   'Secrets: when the application needs a key (e-mail, payment…), ask for it with project_secrets and give the person the console link it returns. Never ask them to paste a key in the chat; if they do, tell them to give it in the console and to replace it at the service, since the chat keeps it.',
   "The project keeps its plan, decisions and lessons in its repository (project_files). A change to the plan is a change like any other: request_change, with the person's words.",
   'The plan can carry days (YYYY-MM-DD): a milestone per phase, not_before and due per spec. When the person gives a date, ask for it in the change. They see the plan in the roadmap of the console (phases, board, calendar, milestones) and can subscribe their own calendar to it there.',
+  "Deleting a project is the person's decision: say what goes (databases, sandbox, specs, photos, secrets) and that the repository stays unless they ask, ask them to write the project's name, then call delete_project with what they wrote.",
 ].join('\n');
 
 export const STATE: Record<string, string> = {
@@ -236,6 +237,28 @@ export const TOOLS = [
         },
       },
       required: [],
+    },
+  },
+  {
+    name: 'delete_project',
+    description:
+      'Deletes a project, only when the person asks for it in their own words: its databases, its sandbox and everything Pono keeps about it. The repository stays unless the person asks to delete it too. Refused while the agent works.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project: { type: 'string', description: "The project's name or id." },
+        confirm: {
+          type: 'string',
+          description:
+            "The project's name exactly as the person wrote it to confirm; ask them to write it first.",
+        },
+        repository: {
+          type: 'boolean',
+          description:
+            'True only when the person asked to delete the repository too (irreversible).',
+        },
+      },
+      required: ['project', 'confirm'],
     },
   },
   {

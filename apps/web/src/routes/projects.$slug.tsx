@@ -24,6 +24,7 @@ import { Shell } from '@/shell/Shell.tsx';
 import { WorksCard } from '@/works/WorksCard.tsx';
 import { SpecsCard } from '@/specs/SpecsCard.tsx';
 import { PhotosCard } from '@/projects/PhotosCard.tsx';
+import { DeleteCard } from '@/projects/DeleteCard.tsx';
 import { SecretsCard } from '@/projects/SecretsCard.tsx';
 import { NowCard } from '@/projects/NowCard.tsx';
 import { RoadmapCard } from '@/roadmap/RoadmapCard.tsx';
@@ -277,6 +278,15 @@ function ProjectSheet() {
               })}
             </ol>
           </section>
+
+          {project.state === 'creating' ? null : (
+            <DeleteCard
+              slug={project.slug}
+              name={project.name}
+              repository={repository.done ? repository.externalId : null}
+              imported={project.origin === 'imported'}
+            />
+          )}
         </div>
       </div>
     </Shell>

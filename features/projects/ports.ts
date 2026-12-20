@@ -53,6 +53,8 @@ export interface RepositoryHost {
     files: { path: string; content: string }[],
     message: string,
   ): Promise<void>;
+  /** Deletes a repository (spec 022b); already gone counts as done. */
+  remove(token: string, fullName: string): Promise<void>;
   /** Creates `branch` from `main` when missing. */
   branch(token: string, fullName: string, branch: string): Promise<void>;
   /** Requires a pull request on these branches; `unavailable` when the account's plan forbids it. */

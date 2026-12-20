@@ -212,3 +212,17 @@ describe('importing an existing repository (022)', () => {
     expect(seen.at(-1)).toBe('PATCH /repos/ada/old/git/refs/heads/staging');
   });
 });
+
+describe('deleting a repository (022b)', () => {
+  const answer = (status: number) =>
+    githubRepositories({
+      pause: async () => {},
+      fetch: async () => new Response(status === 204 ? null : '{}', { status }),
+    });
+
+  it('counts a repository already gone as deleted, and reports a refusal', async () => {
+    await expect(answer(204).remove('t', 'ada/old')).resolves.toBeUndefined();
+    await expect(answer(404).remove('t', 'ada/old')).resolves.toBeUndefined();
+    await expect(answer(403).remove('t', 'ada/old')).rejects.toThrow(/delete repository/);
+  });
+});

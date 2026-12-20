@@ -11,6 +11,7 @@ import {
   BRANCHES,
   databaseContext,
   databaseName,
+  DeleteProject,
   ImportProject,
   missingFiles,
   NewProject,
@@ -53,6 +54,15 @@ export interface ProjectsDeps {
   databases: DatabaseHost;
   /** A usable token to act as the person at the repository host (accounts' grant, D-015). */
   repositoryToken: (accountId: string) => Promise<string>;
+  /**
+   * What other features own outside Pono's database (spec 022b): the sandbox and the mirror. Runs
+   * first; throws `work_running` while an agent works. Must accept what is already gone.
+   */
+  beforeDelete?: (input: {
+    accountId: string;
+    projectId: string;
+    repository: string | null;
+  }) => Promise<void>;
 }
 
 interface Person {
@@ -482,6 +492,54 @@ export async function listProjects(db: Database, accountId: string): Promise<Pro
       )
     ).rows.map(toProject),
   );
+}
+
+/**
+ * Deletes a project (spec 022b): the sandbox and mirror, the databases, the repository only when
+ * asked, then its rows. Each host accepts what is already gone, so a failure leaves the project in
+ * place and deleting again finishes the work.
+ */
+export async function deleteProject(
+  deps: ProjectsDeps,
+  person: Person,
+  slug: string,
+  input: unknown,
+): Promise<{ repositoryDeleted: boolean; repository: string | null }> {
+  const parsed = DeleteProject.safeParse(input ?? {});
+  if (!parsed.success) throw new AppError('invalid_confirmation', 400);
+  const project = await findProject(deps.db, person.id, slug);
+  const said = parsed.data.confirm.toLowerCase();
+  if (said !== project.slug && said !== project.name.trim().toLowerCase())
+    throw new AppError('confirmation_mismatch', 400);
+  const owned = await resources(deps.db, person.id, project.id);
+  const repository = owned.find((r) => r.step === 'repository')?.externalId ?? null;
+  try {
+    await deps.beforeDelete?.({ accountId: person.id, projectId: project.id, repository });
+    for (const step of ['database_production', 'database_staging'] as const) {
+      const id = owned.find((r) => r.step === step)?.externalId;
+      if (id) await deps.databases.delete(id);
+    }
+    if (parsed.data.repository && repository)
+      await deps.repositories.remove(await deps.repositoryToken(person.id), repository);
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    throw new AppError(failureCode(error), failureCode(error) === 'reconnect_required' ? 401 : 502);
+  }
+  const repositoryDeleted = Boolean(parsed.data.repository && repository);
+  await withAccount(deps.db, person.id, async (c) => {
+    await c.query('delete from projects where account_id = $1 and id = $2', [
+      person.id,
+      project.id,
+    ]);
+    await recordJournal(c, {
+      accountId: person.id,
+      actor: person.login,
+      kind: 'project.deleted',
+      subject: project.slug,
+      data: { origin: project.origin, repository, repositoryDeleted },
+    });
+  });
+  return { repositoryDeleted, repository };
 }
 
 export async function findProject(db: Database, accountId: string, slug: string): Promise<Project> {
