@@ -10,5 +10,8 @@ export default defineConfig({
     ],
     // The starter's own tests run inside the installed starter (packages/starters/starters.test.ts).
     exclude: ['**/node_modules/**', 'packages/starters/catalog/**'],
+    // Suites prepare a real database in beforeAll; while the starter installs and builds next to
+    // them, 10 seconds is not always enough.
+    hookTimeout: 30_000,
   },
 });

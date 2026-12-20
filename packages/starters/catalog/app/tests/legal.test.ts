@@ -1,19 +1,30 @@
 import { describe, expect, it } from 'vitest';
 import { availableLegalPages } from '../src/features/legal/domain.ts';
 import { legalSections } from '../src/features/legal/texts.ts';
-import { site } from '../src/site.ts';
+import type { Site } from '../src/site.ts';
 
-const facts = {
-  ...site,
+// A fictive site of its own: the project's real facts (its data, its cookies) never change this test.
+const facts: Site = {
+  name: 'Atelier',
+  description: { fr: 'Un atelier', en: 'A workshop' },
   publisher: { name: 'Atelier', address: '1 rue Haute', email: 'bonjour@atelier.test' },
   host: { name: 'Host', address: '2 rue Basse' },
+  processors: [],
+  dataUses: [],
+  cookies: [
+    {
+      name: 'lang',
+      purpose: { fr: 'garder la langue choisie', en: 'keep the chosen language' },
+      duration: { fr: 'un an', en: 'one year' },
+    },
+  ],
   legalUpdated: '2026-12-20',
 };
 
 describe('legal pages', () => {
   it('exist only when their facts are given', () => {
     expect(
-      availableLegalPages({ ...site, publisher: { name: '', address: '', email: '' } }),
+      availableLegalPages({ ...facts, publisher: { name: '', address: '', email: '' } }),
     ).toEqual([]);
     expect(availableLegalPages({ ...facts, host: { name: '', address: '' } })).toEqual([
       'privacy',

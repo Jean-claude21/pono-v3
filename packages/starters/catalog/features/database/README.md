@@ -5,6 +5,10 @@ the files of `migrations/` once (in name order, remembered in the table `app_mig
 runs the query. Nothing touches the database at start-up or on a timer: a serverless database can
 sleep when nobody uses the site.
 
+A Neon address (`….neon.tech`, the sandbox and production) is reached through Neon's driver over
+WebSocket, port 443: the sandbox closes the Postgres port. Any other address (the checks' Postgres
+service, a local one) uses `pg`. Keep both: never replace one by the other.
+
 ## Needs
 
 `DATABASE_URL` is already given by Pono, in the sandbox (the project's development database) and in
@@ -12,8 +16,8 @@ production. Nothing to ask.
 
 ## Copy
 
-`files/` into the project, as it is: `src/platform/db.ts` and `tests/db.test.ts`. The driver `pg` is
-already in the starter's `package.json`.
+`files/` into the project, as it is: `src/platform/db.ts` and `tests/db.test.ts`. The drivers `pg` and
+`@neondatabase/serverless` are already in the starter's `package.json`.
 
 ## Use
 

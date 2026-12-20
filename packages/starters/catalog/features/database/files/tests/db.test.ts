@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { migrationsOf, testDb } from '../src/platform/db.ts';
+import { migrationsOf, overWebSocket, testDb } from '../src/platform/db.ts';
 
 describe('database', () => {
   it('applies migrations in name order', () => {
@@ -8,6 +8,13 @@ describe('database', () => {
         (m) => m.name,
       ),
     ).toEqual(['0001_a.sql', '0002_b.sql']);
+  });
+
+  it('reaches Neon through WebSocket and any other Postgres directly', () => {
+    expect(
+      overWebSocket('postgres://u:p@ep-x-123.eu-central-1.aws.neon.tech/app?sslmode=require'),
+    ).toBe(true);
+    expect(overWebSocket('postgres://postgres:postgres@localhost:5432/postgres')).toBe(false);
   });
 });
 
