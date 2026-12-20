@@ -217,6 +217,7 @@ function ImportForm() {
 function CreateForm() {
   const [name, setName] = useState('');
   const [idea, setIdea] = useState('');
+  const [starter, setStarter] = useState<'app' | 'none'>('app');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const slug = preview(name);
@@ -225,7 +226,9 @@ function CreateForm() {
     event.preventDefault();
     setBusy(true);
     setProblem(null);
-    const response = await sendJson('POST', '/v1/projects', { name, idea }).catch(() => null);
+    const response = await sendJson('POST', '/v1/projects', { name, idea, starter }).catch(
+      () => null,
+    );
     const code = await opened(response);
     if (code) {
       setBusy(false);
@@ -258,10 +261,34 @@ function CreateForm() {
             maxLength={500}
           />
         </div>
+        <fieldset className="imp">
+          <legend>{m.starter_choose()}</legend>
+          <div className="imp-list">
+            {(['app', 'none'] as const).map((value) => (
+              <label key={value} className={starter === value ? 'imp-r on' : 'imp-r'}>
+                <input
+                  type="radio"
+                  name="starter"
+                  value={value}
+                  checked={starter === value}
+                  onChange={() => setStarter(value)}
+                />
+                <span className="imp-t">
+                  <b>{value === 'app' ? m.starter_app() : m.starter_none()}</b>
+                  {value === 'app' ? <small>{m.starter_recommended()}</small> : null}
+                </span>
+                <span className="imp-d">
+                  {value === 'app' ? m.starter_app_detail() : m.starter_none_detail()}
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <div className="project-plan">
           <p>{m.project_plan_intro()}</p>
           <ul>
             <li>{m.project_plan_repository({ name: slug || '…' })}</li>
+            {starter === 'app' ? <li>{m.project_plan_starter()}</li> : null}
             <li>{m.project_plan_branches()}</li>
             <li>{m.project_plan_databases()}</li>
           </ul>

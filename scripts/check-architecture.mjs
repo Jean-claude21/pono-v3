@@ -107,6 +107,9 @@ export function checkArchitecture(root) {
 
   for (const file of scanned) {
     const path = rel(file);
+    // The starter and ready features are the person's application, copied out of Pono (spec 023):
+    // their own shape, their own providers.
+    if (path.startsWith('packages/starters/catalog/')) continue;
     const source = readFileSync(file, 'utf8');
     const code = withoutComments(source);
     const ownFeature = featureOf(file);

@@ -408,6 +408,7 @@ export async function callTool(
                 ...(args.method !== undefined ? { method: args.method } : {}),
                 ...(args.brief !== undefined ? { brief: args.brief } : {}),
                 ...(args.phases !== undefined ? { phases: args.phases } : {}),
+                ...(args.starter !== undefined ? { starter: args.starter } : {}),
               });
         if (project.origin === 'imported' && project.state === 'ready')
           return text(
@@ -425,6 +426,11 @@ export async function callTool(
         return text(
           [
             `Project « ${project.name} » is ready (${project.slug}): repository with its brief and plan, production and staging databases.`,
+            ...(project.starter === 'app'
+              ? [
+                  "It starts from Pono's application starter: French and English, legal pages that appear once the person gives their facts (publisher, contact, host), ready features the agent copies (contact, e-mails).",
+                ]
+              : []),
             ...(project.frame?.method ? [`Method: ${project.frame.method.label}`] : []),
             ...(brief?.audience ? [`For whom: ${brief.audience}`] : []),
             ...(brief?.uses?.length ? [`Main uses: ${brief.uses.join('; ')}`] : []),

@@ -62,8 +62,29 @@ export const NewProject = z.object({
   method: z.string().trim().max(40).optional(),
   brief: ProjectBrief.optional(),
   phases: z.array(PhaseInput).max(12).optional(),
+  /** What the repository starts from (spec 023): Pono's application starter, or nothing. */
+  starter: z.enum(['app', 'none']).default('app'),
 });
 export type NewProject = z.infer<typeof NewProject>;
+
+export type ProjectStarter = 'app' | 'none';
+
+/**
+ * The first files of a created project (spec 023): Pono's files, then the starter's. The starter's
+ * `.gitignore` replaces Pono's short one and its part of AGENTS.md is added to Pono's guide.
+ */
+export function withStarter(
+  pono: { path: string; content: string }[],
+  starter: { files: { path: string; content: string }[]; agents: string } | null,
+): { path: string; content: string }[] {
+  if (!starter) return pono;
+  const fromStarter = new Map(starter.files.map((f) => [f.path, f.content]));
+  const merged = pono
+    .filter((f) => f.path !== '.gitignore' || !fromStarter.has('.gitignore'))
+    .map((f) => (f.path === 'AGENTS.md' ? { ...f, content: f.content + starter.agents } : f));
+  const taken = new Set(merged.map((f) => f.path));
+  return [...merged, ...starter.files.filter((f) => !taken.has(f.path))];
+}
 
 /**
  * The project's short address, also its repository name: lowercase letters, digits and single

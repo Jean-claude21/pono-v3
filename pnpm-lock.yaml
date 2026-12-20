@@ -355,6 +355,9 @@ importers:
       '@pono/platform':
         specifier: workspace:*
         version: link:../../packages/platform
+      '@pono/starters':
+        specifier: workspace:*
+        version: link:../../packages/starters
       hono:
         specifier: ^4.13.12
         version: 4.13.27
@@ -488,6 +491,9 @@ importers:
       '@pono/skills':
         specifier: workspace:*
         version: link:../../packages/skills
+      '@pono/starters':
+        specifier: workspace:*
+        version: link:../../packages/starters
       hono:
         specifier: ^4.13.12
         version: 4.13.27
@@ -567,6 +573,8 @@ importers:
         version: 8.23.1
 
   packages/skills: {}
+
+  packages/starters: {}
 
   packages/testing:
     dependencies:

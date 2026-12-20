@@ -699,3 +699,27 @@ GitHub, Neon et l'hébergeur du sandbox. D-035 : un dépôt importé n'est jamai
 
 **Pourquoi** : sortir de Pono ou nettoyer un essai se fait en une fois, sans rien oublier qui coûte,
 et sans pouvoir perdre son code par erreur.
+
+## D-037 — Le starter de Pono et les fonctionnalités prêtes (2026-12-20, spec 023)
+
+**Contexte** : validé le 10/12 : une forme d'app, TanStack Start, fonctionnalités prêtes copiées dans
+le projet. Jusqu'ici un projet partait d'un dépôt sans code et l'agent inventait sa pile, sans
+anglais ni pages légales. Les starters de la v2 servent encore la v2.
+
+**Décision** :
+
+1. Le starter vit dans Pono (`packages/starters`) et la CI de Pono l'installe, le teste, le type et
+   le construit avec toutes les fonctionnalités prêtes à chaque PR.
+2. Un projet créé part de l'« Application Pono » par défaut, ou d'un dépôt vide sur demande ; un
+   dépôt importé n'en reçoit jamais.
+3. Français et anglais par un petit module typé (pas d'outil qui télécharge hors du registre npm,
+   le sandbox ne le joint pas) ; choix visible en haut, gardé par cookie.
+4. Les pages légales sont construites seulement à partir des faits de `src/site.ts` : une page sans
+   ses faits n'existe pas, jamais de texte inventé.
+5. Les fonctionnalités prêtes (`contact`, `emails`) sont des dossiers copiés par l'agent depuis
+   `~/.pono/features/` ; leurs clés passent par les secrets (D-034) ; sans clé, rien n'est annoncé
+   comme envoyé.
+6. Connexion et paiement : spec 023b.
+
+**Pourquoi** : chaque application commence au niveau exigé (langues, pages légales, formulaires
+honnêtes) au lieu de le reconstruire, et ce départ est prouvé à chaque changement.
