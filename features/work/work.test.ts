@@ -39,6 +39,7 @@ import {
   type SandboxHost,
   type WorkDeps,
   startVerify,
+  startJudge,
   startReview,
 } from './index.ts';
 
@@ -253,6 +254,17 @@ function fakeBridge() {
           type: 'text',
           text: '{"summary":"Les deux critères tiennent.","lessons":["Garder les crédits."],"planChanges":[],"next":{"title":"Contact","request":"Une page contact","criteria":["L’adresse s’affiche"],"tasks":["Écrire la page"]}}',
         },
+      });
+      finishPrompt('end_turn');
+    } else if (
+      msg.method === 'session/prompt' &&
+      JSON.stringify(msg.params).includes('You are a judge')
+    ) {
+      // The bench's blind judge (024): it answers its scores and ends.
+      promptId = msg.id ?? null;
+      update({
+        sessionUpdate: 'agent_message_chunk',
+        content: { type: 'text', text: '{"A": {"design": 8}}' },
       });
       finishPrompt('end_turn');
     } else if (
@@ -1440,7 +1452,16 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
           { criterion: 1, verdict: 'pass', reason: 'La galerie est là.' },
           { criterion: 2, verdict: 'fail', reason: 'Pas de pied de page.' },
         ],
+        captures: expect.any(Array),
       });
+      // The captures the verifier saw go to the quality bench (024).
+      const seen = (verdicts[0] as { captures: { label: string; mimeType: string }[] }).captures;
+      expect(seen.map((c) => c.label)).toEqual([
+        '/ on desktop',
+        '/ on phone',
+        '/gallery.html on desktop',
+        '/gallery.html on phone',
+      ]);
       const session = agents.received.filter((m) => m.msg?.method === 'session/new').at(-1)!;
       expect(session.msg!.params).toMatchObject({
         cwd: `${hosts.host.base.home}/verify`,
@@ -1468,6 +1489,42 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
       const prsBefore = git.prs.length;
       expect(git.prs.length).toBe(prsBefore);
       delete deps.onVerified;
+
+      // The bench's blind judge (024): a separate session, in an empty folder, without tools, that
+      // receives the bench's prompt and the captures; its raw answer goes to onJudged.
+      const judgements: unknown[] = [];
+      deps.onJudged = async (judged) => {
+        judgements.push(judged);
+      };
+      const judge = await startJudge(
+        deps,
+        { id: pia.account.id, login: 'pia' },
+        {
+          slug: 'shop',
+          specId,
+          prompt: 'You are a judge, separate from the agent.',
+          captures: seen.slice(0, 2).map((c) => ({ ...c, label: `A · ${c.label}` })),
+        },
+      );
+      expect(judge?.workId).toBeTruthy();
+      await until(async () => judgements.length === 1, 'judgement');
+      expect(judgements[0]).toEqual({
+        workId: judge!.workId,
+        specId,
+        text: '{"A": {"design": 8}}',
+      });
+      const judgeSession = agents.received.filter((m) => m.msg?.method === 'session/new').at(-1)!;
+      expect(judgeSession.msg!.params).toMatchObject({
+        cwd: `${hosts.host.base.home}/judge`,
+        mcpServers: [],
+      });
+      const judgeAsked = agents.received.filter((m) => m.msg?.method === 'session/prompt').at(-1)!;
+      const judgeBlocks = (judgeAsked.msg!.params as { prompt: { type: string; text?: string }[] })
+        .prompt;
+      expect(judgeBlocks.filter((b) => b.type === 'image')).toHaveLength(2);
+      expect(judgeBlocks.map((b) => b.text).filter(Boolean)).toContain('Capture: A · / on phone');
+      expect(git.prs.length).toBe(prsBefore);
+      delete deps.onJudged;
 
       // The review (019: C2): another separate session, in an empty folder, without tools, that
       // reads the project's files on staging; its answer goes to the specs, and it delivers nothing.
