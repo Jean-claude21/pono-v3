@@ -573,7 +573,7 @@ export function reviewerPrompt(input: {
     ...(files.length ? files : ['(none)']),
     '',
     input.next === 'propose'
-      ? "Then write the next spec of the plan, small enough for one pull request: a title, a request in the person's words, 2 to 6 criteria each checkable pass or fail, 1 to 8 tasks. Use null when the plan is complete."
+      ? 'Then write the next spec of the plan, small enough for one pull request: a title, a request in the language of the spec, 2 to 6 criteria each checkable pass or fail from the application itself, 1 to 8 tasks. When there are lessons or plan changes, the request also asks, in the same language, to add the lessons to LEARNINGS.md and the changes to .pono/plan.yaml. Use null when the plan is complete.'
       : 'Do not write a next spec: "next" is null.',
     '',
     'Answer with only a JSON object, nothing before or after it:',

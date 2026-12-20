@@ -171,7 +171,8 @@ async function screenData(
     specs.find((s) => s.id === specId) ??
     specs.find((s) => s.gate === 'review' || s.gate === 'stuck' || s.gate === 'validate') ??
     specs.find((s) => s.state === 'in_progress') ??
-    specs[0];
+    // Otherwise the spec that moved last (a spec just reviewed on staging), never the oldest (019).
+    [...specs].sort((a, b) => +b.updatedAt - +a.updatedAt)[0];
   const all = deps.work ? await listWorks({ db: deps.db }, person, project.slug) : [];
   // Only the works of the spec shown: a proposed spec never shows another spec's steps (017).
   const works = spec ? all.filter((w) => w.specId === spec.id) : all;

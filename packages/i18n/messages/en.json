@@ -510,7 +510,7 @@
   "review_unreadable": "The review could not be read. Nothing was proposed.",
   "review_plan": "What the plan should change",
   "review_lessons": "Lessons to keep",
-  "review_open_next": "See the next spec proposed: {number} “{title}”",
+  "review_open_next": "Open",
   "review_no_next": "No next spec proposed.",
   "spec_gate_validate_review": "Proposed by the review of the spec before: read it, then say yes or what to change.",
   "screen_review": "Review",
@@ -520,5 +520,6 @@
   "screen_review_lessons": "Lessons to keep",
   "screen_review_next": "Next spec proposed: {number} “{title}”. It waits for your yes.",
   "screen_review_no_next": "No next spec proposed.",
-  "screen_proposed_by_review": "Proposed by the review of the spec before."
+  "screen_proposed_by_review": "Proposed by the review of the spec before.",
+  "review_next": "Next spec proposed: {number} “{title}”. It waits for your yes."
 }

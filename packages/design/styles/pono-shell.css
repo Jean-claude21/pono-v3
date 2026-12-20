@@ -1564,11 +1564,6 @@ a.rm-ev:hover {
   display: grid;
   gap: 4px;
 }
-.spec-review .btn {
-  margin-top: 4px;
-  white-space: normal;
-  text-align: left;
-}
 .spec-review-note {
   margin: 0;
   color: var(--text-2);

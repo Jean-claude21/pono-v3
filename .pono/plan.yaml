@@ -103,7 +103,7 @@ phases:
         state: done
       - id: '019'
         name: 'plan-loop'
-        state: todo
+        state: done
       - id: '020'
         name: 'project-page'
         state: todo

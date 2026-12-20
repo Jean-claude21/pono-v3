@@ -849,12 +849,16 @@ export async function reviewGiven(
   await pump(deps, row.project_id);
 }
 
-/** The next spec's request: its own words, then what the review asks to write in the project files. */
+/**
+ * The next spec's request: the review writes it in the spec's language, with the lessons and plan
+ * changes to write; Pono adds them only when the review forgot to mention the files.
+ */
 export function nextRequest(answer: ReviewAnswer): string {
   const next = answer.next!;
   const parts = [next.request.trim()];
-  if (answer.planChanges.length)
+  if (answer.planChanges.length && !next.request.includes('plan.yaml'))
     parts.push(`Also adjust the plan (.pono/plan.yaml): ${answer.planChanges.join(' ')}`);
-  if (answer.lessons.length) parts.push(`Also add to LEARNINGS.md: ${answer.lessons.join(' ')}`);
+  if (answer.lessons.length && !next.request.includes('LEARNINGS.md'))
+    parts.push(`Also add to LEARNINGS.md: ${answer.lessons.join(' ')}`);
   return parts.join('\n\n').slice(0, 4000);
 }

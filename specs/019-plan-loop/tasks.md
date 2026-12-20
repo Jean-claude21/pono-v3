@@ -8,4 +8,4 @@
 - [x] T6 Console : ligne « Bilan » sur la page de la spec, lien vers la spec suivante ; « proposée par le bilan » dans la carte des specs
 - [x] T7 Messages fr et en ; confidentialité (bilan gardé)
 - [x] T8 Tests : domaine (prompt, lecture), specs (vraie base : bilan, proposition, signal, illisible, RLS), travail (faux sandbox), connecteur, méthodes
-- [ ] T9 Essai réel sur un projet d'essai : spec passée sur staging, bilan réel, spec suivante proposée puis validée depuis le chat ; preuves, rapport, D-032
+- [x] T9 Essai réel sur un projet d'essai : spec passée sur staging, bilan réel, spec suivante proposée puis validée depuis le chat ; preuves, rapport, D-032

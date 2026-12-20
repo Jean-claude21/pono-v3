@@ -540,6 +540,13 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
     expect(work.started.length).toBe(startedBefore);
     expect(next.request).toBe(nextRequest(answer));
     expect(next.request).toContain('LEARNINGS.md');
+    // Written by the review in the spec's language: Pono adds nothing.
+    const own = {
+      ...answer.next,
+      request:
+        'Une page contact. Ajoute aussi les leçons à LEARNINGS.md et le changement à .pono/plan.yaml.',
+    };
+    expect(nextRequest({ ...answer, next: own })).toBe(own.request);
     const journal = await db.query(
       "select actor, data from journal where kind = 'spec.reviewed' and account_id = $1",
       [gil.account.id],

@@ -36,9 +36,12 @@ export function Review({
         </>
       ) : null}
       {review.next ? (
-        <a className="btn" href={`/projects/${slug}/specs/${review.next.id}`}>
-          {m.review_open_next({ number: review.next.number, title: review.next.title })}
-        </a>
+        <p className="spec-review-note">
+          {m.review_next({ number: review.next.number, title: review.next.title })}{' '}
+          <a className="lnk" href={`/projects/${slug}/specs/${review.next.id}`}>
+            {m.review_open_next()}
+          </a>
+        </p>
       ) : (
         <p className="spec-review-note">{m.review_no_next()}</p>
       )}
