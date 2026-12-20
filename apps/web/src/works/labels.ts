@@ -48,6 +48,7 @@ export const WORK_PROBLEM: Record<string, () => string> = {
   database_branches_full: m.works_error_branches_full,
   database_failed: m.works_error_database,
   git_failed: m.works_error_git,
+  download_incomplete: m.works_error_git,
   host_failed: m.project_error_host_failed,
 };
 

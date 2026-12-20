@@ -29,7 +29,9 @@
     "@pono/connector": "workspace:*",
     "@pono/monitoring": "workspace:*",
     "@pono/methods": "workspace:*",
-    "@pono/roadmap": "workspace:*"
+    "@pono/roadmap": "workspace:*",
+    "@pono/images": "workspace:*",
+    "@pono/adapter-images": "workspace:*"
   },
   "devDependencies": {
     "tsx": "^4.23.15",

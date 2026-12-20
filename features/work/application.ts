@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { openConnection } from '@pono/keys';
+import type { ImagesDeps } from '@pono/images';
 import { findProject, type Project } from '@pono/projects';
 import {
   AppError,
@@ -37,6 +38,8 @@ export interface WorkDeps {
   db: Database;
   vault: Vault;
   host: SandboxHost;
+  /** The images the agent can find, place and generate (spec 018b); absent, no image tools. */
+  images?: ImagesDeps;
   /** Photographs the application of a work (spec 010); absent, steps have no image. */
   camera?: Camera;
   /** Links to the bridge that runs the agent in a sandbox. */

@@ -451,6 +451,8 @@ export type MethodSpec = z.infer<typeof MethodSpec>;
 /** A skill Pono installs in the sandbox (spec 018): lowercase letters, digits and dashes. */
 export const SKILL_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 /** How the work of a project is checked (spec 018): skills, pages looked at, verifier, CI. */
+export const IMAGE_SOURCES = ['photos', 'library', 'generate'] as const;
+export type ImageSource = (typeof IMAGE_SOURCES)[number];
 export const MethodQuality = z.looseObject({
   skills: z
     .array(z.string().regex(SKILL_NAME, 'a skill name: lowercase letters, digits and dashes'))
@@ -469,6 +471,12 @@ export const MethodQuality = z.looseObject({
     .transform((p) => (p?.length ? p : ['/'])),
   verify: z.boolean().default(true),
   ci_retries: z.number().int().min(0).max(3).default(2),
+  /** Where the agent's images come from, in order (spec 018b): the person's photos, a free library, generation. */
+  images: z
+    .array(z.enum(IMAGE_SOURCES, { error: 'photos, library or generate' }))
+    .max(3)
+    .nullish()
+    .transform((s) => (s ? [...new Set(s)] : [...IMAGE_SOURCES])),
 });
 export type MethodQuality = z.infer<typeof MethodQuality>;
 export const METHOD_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -577,3 +585,18 @@ export type RoadmapResponse = z.infer<typeof RoadmapResponse>;
 
 export const CalendarResponse = z.object({ url: z.string(), createdAt: z.string() });
 export type CalendarResponse = z.infer<typeof CalendarResponse>;
+
+/** One photo the person gave to a project (spec 018b): the agent can put it in the site. */
+export const ProjectPhoto = z.object({
+  id: z.string(),
+  description: z.string(),
+  width: z.number().int(),
+  height: z.number().int(),
+  createdAt: z.string(),
+});
+export type ProjectPhoto = z.infer<typeof ProjectPhoto>;
+export const PhotosResponse = z.object({
+  photos: z.array(ProjectPhoto),
+  limit: z.number().int(),
+});
+export type PhotosResponse = z.infer<typeof PhotosResponse>;

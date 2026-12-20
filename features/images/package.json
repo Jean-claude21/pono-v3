@@ -1,0 +1,23 @@
+{
+  "name": "@pono/images",
+  "private": true,
+  "type": "module",
+  "description": "The images of a project's site (spec 018b): the person's photos, a free library and generation; what the agent finds, places and generates, with credits.",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@pono/accounts": "workspace:*",
+    "@pono/contracts": "workspace:*",
+    "@pono/platform": "workspace:*",
+    "@pono/projects": "workspace:*",
+    "hono": "^4.13.12",
+    "zod": "^4.6.6"
+  },
+  "devDependencies": {
+    "@pono/testing": "workspace:*"
+  }
+}

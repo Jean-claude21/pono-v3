@@ -33,3 +33,4 @@ quality:
   pages: ['/']
   verify: true
   ci_retries: 2
+  images: [photos, library, generate]

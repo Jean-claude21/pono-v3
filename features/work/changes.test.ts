@@ -113,5 +113,25 @@ describe('mirror, bundles, checks and push with real git (C4)', () => {
       { rule: 'secret', path: 'leak.txt', kind: 'pono_pass' },
     ]);
     expect((await sh(`git -C "${remote}" rev-parse ${branch}`)).stdout.trim()).toBe(back.sha);
+
+    // A refused delivery is started again from what was pushed.
+    const reset = await sendCode(deps, { externalId: 'box', mirror, dir, branch });
+    expect(reset).toBe(back.sha);
+    expect((await inSandbox('ls')).stdout).not.toContain('leak.txt');
+
+    // A delivery that failed (018b): the next work keeps the commits waiting in the sandbox, and
+    // its base is where they started, so they are all taken back.
+    await inSandbox('echo photo > photo.jpg && git add . && git commit -qm photo');
+    const kept = await sendCode(deps, {
+      externalId: 'box',
+      mirror,
+      dir,
+      branch,
+      keepUndelivered: true,
+    });
+    expect(kept).toBe(back.sha);
+    expect((await inSandbox('ls')).stdout).toContain('photo.jpg');
+    const all = await takeBack(deps, { externalId: 'box', mirror, dir, branch, base: kept });
+    expect(all).toMatchObject({ state: 'ready', paths: ['photo.jpg'], commits: 1 });
   }, 60_000);
 });

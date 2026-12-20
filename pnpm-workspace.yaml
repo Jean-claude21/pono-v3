@@ -6,6 +6,8 @@ packages:
 
 allowBuilds:
   esbuild: true
+  # Prebuilt binaries come as optional packages (@img/sharp-*): its install script is not needed.
+  sharp: false
 
 overrides:
   # Zod can exhaust memory validating oversized input (GHSA-mrhx-c7xc-m3w5): every zod 4 at 4.6.6+.
