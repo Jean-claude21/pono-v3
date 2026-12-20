@@ -417,7 +417,7 @@ export type ModelRefusal = { kind: 'quota'; resetsAt: Date | null } | { kind: 't
 
 /** What the agent writes down for a spec (spec 017): the spec and its tasks, ticked as it goes. */
 export function specFilesNote(branch: string): string {
-  return `Write the spec down in specs/${branch}/spec.md (the request, the acceptance criteria) and its tasks in specs/${branch}/tasks.md as a checklist ("- [ ] task"). Tick each task ("- [x] task") in the same commit that does it. Keep both files short.`;
+  return `Write the spec down in specs/${branch}/spec.md (the request, the acceptance criteria) and its tasks in specs/${branch}/tasks.md as a checklist ("- [ ] task"). Tick a task ("- [x] task") only when it is done and checked, in the same commit; leave it unticked when you could not do or check it, and say why in your summary. Keep both files short.`;
 }
 
 /** Counts the ticked tasks of a tasks.md checklist. */

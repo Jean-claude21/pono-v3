@@ -94,7 +94,7 @@ phases:
         state: done
       - id: '017'
         name: 'spec-authoring'
-        state: todo
+        state: done
       - id: '018'
         name: 'quality-loop'
         state: todo

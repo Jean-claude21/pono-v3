@@ -23,6 +23,15 @@ export function Facts({ delivery }: { delivery: Pushed }) {
         <Icon name="i-check" />
         {m.work_facts_checks()}
       </li>
+      {facts.tasks ? (
+        <li className={facts.tasks.done === facts.tasks.total ? undefined : 'is-off'}>
+          <Icon name={facts.tasks.done === facts.tasks.total ? 'i-check' : 'i-minus'} />
+          {m.work_facts_tasks({
+            done: String(facts.tasks.done),
+            total: String(facts.tasks.total),
+          })}
+        </li>
+      ) : null}
       <li className={facts.preview ? undefined : 'is-off'}>
         <Icon name={facts.preview ? 'i-check' : 'i-minus'} />
         {facts.preview

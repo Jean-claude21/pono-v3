@@ -470,5 +470,6 @@
   "screen_gaps": "Gaps from the method",
   "screen_none": "None yet",
   "screen_validate_yes": "Yes, start it",
-  "screen_validate_note": "To change something, tell your assistant."
+  "screen_validate_note": "To change something, tell your assistant.",
+  "work_facts_tasks": "Tasks ticked: {done} of {total}"
 }

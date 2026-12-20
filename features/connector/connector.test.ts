@@ -341,6 +341,9 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
         quota: null,
       },
       gaps: [],
+      // Never the steps or the summary of another spec.
+      steps: [],
+      summary: null,
     });
     // The first work pushes a PR: to review; the person's « yes » given through the assistant.
     const specRow = (

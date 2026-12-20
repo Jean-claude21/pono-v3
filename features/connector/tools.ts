@@ -169,7 +169,9 @@ async function screenData(
     specs.find((s) => s.gate === 'review' || s.gate === 'stuck' || s.gate === 'validate') ??
     specs.find((s) => s.state === 'in_progress') ??
     specs[0];
-  const works = deps.work ? await listWorks({ db: deps.db }, person, project.slug) : [];
+  const all = deps.work ? await listWorks({ db: deps.db }, person, project.slug) : [];
+  // Only the works of the spec shown: a proposed spec never shows another spec's steps (017).
+  const works = spec ? all.filter((w) => w.specId === spec.id) : all;
   const work = works[0];
   // The steps of the latest work that showed any: a follow-up that only checked shows none, and the
   // screen keeps the last captures (013b, seen in E8).

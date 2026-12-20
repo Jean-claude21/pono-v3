@@ -470,5 +470,6 @@
   "screen_gaps": "Écarts avec la méthode",
   "screen_none": "Aucun pour l’instant",
   "screen_validate_yes": "Oui, lance-la",
-  "screen_validate_note": "Pour changer quelque chose, dis-le à ton assistant."
+  "screen_validate_note": "Pour changer quelque chose, dis-le à ton assistant.",
+  "work_facts_tasks": "Tâches cochées : {done} sur {total}"
 }

@@ -174,6 +174,8 @@ export const WorkResponse = z.object({
             insertions: z.number(),
             deletions: z.number(),
             preview: z.number().nullable(),
+            /** The spec's tasks as the agent ticked them (spec 017). */
+            tasks: z.object({ done: z.number(), total: z.number() }).optional(),
           })
           .optional(),
       }),
