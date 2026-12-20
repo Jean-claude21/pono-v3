@@ -171,6 +171,13 @@ const sleep = (deps: WorkDeps) =>
 type Listener = (event: { item?: WorkItem; work?: Work; capture?: string }) => void;
 
 /** One work being driven: its link to the bridge, its pending requests and its listeners. */
+/** A page photographed for a separate session: its label (path and device) and the image. */
+export interface Capture {
+  label: string;
+  data: string;
+  mimeType: string;
+}
+
 class Session {
   link: BridgeLink | null = null;
   guard: ReplayGuard;
@@ -201,7 +208,9 @@ class Session {
       /** The sandbox at the host, for the previews (spec 010). */
       externalId?: string | null;
       /** A verification (spec 018): delivers nothing; its answer is the verdict. */
-      verify?: { specId: string; criteria: number };
+      verify?: { specId: string; criteria: number; captures?: Capture[] };
+      /** A blind judge (spec 024): delivers nothing; its answer goes to the bench. */
+      judge?: { specId: string };
       /** A review (spec 019): delivers nothing; its answer is the review. */
       review?: { specId: string; propose: boolean };
     },
@@ -477,8 +486,17 @@ class Session {
           workId: this.work.id,
           specId,
           items: state === 'done' && summary ? readVerdict(summary, criteria) : null,
+          captures: this.work.verify.captures ?? [],
         })
         .catch((error) => this.deps.onFailure?.('verified_hook', error));
+    } else if (row && this.work.judge) {
+      await this.deps
+        .onJudged?.({
+          workId: this.work.id,
+          specId: this.work.judge.specId,
+          text: state === 'done' ? summary : null,
+        })
+        .catch((error) => this.deps.onFailure?.('judged_hook', error));
     } else if (row && this.work.review) {
       const { specId, propose } = this.work.review;
       await this.deps
@@ -1230,7 +1248,7 @@ export async function startVerify(
     .catch(() => ({ stdout: '' }));
   const quality = effectiveMethod(methodFile.stdout.trim() || null).quality;
   if (!quality.verify) return null;
-  const captures: { label: string; data: string; mimeType: string }[] = [];
+  const captures: Capture[] = [];
   // The method's pages, then those the agent looked at while building and those the delivery touched (six at most).
   const pages = [...new Set([...quality.pages, ...last.pages])].slice(0, 6);
   for (const path of pages) {
@@ -1279,7 +1297,7 @@ export async function startVerify(
       slug: project.slug,
       agent: last.agent,
       externalId,
-      verify: { specId: input.specId, criteria: input.criteria.length },
+      verify: { specId: input.specId, criteria: input.criteria.length, captures },
     },
     runtime,
     bridge,
@@ -1308,6 +1326,90 @@ export async function startVerify(
     ],
   }).catch(async (error) => {
     deps.onFailure?.('verify_failed', error);
+    await session.finish('failed', { failure: 'agent_error' });
+  });
+  return { workId: id };
+}
+
+/**
+ * The quality bench's blind judge (spec 024): a separate session of the agent that built the spec,
+ * in an empty folder and without tools, receives the bench's prompt and the captures. Its answer
+ * goes to `onJudged`. Null when it cannot run now (no sandbox, a work running).
+ */
+export async function startJudge(
+  deps: WorkDeps,
+  person: Person,
+  input: { slug: string; specId: string; prompt: string; captures: readonly Capture[] },
+): Promise<{ workId: string } | null> {
+  const project = await findProject(deps.db, person.id, input.slug);
+  const last = await withAccount(deps.db, person.id, async (c) => {
+    const found = await c.query<{ agent: 'claude' | 'codex'; busy: boolean }>(
+      `select w.agent,
+         exists (select 1 from works b where b.project_id = $1 and b.state in ('starting', 'running')) as busy
+       from works w where w.spec_id = $2 and w.kind = 'build' order by w.created_at desc limit 1`,
+      [project.id, input.specId],
+    );
+    return found.rows[0];
+  });
+  if (!last || last.busy) return null;
+  const runtime = deps.runtimes.find((r) => r.agent === last.agent);
+  if (!runtime) return null;
+  const sandbox = await sandboxOf(deps, person, input.slug);
+  if (sandbox.state !== 'running' || !sandbox.externalId) return null;
+  const externalId = sandbox.externalId;
+  const bridge = await ensureBridge(deps, project, externalId);
+  const judgeDir = `${deps.host.base.home}/judge`;
+  await deps.host.run(externalId, `rm -rf ${judgeDir} && mkdir -p ${judgeDir}`, 20_000);
+  const { environment } = await issuePass(deps, person, input.slug, last.agent);
+  const health = await deps.bridge.health(bridge.url);
+  const since = health?.seq ?? 0;
+  const id = await withAccount(deps.db, person.id, async (c) => {
+    const inserted = await c.query<{ id: string }>(
+      `insert into works (project_id, account_id, agent, request, state, base_seq, last_seq, spec_id, kind)
+       values ($1, $2, $3, $4, 'starting', $5, $5, $6, 'judge') returning id`,
+      [project.id, person.id, last.agent, 'Judge blind', since, input.specId],
+    );
+    await recordJournal(c, {
+      accountId: person.id,
+      actor: 'pono',
+      kind: 'work.judge_started',
+      subject: project.slug,
+      data: { work: inserted.rows[0]!.id, captures: input.captures.length },
+    });
+    return inserted.rows[0]!.id;
+  });
+  const session = new Session(
+    deps,
+    {
+      id,
+      accountId: person.id,
+      projectId: project.id,
+      slug: project.slug,
+      agent: last.agent,
+      externalId,
+      judge: { specId: input.specId },
+    },
+    runtime,
+    bridge,
+    since,
+  );
+  active.set(id, session);
+  void drive(session, {
+    env: agentEnvironment(deps.host.base, environment),
+    files: runtime.files(deps.relayUrl),
+    dir: judgeDir,
+    prompt: '',
+    notes: [],
+    tools: null,
+    blocks: [
+      { type: 'text', text: input.prompt },
+      ...input.captures.flatMap((shot) => [
+        { type: 'text' as const, text: `Capture: ${shot.label}` },
+        { type: 'image' as const, data: shot.data, mimeType: shot.mimeType },
+      ]),
+    ],
+  }).catch(async (error) => {
+    deps.onFailure?.('judge_failed', error);
     await session.finish('failed', { failure: 'agent_error' });
   });
   return { workId: id };

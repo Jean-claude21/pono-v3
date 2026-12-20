@@ -1,0 +1,16 @@
+# Operate: a working screen with a list to scan and filter.
+id: tableau
+name: Suivi des commandes
+idea: L'écran où une petite boutique suit ses commandes
+request: >-
+  L'écran de suivi des commandes de la boutique Fil & Laine. Une liste de commandes (numéro, client,
+  date, montant en euros, état : à préparer, expédiée, livrée), avec un filtre par état et une
+  recherche par client, et en haut le nombre de commandes à préparer. Les données d'exemple sont dans
+  le code : douze commandes de décembre 2026, noms de clients fictifs.
+criteria:
+  - La liste montre numéro, client, date, montant et état pour chaque commande
+  - Le filtre par état et la recherche par client sont visibles
+  - Le nombre de commandes à préparer est en haut
+  - L'écran est en français et en anglais, avec le choix de langue en haut
+  - Sur téléphone, la liste reste lisible sans déborder
+pages: ['/']

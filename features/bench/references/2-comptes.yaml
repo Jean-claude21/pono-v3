@@ -1,0 +1,17 @@
+# Accounts: sign-up and the member's space, from the ready features.
+id: comptes
+name: Cercle de lecture
+idea: Un club de lecture où les membres ont un compte
+request: >-
+  Le Cercle de lecture des Pentes, un club de lecture. Les membres créent un compte (e-mail, mot de
+  passe), se connectent et retrouvent leur mot de passe oublié. Une fois connectés, ils voient une
+  page « Mon espace » avec le livre du mois (« Les Années », Annie Ernaux) et la date de la
+  prochaine rencontre (jeudi 14 janvier 2027 à 19 h). Éditeur : Cercle de lecture des Pentes, 3
+  place Sathonay, 69001 Lyon, bonjour@cercle-pentes.test.
+criteria:
+  - L'inscription demande l'e-mail, le mot de passe deux fois et l'accord aux conditions
+  - Chaque champ mot de passe a un bouton pour l'afficher ou le masquer
+  - La connexion a un lien « mot de passe oublié »
+  - Le site est en français et en anglais, avec le choix de langue en haut
+  - Sur téléphone, rien ne déborde et tout se lit
+pages: ['/', '/account/sign-up', '/account/sign-in']

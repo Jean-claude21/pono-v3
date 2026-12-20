@@ -68,7 +68,11 @@ export interface WorkDeps {
     workId: string;
     specId: string;
     items: { criterion: number; verdict: 'pass' | 'fail' | 'unclear'; reason: string }[] | null;
+    /** The captures the verifier saw (the quality bench keeps them, spec 024). */
+    captures: { label: string; data: string; mimeType: string }[];
   }) => Promise<void>;
+  /** Told when a blind judge answered (spec 024): its raw answer, or null when it failed. */
+  onJudged?: (judged: { workId: string; specId: string; text: string | null }) => Promise<void>;
   /** Told when the review session answered (spec 019): the review read, or null when unreadable. */
   onReviewed?: (reviewed: {
     workId: string;

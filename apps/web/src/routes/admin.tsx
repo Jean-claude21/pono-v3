@@ -1,7 +1,12 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequestHeader } from '@tanstack/react-start/server';
-import type { AdminAccountsResponse, AdminMonitoringResponse } from '@pono/contracts';
+import type {
+  AdminAccountsResponse,
+  AdminBenchResponse,
+  AdminMonitoringResponse,
+} from '@pono/contracts';
+import { BenchCard } from '@/admin/BenchCard.tsx';
 import { requireAdmin } from '@/account/guards.ts';
 import * as m from '@/paraglide/messages.js';
 import { getLocale } from '@/paraglide/runtime.js';
@@ -11,15 +16,18 @@ const API = () => process.env.PONO_API_URL ?? 'http://127.0.0.1:8787';
 
 const loadAdmin = createServerFn({ method: 'GET' }).handler(async () => {
   const headers = { cookie: getRequestHeader('cookie') ?? '' };
-  const [accounts, monitoring] = await Promise.all([
+  const [accounts, monitoring, bench] = await Promise.all([
     fetch(`${API()}/v1/admin/accounts`, { headers }),
     fetch(`${API()}/v1/admin/monitoring`, { headers }),
+    fetch(`${API()}/v1/admin/bench`, { headers }),
   ]);
   if (!accounts.ok) throw new Error(`admin accounts: ${accounts.status}`);
   if (!monitoring.ok) throw new Error(`admin monitoring: ${monitoring.status}`);
   return {
     accounts: ((await accounts.json()) as AdminAccountsResponse).accounts,
     monitoring: (await monitoring.json()) as AdminMonitoringResponse,
+    // The bench exists only where agents can build (spec 024).
+    bench: bench.ok ? ((await bench.json()) as AdminBenchResponse) : null,
   };
 });
 
@@ -44,7 +52,7 @@ const STEP: Record<string, () => string> = {
 
 function Admin() {
   const { viewer } = Route.useRouteContext();
-  const { accounts, monitoring } = Route.useLoaderData();
+  const { accounts, monitoring, bench } = Route.useLoaderData();
   const locale = getLocale();
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' });
   const moment = new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' });
@@ -121,6 +129,8 @@ function Admin() {
               </div>
             )}
           </section>
+
+          {bench ? <BenchCard bench={bench} /> : null}
 
           <section aria-labelledby="admin-costs">
             <p className="msg" id="admin-costs">

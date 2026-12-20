@@ -11,6 +11,7 @@ import { WORK_MIGRATIONS } from '@pono/work';
 import { SPECS_MIGRATIONS } from '@pono/specs';
 import { CONNECTOR_MIGRATIONS } from '@pono/connector';
 import { MONITORING_MIGRATIONS } from '@pono/monitoring';
+import { BENCH_MIGRATIONS } from '@pono/bench';
 import {
   createDatabase,
   createLogger,
@@ -42,6 +43,7 @@ try {
     SECRETS_MIGRATIONS,
     CONNECTOR_MIGRATIONS,
     MONITORING_MIGRATIONS,
+    BENCH_MIGRATIONS,
   ]);
   log.info('migrations applied', { count: applied.length, applied });
 } catch (error) {
