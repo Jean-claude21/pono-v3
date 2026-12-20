@@ -14,6 +14,16 @@ export interface SpecView {
     state: 'running' | 'done' | 'unreadable';
     items: { criterion: number; verdict: string; reason: string }[];
   } | null;
+  /** The review once on staging (spec 019). */
+  review?: {
+    state: 'running' | 'done' | 'unreadable';
+    summary: string | null;
+    lessons: string[];
+    planChanges: string[];
+    next: { number: string; title: string } | null;
+  } | null;
+  /** Who proposed the spec: the person, or the review of the spec before it (spec 019). */
+  proposedBy?: 'person' | 'review';
 }
 
 /** What the assistant is told about Pono, once, when it connects. */
@@ -49,6 +59,7 @@ export const INSTRUCTIONS = [
   "For a change, ask at most a few short questions, then write the spec: a short title, acceptance criteria and tasks (the method's spec rules say how many). Show it with propose_spec before any code: the person reads it and says yes (decide) or what to change. Use request_change directly only when the person already agreed this spec in the chat. Pono says the gaps from the method; it never refuses them.",
   'Never answer « yes » for the person: call decide only with what they said. Show what the agent did: use wait_progress and show_preview, and describe the captures you receive.',
   'When a spec is ready to review, a separate verifier judges each criterion from captures: tell the person its verdict (a failed criterion first) before asking for « yes ». It is an opinion: the person decides. When the CI is red, Pono makes the agent resume by itself.',
+  'Once a spec is on staging, a separate review writes what held, what the plan should change and the lesson, and may propose the next spec: tell the person, show that spec with its criteria, and wait for their « yes ». The review never validates anything.',
   'The spec number is shown but never required: the person may name a spec by its title.',
   "Images: the agent uses the person's photos first, then free photos (credited), then generated images. When the person gives a photo, add it with add_photo; when you cannot pass it, give them the link to the project's photos in the console (project_status says it).",
   "The project keeps its plan, decisions and lessons in its repository (project_files). A change to the plan is a change like any other: request_change, with the person's words.",
@@ -73,16 +84,33 @@ export function verdictText(verdict: NonNullable<SpecView['verdict']>): string {
     .join('; ')}`;
 }
 
+/** The review in words for the assistant (spec 019). */
+export function reviewText(review: NonNullable<SpecView['review']>): string {
+  if (review.state === 'running') return 'the review of this spec is being written';
+  if (review.state === 'unreadable') return 'the review could not be read';
+  return [
+    `review: ${review.summary ?? ''}`,
+    review.planChanges.length ? `plan changes: ${review.planChanges.join(' ')}` : null,
+    review.lessons.length ? `lessons: ${review.lessons.join(' ')}` : null,
+    review.next
+      ? `next spec proposed: ${review.next.number} « ${review.next.title} », waiting for the person's « yes »`
+      : 'no next spec proposed',
+  ]
+    .filter(Boolean)
+    .join('; ');
+}
+
 export const specLine = (spec: SpecView) =>
   [
-    `Spec ${spec.number} « ${spec.title} »: ${STATE[spec.state] ?? spec.state}`,
+    `Spec ${spec.number} « ${spec.title} »: ${STATE[spec.state] ?? spec.state}${spec.proposedBy === 'review' ? ' (proposed by the review of the spec before)' : ''}`,
     spec.prUrl ? `PR #${spec.prNumber}: ${spec.prUrl}` : null,
     spec.quota
       ? `the agent reached its usage limit${spec.quota.until ? `; it can resume after ${spec.quota.until.toISOString()}` : ''}: the person says « change » to relaunch it then`
       : spec.gate === 'stuck'
         ? 'the last work pushed nothing: the person says what to do, or abandons'
         : null,
-    spec.verdict ? verdictText(spec.verdict) : null,
+    spec.verdict && spec.state !== 'on_staging' ? verdictText(spec.verdict) : null,
+    spec.review ? reviewText(spec.review) : null,
     spec.failure === 'ci_red'
       ? 'the CI is still red after the agent retried: the person looks at the checks and says what to change'
       : spec.failure

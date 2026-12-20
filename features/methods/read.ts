@@ -49,6 +49,7 @@ export function methodText(value: unknown): string {
 export function effectiveMethod(text: string | null | undefined): {
   spec: MethodFile['spec'];
   quality: NonNullable<MethodFile['quality']>;
+  review: NonNullable<MethodFile['review']>;
 } {
   const own = text ? readMethod(text).method : null;
   const bases = baseMethods();
@@ -57,5 +58,6 @@ export function effectiveMethod(text: string | null | undefined): {
   return {
     spec: own?.spec ?? same?.spec ?? other.spec,
     quality: own?.quality ?? same?.quality ?? other.quality!,
+    review: own?.review ?? same?.review ?? other.review!,
   };
 }

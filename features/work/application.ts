@@ -64,6 +64,18 @@ export interface WorkDeps {
     specId: string;
     items: { criterion: number; verdict: 'pass' | 'fail' | 'unclear'; reason: string }[] | null;
   }) => Promise<void>;
+  /** Told when the review session answered (spec 019): the review read, or null when unreadable. */
+  onReviewed?: (reviewed: {
+    workId: string;
+    specId: string;
+    answer: {
+      summary: string;
+      lessons: string[];
+      planChanges: string[];
+      next: { title: string; request: string; criteria: string[]; tasks: string[] } | null;
+    } | null;
+    propose: boolean;
+  }) => Promise<void>;
   /** Told when a branch's checks ended red (spec 018): the failed checks and the method's retries. */
   onChecksFailed?: (event: {
     fullName: string;

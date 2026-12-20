@@ -34,3 +34,10 @@ quality:
   verify: true
   ci_retries: 2
   images: [photos, library, generate]
+review:
+  points:
+    - Which criteria hold, and what the verifier said.
+    - What the plan should change (phases, order, days).
+    - The lesson worth keeping for the next specs.
+    - The next spec of the plan, small enough for one pull request.
+  next: propose

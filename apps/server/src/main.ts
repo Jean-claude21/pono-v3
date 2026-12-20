@@ -28,6 +28,7 @@ import {
   projectBusy,
   pullRequestChecks,
   startVerify,
+  startReview,
   relayRoutes,
   resumeWorks,
   startWork,
@@ -42,6 +43,7 @@ import {
   pullRequestClosed,
   specsRoutes,
   verdictGiven,
+  reviewGiven,
   workEnded,
   type SpecsDeps,
 } from '@pono/specs';
@@ -211,6 +213,7 @@ const specs: SpecsDeps | undefined =
           merge: (projectId, number) => mergePullRequest(work, projectId, number),
           checks: (projectId, number) => pullRequestChecks(work, projectId, number),
           verify: (person, input) => startVerify(work, person, input),
+          review: (person, input) => startReview(work, person, input),
           works: async (specId) =>
             (await worksOfSpec(db, specId)).map((w) => ({
               id: w.id,
@@ -228,6 +231,7 @@ if (work && specs) {
   work.onWorkEnded = (ended) => workEnded(specs, ended);
   work.onPullRequestClosed = (event) => pullRequestClosed(specs, event);
   work.onVerified = (verified) => verdictGiven(specs, verified);
+  work.onReviewed = (reviewed) => reviewGiven(specs, reviewed);
   work.onChecksFailed = (event) => specChecksFailed(specs, event);
 }
 

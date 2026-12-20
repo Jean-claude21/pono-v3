@@ -258,6 +258,16 @@ export const SpecVerdict = z.object({
 });
 export type SpecVerdict = z.infer<typeof SpecVerdict>;
 
+export const SpecReview = z.object({
+  state: z.enum(['running', 'done', 'unreadable']),
+  summary: z.string().nullable(),
+  lessons: z.array(z.string()),
+  planChanges: z.array(z.string()),
+  next: z.object({ id: z.string(), number: z.string(), title: z.string() }).nullable(),
+  at: z.string(),
+});
+export type SpecReview = z.infer<typeof SpecReview>;
+
 export const SpecResponse = z.object({
   id: z.string(),
   projectSlug: z.string(),
@@ -279,6 +289,10 @@ export const SpecResponse = z.object({
   quota: z.object({ until: z.string().nullable() }).nullable().default(null),
   /** The separate verifier's last verdict (spec 018). */
   verdict: SpecVerdict.nullable().default(null),
+  /** The review once on staging (spec 019), and the next spec it proposed. */
+  review: SpecReview.nullable().default(null),
+  /** Who proposed the spec: the person (through the assistant or the console) or a review. */
+  proposedBy: z.enum(['person', 'review']).default('person'),
   lastWork: SpecWorkResponse.nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -479,6 +493,24 @@ export const MethodQuality = z.looseObject({
     .transform((s) => (s ? [...new Set(s)] : [...IMAGE_SOURCES])),
 });
 export type MethodQuality = z.infer<typeof MethodQuality>;
+/** The review of each spec once on staging (spec 019): what it covers, and what it proposes. */
+/** The review's points when a method writes only `next` (spec 019). */
+export const REVIEW_POINTS = [
+  'Which criteria hold, and what the verifier said.',
+  'What the plan should change (phases, order, days).',
+  'The lesson worth keeping for the next specs.',
+  'The next spec of the plan, small enough for one pull request.',
+];
+export const MethodReview = z.looseObject({
+  points: z
+    .array(z.string().trim().min(1).max(200))
+    .min(1, 'one point at least')
+    .max(6, 'six points at most')
+    .default(REVIEW_POINTS),
+  /** propose: the next spec is proposed and waits for « yes »; signal: the review only. */
+  next: z.enum(['propose', 'signal'], { error: 'propose or signal' }).default('propose'),
+});
+export type MethodReview = z.infer<typeof MethodReview>;
 export const METHOD_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 export const MethodFile = z.looseObject({
   version: z.literal(1),
@@ -503,6 +535,7 @@ export const MethodFile = z.looseObject({
   /** What a good spec holds (spec 017). */
   spec: MethodSpec.optional(),
   quality: MethodQuality.optional(),
+  review: MethodReview.optional(),
 });
 export type MethodFile = z.infer<typeof MethodFile>;
 

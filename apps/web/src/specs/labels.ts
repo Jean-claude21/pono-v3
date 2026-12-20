@@ -51,7 +51,11 @@ export function quotaNote(until: string | null): string {
 }
 
 /** What the person reads about a spec's gate: the usage limit first, when it is the reason. */
-export function gateNote(spec: Pick<SpecResponse, 'gate' | 'quota'>): string | null {
+export function gateNote(
+  spec: Pick<SpecResponse, 'gate' | 'quota'> & Partial<Pick<SpecResponse, 'proposedBy'>>,
+): string | null {
   if (spec.quota) return quotaNote(spec.quota.until);
+  if (spec.gate === 'validate' && spec.proposedBy === 'review')
+    return m.spec_gate_validate_review();
   return spec.gate ? GATE_NOTE[spec.gate]() : null;
 }

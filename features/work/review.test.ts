@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest';
+import { readReview, REVIEW_FILE_LIMIT, reviewerPrompt } from './domain.ts';
+
+const spec = {
+  number: '004',
+  title: 'Real images',
+  request: 'Put real images on the home page',
+  criteria: ['The home page shows our shop window', 'Credits are listed'],
+};
+
+describe('the review of a spec (019: C2, C3)', () => {
+  it('gives the session the spec, the verifier, the points and the files, never tools', () => {
+    const prompt = reviewerPrompt({
+      spec,
+      verdict: 'criterion 1 pass',
+      points: ['Which criteria hold.', 'The next spec.'],
+      next: 'propose',
+      files: {
+        '.pono/plan.yaml': 'phases: []',
+        'LEARNINGS.md': 'x'.repeat(REVIEW_FILE_LIMIT + 50),
+        'DECISIONS.md': null,
+      },
+    });
+    expect(prompt).toContain('Spec 004: Real images');
+    expect(prompt).toContain('2. Credits are listed');
+    expect(prompt).toContain('Verifier: criterion 1 pass');
+    expect(prompt).toContain('1. Which criteria hold.');
+    expect(prompt).toContain('--- .pono/plan.yaml\nphases: []');
+    expect(prompt).toContain('--- LEARNINGS.md (cut)');
+    expect(prompt).not.toContain('DECISIONS.md');
+    expect(prompt).toContain('Do not run commands');
+    expect(prompt).toContain('Never validate');
+    expect(prompt).toContain('an empty list when there is none');
+    expect(prompt).toContain('write the next spec');
+    const signal = reviewerPrompt({ spec, verdict: null, points: [], next: 'signal', files: {} });
+    expect(signal).toContain('"next" is null');
+    expect(signal).toContain('Verifier: no verdict');
+  });
+
+  it('reads the answer, keeps it bounded, and refuses what cannot be read', () => {
+    const answer = readReview(
+      'Here it is: {"summary": " Both hold. ", "lessons": ["Keep credits.", 3, ""], "planChanges": [], "next": {"title": "Contact", "request": "A contact page", "criteria": ["Address shows"], "tasks": ["Page"]}} done',
+    );
+    expect(answer).toEqual({
+      summary: 'Both hold.',
+      lessons: ['Keep credits.'],
+      planChanges: [],
+      next: {
+        title: 'Contact',
+        request: 'A contact page',
+        criteria: ['Address shows'],
+        tasks: ['Page'],
+      },
+    });
+    // A next spec without criteria is not a spec: the review stays, nothing is proposed.
+    expect(
+      readReview('{"summary": "Ok.", "next": {"title": "X", "request": "Y", "criteria": []}}')
+        ?.next,
+    ).toBeNull();
+    expect(readReview('{"summary": "Ok.", "next": null}')).toMatchObject({
+      next: null,
+      lessons: [],
+    });
+    expect(readReview('no json')).toBeNull();
+    expect(readReview('{"lessons": ["a"]}')).toBeNull();
+    expect(readReview('{"summary": "x",')).toBeNull();
+    expect(readReview(`{"summary": "${'s'.repeat(5000)}"}`)!.summary).toHaveLength(1200);
+  });
+});

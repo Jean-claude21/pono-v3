@@ -19,7 +19,7 @@ export interface ChangesDeps {
   host: SandboxHost;
 }
 
-const STAGING = 'staging';
+export const STAGING = 'staging';
 const UPLOAD_CHUNK = 60_000;
 // The sandbox host cuts a command's output at 512 KiB: each piece, in base64, stays under it.
 export const DOWNLOAD_CHUNK = 360_000;

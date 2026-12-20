@@ -171,7 +171,8 @@ async function screenData(
     specs.find((s) => s.id === specId) ??
     specs.find((s) => s.gate === 'review' || s.gate === 'stuck' || s.gate === 'validate') ??
     specs.find((s) => s.state === 'in_progress') ??
-    specs[0];
+    // Otherwise the spec that moved last (a spec just reviewed on staging), never the oldest (019).
+    [...specs].sort((a, b) => +b.updatedAt - +a.updatedAt)[0];
   const all = deps.work ? await listWorks({ db: deps.db }, person, project.slug) : [];
   // Only the works of the spec shown: a proposed spec never shows another spec's steps (017).
   const works = spec ? all.filter((w) => w.specId === spec.id) : all;
@@ -216,6 +217,16 @@ async function screenData(
           tasks: spec.tasks,
           quota: spec.quota ? { until: spec.quota.until?.toISOString() ?? null } : null,
           verdict: spec.verdict ? { state: spec.verdict.state, items: spec.verdict.items } : null,
+          review: spec.review
+            ? {
+                state: spec.review.state,
+                summary: spec.review.summary,
+                lessons: spec.review.lessons,
+                planChanges: spec.review.planChanges,
+                next: spec.review.next,
+              }
+            : null,
+          proposedBy: spec.proposedBy,
           failure: spec.failure,
         }
       : null,

@@ -587,3 +587,27 @@ génération, avec un fichier de crédits dans le dépôt.
 **Pourquoi** : de vraies images sans que la personne cherche, des licences respectées et traçables
 dans le dépôt, et un coût central borné. Les photos restent en base (petites et peu nombreuses) ;
 un stockage d'objets viendra si le volume grandit.
+
+## D-032 — Chaque spec passée sur staging a son bilan, qui propose la suivante sans jamais la valider (2026-12-20, spec 019)
+
+**Contexte** : la boucle Plan est au cœur de la v3 (B1) : feuille de route → spec → PR → feuille de
+route réajustée. Jusqu'ici, le réajustement dépendait de la personne. Une boucle ne fait que créer une
+spec dans le même tuyau ; elle ne valide jamais (B3).
+
+**Décision** :
+
+1. Quand une spec passe sur `staging` (le « oui » de la personne, ou une PR fusionnée ailleurs), Pono
+   lance un **bilan** : une session séparée de l'agent de la personne, dans un dossier vide, sans
+   outil. Elle reçoit la spec, ses critères, l'avis du vérificateur et les fichiers du plan lus sur
+   `staging` (brief, plan, méthode, décisions, leçons). Elle ne peut rien changer.
+2. Le bilan répond aux points de la méthode (`review.points`) : ce qui a tenu, ce que le plan doit
+   changer, la leçon, la spec suivante. Il est gardé avec la spec ; le journal n'en garde que des
+   nombres. Illisible : c'est dit, rien n'est proposé.
+3. Avec `review.next: propose` (défaut), la spec suivante est **proposée** (source « bilan ») : elle
+   porte dans sa demande les changements du plan et les leçons à écrire, et attend le « oui ». Avec
+   `signal`, le bilan seul. « Coder sans attendre » viendra avec les plages de travail (B5).
+4. Le plan, les décisions et les leçons changent donc par la spec suivante, quand la personne dit oui :
+   le dépôt ne change jamais sans PR.
+
+**Pourquoi** : la personne garde la main sur chaque changement, mais n'a plus à penser seule à la
+suite ; ce que le projet apprend s'écrit dans le dépôt, là où l'agent le relit.

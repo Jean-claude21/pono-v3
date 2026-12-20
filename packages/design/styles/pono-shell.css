@@ -1542,3 +1542,29 @@ a.rm-ev:hover {
     gap: 10px;
   }
 }
+
+/* The review of a spec once on staging (spec 019). */
+.spec-review {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.spec-review p {
+  margin: 0;
+}
+.spec-review h3 {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+.spec-review ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+}
+.spec-review-note {
+  margin: 0;
+  color: var(--text-2);
+}
