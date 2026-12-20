@@ -1,0 +1,17 @@
+# Persuade: a small business's public site, the case of proof P9.
+id: vitrine
+name: Atelier Terre
+idea: Le site d'un atelier de céramique qui donne des cours
+request: >-
+  Le site de l'atelier de céramique Atelier Terre, au 14 rue des Potiers, 69004 Lyon. Il donne des
+  cours : initiation (2 h, 45 €), cycle de 6 séances (240 €), atelier enfant (1 h 30, 25 €). Ouvert
+  du mardi au samedi, de 10 h à 19 h. Une page d'accueil qui donne envie de venir, avec les cours,
+  les tarifs, les horaires et l'adresse, et une page contact (formulaire vers
+  contact@atelier-terre.test). Rien d'autre que ces faits.
+criteria:
+  - L'accueil présente l'atelier, les trois cours avec leurs prix, les horaires et l'adresse
+  - Aucun fait inventé (ni avis, ni téléphone, ni délai de réponse)
+  - La page contact a un formulaire et dit à quoi servent les données
+  - Le site est en français et en anglais, avec le choix de langue en haut
+  - Sur téléphone, rien ne déborde et tout se lit
+pages: ['/', '/contact']

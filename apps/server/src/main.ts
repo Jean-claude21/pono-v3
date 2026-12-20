@@ -7,7 +7,13 @@ import { githubIdentity } from '@pono/adapter-github';
 import { keysRoutes } from '@pono/keys';
 import { githubApp, githubRepositories } from '@pono/adapter-github';
 import { neonBranches, neonDatabases } from '@pono/adapter-neon';
-import { projectsRoutes, type ProjectsDeps } from '@pono/projects';
+import {
+  createProject,
+  findProject,
+  projectsRoutes,
+  resumeProject,
+  type ProjectsDeps,
+} from '@pono/projects';
 import { agent37Sandboxes } from '@pono/adapter-agent37';
 import { claudeCodeRuntime } from '@pono/adapter-anthropic';
 import { codexRuntime } from '@pono/adapter-openai';
@@ -29,6 +35,7 @@ import {
   projectBusy,
   pullRequestChecks,
   startVerify,
+  startJudge,
   startReview,
   relayRoutes,
   resumeWorks,
@@ -46,12 +53,24 @@ import {
   pullRequestClosed,
   specsRoutes,
   verdictGiven,
+  decideSpec,
+  proposeSpec,
   reviewGiven,
   workEnded,
   type SpecsDeps,
 } from '@pono/specs';
 import { connectorRoutes } from '@pono/connector';
 import { roadmapRoutes } from '@pono/roadmap';
+import {
+  autoBench,
+  benchJudged,
+  benchRoutes,
+  benchVerified,
+  fingerprint,
+  readReferences,
+  type BenchDeps,
+} from '@pono/bench';
+import { skillFiles, skillNames } from '@pono/skills';
 import {
   monitoringRoutes,
   recordIncident,
@@ -246,10 +265,54 @@ const specs: SpecsDeps | undefined =
         },
       }
     : undefined;
+// The quality bench (spec 024): reference applications rebuilt and judged blind when the skills change.
+const bench: BenchDeps | undefined =
+  db && work && specs && projects
+    ? {
+        db,
+        references: readReferences(),
+        fingerprint: fingerprint(skillFiles(skillNames(), '').files),
+        auto: config.PONO_BENCH === 'auto',
+        ensureProject: async (person, reference, slug) => {
+          const found = await findProject(db, person.id, slug).catch(() => null);
+          const project = found
+            ? await resumeProject(projects, person, slug)
+            : await createProject(projects, person, {
+                name: slug,
+                idea: reference.idea,
+                starter: 'app',
+              });
+          if (project.state !== 'ready') {
+            throw Object.assign(new Error('bench project not ready'), {
+              code: project.failure ?? 'project_not_ready',
+            });
+          }
+          return project.slug;
+        },
+        launchSpec: (person, slug, input) =>
+          proposeSpec(
+            specs,
+            person,
+            slug,
+            { ...input, agent: config.PONO_BENCH_AGENT, launch: true },
+            'console',
+          ),
+        abandonSpec: async (person, specId) =>
+          void (await decideSpec(specs, person, specId, { answer: 'abandon' }, 'console')),
+        judge: (person, input) => startJudge(work, person, input),
+        onFailure: (code, error) => incident('bench', code, error),
+      }
+    : undefined;
 if (work && specs) {
   work.onWorkEnded = (ended) => workEnded(specs, ended);
   work.onPullRequestClosed = (event) => pullRequestClosed(specs, event);
-  work.onVerified = (verified) => verdictGiven(specs, verified);
+  work.onVerified = async (verified) => {
+    await verdictGiven(specs, verified);
+    if (bench) await benchVerified(bench, verified);
+  };
+  work.onJudged = async (judged) => {
+    if (bench) await benchJudged(bench, judged);
+  };
   work.onReviewed = (reviewed) => reviewGiven(specs, reviewed);
   work.onChecksFailed = (event) => specChecksFailed(specs, event);
 }
@@ -315,6 +378,7 @@ const app = createApp(
           ...(images ? [imagesRoutes({ deps: images, publicUrl: config.PONO_PUBLIC_URL })] : []),
           ...(secrets ? [secretsRoutes({ deps: secrets, publicUrl: config.PONO_PUBLIC_URL })] : []),
           ...(monitoring ? [monitoringRoutes({ db, deps: monitoring })] : []),
+          ...(bench ? [benchRoutes({ db, deps: bench })] : []),
           connectorRoutes({
             deps: { db, projects, specs, work, images, secrets },
             publicUrl: config.PONO_PUBLIC_URL,
@@ -334,6 +398,16 @@ serve({ fetch: app.fetch, port: config.PORT, hostname: '0.0.0.0' }, ({ port }) =
       (resumed) => log.info('works resumed', resumed),
       (error) =>
         log.warn('works not resumed', {
+          reason: error instanceof Error ? error.message : 'unknown',
+        }),
+    );
+  }
+  // New skills start a bench pass once, when PONO_BENCH=auto (spec 024); never on a timer.
+  if (bench) {
+    autoBench(bench).then(
+      (result) => log.info('bench at start', { result }),
+      (error) =>
+        log.warn('bench not started', {
           reason: error instanceof Error ? error.message : 'unknown',
         }),
     );

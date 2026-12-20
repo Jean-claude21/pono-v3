@@ -20,6 +20,7 @@
     "@pono/adapter-images": "workspace:*",
     "@pono/adapter-neon": "workspace:*",
     "@pono/adapter-openai": "workspace:*",
+    "@pono/bench": "workspace:*",
     "@pono/connector": "workspace:*",
     "@pono/contracts": "workspace:*",
     "@pono/images": "workspace:*",
@@ -30,6 +31,7 @@
     "@pono/projects": "workspace:*",
     "@pono/roadmap": "workspace:*",
     "@pono/secrets": "workspace:*",
+    "@pono/skills": "workspace:*",
     "@pono/specs": "workspace:*",
     "@pono/work": "workspace:*",
     "hono": "^4.13.12"

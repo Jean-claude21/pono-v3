@@ -1,0 +1,23 @@
+{
+  "name": "@pono/bench",
+  "private": true,
+  "type": "module",
+  "description": "The quality bench: reference applications rebuilt by the agent and judged blind whenever the skills change.",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@pono/accounts": "workspace:*",
+    "@pono/contracts": "workspace:*",
+    "@pono/plan": "workspace:*",
+    "@pono/platform": "workspace:*",
+    "hono": "^4.13.12",
+    "zod": "^4.6.6"
+  },
+  "devDependencies": {
+    "@pono/testing": "workspace:*"
+  }
+}
