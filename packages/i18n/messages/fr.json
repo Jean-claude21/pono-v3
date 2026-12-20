@@ -504,5 +504,22 @@
   "photos_error_too_large": "Une photo dépasse 15 Mo : choisis-en une plus légère.",
   "photos_error_not_image": "Un fichier n'est pas une image (JPEG, PNG ou WebP).",
   "photos_error_failed": "Une photo n'a pas pu être envoyée. Réessaie.",
-  "photos_cancel": "Annuler"
+  "photos_cancel": "Annuler",
+  "review_title": "Bilan",
+  "review_running": "Le bilan s’écrit : ce qui a tenu, ce que le plan doit changer, la leçon.",
+  "review_unreadable": "Le bilan n’a pas pu être lu. Rien n’a été proposé.",
+  "review_plan": "Ce que le plan doit changer",
+  "review_lessons": "Leçons à garder",
+  "review_open_next": "Ouvrir",
+  "review_no_next": "Aucune spec suivante proposée.",
+  "spec_gate_validate_review": "Proposée par le bilan de la spec précédente : relis-la, puis dis oui ou ce qu’il faut changer.",
+  "screen_review": "Bilan",
+  "screen_review_running": "Le bilan s’écrit…",
+  "screen_review_unreadable": "Le bilan n’a pas pu être lu.",
+  "screen_review_plan": "Ce que le plan doit changer",
+  "screen_review_lessons": "Leçons à garder",
+  "screen_review_next": "Spec suivante proposée : {number} « {title} ». Elle attend ton oui.",
+  "screen_review_no_next": "Aucune spec suivante proposée.",
+  "screen_proposed_by_review": "Proposée par le bilan de la spec précédente.",
+  "review_next": "Spec suivante proposée : {number} « {title} ». Elle attend ton oui."
 }

@@ -51,6 +51,8 @@ export const specView = (spec: Spec): SpecResponse => ({
   verdict: spec.verdict
     ? { state: spec.verdict.state, items: spec.verdict.items, at: spec.verdict.at.toISOString() }
     : null,
+  review: spec.review ? { ...spec.review, at: spec.review.at.toISOString() } : null,
+  proposedBy: spec.proposedBy,
   lastWork: spec.lastWork ? workView(spec.lastWork) : null,
   createdAt: spec.createdAt.toISOString(),
   updatedAt: spec.updatedAt.toISOString(),

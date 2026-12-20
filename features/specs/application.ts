@@ -24,6 +24,8 @@ interface Person {
 }
 
 export type Source = 'console' | 'assistant';
+/** Who proposes: the person through a door, or the review of the spec before (spec 019). */
+type ProposedFrom = Source | 'review';
 
 export interface Spec {
   id: string;
@@ -46,8 +48,28 @@ export interface Spec {
   quota: { until: Date | null } | null;
   /** The separate verifier's verdict on the last delivery (spec 018). */
   verdict: SpecVerdict | null;
+  /** The review once on staging (spec 019). */
+  review: SpecReview | null;
+  proposedBy: 'person' | 'review';
   createdAt: Date;
   updatedAt: Date;
+}
+
+export interface SpecReview {
+  state: 'running' | 'done' | 'unreadable';
+  summary: string | null;
+  lessons: string[];
+  planChanges: string[];
+  next: { id: string; number: string; title: string } | null;
+  at: Date;
+}
+
+/** What the review session answered, read by the work feature. */
+export interface ReviewAnswer {
+  summary: string;
+  lessons: string[];
+  planChanges: string[];
+  next: { title: string; request: string; criteria: string[]; tasks: string[] } | null;
 }
 
 interface SpecRow {
@@ -72,11 +94,12 @@ interface SpecRow {
   version: number;
   ci_retries: number;
   ci_red: { failed: string[]; retries: number } | null;
+  proposed_by: 'person' | 'review';
 }
 
 const COLUMNS = `s.id, s.project_id, s.account_id, p.slug, s.number, s.branch, s.title, s.request,
   s.criteria, s.tasks, s.agent, s.state, s.position, s.pr_number, s.pr_url, s.failure, s.created_at, s.updated_at, s.version,
-  s.ci_retries, s.ci_red`;
+  s.ci_retries, s.ci_red, s.proposed_by`;
 
 export interface SpecVerdict {
   state: 'running' | 'done' | 'unreadable';
@@ -106,6 +129,40 @@ async function verdictOf(db: Database, specId: string, works: readonly SpecWork[
   return { state: v.state, items: v.items, at: v.updated_at };
 }
 
+async function reviewOf(db: Database, specId: string): Promise<SpecReview | null> {
+  const found = await withSystem(db, (c) =>
+    c.query<{
+      state: SpecReview['state'];
+      summary: string | null;
+      lessons: string[];
+      plan_changes: string[];
+      next_id: string | null;
+      next_number: string | null;
+      next_title: string | null;
+      updated_at: Date;
+    }>(
+      `select r.state, r.summary, r.lessons, r.plan_changes, n.id as next_id, n.number as next_number,
+         n.title as next_title, r.updated_at
+       from reviews r left join specs n on n.id = r.next_spec_id
+       where r.spec_id = $1 order by r.created_at desc limit 1`,
+      [specId],
+    ),
+  );
+  const r = found.rows[0];
+  if (!r) return null;
+  return {
+    state: r.state,
+    summary: r.summary,
+    lessons: r.lessons,
+    planChanges: r.plan_changes,
+    next:
+      r.next_id && r.next_number && r.next_title
+        ? { id: r.next_id, number: r.next_number, title: r.next_title }
+        : null,
+    at: r.updated_at,
+  };
+}
+
 async function toSpec(deps: SpecsDeps, row: SpecRow): Promise<Spec> {
   const works = await deps.work.works(row.id);
   const lastWork = works[0] ?? null;
@@ -133,6 +190,8 @@ async function toSpec(deps: SpecsDeps, row: SpecRow): Promise<Spec> {
         ? { until: lastWork.resetsAt ?? null }
         : null,
     verdict,
+    review: row.state === 'on_staging' ? await reviewOf(deps.db, row.id) : null,
+    proposedBy: row.proposed_by,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -205,11 +264,12 @@ export async function proposeSpec(
   person: Person,
   slug: string,
   input: unknown,
-  source: Source,
+  source: ProposedFrom,
 ): Promise<Spec> {
   const parsed = NewSpec.safeParse(input);
   if (!parsed.success) throw new AppError('invalid_spec', 400);
-  const spec = parsed.data;
+  // A review never validates (B3): what it proposes waits for the person's « yes ».
+  const spec = source === 'review' ? { ...parsed.data, launch: false } : parsed.data;
   const project = await findProject(deps.db, person.id, slug);
   const agents = await deps.work.agents(person.id);
   const agent = spec.agent ?? agents[0];
@@ -224,9 +284,9 @@ export async function proposeSpec(
   const branch = await deps.work.nextBranch(project.id, spec.request, taken);
   const id = await withAccount(deps.db, person.id, async (c) => {
     const inserted = await c.query<{ id: string }>(
-      `insert into specs (project_id, account_id, number, branch, title, request, criteria, tasks, agent, state, position)
+      `insert into specs (project_id, account_id, number, branch, title, request, criteria, tasks, agent, state, position, proposed_by)
        values ($1, $2, $3, $4, $5, $6, $7, $10, $8, $9,
-         coalesce((select max(position) from specs where project_id = $1), 0) + 1)
+         coalesce((select max(position) from specs where project_id = $1), 0) + 1, $11)
        returning id`,
       [
         project.id,
@@ -239,6 +299,7 @@ export async function proposeSpec(
         agent,
         spec.launch ? 'validated' : 'proposed',
         JSON.stringify(spec.tasks),
+        source === 'review' ? 'review' : 'person',
       ],
     );
     const specId = inserted.rows[0]!.id;
@@ -252,9 +313,13 @@ export async function proposeSpec(
     return specId;
   });
   const row = (await rowOf(deps.db, id))!;
-  await journal(deps.db, row, person.login, spec.launch ? 'spec.validated' : 'spec.proposed', {
-    source,
-  });
+  await journal(
+    deps.db,
+    row,
+    source === 'review' ? 'pono' : person.login,
+    spec.launch ? 'spec.validated' : 'spec.proposed',
+    { source },
+  );
   if (spec.launch) await pump(deps, project.id);
   return toSpec(deps, (await rowOf(deps.db, id))!);
 }
@@ -334,6 +399,7 @@ export async function decideSpec(
       : ({ merged: false, reason: 'no_pull_request' } as const);
     if (merged.merged) {
       await journal(deps.db, row, person.login, 'spec.on_staging', { source });
+      await reviewSpec(deps, row);
     } else {
       // Back to review, with the reason the code host gave.
       await setState(deps.db, id, { state: 'to_review', failure: merged.reason });
@@ -608,6 +674,7 @@ export async function pullRequestClosed(
   const state: SpecState = event.merged ? 'on_staging' : 'abandoned';
   await setState(deps.db, row.id, { state });
   await journal(deps.db, row, 'pono', `spec.${state}`, { source: 'code_host' });
+  if (state === 'on_staging') await reviewSpec(deps, row);
   await pump(deps, row.project_id);
 }
 
@@ -660,4 +727,138 @@ export async function specOf(
     ? await deps.work.checks(row.project_id, row.pr_number).catch(() => null)
     : null;
   return { spec: await toSpec(deps, row), works: await deps.work.works(id), decisions, checks };
+}
+
+async function loginOf(db: Database, accountId: string): Promise<string | undefined> {
+  return withSystem(db, async (c) => {
+    const found = await c.query<{ login: string }>('select login from accounts where id = $1', [
+      accountId,
+    ]);
+    return found.rows[0]?.login;
+  });
+}
+
+/** The verdict in words for the review (what the separate verifier said, criterion by criterion). */
+function verdictWords(verdict: SpecVerdict | null, criteria: readonly string[]): string | null {
+  if (!verdict || verdict.state !== 'done') return null;
+  return verdict.items
+    .map((i) => `(${i.criterion}) ${criteria[i.criterion - 1] ?? ''}: ${i.verdict}. ${i.reason}`)
+    .join(' ');
+}
+
+/**
+ * Starts the review of a spec now on staging (spec 019, C6 of 17 December). Never blocks: when the
+ * review cannot run, nothing waits on it.
+ */
+async function reviewSpec(deps: SpecsDeps, row: SpecRow): Promise<void> {
+  if (!deps.work.review) return;
+  const login = await loginOf(deps.db, row.account_id);
+  if (!login) return;
+  const works = await deps.work.works(row.id);
+  const verdict = await verdictOf(deps.db, row.id, works);
+  const started = await deps.work
+    .review(
+      { id: row.account_id, login },
+      {
+        slug: row.slug,
+        specId: row.id,
+        spec: {
+          number: row.number,
+          title: row.title,
+          request: row.request,
+          criteria: row.criteria,
+        },
+        verdict: verdictWords(verdict, row.criteria),
+      },
+    )
+    .catch((error: unknown) => {
+      deps.onFailure?.('review_start_failed', error);
+      return null;
+    });
+  if (!started) return;
+  await withSystem(deps.db, (c) =>
+    c.query('insert into reviews (spec_id, account_id, work_id) values ($1, $2, $3)', [
+      row.id,
+      row.account_id,
+      started.workId,
+    ]),
+  );
+  await journal(deps.db, row, 'pono', 'spec.review_started');
+}
+
+/**
+ * The review answered (spec 019): kept with the spec; with `propose`, the next spec is proposed and
+ * waits for the person's « yes » (B3: a loop never validates). The journal keeps only counts.
+ */
+export async function reviewGiven(
+  deps: SpecsDeps,
+  given: { workId: string; specId: string; answer: ReviewAnswer | null; propose: boolean },
+): Promise<void> {
+  const row = await rowOf(deps.db, given.specId);
+  if (!row) return;
+  const a = given.answer;
+  const updated = await withSystem(deps.db, (c) =>
+    c.query(
+      `update reviews set state = $3, summary = $4, lessons = $5, plan_changes = $6, updated_at = now()
+       where work_id = $1 and spec_id = $2 and state = 'running'`,
+      [
+        given.workId,
+        given.specId,
+        a ? 'done' : 'unreadable',
+        a?.summary ?? null,
+        JSON.stringify(a?.lessons ?? []),
+        JSON.stringify(a?.planChanges ?? []),
+      ],
+    ),
+  );
+  if (!updated.rowCount) return;
+  let next: string | null = null;
+  if (a?.next && given.propose) {
+    const login = await loginOf(deps.db, row.account_id);
+    const proposed = login
+      ? await proposeSpec(
+          deps,
+          { id: row.account_id, login },
+          row.slug,
+          {
+            title: a.next.title,
+            request: nextRequest(a),
+            criteria: a.next.criteria,
+            tasks: a.next.tasks,
+            agent: row.agent,
+          },
+          'review',
+        ).catch((error: unknown) => {
+          deps.onFailure?.('review_propose_failed', error);
+          return null;
+        })
+      : null;
+    if (proposed) {
+      next = proposed.id;
+      await withSystem(deps.db, (c) =>
+        c.query('update reviews set next_spec_id = $2 where work_id = $1', [given.workId, next]),
+      );
+    }
+  }
+  await journal(deps.db, row, 'pono', 'spec.reviewed', {
+    readable: Boolean(a),
+    lessons: a?.lessons.length ?? 0,
+    planChanges: a?.planChanges.length ?? 0,
+    proposed: Boolean(next),
+  });
+  await pump(deps, row.project_id);
+}
+
+/**
+ * The next spec's request: the review writes it in the spec's language, with the lessons and plan
+ * changes to write; Pono adds them only when the review forgot to mention the files.
+ */
+export function nextRequest(answer: ReviewAnswer): string {
+  const next = answer.next!;
+  const parts = [next.request.trim()];
+  if (answer.planChanges.length && !next.request.includes('plan.yaml'))
+    parts.push(`Also adjust the plan (.pono/plan.yaml): ${answer.planChanges.join(' ')}`);
+  if (answer.lessons.length && !next.request.includes('LEARNINGS.md'))
+    parts.push(`Also add to LEARNINGS.md: ${answer.lessons.join(' ')}`);
+  return parts.join('\n\n').slice(0, 4000);
 }

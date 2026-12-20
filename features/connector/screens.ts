@@ -32,6 +32,7 @@ body{font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:va
 .st i{width:8px;height:8px;background:var(--orange)}.st.ok i{background:var(--green)}.st.wait i{background:var(--acc)}.st.idle i{background:var(--text-3)}.st.bad i{background:var(--red)}
 .sec{padding:12px 14px;border-bottom:1px solid var(--b1)}.sec:last-child{border-bottom:0}
 h2{margin:0 0 8px;font-size:12px;font-weight:600;color:var(--text-3)}
+h3{margin:12px 0 6px;font-size:12.5px;font-weight:600;color:var(--text-2)}
 .steps{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:0;padding:0;list-style:none}
 .steps figure{margin:0}.steps img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;object-position:top;border:1px solid var(--b1);background:var(--bg)}
 .steps figcaption{font-size:12px;color:var(--text-2);margin-top:4px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -117,11 +118,21 @@ function verdictSec(spec){
   (spec.criteria||[]).forEach((c,n)=>{const li=el('li',null,plain(c));const j=by.get(n+1);if(j){const p=el('span','vd');const tag=el('span','st '+(j.verdict==='pass'?'ok':j.verdict==='fail'?'bad':'idle'));tag.append(el('i'));tag.append(t('screen_verdict_'+j.verdict));p.append(tag);if(j.reason)p.append(el('span',null,plain(j.reason)));li.append(p);}ol.append(li);});
   s.append(ol,el('p','note',t('screen_verdict_note')));return s;
 }
+function reviewSec(r){
+  const s=el('div','sec');s.append(el('h2',null,t('screen_review')));
+  if(r.state!=='done'){s.append(el('p','mute',t(r.state==='running'?'screen_review_running':'screen_review_unreadable')));return s;}
+  if(r.summary)s.append(el('p',null,plain(r.summary)));
+  if(r.planChanges&&r.planChanges.length){s.append(el('h3',null,t('screen_review_plan')));const ol=el('ol','items');for(const x of r.planChanges)ol.append(el('li',null,plain(x)));s.append(ol);}
+  if(r.lessons&&r.lessons.length){s.append(el('h3',null,t('screen_review_lessons')));const ol=el('ol','items');for(const x of r.lessons)ol.append(el('li',null,plain(x)));s.append(ol);}
+  s.append(el('p','note',r.next?t('screen_review_next',{number:r.next.number,title:r.next.title}):t('screen_review_no_next')));return s;
+}
 function listSec(title,items){const s=el('div','sec');s.append(el('h2',null,title));const ol=el('ol','items');for(const x of items)ol.append(el('li',null,plain(x)));s.append(ol);return s;}
 function render(d){
   const app=document.getElementById('app');app.replaceChildren(head(d));
   if(d.spec&&d.spec.quota){app.append(el('p','sec note',t('screen_quota',{time:new Date(d.spec.quota.until).toLocaleString(lang,{weekday:'short',hour:'2-digit',minute:'2-digit'})})));}
   if(d.spec&&d.spec.gate==='review'&&d.spec.verdict){app.append(verdictSec(d.spec));}
+  if(d.spec&&d.spec.review){app.append(reviewSec(d.spec.review));}
+  if(d.spec&&d.spec.proposedBy==='review'&&d.spec.gate==='validate'){app.append(el('p','sec note',t('screen_proposed_by_review')));}
   if(d.spec&&d.spec.failure==='ci_red'){app.append(el('p','sec note',t('screen_ci_red')));}
   if(d.spec&&d.spec.gate==='validate'){
     app.append(listSec(t('screen_criteria'),d.spec.criteria&&d.spec.criteria.length?d.spec.criteria:[t('screen_none')]));

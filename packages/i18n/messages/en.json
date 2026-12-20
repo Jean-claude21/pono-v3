@@ -504,5 +504,22 @@
   "photos_error_too_large": "A photo is over 15 MB: choose a lighter one.",
   "photos_error_not_image": "A file is not an image (JPEG, PNG or WebP).",
   "photos_error_failed": "A photo could not be sent. Try again.",
-  "photos_cancel": "Cancel"
+  "photos_cancel": "Cancel",
+  "review_title": "Review",
+  "review_running": "The review is being written: what held, what the plan should change, the lesson.",
+  "review_unreadable": "The review could not be read. Nothing was proposed.",
+  "review_plan": "What the plan should change",
+  "review_lessons": "Lessons to keep",
+  "review_open_next": "Open",
+  "review_no_next": "No next spec proposed.",
+  "spec_gate_validate_review": "Proposed by the review of the spec before: read it, then say yes or what to change.",
+  "screen_review": "Review",
+  "screen_review_running": "The review is being written…",
+  "screen_review_unreadable": "The review could not be read.",
+  "screen_review_plan": "What the plan should change",
+  "screen_review_lessons": "Lessons to keep",
+  "screen_review_next": "Next spec proposed: {number} “{title}”. It waits for your yes.",
+  "screen_review_no_next": "No next spec proposed.",
+  "screen_proposed_by_review": "Proposed by the review of the spec before.",
+  "review_next": "Next spec proposed: {number} “{title}”. It waits for your yes."
 }

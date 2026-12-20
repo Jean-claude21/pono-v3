@@ -52,6 +52,13 @@ describe('methods as data (015)', () => {
     ).toEqual(['The phase « same » is written twice.']);
     // Sections added by later specs are kept, not refused.
     expect(readMethod('version: 1\nid: a\nlabel: A\nreview: { every: 3 }\n').problems).toEqual([]);
+    // A review section with only `next` keeps the default points (019).
+    const signal = readMethod('version: 1\nid: a\nlabel: A\nreview: { next: signal }\n');
+    expect(signal.method?.review).toMatchObject({ next: 'signal' });
+    expect(signal.method?.review?.points).toHaveLength(4);
+    expect(readMethod('version: 1\nid: a\nlabel: A\nreview: { next: code }\n').problems).toEqual([
+      'field review, field next: propose or signal',
+    ]);
   });
 
   it('holds no question or phase in code: the engine only reads data (C3)', () => {
