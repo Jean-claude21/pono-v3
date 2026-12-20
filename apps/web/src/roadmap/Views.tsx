@@ -3,7 +3,7 @@ import { Icon } from '@pono/design';
 import type { RoadmapEvent, RoadmapResponse, RoadmapSpec } from '@pono/contracts';
 import * as m from '@/paraglide/messages.js';
 import { getLocale } from '@/paraglide/runtime.js';
-import { GATE_NOTE } from '@/specs/labels.ts';
+import { GATE_NOTE, quotaNote } from '@/specs/labels.ts';
 import {
   COLUMN_CLASS,
   COLUMN_LABEL,
@@ -76,7 +76,9 @@ export function DecisionBanner({ slug, map }: Readonly<{ slug: string; map: Map 
         <b>
           <span className="num">{spec.pono.number}</span> {spec.pono.title}
         </b>{' '}
-        {m.roadmap_decide_text({ note: GATE_NOTE[spec.pono.gate]() })}
+        {m.roadmap_decide_text({
+          note: spec.pono.quota ? quotaNote(spec.pono.quota.until) : GATE_NOTE[spec.pono.gate](),
+        })}
       </p>
       <a className="btn pri" href={href}>
         {m.roadmap_decide()}

@@ -43,6 +43,7 @@ async function factsOf(deps: RoadmapDeps, person: Person, slug: string): Promise
     gate: s.gate,
     prNumber: s.prNumber,
     prUrl: s.prUrl,
+    quota: s.quota ? { until: s.quota.until?.toISOString() ?? null } : null,
     updatedAt: s.updatedAt.toISOString(),
   }));
 }

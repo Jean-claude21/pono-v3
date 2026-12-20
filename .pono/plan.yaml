@@ -78,7 +78,7 @@ phases:
         state: done
       - id: '013d'
         name: 'project-ci'
-        state: waiting
+        state: done
   - id: p1
     title: "P1 · Méthode : l'ingénierie"
     exit: "Une application à plusieurs rôles, une dizaine de specs, qualité tenue (jugée à l'aveugle)."
@@ -94,7 +94,7 @@ phases:
         state: done
       - id: '017'
         name: 'spec-authoring'
-        state: todo
+        state: done
       - id: '018'
         name: 'quality-loop'
         state: todo

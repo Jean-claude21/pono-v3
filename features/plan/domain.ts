@@ -104,7 +104,10 @@ export function summarize(plan: PlanFile): PlanSummary {
 /** One line for the assistant. */
 export function planLine(summary: PlanSummary): string {
   if (summary.phases === 0) return 'Plan: no phase yet.';
-  if (!summary.current) return `Plan: all ${summary.phases} phases are finished.`;
+  if (!summary.current)
+    return summary.phases === 1
+      ? 'Plan: its one phase is finished.'
+      : `Plan: all ${summary.phases} phases are finished.`;
   const next = summary.next
     .slice(0, 3)
     .map((s) => `${s.id} « ${s.name} » (${s.state})`)

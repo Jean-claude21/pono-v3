@@ -21,3 +21,9 @@ phases:
     specs: [Address and search engines]
 requirements:
   - Every page reads well on a phone first.
+spec:
+  criteria: { min: 2, max: 8 }
+  tasks: { min: 1, max: 12 }
+  rules:
+    - Each criterion says what a visitor sees or does, on a phone.
+    - Each task is one change a person can check.

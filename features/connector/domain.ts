@@ -7,6 +7,8 @@ export interface SpecView {
   prNumber: number | null;
   prUrl: string | null;
   failure: string | null;
+  /** The agent's usage limit stopped the last work (spec 017). */
+  quota?: { until: Date | null } | null;
 }
 
 /** What the assistant is told about Pono, once, when it connects. */
@@ -17,9 +19,29 @@ export interface SpecView {
 const REQUEST_TEXT =
   "Only the change to build, in the person's words (its first line becomes the spec's title). Leave out instructions to Pono or to you, such as « launch the spec » or the agent's name.";
 
+/** What a spec carries besides its request (spec 017). */
+const SPEC_FIELDS = {
+  title: {
+    type: 'string',
+    description: "A short title, in the person's language (120 characters at most).",
+  },
+  criteria: {
+    type: 'array',
+    items: { type: 'string' },
+    description: 'Acceptance criteria agreed with the person, each checkable yes or no.',
+  },
+  tasks: {
+    type: 'array',
+    items: { type: 'string' },
+    description:
+      'The steps the agent builds it in (20 at most); it ticks them in specs/<branch>/tasks.md.',
+  },
+};
+
 export const INSTRUCTIONS = [
   "Pono builds the person's application with their own coding agent, one spec at a time: one branch, one pull request to staging.",
-  'Speak to the person in their language. For a new idea, frame it first with frame_project (method, five questions at most, brief and phases), and call start_project only once the person agrees. For a change, ask at most a few short questions, then use request_change with their words.',
+  'Speak to the person in their language. For a new idea, frame it first with frame_project (method, five questions at most, brief and phases), and call start_project only once the person agrees.',
+  "For a change, ask at most a few short questions, then write the spec: a short title, acceptance criteria and tasks (the method's spec rules say how many). Show it with propose_spec before any code: the person reads it and says yes (decide) or what to change. Use request_change directly only when the person already agreed this spec in the chat. Pono says the gaps from the method; it never refuses them.",
   'Never answer « yes » for the person: call decide only with what they said. Show what the agent did: use wait_progress and show_preview, and describe the captures you receive.',
   'The spec number is shown but never required: the person may name a spec by its title.',
   "The project keeps its plan, decisions and lessons in its repository (project_files). A change to the plan is a change like any other: request_change, with the person's words.",
@@ -39,9 +61,11 @@ export const specLine = (spec: SpecView) =>
   [
     `Spec ${spec.number} « ${spec.title} »: ${STATE[spec.state] ?? spec.state}`,
     spec.prUrl ? `PR #${spec.prNumber}: ${spec.prUrl}` : null,
-    spec.gate === 'stuck'
-      ? 'the last work pushed nothing: the person says what to do, or abandons'
-      : null,
+    spec.quota
+      ? `the agent reached its usage limit${spec.quota.until ? `; it can resume after ${spec.quota.until.toISOString()}` : ''}: the person says « change » to relaunch it then`
+      : spec.gate === 'stuck'
+        ? 'the last work pushed nothing: the person says what to do, or abandons'
+        : null,
     spec.failure ? `last step refused: ${spec.failure}` : null,
   ]
     .filter(Boolean)
@@ -190,11 +214,7 @@ export const TOOLS = [
           type: 'string',
           description: REQUEST_TEXT,
         },
-        criteria: {
-          type: 'array',
-          items: { type: 'string' },
-          description: 'Optional acceptance criteria agreed with the person.',
-        },
+        ...SPEC_FIELDS,
       },
       required: ['project', 'request'],
     },
@@ -202,16 +222,17 @@ export const TOOLS = [
   {
     name: 'propose_spec',
     description:
-      "You suggest a spec; it waits for the person's « yes » (given through decide) before it starts.",
+      "You show a spec to the person before any code: its title, criteria and tasks, with the gaps from the project's method. It waits for their « yes » (the Yes button of the screen, or decide with what they said) before it starts.",
     inputSchema: {
       type: 'object',
       properties: {
         project: { type: 'string' },
         request: { type: 'string', description: REQUEST_TEXT },
-        criteria: { type: 'array', items: { type: 'string' } },
+        ...SPEC_FIELDS,
       },
       required: ['project', 'request'],
     },
+    _meta: { ui: { resourceUri: 'ui://pono/progress' } },
   },
   {
     name: 'list_specs',

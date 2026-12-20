@@ -59,3 +59,26 @@ export const FRAMING_STEPS = [
   "Then show the brief in five short lines (for whom, main uses, success, tone, to avoid) and the phases, in the person's language.",
   'Adjust with the person. When they agree, call start_project with name, idea, method, brief and phases (the phases below unless the person changed them).',
 ];
+
+/**
+ * How far a spec stands from its method's spec rules (spec 017): each gap in one sentence.
+ * Pono never refuses a spec for a gap; the assistant says it and the person decides.
+ */
+export function specGaps(
+  section: MethodFile['spec'] | undefined,
+  spec: { criteria: readonly string[]; tasks: readonly string[] },
+): string[] {
+  if (!section) return [];
+  const gaps: string[] = [];
+  const count = (what: 'criteria' | 'tasks', n: number) => {
+    const bounds = section[what];
+    if (!bounds) return;
+    if (bounds.min !== undefined && n < bounds.min)
+      gaps.push(`The method asks for ${bounds.min} ${what} at least; this spec has ${n}.`);
+    if (bounds.max !== undefined && n > bounds.max)
+      gaps.push(`The method asks for ${bounds.max} ${what} at most; this spec has ${n}.`);
+  };
+  count('criteria', spec.criteria.length);
+  count('tasks', spec.tasks.length);
+  return gaps;
+}

@@ -503,3 +503,27 @@ montrer ensemble sans créer un second endroit où le plan vivrait.
 
 **Pourquoi** : une seule source évite les écarts ; lire l'état vivant de Pono rend le tableau juste
 entre deux PR ; une adresse dont seul le condensé est gardé ne fuit pas si la base fuit.
+
+## D-029 — Une spec s'écrit avant le code, selon la méthode, et Pono ne fait que dire les écarts (2026-12-20, spec 017)
+
+**Contexte** : le 17 décembre, la personne a demandé de voir la spec, ses critères et ses étapes
+avant tout code (C1, C7). Les méthodes sont des données vérifiées (D-027) ; il fallait qu'elles disent
+aussi comment écrire une spec, sans que Pono bloque (assistant d'abord).
+
+**Décision** :
+
+1. La méthode a une section `spec` facultative : nombre de critères et de tâches (min, max) et
+   jusqu'à 12 règles d'écriture. Les six méthodes de base l'ont ; aucune règle n'est dans le code.
+2. L'assistant montre la spec avec `propose_spec` (titre, critères, tâches) ; l'écran du chat porte
+   « Oui » qui passe par `decide`. `request_change` lance directement seulement quand la personne a
+   déjà accepté la spec dans le chat.
+3. Pono compare la spec à la méthode du dépôt et dit chaque écart en une phrase ; il ne refuse
+   jamais. Une méthode sans section `spec` prend celle de la méthode de base du même id, sinon rien.
+4. L'agent écrit `specs/<branche>/spec.md` et `tasks.md` ; il ne coche une tâche que faite et
+   vérifiée. Pono lit `tasks.md` à la livraison et dit « tâches cochées n sur m » dans la PR et dans
+   la console, sans bloquer.
+5. Quand la limite d'usage de l'agent arrête le travail, la spec le dit avec l'heure de reprise
+   connue, au lieu de « rien poussé ».
+
+**Pourquoi** : la personne valide ce qu'elle lit avant que du code existe ; la méthode reste une
+donnée ; compter les cases cochées rend visible ce qui reste sans juger le travail à sa place.

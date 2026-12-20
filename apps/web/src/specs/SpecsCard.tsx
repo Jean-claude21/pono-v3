@@ -4,7 +4,7 @@ import { BRANDS, Icon } from '@pono/design';
 import type { SpecListResponse, SpecResponse } from '@pono/contracts';
 import { sendJson } from '@/account/viewer.ts';
 import * as m from '@/paraglide/messages.js';
-import { GATE_NOTE, needsPerson, SPEC_STATE_LABEL, specStateClass } from '@/specs/labels.ts';
+import { gateNote, needsPerson, SPEC_STATE_LABEL, specStateClass } from '@/specs/labels.ts';
 import { workProblem } from '@/works/labels.ts';
 
 type Agent = SpecListResponse['agents'][number];
@@ -20,8 +20,8 @@ function SpecRow({ slug, spec }: { slug: string; spec: SpecResponse }) {
           <i aria-hidden="true" />
           {SPEC_STATE_LABEL[spec.state]()}
         </span>
-        {spec.gate && spec.gate !== 'queued' ? (
-          <span className="projects-idea">{GATE_NOTE[spec.gate]()}</span>
+        {spec.quota || (spec.gate && spec.gate !== 'queued') ? (
+          <span className="projects-idea">{gateNote(spec)}</span>
         ) : null}
       </a>
     </li>

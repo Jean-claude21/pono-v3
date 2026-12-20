@@ -414,3 +414,21 @@ export function afterRefusal(command: string, rule: string): string {
 
 /** Why a work stopped early, as the person can act on it. */
 export type ModelRefusal = { kind: 'quota'; resetsAt: Date | null } | { kind: 'token' };
+
+/** What the agent writes down for a spec (spec 017): the spec and its tasks, ticked as it goes. */
+export function specFilesNote(branch: string): string {
+  return `Write the spec down in specs/${branch}/spec.md (the request, the acceptance criteria) and its tasks in specs/${branch}/tasks.md as a checklist ("- [ ] task"). Tick a task ("- [x] task") only when it is done and checked, in the same commit; leave it unticked when you could not do or check it, and say why in your summary. Keep both files short.`;
+}
+
+/** Counts the ticked tasks of a tasks.md checklist. */
+export function taskCount(text: string): { done: number; total: number } {
+  let done = 0;
+  let total = 0;
+  for (const line of text.split(/\r?\n/)) {
+    const m = /^\s*[-*]\s+\[([ xX])\]\s+\S/.exec(line);
+    if (!m) continue;
+    total += 1;
+    if (m[1] !== ' ') done += 1;
+  }
+  return { done, total };
+}

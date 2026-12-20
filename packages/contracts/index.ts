@@ -174,6 +174,8 @@ export const WorkResponse = z.object({
             insertions: z.number(),
             deletions: z.number(),
             preview: z.number().nullable(),
+            /** The spec's tasks as the agent ticked them (spec 017). */
+            tasks: z.object({ done: z.number(), total: z.number() }).optional(),
           })
           .optional(),
       }),
@@ -232,6 +234,8 @@ export type WorkDetailResponse = z.infer<typeof WorkDetailResponse>;
 const SpecWorkResponse = z.object({
   id: z.string(),
   state: z.string(),
+  /** When the agent's usage limit lifts, for a work stopped by it (spec 017). */
+  resetsAt: z.string().nullable().default(null),
   summary: z.string().nullable(),
   delivery: WorkResponse.shape.delivery,
   createdAt: z.string(),
@@ -246,6 +250,8 @@ export const SpecResponse = z.object({
   title: z.string(),
   request: z.string(),
   criteria: z.array(z.string()),
+  /** The steps the spec is built in (spec 017). */
+  tasks: z.array(z.string()).default([]),
   agent: z.enum(['claude', 'codex']),
   state: z.enum(['proposed', 'validated', 'in_progress', 'to_review', 'on_staging', 'abandoned']),
   /** Where the person's word is awaited. */
@@ -253,6 +259,8 @@ export const SpecResponse = z.object({
   prNumber: z.number().nullable(),
   prUrl: z.string().nullable(),
   failure: z.string().nullable(),
+  /** The agent's usage limit stopped the last work: when it lifts, if known (spec 017). */
+  quota: z.object({ until: z.string().nullable() }).nullable().default(null),
   lastWork: SpecWorkResponse.nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -399,6 +407,29 @@ export const MethodPhase = z.looseObject({
     .nullish()
     .transform((specs) => specs ?? []),
 });
+/** A count kept between two bounds: at least `min`, at most `max`. */
+const Bounds = z
+  .object({
+    min: z.number().int().min(0).max(20).optional(),
+    max: z.number().int().min(1).max(20).optional(),
+  })
+  .refine((b) => b.min === undefined || b.max === undefined || b.min <= b.max, {
+    message: 'min is above max',
+  });
+/**
+ * What a good spec holds for this kind of project (spec 017): how many acceptance criteria and
+ * tasks, and the writing rules the assistant follows. Pono says the gaps; it never refuses a spec.
+ */
+export const MethodSpec = z.looseObject({
+  criteria: Bounds.optional(),
+  tasks: Bounds.optional(),
+  rules: z
+    .array(z.string().trim().min(1).max(300))
+    .max(12)
+    .nullish()
+    .transform((r) => r ?? []),
+});
+export type MethodSpec = z.infer<typeof MethodSpec>;
 export const METHOD_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 export const MethodFile = z.looseObject({
   version: z.literal(1),
@@ -420,6 +451,8 @@ export const MethodFile = z.looseObject({
     .max(20)
     .nullish()
     .transform((r) => r ?? []),
+  /** What a good spec holds (spec 017). */
+  spec: MethodSpec.optional(),
 });
 export type MethodFile = z.infer<typeof MethodFile>;
 
@@ -442,6 +475,7 @@ export const RoadmapSpec = z.object({
       gate: SpecResponse.shape.gate,
       prNumber: z.number().nullable(),
       prUrl: z.string().nullable(),
+      quota: z.object({ until: z.string().nullable() }).nullable().default(null),
     })
     .nullable(),
 });
