@@ -52,6 +52,7 @@ function fakeWork() {
   >();
   const busy = new Set<string>();
   const started: { slug: string; branch: string; specId: string; prompt: string }[] = [];
+  const tasks: (readonly string[] | undefined)[] = [];
   const merges: number[] = [];
   const briefs: { number: string; request: string; criteria: readonly string[] }[] = [];
   let mergeAnswer: { merged: true } | { merged: false; reason: string } = { merged: true };
@@ -77,6 +78,7 @@ function fakeWork() {
   };
   return {
     started,
+    tasks,
     merges,
     briefs,
     works,
@@ -91,8 +93,9 @@ function fakeWork() {
         _person: unknown,
         slug: string,
         input: { prompt: string },
-        spec: { id: string; branch: string },
+        spec: { id: string; branch: string; tasks?: readonly string[] },
       ) => {
+        tasks.push(spec.tasks);
         started.push({ slug, branch: spec.branch, specId: spec.id, prompt: input.prompt });
         return make(spec.id, projectOfSlug.get(slug)!, spec.branch, input.prompt);
       },
@@ -317,6 +320,37 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
       call(dee.cookie, `/v1/specs/${s.id}/decide`, { answer: 'change', comment: 'Try again' }),
     );
     expect(again.state).toBe('in_progress');
+  });
+
+  it('keeps its tasks, gives them to the agent, and says when the usage limit stopped it (017)', async () => {
+    const eve = await person('eve', 'eats');
+    const s = await json<S & { tasks: string[] }>(
+      call(eve.cookie, '/v1/projects/eats/specs', {
+        request: 'Menu page',
+        criteria: ['The menu shows'],
+        tasks: ['Write the menu', 'Add prices'],
+        launch: true,
+      }),
+    );
+    expect(s.tasks).toEqual(['Write the menu', 'Add prices']);
+    expect(work.tasks.at(-1)).toEqual(['Write the menu', 'Add prices']);
+    const w = work.works.get(s.lastWork!.id)!;
+    const until = new Date('2027-01-02T10:00:00Z');
+    Object.assign(w, { state: 'waiting_quota', endedAt: new Date(), resetsAt: until });
+    const detail = (
+      await json<{ spec: S & { quota: { until: string } | null } }>(
+        call(eve.cookie, `/v1/specs/${s.id}`),
+      )
+    ).spec;
+    expect(detail.quota).toEqual({ until: until.toISOString() });
+    const listed = await json<{ specs: { quota: unknown }[] }>(
+      call(eve.cookie, '/v1/projects/eats/specs'),
+    );
+    expect(listed.specs[0]!.quota).toEqual({ until: until.toISOString() });
+    expect(
+      (await json<{ works: { resetsAt: string | null }[] }>(call(eve.cookie, `/v1/specs/${s.id}`)))
+        .works[0]!.resetsAt,
+    ).toBe(until.toISOString());
   });
 
   it('lets only one of two simultaneous decisions pass (C5, found in the real run)', async () => {

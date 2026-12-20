@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  specFilesNote,
+  taskCount,
   agentEnvironment,
   decidePermission,
   feedItem,
@@ -219,5 +221,17 @@ describe('passes, names, states', () => {
         { kind: 'message', text: 'All good.' },
       ]),
     ).toBe('Done. All good.');
+  });
+});
+
+describe('the tasks of a spec (017)', () => {
+  it('counts the ticked tasks of a checklist, and tells the agent where to write it', () => {
+    expect(
+      taskCount(
+        '# Tasks\n- [x] Write the page\n- [ ] Send the form\n* [X] Test it\n- not a task\n- [ ]\n',
+      ),
+    ).toEqual({ done: 2, total: 3 });
+    expect(taskCount('')).toEqual({ done: 0, total: 0 });
+    expect(specFilesNote('004-contact')).toContain('specs/004-contact/tasks.md');
   });
 });

@@ -12,7 +12,14 @@ import {
   type WorkDeps,
 } from '@pono/work';
 import { AppError, type Database } from '@pono/platform';
-import { FRAMING_STEPS, listMethods, readMethod, saveMethod } from '@pono/methods';
+import {
+  baseMethods,
+  FRAMING_STEPS,
+  listMethods,
+  readMethod,
+  saveMethod,
+  specGaps,
+} from '@pono/methods';
 import {
   planLine,
   PLAN_FILE_KEYS,
@@ -129,6 +136,7 @@ function phasesBand(
     gate: s.gate,
     prNumber: s.prNumber,
     prUrl: s.prUrl,
+    quota: s.quota ? { until: s.quota.until?.toISOString() ?? null } : null,
     updatedAt: s.updatedAt.toISOString(),
   }));
   const map = roadmap(plan, facts, new Date().toISOString().slice(0, 10));
@@ -153,9 +161,11 @@ async function screenData(
   project: { name: string; slug: string },
   screen: 'progress' | 'preview',
   extra: Record<string, unknown> = {},
+  specId?: string,
 ): Promise<Record<string, unknown>> {
   const specs = deps.specs ? await listSpecs(deps.specs, person, project.slug) : [];
   const spec =
+    specs.find((s) => s.id === specId) ??
     specs.find((s) => s.gate === 'review' || s.gate === 'stuck' || s.gate === 'validate') ??
     specs.find((s) => s.state === 'in_progress') ??
     specs[0];
@@ -197,6 +207,9 @@ async function screenData(
           gate: spec.gate,
           prNumber: spec.prNumber,
           prUrl: spec.prUrl,
+          criteria: spec.criteria,
+          tasks: spec.tasks,
+          quota: spec.quota ? { until: spec.quota.until?.toISOString() ?? null } : null,
         }
       : null,
     summary: work?.summary && work.state !== 'running' ? clip(work.summary, 1200) : null,
@@ -299,6 +312,21 @@ export async function callTool(
                   ...method.requirements.map((r) => `- ${r}`),
                 ]
               : []),
+            ...(method.spec
+              ? [
+                  '',
+                  'How each spec is written (show it with propose_spec before any code):',
+                  ...(method.spec.criteria
+                    ? [
+                        `- criteria: ${method.spec.criteria.min ?? 0} to ${method.spec.criteria.max ?? 20}`,
+                      ]
+                    : []),
+                  ...(method.spec.tasks
+                    ? [`- tasks: ${method.spec.tasks.min ?? 0} to ${method.spec.tasks.max ?? 20}`]
+                    : []),
+                  ...method.spec.rules.map((r) => `- ${r}`),
+                ]
+              : []),
             '',
             ...FRAMING_STEPS,
           ].join('\n'),
@@ -342,8 +370,8 @@ export async function callTool(
               ? `Plan: phase 1 of ${phases.length}, « ${phases[0]!.title} »; first specs: ${phases[0]!.specs.join('; ') || 'none yet'}.`
               : 'Plan: no phase yet.',
             phases.length
-              ? 'Next: propose the first spec of phase 1 to the person, then request_change with their words.'
-              : 'Next: frame the first change, then request_change.',
+              ? "Next: write the first spec of phase 1 (title, criteria, tasks) and show it with propose_spec; it starts on the person's « yes »."
+              : 'Next: frame the first change and show it with propose_spec.',
           ].join('\n'),
         );
       }
@@ -395,20 +423,53 @@ export async function callTool(
           project.slug,
           {
             request: args.request,
+            ...(typeof args.title === 'string' && args.title.trim() ? { title: args.title } : {}),
             ...(Array.isArray(args.criteria) ? { criteria: args.criteria } : {}),
+            ...(Array.isArray(args.tasks) ? { tasks: args.tasks } : {}),
             launch: name === 'request_change',
           },
           'assistant',
         );
-        return text(
-          `${specLine(spec)}.\n${
-            name === 'request_change'
-              ? spec.state === 'in_progress'
-                ? 'The agent started. Use wait_progress to follow it.'
-                : 'It waits for the spec in progress to reach staging.'
-              : 'Ask the person if they want it; their « yes » goes through decide.'
-          }`,
-        );
+        // The project's method says how a spec is written; a gap is said, never refused (C3).
+        const files = await filesOf(deps, project.id);
+        const own = files?.texts.method ? readMethod(files.texts.method).method : null;
+        // A method written before spec 017 has no spec rules: those of the base method it copies.
+        const method = own?.spec
+          ? own
+          : own
+            ? { ...own, spec: baseMethods().find((b) => b.method.id === own.id)?.method.spec }
+            : null;
+        const gaps = specGaps(method?.spec, spec);
+        const lines = [
+          `${specLine(spec)}.`,
+          `Criteria: ${spec.criteria.length}. Tasks: ${spec.tasks.length}.`,
+          ...(method?.spec?.rules.length
+            ? [`The method's spec rules: ${method.spec.rules.join(' ')}`]
+            : []),
+          ...(gaps.length
+            ? [`Gaps from the method (say them to the person; they decide): ${gaps.join(' ')}`]
+            : method?.spec
+              ? ['The spec fits the method.']
+              : []),
+          name === 'request_change'
+            ? spec.state === 'in_progress'
+              ? 'The agent started. Use wait_progress to follow it.'
+              : 'It waits for the spec in progress to reach staging.'
+            : 'The screen shows the spec with a Yes button. Ask the person: their « yes » (button or decide) starts it; for a change, propose the spec again with their words.',
+        ];
+        return name === 'propose_spec'
+          ? {
+              ...text(lines.join('\n')),
+              structuredContent: await screenData(
+                deps,
+                person,
+                project,
+                'progress',
+                { gaps },
+                spec.id,
+              ),
+            }
+          : text(lines.join('\n'));
       }
       case 'decide': {
         const project = await projectOf(deps, person, args.project);

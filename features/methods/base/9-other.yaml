@@ -16,3 +16,9 @@ phases:
   - title: Online
     exit: Legal pages if public, the application at its address.
     specs: [Legal pages, Address and launch]
+spec:
+  criteria: { min: 2, max: 8 }
+  tasks: { min: 1, max: 12 }
+  rules:
+    - Each criterion can be checked by a person, yes or no.
+    - Each task is one change a person can check.
