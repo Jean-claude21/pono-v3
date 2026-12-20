@@ -521,5 +521,11 @@
   "screen_review_next": "Next spec proposed: {number} “{title}”. It waits for your yes.",
   "screen_review_no_next": "No next spec proposed.",
   "screen_proposed_by_review": "Proposed by the review of the spec before.",
-  "review_next": "Next spec proposed: {number} “{title}”. It waits for your yes."
+  "review_next": "Next spec proposed: {number} “{title}”. It waits for your yes.",
+  "now_title": "Now",
+  "now_captures": "Captures of the work",
+  "now_no_capture": "No capture for this work.",
+  "now_no_capture_live": "The first capture comes with the agent’s first commit.",
+  "now_full_feed": "Whole feed",
+  "now_preview": "Open the preview"
 }

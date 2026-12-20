@@ -63,6 +63,7 @@ import {
   LOOK_NOTE,
   PHONE_WIDTH,
   readVerdict,
+  changedPages,
   readReview,
   reviewerPrompt,
   SHARE_PROGRESS_NOTE,
@@ -606,6 +607,15 @@ export async function deliver(
       const names = await namesIn(mirror);
       const base = names.includes('staging') ? 'staging' : 'main';
       // The plan changed: Pono says whether it reads, never blocks (spec 014, C9).
+      // The pages the delivery touched, for the separate verifier (spec 020).
+      const touched = changedPages(back.paths);
+      if (touched.length)
+        await withSystem(deps.db, (c) =>
+          c.query(
+            `update works set pages = array(select distinct unnest(pages || $2::text[])) where id = $1`,
+            [workId, touched],
+          ),
+        );
       const planText = back.paths.includes(PLAN_FILES.plan)
         ? (await filesAt(mirror, back.sha, [PLAN_FILES.plan]))[PLAN_FILES.plan]
         : undefined;
@@ -1192,8 +1202,8 @@ export async function startVerify(
   const quality = effectiveMethod(methodFile.stdout.trim() || null).quality;
   if (!quality.verify) return null;
   const captures: { label: string; data: string; mimeType: string }[] = [];
-  // The method's pages, then those the agent looked at while building (four at most).
-  const pages = [...new Set([...quality.pages, ...last.pages])].slice(0, 4);
+  // The method's pages, then those the agent looked at while building and those the delivery touched (six at most).
+  const pages = [...new Set([...quality.pages, ...last.pages])].slice(0, 6);
   for (const path of pages) {
     for (const device of ['desktop', 'phone'] as const) {
       const shot = await photograph(deps, {

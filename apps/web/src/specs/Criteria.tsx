@@ -9,7 +9,9 @@ const VERDICT_LABEL = {
 } as const;
 
 /** What the separate verifier said, in one line above the criteria (spec 018). */
-function VerdictLine({ verdict }: Readonly<{ verdict: NonNullable<SpecResponse['verdict']> }>) {
+export function VerdictLine({
+  verdict,
+}: Readonly<{ verdict: NonNullable<SpecResponse['verdict']> }>) {
   if (verdict.state === 'running')
     return <p className="spec-verdict-line">{m.verdict_running()}</p>;
   if (verdict.state === 'unreadable')
