@@ -1,12 +1,6 @@
 import type { Db } from '@/platform/db.ts';
-import {
-  hashPassword,
-  newToken,
-  RESET_MINUTES,
-  SESSION_DAYS,
-  tokenHash,
-  verifyPassword,
-} from './domain.ts';
+import { hashPassword, newToken, tokenHash, verifyPassword } from './crypto.ts';
+import { RESET_MINUTES, SESSION_DAYS } from './domain.ts';
 
 export interface Account {
   id: string;

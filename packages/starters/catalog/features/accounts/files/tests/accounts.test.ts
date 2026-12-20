@@ -1,12 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { testDb } from '../src/platform/db.ts';
-import {
-  checkNewPassword,
-  checkSignUp,
-  hashPassword,
-  tokenHash,
-  verifyPassword,
-} from '../src/features/accounts/domain.ts';
+import { checkNewPassword, checkSignUp } from '../src/features/accounts/domain.ts';
+import { hashPassword, tokenHash, verifyPassword } from '../src/features/accounts/crypto.ts';
 import {
   accountOfSession,
   checkCredentials,

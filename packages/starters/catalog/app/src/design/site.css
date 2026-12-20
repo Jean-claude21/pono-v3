@@ -49,6 +49,8 @@ a {
   border-bottom: 1px solid var(--line);
 }
 .logo {
+  /* Everything after the logo (account link, languages) sits on the right. */
+  margin-right: auto;
   color: var(--text);
   font-weight: 650;
   text-decoration: none;
