@@ -212,6 +212,8 @@ async function screenData(
           criteria: spec.criteria,
           tasks: spec.tasks,
           quota: spec.quota ? { until: spec.quota.until?.toISOString() ?? null } : null,
+          verdict: spec.verdict ? { state: spec.verdict.state, items: spec.verdict.items } : null,
+          failure: spec.failure,
         }
       : null,
     summary: work?.summary && work.state !== 'running' ? clip(work.summary, 1200) : null,

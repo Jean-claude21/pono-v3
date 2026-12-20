@@ -133,6 +133,21 @@ describe('GitHub App code host (C3)', () => {
     expect(app.closedPullRequest(merged, h(good))?.merged).toBe(true);
     expect(app.closedPullRequest(closed, h(good, 'push'))).toBeNull();
     expect(app.closedPullRequest(JSON.stringify({ action: 'opened' }), h(good))).toBeNull();
+    // Spec 018: a check suite that ended red on a branch.
+    const suite = (conclusion: string, action = 'completed') =>
+      JSON.stringify({
+        action,
+        repository: { full_name: 'me/shop' },
+        check_suite: { head_branch: '018-a', conclusion, pull_requests: [{ number: 4 }] },
+      });
+    expect(app.failedChecks(suite('failure'), h(good, 'check_suite'))).toEqual({
+      fullName: 'me/shop',
+      branch: '018-a',
+      prNumber: 4,
+    });
+    expect(app.failedChecks(suite('success'), h(good, 'check_suite'))).toBeNull();
+    expect(app.failedChecks(suite('failure', 'requested'), h(good, 'check_suite'))).toBeNull();
+    expect(app.failedChecks(suite('failure'), h(good))).toBeNull();
   });
 
   it('merges a pull request, and says why the host refused', async () => {

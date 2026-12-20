@@ -22,3 +22,8 @@ spec:
   rules:
     - Each criterion can be checked by a person, yes or no.
     - Each task is one change a person can check.
+quality:
+  skills: [impeccable]
+  pages: ['/']
+  verify: true
+  ci_retries: 2

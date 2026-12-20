@@ -242,6 +242,22 @@ const SpecWorkResponse = z.object({
   endedAt: z.string().nullable(),
 });
 
+/** One criterion as the separate verifier judged it from the captures (spec 018). */
+export const VERDICTS = ['pass', 'fail', 'unclear'] as const;
+export const CriterionVerdict = z.object({
+  criterion: z.number().int().min(1),
+  verdict: z.enum(VERDICTS),
+  reason: z.string().max(400),
+});
+export type CriterionVerdict = z.infer<typeof CriterionVerdict>;
+/** The verifier's answer for a spec: running, done (one verdict per criterion), or unreadable. */
+export const SpecVerdict = z.object({
+  state: z.enum(['running', 'done', 'unreadable']),
+  items: z.array(CriterionVerdict),
+  at: z.string(),
+});
+export type SpecVerdict = z.infer<typeof SpecVerdict>;
+
 export const SpecResponse = z.object({
   id: z.string(),
   projectSlug: z.string(),
@@ -261,6 +277,8 @@ export const SpecResponse = z.object({
   failure: z.string().nullable(),
   /** The agent's usage limit stopped the last work: when it lifts, if known (spec 017). */
   quota: z.object({ until: z.string().nullable() }).nullable().default(null),
+  /** The separate verifier's last verdict (spec 018). */
+  verdict: SpecVerdict.nullable().default(null),
   lastWork: SpecWorkResponse.nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -430,6 +448,29 @@ export const MethodSpec = z.looseObject({
     .transform((r) => r ?? []),
 });
 export type MethodSpec = z.infer<typeof MethodSpec>;
+/** A skill Pono installs in the sandbox (spec 018): lowercase letters, digits and dashes. */
+export const SKILL_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+/** How the work of a project is checked (spec 018): skills, pages looked at, verifier, CI. */
+export const MethodQuality = z.looseObject({
+  skills: z
+    .array(z.string().regex(SKILL_NAME, 'a skill name: lowercase letters, digits and dashes'))
+    .max(6)
+    .nullish()
+    .transform((s) => s ?? []),
+  pages: z
+    .array(
+      z
+        .string()
+        .regex(/^\/[^\s]*$/, 'a path of the application, starting with /')
+        .max(200),
+    )
+    .max(6, 'six pages at most')
+    .nullish()
+    .transform((p) => (p?.length ? p : ['/'])),
+  verify: z.boolean().default(true),
+  ci_retries: z.number().int().min(0).max(3).default(2),
+});
+export type MethodQuality = z.infer<typeof MethodQuality>;
 export const METHOD_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 export const MethodFile = z.looseObject({
   version: z.literal(1),
@@ -453,6 +494,7 @@ export const MethodFile = z.looseObject({
     .transform((r) => r ?? []),
   /** What a good spec holds (spec 017). */
   spec: MethodSpec.optional(),
+  quality: MethodQuality.optional(),
 });
 export type MethodFile = z.infer<typeof MethodFile>;
 

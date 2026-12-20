@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { agentStatuses, openConnection } from '@pono/keys';
 import { AGENT_NOTE, PLAN_FILES, planFiles, readPlan, planLine, type PlanFiles } from '@pono/plan';
-import { readMethod } from '@pono/methods';
+import { effectiveMethod, readMethod } from '@pono/methods';
+import { skillFiles } from '@pono/skills';
 import { findProject, type Project } from '@pono/projects';
 import { AppError, recordJournal, withAccount, withSystem, type Database } from '@pono/platform';
 import { issuePass, openSandbox, sandboxOf, type WorkDeps } from './application.ts';
@@ -34,7 +35,16 @@ import type { AgentRuntime, BridgeEntry, BridgeLink } from './ports.ts';
 import { BRANCH_PATTERN, nextBranch, prTitle, type Refusal } from './git.ts';
 import { filesAt, namesIn, pushChecked, refreshMirror, sendCode, takeBack } from './changes.ts';
 import { photograph } from './previews.ts';
-import { SHARE_PROGRESS_NOTE } from './domain.ts';
+import {
+  isPagePath,
+  LOOK_NOTE,
+  PHONE_WIDTH,
+  readVerdict,
+  SHARE_PROGRESS_NOTE,
+  verifierPrompt,
+  SKILLS_ROOT,
+  skillsNote,
+} from './domain.ts';
 
 interface Person {
   id: string;
@@ -162,6 +172,8 @@ class Session {
       agent: 'claude' | 'codex';
       /** The sandbox at the host, for the previews (spec 010). */
       externalId?: string | null;
+      /** A verification (spec 018): delivers nothing; its answer is the verdict. */
+      verify?: { specId: string; criteria: number };
     },
     readonly runtime: AgentRuntime,
     readonly bridge: { url: string; key: string },
@@ -386,7 +398,10 @@ class Session {
     const summary = summaryOf(this.items) || null;
     // The agent's commits go back to the repository before the work is said to be over.
     // An agent that died leaves its sandbox, and its commits, in place: they are taken back too.
-    if (DELIVERED_STATES.includes(state) || detail.failure === 'agent_exited') {
+    if (
+      !this.work.verify &&
+      (DELIVERED_STATES.includes(state) || detail.failure === 'agent_exited')
+    ) {
       await deliver(this.deps, this.work.id, summary, (work) => this.emit({ work })).catch(
         (error) => this.deps.onFailure?.('delivery_failed', error),
       );
@@ -424,7 +439,16 @@ class Session {
     for (const waiting of this.pending.values()) waiting.reject(new Error('work ended'));
     this.pending.clear();
     active.delete(this.work.id);
-    if (row) {
+    if (row && this.work.verify) {
+      const { specId, criteria } = this.work.verify;
+      await this.deps
+        .onVerified?.({
+          workId: this.work.id,
+          specId,
+          items: state === 'done' && summary ? readVerdict(summary, criteria) : null,
+        })
+        .catch((error) => this.deps.onFailure?.('verified_hook', error));
+    } else if (row) {
       const ended = await readWork(this.deps.db, this.work.id);
       this.emit({ work: ended });
       await this.deps
@@ -820,6 +844,8 @@ export async function startWork(
   let branch: string | null = null;
   let baseSha: string | null = null;
   let database: { host: string; uri: string } | null = null;
+  // How the work is checked: the project's method, else Pono's base method (spec 018).
+  let quality = effectiveMethod(null).quality;
   const { fullName } = deps.changes ? await resourcesOf(deps.db, project.id) : { fullName: null };
   if (deps.changes && fullName) {
     const changes = { ...deps.changes, host: deps.host };
@@ -835,6 +861,9 @@ export async function startWork(
       });
       branch = options.branch ?? nextBranch([...(await namesIn(mirror)), ...used], prompt);
       baseSha = await sendCode(changes, { externalId: sandbox.externalId, mirror, dir, branch });
+      quality = effectiveMethod(
+        (await filesAt(mirror, baseSha, [PLAN_FILES.method]))[PLAN_FILES.method],
+      ).quality;
     } finally {
       await deps.changes.code.revoke(token).catch(() => undefined);
     }
@@ -908,7 +937,12 @@ export async function startWork(
       ...environment,
       ...(database ? { DATABASE_URL: database.uri } : {}),
     }),
-    files: runtime.files(deps.relayUrl),
+    files: [
+      ...runtime.files(deps.relayUrl),
+      // The skills of the method, readable by path by any agent, and where the agent finds its own.
+      ...skillFiles(quality.skills, SKILLS_ROOT).files,
+      ...(runtime.skillsDir ? skillFiles(quality.skills, runtime.skillsDir).files : []),
+    ],
     dir,
     prompt,
     tools: {
@@ -940,6 +974,7 @@ export async function startWork(
         ? [`You are on the git branch ${branch}. Commit there; do not switch branches.`]
         : []),
       ...(database && deps.changes?.databases ? [deps.changes.databases.agentHint] : []),
+      ...(quality.skills.length ? [skillsNote(quality.skills, deps.host.base.home)] : []),
     ],
   }).catch(async (error) => {
     deps.onFailure?.('work_failed', error);
@@ -959,7 +994,9 @@ async function drive(
     prompt: string;
     notes: string[];
     /** Pono's tools for the agent (share_progress), when the agent can reach an HTTP MCP server. */
-    tools: { url: string; pass: string };
+    tools: { url: string; pass: string } | null;
+    /** The prompt as given (the verifier's text and captures), instead of Pono's instructions. */
+    blocks?: ({ type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string })[];
   },
 ) {
   await session.connect();
@@ -973,19 +1010,28 @@ async function drive(
   const ready = (await session.request('initialize', {
     protocolVersion: 1,
     clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
-  })) as { agentCapabilities?: { mcpCapabilities?: { http?: boolean } } } | undefined;
-  const withTools = ready?.agentCapabilities?.mcpCapabilities?.http === true;
-  const mcpServers = withTools
-    ? [
-        {
-          type: 'http',
-          name: 'pono',
-          url: input.tools.url,
-          headers: [{ name: 'Authorization', value: `Bearer ${input.tools.pass}` }],
-        },
-      ]
-    : [];
-  const notes = withTools ? [...input.notes, SHARE_PROGRESS_NOTE] : input.notes;
+  })) as
+    | {
+        agentCapabilities?: {
+          mcpCapabilities?: { http?: boolean };
+          promptCapabilities?: { image?: boolean };
+        };
+      }
+    | undefined;
+  const withTools = !!input.tools && ready?.agentCapabilities?.mcpCapabilities?.http === true;
+  const seesImages = ready?.agentCapabilities?.promptCapabilities?.image === true;
+  const mcpServers =
+    withTools && input.tools
+      ? [
+          {
+            type: 'http',
+            name: 'pono',
+            url: input.tools.url,
+            headers: [{ name: 'Authorization', value: `Bearer ${input.tools.pass}` }],
+          },
+        ]
+      : [];
+  const notes = withTools ? [...input.notes, SHARE_PROGRESS_NOTE, LOOK_NOTE] : input.notes;
   const created = (await session.request('session/new', { cwd: input.dir, mcpServers })) as {
     sessionId: string;
   };
@@ -1002,7 +1048,9 @@ async function drive(
   );
   const prompt = session.request('session/prompt', {
     sessionId: created.sessionId,
-    prompt: [{ type: 'text', text: instructions(input.prompt, input.dir, notes) }],
+    prompt: input.blocks
+      ? input.blocks.filter((block) => block.type === 'text' || seesImages)
+      : [{ type: 'text', text: instructions(input.prompt, input.dir, notes) }],
   });
   await withSystem(session.deps.db, (c) =>
     c.query('update works set prompt_rpc_id = $2 where id = $1', [
@@ -1043,6 +1091,148 @@ export async function continueWork(
       ...(spec ? { spec } : {}),
     },
   );
+}
+
+/**
+ * The separate verifier (spec 018, C5 of 17 December): after a spec's pull request is delivered, a
+ * new session of the person's agent, in an empty folder and without Pono's tools, receives only the
+ * criteria and captures of the pages the method names, and answers one verdict per criterion.
+ * Returns null when it cannot run now (no sandbox, a work running, the method turns it off).
+ */
+export async function startVerify(
+  deps: WorkDeps,
+  person: Person,
+  input: { slug: string; specId: string; criteria: readonly string[] },
+): Promise<{ workId: string } | null> {
+  if (!input.criteria.length) return null;
+  const project = await findProject(deps.db, person.id, input.slug);
+  const last = await withAccount(deps.db, person.id, async (c) => {
+    const found = await c.query<{ agent: 'claude' | 'codex'; busy: boolean }>(
+      `select w.agent,
+         exists (select 1 from works b where b.project_id = $1 and b.state in ('starting', 'running')) as busy
+       from works w where w.spec_id = $2 and w.kind = 'build' order by w.created_at desc limit 1`,
+      [project.id, input.specId],
+    );
+    return found.rows[0];
+  });
+  if (!last || last.busy) return null;
+  const runtime = deps.runtimes.find((r) => r.agent === last.agent);
+  if (!runtime) return null;
+  const sandbox = await sandboxOf(deps, person, input.slug);
+  if (sandbox.state !== 'running' || !sandbox.externalId) return null;
+  const externalId = sandbox.externalId;
+  const dir = workDir(deps.host.base.home, project.slug);
+  // The method of the branch as the agent left it: its pages, and whether to verify at all.
+  const methodFile = await deps.host
+    .run(externalId, `cat ${dir}/${PLAN_FILES.method} 2>/dev/null || true`, 20_000)
+    .catch(() => ({ stdout: '' }));
+  const quality = effectiveMethod(methodFile.stdout.trim() || null).quality;
+  if (!quality.verify) return null;
+  const captures: { label: string; data: string; mimeType: string }[] = [];
+  for (const path of quality.pages.slice(0, 3)) {
+    for (const device of ['desktop', 'phone'] as const) {
+      const shot = await photograph(deps, {
+        externalId,
+        dir,
+        path,
+        ...(device === 'phone' ? { width: PHONE_WIDTH } : {}),
+      }).catch(() => null);
+      if (shot)
+        captures.push({
+          label: `${path} on ${device}`,
+          data: shot.bytes.toString('base64'),
+          mimeType: shot.mime,
+        });
+    }
+  }
+  const bridge = await ensureBridge(deps, project, externalId);
+  const verifyDir = `${deps.host.base.home}/verify`;
+  await deps.host.run(externalId, `rm -rf ${verifyDir} && mkdir -p ${verifyDir}`, 20_000);
+  const { environment } = await issuePass(deps, person, input.slug, last.agent);
+  const health = await deps.bridge.health(bridge.url);
+  const since = health?.seq ?? 0;
+  const id = await withAccount(deps.db, person.id, async (c) => {
+    const inserted = await c.query<{ id: string }>(
+      `insert into works (project_id, account_id, agent, request, state, base_seq, last_seq, spec_id, kind)
+       values ($1, $2, $3, $4, 'starting', $5, $5, $6, 'verify') returning id`,
+      [project.id, person.id, last.agent, 'Verify the criteria', since, input.specId],
+    );
+    await recordJournal(c, {
+      accountId: person.id,
+      actor: 'pono',
+      kind: 'work.verify_started',
+      subject: project.slug,
+      data: { work: inserted.rows[0]!.id, captures: captures.length },
+    });
+    return inserted.rows[0]!.id;
+  });
+  const session = new Session(
+    deps,
+    {
+      id,
+      accountId: person.id,
+      projectId: project.id,
+      slug: project.slug,
+      agent: last.agent,
+      externalId,
+      verify: { specId: input.specId, criteria: input.criteria.length },
+    },
+    runtime,
+    bridge,
+    since,
+  );
+  active.set(id, session);
+  void drive(session, {
+    env: agentEnvironment(deps.host.base, environment),
+    files: runtime.files(deps.relayUrl),
+    dir: verifyDir,
+    prompt: '',
+    notes: [],
+    tools: null,
+    blocks: [
+      {
+        type: 'text',
+        text: verifierPrompt(
+          input.criteria,
+          captures.map((shot) => shot.label),
+        ),
+      },
+      ...captures.flatMap((shot) => [
+        { type: 'text' as const, text: `Capture: ${shot.label}` },
+        { type: 'image' as const, data: shot.data, mimeType: shot.mimeType },
+      ]),
+    ],
+  }).catch(async (error) => {
+    deps.onFailure?.('verify_failed', error);
+    await session.finish('failed', { failure: 'agent_error' });
+  });
+  return { workId: id };
+}
+
+/**
+ * A branch's checks ended red (spec 018, webhook): the names of the red checks and the number of
+ * retries the branch's method allows go to the specs, which decide whether the agent resumes.
+ */
+export async function checksFailed(
+  deps: WorkDeps,
+  event: { fullName: string; branch: string; prNumber: number | null },
+): Promise<void> {
+  const changes = deps.changes;
+  if (!changes || !deps.onChecksFailed || !BRANCH_PATTERN.test(event.branch)) return;
+  const { token } = await changes.code.repositoryToken(event.fullName);
+  let failed: string[] = [];
+  let retries = effectiveMethod(null).quality.ci_retries;
+  try {
+    if (event.prNumber)
+      failed = (await changes.code.checks(token, event.fullName, event.prNumber)).failed ?? [];
+    const mirror = await refreshMirror({ ...changes, host: deps.host }, event.fullName, token);
+    retries = effectiveMethod(
+      (await filesAt(mirror, event.branch, [PLAN_FILES.method]))[PLAN_FILES.method],
+    ).quality.ci_retries;
+  } finally {
+    await changes.code.revoke(token).catch(() => undefined);
+  }
+  await deps.onChecksFailed({ fullName: event.fullName, branch: event.branch, failed, retries });
 }
 
 /** Stops the agent of a running work; the work ends « stopped » when the agent confirms. */
@@ -1197,7 +1387,8 @@ export async function listWorks(
   return withAccount(deps.db, person.id, async (c) => {
     const result = await c.query<WorkRow>(
       `select ${WORK_COLUMNS} from works w join projects p on p.id = w.project_id
-       where w.account_id = $1 and w.project_id = $2 order by w.created_at desc limit 50`,
+       where w.account_id = $1 and w.project_id = $2 and w.kind = 'build'
+       order by w.created_at desc limit 50`,
       [person.id, project.id],
     );
     return result.rows.map(toWork);
@@ -1341,7 +1532,7 @@ export async function worksOfSpec(db: Database, specId: string): Promise<Work[]>
   return withSystem(db, async (c) => {
     const found = await c.query<WorkRow>(
       `select ${WORK_COLUMNS} from works w join projects p on p.id = w.project_id
-       where w.spec_id = $1 order by w.created_at desc`,
+       where w.spec_id = $1 and w.kind = 'build' order by w.created_at desc`,
       [specId],
     );
     return found.rows.map(toWork);
@@ -1357,6 +1548,38 @@ export async function shareProgress(projectId: string, message: string): Promise
   if (!session?.link) return 'No work is running for this project: nothing was shown.';
   session.link.send({ type: 'note', key: randomUUID(), text: message.slice(0, 500) });
   return 'Shown to the person, with a capture of the application as it is now.';
+}
+
+/**
+ * The agent looks at its own application (spec 018, Pono's look tool): one page, desktop or phone.
+ * Only the project's running work may look, and only at a path of its application.
+ */
+export async function lookAt(
+  projectId: string,
+  input: { path?: unknown; device?: unknown },
+): Promise<{ text: string; image?: { data: string; mimeType: string } }> {
+  const session = [...active.values()].find((s) => s.work.projectId === projectId && !s.closed);
+  if (!session?.work.externalId) return { text: 'No work is running for this project.' };
+  const path = typeof input.path === 'string' && input.path ? input.path : '/';
+  if (!isPagePath(path))
+    return {
+      text: `« ${path.slice(0, 80)} » is not a path of the application (such as / or /about).`,
+    };
+  const phone = input.device === 'phone';
+  const shot = await photograph(session.deps, {
+    externalId: session.work.externalId,
+    dir: workDir(session.deps.host.base.home, session.work.slug),
+    path,
+    ...(phone ? { width: PHONE_WIDTH } : {}),
+  }).catch(() => null);
+  if (!shot)
+    return {
+      text: 'The application does not answer on its preview port: start it as the project does, then look again.',
+    };
+  return {
+    text: `${path} on ${phone ? `a phone (${PHONE_WIDTH} px)` : 'a desktop'}, HTTP ${shot.status}.`,
+    image: { data: shot.bytes.toString('base64'), mimeType: shot.mime },
+  };
 }
 
 /** The keys of the captures already taken for a work. */

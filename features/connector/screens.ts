@@ -47,6 +47,7 @@ textarea{display:block;width:100%;min-height:64px;margin:6px 0 8px;padding:8px 1
 label{font-size:12px;color:var(--text-3)}
 .note{font-size:12.5px;color:var(--text-2);margin-top:8px}
 .items{margin:0;padding-left:20px;display:grid;gap:4px;font-size:13.5px;line-height:1.45}
+.vd{display:flex;flex-wrap:wrap;gap:2px 8px;font-size:12.5px;color:var(--text-2);margin-top:2px}
 .shot{margin:0}.shot img{display:block;width:100%;max-height:520px;object-fit:cover;object-position:top;border:1px solid var(--b1);background:var(--bg)}
 .shot figcaption{font-size:12.5px;color:var(--text-2);margin-top:6px}
 .band-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:8px}
@@ -109,10 +110,19 @@ function band(p){
   }
   box.append(h,ol);return box;
 }
+function verdictSec(spec){
+  const v=spec.verdict;const s=el('div','sec');s.append(el('h2',null,t('screen_verdict')));
+  if(v.state!=='done'){s.append(el('p','mute',t(v.state==='running'?'screen_verdict_running':'screen_verdict_unreadable')));return s;}
+  const by=new Map(v.items.map((i)=>[i.criterion,i]));const ol=el('ol','items');
+  (spec.criteria||[]).forEach((c,n)=>{const li=el('li',null,plain(c));const j=by.get(n+1);if(j){const p=el('span','vd');const tag=el('span','st '+(j.verdict==='pass'?'ok':j.verdict==='fail'?'bad':'idle'));tag.append(el('i'));tag.append(t('screen_verdict_'+j.verdict));p.append(tag);if(j.reason)p.append(el('span',null,plain(j.reason)));li.append(p);}ol.append(li);});
+  s.append(ol,el('p','note',t('screen_verdict_note')));return s;
+}
 function listSec(title,items){const s=el('div','sec');s.append(el('h2',null,title));const ol=el('ol','items');for(const x of items)ol.append(el('li',null,plain(x)));s.append(ol);return s;}
 function render(d){
   const app=document.getElementById('app');app.replaceChildren(head(d));
   if(d.spec&&d.spec.quota){app.append(el('p','sec note',t('screen_quota',{time:new Date(d.spec.quota.until).toLocaleString(lang,{weekday:'short',hour:'2-digit',minute:'2-digit'})})));}
+  if(d.spec&&d.spec.gate==='review'&&d.spec.verdict){app.append(verdictSec(d.spec));}
+  if(d.spec&&d.spec.failure==='ci_red'){app.append(el('p','sec note',t('screen_ci_red')));}
   if(d.spec&&d.spec.gate==='validate'){
     app.append(listSec(t('screen_criteria'),d.spec.criteria&&d.spec.criteria.length?d.spec.criteria:[t('screen_none')]));
     app.append(listSec(t('screen_tasks'),d.spec.tasks&&d.spec.tasks.length?d.spec.tasks:[t('screen_none')]));

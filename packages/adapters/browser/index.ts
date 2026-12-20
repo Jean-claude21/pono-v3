@@ -21,8 +21,12 @@ export function browserCamera(options: {
     return browser;
   }
   return {
-    async capture(url: string): Promise<{ bytes: Buffer; mime: string } | null> {
-      const page = await (await open()).newPage({ viewport: { width, height } });
+    async capture(
+      url: string,
+      shot: { width?: number } = {},
+    ): Promise<{ bytes: Buffer; mime: string } | null> {
+      const wide = shot.width ?? width;
+      const page = await (await open()).newPage({ viewport: { width: wide, height } });
       try {
         await page.goto(url, { waitUntil: 'networkidle', timeout: 20_000 });
         const full = (await page.evaluate('document.documentElement.scrollHeight')) as number;
@@ -30,7 +34,7 @@ export function browserCamera(options: {
           type: 'jpeg',
           quality: 70,
           fullPage: true,
-          clip: { x: 0, y: 0, width, height: Math.max(height, Math.min(full, MAX_HEIGHT)) },
+          clip: { x: 0, y: 0, width: wide, height: Math.max(height, Math.min(full, MAX_HEIGHT)) },
         });
         return { bytes, mime: 'image/jpeg' };
       } catch {

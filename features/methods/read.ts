@@ -40,3 +40,22 @@ export function baseMethods(): KnownMethod[] {
 export function methodText(value: unknown): string {
   return `# A method written with Pono (spec 015).\n${stringify(value, { lineWidth: 0 })}`;
 }
+
+/**
+ * The method that applies to a project, from the text of its `.pono/method.yaml` (spec 018): a
+ * section the file lacks comes from the base method of the same id, then from the base method
+ * « other ». Pono never invents a rule: every section comes from a method file.
+ */
+export function effectiveMethod(text: string | null | undefined): {
+  spec: MethodFile['spec'];
+  quality: NonNullable<MethodFile['quality']>;
+} {
+  const own = text ? readMethod(text).method : null;
+  const bases = baseMethods();
+  const same = own ? bases.find((b) => b.method.id === own.id)?.method : undefined;
+  const other = bases.find((b) => b.method.id === 'other')!.method;
+  return {
+    spec: own?.spec ?? same?.spec ?? other.spec,
+    quality: own?.quality ?? same?.quality ?? other.quality!,
+  };
+}

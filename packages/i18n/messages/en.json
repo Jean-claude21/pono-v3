@@ -471,5 +471,20 @@
   "screen_none": "None yet",
   "screen_validate_yes": "Yes, start it",
   "screen_validate_note": "To change something, tell your assistant.",
-  "work_facts_tasks": "Tasks ticked: {done} of {total}"
+  "work_facts_tasks": "Tasks ticked: {done} of {total}",
+  "verdict_pass": "Pass",
+  "verdict_fail": "Fail",
+  "verdict_unclear": "Unclear",
+  "verdict_running": "The separate verifier is looking at the captures…",
+  "verdict_unreadable": "The separate verifier could not answer: check the criteria yourself.",
+  "verdict_done": "Checked separately on the captures: pass {pass}, fail {fail}, unclear {unclear}. It is an opinion; your review decides.",
+  "spec_failure_ci_red": "The CI is still red after the agent’s retries: look at the checks, then say what to change.",
+  "screen_verdict": "The separate verifier’s opinion",
+  "screen_verdict_running": "It is looking at the captures…",
+  "screen_verdict_unreadable": "It could not answer: check the criteria yourself.",
+  "screen_verdict_note": "An opinion drawn from the captures: your review decides.",
+  "screen_verdict_pass": "Pass",
+  "screen_verdict_fail": "Fail",
+  "screen_verdict_unclear": "Unclear",
+  "screen_ci_red": "The CI is still red after the agent’s retries: look at the checks, then say what to change."
 }

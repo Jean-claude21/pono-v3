@@ -32,6 +32,8 @@ import {
   branchClosed,
   captureKeys,
   captureOf,
+  checksFailed,
+  lookAt,
   shareProgress,
   cancelWork,
   continueWork,
@@ -236,6 +238,20 @@ const SHARE_PROGRESS_TOOL = {
   },
 };
 
+/** Pono's look tool for the agent (spec 018): the agent sees its own application. */
+const LOOK_TOOL = {
+  name: 'look',
+  description:
+    'See your application as the person will: Pono photographs one page (from your folder, as the project starts it) and gives you the image. Use it on each page you changed, desktop and phone, before you finish.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      path: { type: 'string', description: 'The page, such as / or /about (default /).' },
+      device: { type: 'string', enum: ['desktop', 'phone'], description: 'Default desktop.' },
+    },
+  },
+};
+
 const REFUSED = { error: { code: 'agent_disconnected' } };
 
 /**
@@ -252,7 +268,11 @@ export function relayRoutes({ deps }: { deps: WorkDeps | undefined }): Hono {
     const msg = (await c.req.json().catch(() => null)) as {
       id?: number | string;
       method?: string;
-      params?: { name?: string; arguments?: { message?: unknown }; protocolVersion?: string };
+      params?: {
+        name?: string;
+        arguments?: { message?: unknown; path?: unknown; device?: unknown };
+        protocolVersion?: string;
+      };
     } | null;
     if (!msg || msg.id === undefined) return c.body(null, 202);
     const answer = (result: unknown) => c.json({ jsonrpc: '2.0', id: msg.id, result });
@@ -262,7 +282,16 @@ export function relayRoutes({ deps }: { deps: WorkDeps | undefined }): Hono {
         capabilities: { tools: {} },
         serverInfo: { name: 'pono', version: '1' },
       });
-    if (msg.method === 'tools/list') return answer({ tools: [SHARE_PROGRESS_TOOL] });
+    if (msg.method === 'tools/list') return answer({ tools: [SHARE_PROGRESS_TOOL, LOOK_TOOL] });
+    if (msg.method === 'tools/call' && msg.params?.name === 'look') {
+      const seen = await lookAt(granted.projectId, msg.params.arguments ?? {});
+      return answer({
+        content: [
+          { type: 'text', text: seen.text },
+          ...(seen.image ? [{ type: 'image', ...seen.image }] : []),
+        ],
+      });
+    }
     if (msg.method === 'tools/call' && msg.params?.name === 'share_progress') {
       const message = String(msg.params.arguments?.message ?? '').trim();
       const text = message
@@ -326,6 +355,8 @@ export function codeHostRoutes({ deps }: { deps: WorkDeps | undefined }): Hono {
       await branchClosed(deps, closed);
       await deps.onPullRequestClosed?.(closed);
     }
+    const red = code.failedChecks(body, c.req.raw.headers);
+    if (red) await checksFailed(deps, red);
     return c.json({ ok: true });
   });
   return app;

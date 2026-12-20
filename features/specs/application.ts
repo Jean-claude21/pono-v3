@@ -44,6 +44,8 @@ export interface Spec {
   lastWork: SpecWork | null;
   /** The agent's usage limit stopped the last work: when it lifts, if known (spec 017). */
   quota: { until: Date | null } | null;
+  /** The separate verifier's verdict on the last delivery (spec 018). */
+  verdict: SpecVerdict | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -68,14 +70,42 @@ interface SpecRow {
   created_at: Date;
   updated_at: Date;
   version: number;
+  ci_retries: number;
+  ci_red: { failed: string[]; retries: number } | null;
 }
 
 const COLUMNS = `s.id, s.project_id, s.account_id, p.slug, s.number, s.branch, s.title, s.request,
-  s.criteria, s.tasks, s.agent, s.state, s.position, s.pr_number, s.pr_url, s.failure, s.created_at, s.updated_at, s.version`;
+  s.criteria, s.tasks, s.agent, s.state, s.position, s.pr_number, s.pr_url, s.failure, s.created_at, s.updated_at, s.version,
+  s.ci_retries, s.ci_red`;
+
+export interface SpecVerdict {
+  state: 'running' | 'done' | 'unreadable';
+  items: { criterion: number; verdict: 'pass' | 'fail' | 'unclear'; reason: string }[];
+  at: Date;
+}
+
+async function verdictOf(db: Database, specId: string, after: Date | null) {
+  const found = await withSystem(db, (c) =>
+    c.query<{
+      state: SpecVerdict['state'];
+      items: SpecVerdict['items'];
+      created_at: Date;
+      updated_at: Date;
+    }>(
+      'select state, items, created_at, updated_at from verdicts where spec_id = $1 order by created_at desc limit 1',
+      [specId],
+    ),
+  );
+  const v = found.rows[0];
+  // A verdict on an older delivery says nothing of the code as it is now.
+  if (!v || (after && v.created_at < after)) return null;
+  return { state: v.state, items: v.items, at: v.updated_at };
+}
 
 async function toSpec(deps: SpecsDeps, row: SpecRow): Promise<Spec> {
   const works = await deps.work.works(row.id);
   const lastWork = works[0] ?? null;
+  const verdict = await verdictOf(deps.db, row.id, lastWork?.createdAt ?? null);
   const ended = Boolean(lastWork && !['starting', 'running'].includes(lastWork.state));
   return {
     id: row.id,
@@ -98,6 +128,7 @@ async function toSpec(deps: SpecsDeps, row: SpecRow): Promise<Spec> {
       lastWork?.state === 'waiting_quota' && row.state === 'in_progress'
         ? { until: lastWork.resetsAt ?? null }
         : null,
+    verdict,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -396,6 +427,7 @@ export async function workEnded(
       ...(delivery.prUrl ? { prUrl: delivery.prUrl } : {}),
     });
     await journal(deps.db, row, 'pono', 'spec.to_review', { pr: delivery.prNumber });
+    await verifySpec(deps, row);
   } else if (
     row.state === 'in_progress' &&
     ended?.state === 'done' &&
@@ -408,6 +440,150 @@ export async function workEnded(
     await journal(deps.db, row, 'pono', 'spec.to_review', { pr: row.pr_number, unchanged: true });
   }
   await pump(deps, row.project_id);
+}
+
+/** Starts the separate verifier on a delivered spec (spec 018); never blocks the review. */
+async function verifySpec(deps: SpecsDeps, row: SpecRow): Promise<void> {
+  if (!deps.work.verify || !row.criteria.length) return;
+  const login = await withSystem(deps.db, async (c) => {
+    const found = await c.query<{ login: string }>('select login from accounts where id = $1', [
+      row.account_id,
+    ]);
+    return found.rows[0]?.login;
+  });
+  if (!login) return;
+  const started = await deps.work
+    .verify(
+      { id: row.account_id, login },
+      { slug: row.slug, specId: row.id, criteria: row.criteria },
+    )
+    .catch(() => null);
+  if (!started) return;
+  await withSystem(deps.db, (c) =>
+    c.query('insert into verdicts (spec_id, account_id, work_id) values ($1, $2, $3)', [
+      row.id,
+      row.account_id,
+      started.workId,
+    ]),
+  );
+}
+
+/** The verifier answered (spec 018): its verdict is kept; the journal keeps only the counts. */
+export async function verdictGiven(
+  deps: SpecsDeps,
+  verified: { workId: string; specId: string; items: SpecVerdict['items'] | null },
+): Promise<void> {
+  const row = await rowOf(deps.db, verified.specId);
+  if (!row) return;
+  const updated = await withSystem(deps.db, (c) =>
+    c.query(
+      `update verdicts set state = $2, items = $3, updated_at = now() where work_id = $1 and spec_id = $4`,
+      [
+        verified.workId,
+        verified.items ? 'done' : 'unreadable',
+        JSON.stringify(verified.items ?? []),
+        verified.specId,
+      ],
+    ),
+  );
+  if (!updated.rowCount) return;
+  // A red CI that came while the verifier ran is handled now that the agent is free.
+  if (row.ci_red) await ciRed(deps, row, row.ci_red);
+  const count = (v: string) => (verified.items ?? []).filter((i) => i.verdict === v).length;
+  await journal(deps.db, row, 'pono', 'spec.verified', {
+    pass: count('pass'),
+    fail: count('fail'),
+    unclear: count('unclear'),
+    readable: Boolean(verified.items),
+  });
+}
+
+/** What the agent is told when the checks of its pull request ended red (spec 018). */
+export function ciPrompt(failed: readonly string[]): string {
+  return `The checks of the pull request ended red${failed.length ? ` (${failed.join(', ')})` : ''}. Run the project's checks yourself (install, lint, typecheck, build, test, as the project defines them), find why they fail, and fix the code. Never change the CI workflow files.`;
+}
+
+/**
+ * A spec's checks ended red (spec 018, C3 of 17 December): the agent resumes on the same branch,
+ * at most as many times as the method says; then the spec says the CI is still red. Never blocks
+ * the person: they can still say « yes », « change » or « abandon ».
+ */
+export async function checksFailed(
+  deps: SpecsDeps,
+  event: { fullName: string; branch: string; failed: string[]; retries: number },
+): Promise<void> {
+  const row = await withSystem(deps.db, async (c) => {
+    const found = await c.query<SpecRow>(
+      `select ${COLUMNS} from specs s join projects p on p.id = s.project_id
+       join project_resources r on r.project_id = s.project_id and r.step = 'repository'
+       where r.external_id = $1 and s.branch = $2`,
+      [event.fullName, event.branch],
+    );
+    return found.rows[0];
+  });
+  if (!row || row.state !== 'to_review') return;
+  await ciRed(deps, row, { failed: event.failed, retries: event.retries });
+}
+
+async function ciRed(
+  deps: SpecsDeps,
+  row: SpecRow,
+  red: { failed: string[]; retries: number },
+): Promise<void> {
+  // The verifier is running: the red CI waits for its end (no polling, its end calls back).
+  if (await deps.work.busy(row.project_id)) {
+    await withSystem(deps.db, (c) =>
+      c.query('update specs set ci_red = $2 where id = $1', [row.id, JSON.stringify(red)]),
+    );
+    return;
+  }
+  if (row.ci_retries >= red.retries) {
+    await withSystem(deps.db, (c) =>
+      c.query(
+        "update specs set ci_red = null, failure = 'ci_red', updated_at = now() where id = $1",
+        [row.id],
+      ),
+    );
+    await journal(deps.db, row, 'pono', 'spec.ci_red', { retries: row.ci_retries });
+    return;
+  }
+  const works = await deps.work.works(row.id);
+  const last = works[0];
+  const claimed = await withSystem(deps.db, async (c) => {
+    const updated = await c.query(
+      `update specs set state = 'in_progress', ci_retries = ci_retries + 1, ci_red = null,
+         failure = null, updated_at = now(), version = version + 1
+       where id = $1 and state = 'to_review' and version = $2`,
+      [row.id, row.version],
+    );
+    return updated.rowCount === 1;
+  });
+  if (!claimed || !last) return;
+  const login = await withSystem(deps.db, async (c) => {
+    const found = await c.query<{ login: string }>('select login from accounts where id = $1', [
+      row.account_id,
+    ]);
+    return found.rows[0]?.login ?? 'pono';
+  });
+  try {
+    await deps.work.continue({ id: row.account_id, login }, last.id, ciPrompt(red.failed), {
+      id: row.id,
+      number: row.number,
+      title: row.title,
+      request: row.request,
+      criteria: row.criteria,
+      tasks: row.tasks,
+    });
+    await journal(deps.db, row, 'pono', 'spec.ci_retry', {
+      retry: row.ci_retries + 1,
+      of: red.retries,
+    });
+  } catch (error) {
+    await setState(deps.db, row.id, {
+      state: 'to_review',
+      failure: (error as { code?: string }).code ?? 'start_failed',
+    });
+  }
 }
 
 /** The code host merged or closed a spec's pull request (webhook). */

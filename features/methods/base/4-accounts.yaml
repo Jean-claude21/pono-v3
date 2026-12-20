@@ -28,3 +28,8 @@ spec:
   rules:
     - One criterion says who can see the data this spec adds.
     - Each task is one change a person can check.
+quality:
+  skills: [impeccable]
+  pages: ['/']
+  verify: true
+  ci_retries: 2

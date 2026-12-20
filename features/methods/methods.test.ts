@@ -6,6 +6,7 @@ import { createDatabase, PLATFORM_MIGRATIONS, runMigrations, type Database } fro
 import { createTestDatabase, type TestDatabase } from '@pono/testing';
 import {
   baseMethods,
+  effectiveMethod,
   findMethod,
   listMethods,
   METHODS_MIGRATIONS,
@@ -160,5 +161,36 @@ describe.skipIf(!adminUrl)("each person's methods on a real Postgres (C5)", () =
     // YAML text is kept as written.
     const text = 'version: 1\nid: plain\nlabel: Plain\n# kept as written\n';
     expect((await saveMethod(db, ada, text)).saved!.text).toBe(text);
+  });
+});
+
+describe('quality section of a method (018)', () => {
+  it('every base method names its skills, pages, verifier and CI retries (C1)', () => {
+    for (const { method } of baseMethods()) {
+      expect(method.quality).toEqual({
+        skills: ['impeccable'],
+        pages: ['/'],
+        verify: true,
+        ci_retries: 2,
+      });
+    }
+  });
+
+  it('says a wrong value in one sentence', () => {
+    const problems = readMethod(
+      'version: 1\nid: a\nlabel: A\nquality: { skills: [Bad Name], pages: [about], ci_retries: 9 }\n',
+    ).problems.join(' | ');
+    expect(problems).toContain('a skill name: lowercase letters, digits and dashes');
+    expect(problems).toContain('a path of the application, starting with /');
+    expect(problems).toContain('field quality, field ci_retries');
+  });
+
+  it('takes a missing section from the base method of the same id, then from « other »', () => {
+    const own = 'version: 1\nid: shop\nlabel: Mine\nquality: { verify: false }\n';
+    expect(effectiveMethod(own).quality).toMatchObject({ verify: false, pages: ['/'] });
+    const noQuality = 'version: 1\nid: shop\nlabel: Mine\n';
+    expect(effectiveMethod(noQuality).quality.skills).toEqual(['impeccable']);
+    expect(effectiveMethod(null).quality.ci_retries).toBe(2);
+    expect(effectiveMethod('version: 1\nid: mine\nlabel: Mine\n').spec?.criteria?.min).toBe(2);
   });
 });

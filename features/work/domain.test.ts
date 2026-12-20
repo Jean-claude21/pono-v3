@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  isPagePath,
+  pageUrl,
+  readVerdict,
+  skillsNote,
+  verifierPrompt,
   specFilesNote,
   taskCount,
   agentEnvironment,
@@ -233,5 +238,44 @@ describe('the tasks of a spec (017)', () => {
     ).toEqual({ done: 2, total: 3 });
     expect(taskCount('')).toEqual({ done: 0, total: 0 });
     expect(specFilesNote('004-contact')).toContain('specs/004-contact/tasks.md');
+  });
+});
+
+describe('quality of a work (018)', () => {
+  it('lets the agent look only at a path of its application (C4)', () => {
+    for (const ok of ['/', '/about', '/menu.html', '/a/b-c_d.e']) expect(isPagePath(ok)).toBe(true);
+    for (const bad of ['about', '//evil.test', '/../etc', '/a/./b', 'https://x.test/', '/a b'])
+      expect(isPagePath(bad)).toBe(false);
+    expect(pageUrl('https://p.test/?token=abc', '/about')).toBe('https://p.test/about?token=abc');
+  });
+
+  it('tells the agent where the skills are, for any agent', () => {
+    expect(skillsNote(['impeccable'], '/home/node')).toContain(
+      '/home/node/.pono/skills/impeccable/SKILL.md',
+    );
+  });
+
+  it('gives the verifier only the criteria and the captures, and reads its answer (C5)', () => {
+    const prompt = verifierPrompt(
+      ['The menu shows prices', 'It reads on a phone'],
+      ['/ on desktop'],
+    );
+    expect(prompt).toContain('1. The menu shows prices');
+    expect(prompt).toContain('Captures: / on desktop.');
+    expect(prompt).toMatch(/never blame what the person asked for/);
+    expect(
+      readVerdict(
+        'Here: [{"criterion":1,"verdict":"fail","reason":"No price"},{"criterion":9,"verdict":"pass"}]',
+        2,
+      ),
+    ).toEqual([
+      { criterion: 1, verdict: 'fail', reason: 'No price' },
+      { criterion: 2, verdict: 'unclear', reason: '' },
+    ]);
+    expect(readVerdict('[{"criterion":1,"verdict":"maybe","reason":"?"}]', 1)?.[0]?.verdict).toBe(
+      'unclear',
+    );
+    expect(readVerdict('I cannot tell.', 2)).toBeNull();
+    expect(readVerdict('[not json]', 2)).toBeNull();
   });
 });

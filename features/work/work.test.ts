@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { METHODS_MIGRATIONS } from '@pono/methods';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -34,6 +34,7 @@ import {
   type HostStatus,
   type SandboxHost,
   type WorkDeps,
+  startVerify,
 } from './index.ts';
 
 const adminUrl = process.env.PONO_TEST_DATABASE_URL;
@@ -122,6 +123,7 @@ function fakeRuntime() {
     modelPaths: ['/v1/messages', '/v1/messages/count_tokens'],
     mode: 'acceptEdits',
     environment: (pass, relayUrl) => ({ AGENT_TOKEN: pass, AGENT_URL: relayUrl }),
+    skillsDir: '.agent/skills',
     files: () => [{ path: '.agent/settings.json', content: '{}' }],
     readQuota: (headers) =>
       headers.get('x-used')
@@ -210,12 +212,32 @@ function fakeBridge() {
       out({
         jsonrpc: '2.0',
         id: msg.id,
-        result: { protocolVersion: 1, agentCapabilities: { mcpCapabilities: { http: state.mcp } } },
+        result: {
+          protocolVersion: 1,
+          agentCapabilities: {
+            mcpCapabilities: { http: state.mcp },
+            promptCapabilities: { image: true },
+          },
+        },
       });
     else if (msg.method === 'session/new')
       out({ jsonrpc: '2.0', id: msg.id, result: { sessionId: 's1' } });
     else if (msg.method === 'session/set_mode') out({ jsonrpc: '2.0', id: msg.id, result: {} });
-    else if (msg.method === 'session/prompt' && prompts > 0 && state.cancelOnReject) {
+    else if (
+      msg.method === 'session/prompt' &&
+      JSON.stringify(msg.params).includes('You are a verifier')
+    ) {
+      // The separate verifier (018): it answers its verdict and ends.
+      promptId = msg.id ?? null;
+      update({
+        sessionUpdate: 'agent_message_chunk',
+        content: {
+          type: 'text',
+          text: '[{"criterion":1,"verdict":"pass","reason":"La galerie est là."},{"criterion":2,"verdict":"fail","reason":"Pas de pied de page."}]',
+        },
+      });
+      finishPrompt('end_turn');
+    } else if (msg.method === 'session/prompt' && prompts > 0 && state.cancelOnReject) {
       // Told by Pono after a refusal: finishes without the command.
       promptId = msg.id ?? null;
       prompts += 1;
@@ -898,6 +920,12 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
               ? { fullName: event.repo, branch: event.branch, merged: false }
               : null;
           },
+          failedChecks: (body) => {
+            const event = JSON.parse(body) as { action?: string; repo?: string; branch?: string };
+            return event.action === 'red' && event.repo && event.branch
+              ? { fullName: event.repo, branch: event.branch, prNumber: 1 }
+              : null;
+          },
         },
         databases: {
           agentHint: 'Use the WebSocket driver.',
@@ -1081,9 +1109,9 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
     it('shows each commit and shared step with a capture, never holding the agent (010: C3, C4, C5, C7)', async () => {
       const shots: string[] = [];
       deps.camera = {
-        capture: async (url) => {
+        capture: async (url, options) => {
           await new Promise((resolve) => setTimeout(resolve, 300));
-          shots.push(url);
+          shots.push(options?.width ? `${url} @${options.width}` : url);
           return { bytes: Buffer.from('jpeg-bytes'), mime: 'image/jpeg' };
         },
       };
@@ -1156,7 +1184,46 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
       const tools = (await (
         await mcp(`Bearer ${pass}`, { jsonrpc: '2.0', id: 1, method: 'tools/list' })
       ).json()) as { result: { tools: { name: string }[] } };
-      expect(tools.result.tools.map((x) => x.name)).toEqual(['share_progress']);
+      expect(tools.result.tools.map((x) => x.name)).toEqual(['share_progress', 'look']);
+      // The design skills are in the sandbox, readable by path and natively, and the agent is
+      // told to follow them; it is told about look too (018: C3, C4).
+      const written = ((lastStart() as { files?: { path: string }[] }).files ?? []).map(
+        (f: { path: string }) => f.path,
+      );
+      expect(written).toContain('.pono/skills/impeccable/SKILL.md');
+      expect(written).toContain('.agent/skills/impeccable/SKILL.md');
+      const told = JSON.stringify(
+        agents.received.filter((m) => m.msg?.method === 'session/prompt').at(-1),
+      );
+      expect(told).toContain('.pono/skills/impeccable/SKILL.md');
+      expect(told).toContain('look tool');
+      const looked = (await (
+        await mcp(`Bearer ${pass}`, {
+          jsonrpc: '2.0',
+          id: 3,
+          method: 'tools/call',
+          params: { name: 'look', arguments: { path: '/gallery.html', device: 'phone' } },
+        })
+      ).json()) as { result: { content: { type: string; text?: string; data?: string }[] } };
+      expect(looked.result.content[0]!.text).toMatch(/^\/gallery\.html on a phone \(390 px\)/);
+      expect(looked.result.content[1]).toMatchObject({ type: 'image', mimeType: 'image/jpeg' });
+      // The signed query of the preview link is kept; only the path changes.
+      expect(shots).toContain(
+        'https://box-23.preview.test:3000/gallery.html?sig=x @390'.replace(
+          /box-\d+/,
+          shots[0]!.match(/box-\d+/)![0],
+        ),
+      );
+      const outside = (await (
+        await mcp(`Bearer ${pass}`, {
+          jsonrpc: '2.0',
+          id: 4,
+          method: 'tools/call',
+          params: { name: 'look', arguments: { path: 'https://evil.test/' } },
+        })
+      ).json()) as { result: { content: { type: string; text?: string }[] } };
+      expect(outside.result.content).toHaveLength(1);
+      expect(outside.result.content[0]!.text).toMatch(/is not a path of the application/);
       const said = (await (
         await mcp(`Bearer ${pass}`, {
           jsonrpc: '2.0',
@@ -1220,6 +1287,54 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
       expect(done.delivery.facts).toEqual({ files: 1, insertions: 1, deletions: 0, preview: 200 });
       expect(git.prs.at(-1)!.body).toContain('1 commit(s), 1 file(s), +1 / -0 lines');
       expect(git.prs.at(-1)!.body).toContain('HTTP 200');
+
+      // The separate verifier (018: C5): a new session in an empty folder, without Pono's tools,
+      // that receives only the criteria and the captures, and whose answer is the verdict.
+      const specId = randomUUID();
+      await db.query('update works set spec_id = $2 where id = $1', [work.id, specId]);
+      const verdicts: unknown[] = [];
+      deps.onVerified = async (verified) => {
+        verdicts.push(verified);
+      };
+      const before = shots.length;
+      const started = await startVerify(
+        deps,
+        { id: pia.account.id, login: 'pia' },
+        { slug: 'shop', specId, criteria: ['A gallery shows six images', 'The page has a footer'] },
+      );
+      expect(started?.workId).toBeTruthy();
+      await until(async () => verdicts.length === 1, 'verdict');
+      expect(verdicts[0]).toEqual({
+        workId: started!.workId,
+        specId,
+        items: [
+          { criterion: 1, verdict: 'pass', reason: 'La galerie est là.' },
+          { criterion: 2, verdict: 'fail', reason: 'Pas de pied de page.' },
+        ],
+      });
+      const session = agents.received.filter((m) => m.msg?.method === 'session/new').at(-1)!;
+      expect(session.msg!.params).toMatchObject({
+        cwd: `${hosts.host.base.home}/verify`,
+        mcpServers: [],
+      });
+      const asked = agents.received.filter((m) => m.msg?.method === 'session/prompt').at(-1)!;
+      const blocks = (asked.msg!.params as { prompt: { type: string; text?: string }[] }).prompt;
+      expect(blocks[0]!.text).toContain('1. A gallery shows six images');
+      expect(blocks.filter((b) => b.type === 'image')).toHaveLength(2);
+      expect(shots.slice(before).map((shot) => shot.split(' @')[1] ?? 'desktop')).toEqual([
+        'desktop',
+        '390',
+      ]);
+      // A verification is not a work of the person: it is not listed, and delivers nothing.
+      const listed = (await (
+        await app.request('/v1/projects/shop/works', {
+          headers: { cookie: pia.cookie, origin: PUBLIC },
+        })
+      ).json()) as { works: { id: string }[] };
+      expect(listed.works.map((w) => w.id)).not.toContain(started!.workId);
+      const prsBefore = git.prs.length;
+      expect(git.prs.length).toBe(prsBefore);
+      delete deps.onVerified;
       // A revoked pass: the tool refuses (the sandbox stopped).
       await send(pia.cookie, '/v1/projects/shop/sandbox/stop');
       expect(

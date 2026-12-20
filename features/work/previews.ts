@@ -1,4 +1,4 @@
-import { PREVIEW_PORT } from './domain.ts';
+import { pageUrl, PREVIEW_PORT } from './domain.ts';
 import type { Camera, SandboxHost } from './ports.ts';
 
 /**
@@ -56,7 +56,7 @@ const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
  */
 export async function photograph(
   deps: { host: SandboxHost; camera?: Camera | undefined },
-  input: { externalId: string; dir: string },
+  input: { externalId: string; dir: string; path?: string; width?: number },
 ): Promise<{ bytes: Buffer; mime: string; status: number } | null> {
   if (!deps.camera) return null;
   // The scripts are written before each start: a sandbox made before 010 has none.
@@ -84,6 +84,9 @@ export async function photograph(
   }
   if (!(status >= 200 && status < 500)) return null;
   const link = await deps.host.previewLink(input.externalId, PREVIEW_PORT, 600);
-  const shot = await deps.camera.capture(link.url);
+  const shot = await deps.camera.capture(
+    input.path && input.path !== '/' ? pageUrl(link.url, input.path) : link.url,
+    input.width ? { width: input.width } : {},
+  );
   return shot ? { ...shot, status } : null;
 }
