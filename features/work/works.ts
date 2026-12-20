@@ -57,7 +57,8 @@ import {
   sendCode,
   takeBack,
 } from './changes.ts';
-import { photograph } from './previews.ts';
+import { developmentSecrets, requestSecret, secretsNote, secretValues } from '@pono/secrets';
+import { APP_ENV_FILE, BRANCH_ENV_FILE, photograph, writeEnvFile } from './previews.ts';
 import {
   isPagePath,
   LOOK_NOTE,
@@ -545,6 +546,7 @@ export async function deliver(
   const row = await withSystem(deps.db, async (c) => {
     const found = await c.query<{
       project_id: string;
+      account_id: string;
       slug: string;
       request: string;
       branch: string | null;
@@ -552,7 +554,7 @@ export async function deliver(
       external_id: string | null;
       sealed: string | null;
     }>(
-      `select w.project_id, p.slug, w.request, w.branch, w.base_sha, s.external_id, d.sealed
+      `select w.project_id, w.account_id, p.slug, w.request, w.branch, w.base_sha, s.external_id, d.sealed
        from works w join projects p on p.id = w.project_id
        left join sandboxes s on s.project_id = w.project_id
        left join branch_databases d on d.project_id = w.project_id and d.branch = w.branch and d.removed_at is null
@@ -571,13 +573,17 @@ export async function deliver(
   try {
     token = (await changes.code.repositoryToken(fullName)).token;
     const mirror = await refreshMirror(changes, fullName, token);
-    const knownSecrets = row.sealed
-      ? [
-          decodeURIComponent(
-            new URL(deps.vault.open(row.sealed, `database:${row.project_id}`)).password,
-          ),
-        ]
-      : [];
+    const knownSecrets = [
+      ...(row.sealed
+        ? [
+            decodeURIComponent(
+              new URL(deps.vault.open(row.sealed, `database:${row.project_id}`)).password,
+            ),
+          ]
+        : []),
+      // Every secret of the application, both scopes: none may leave in a commit (C8).
+      ...(deps.secrets ? await secretValues(deps.secrets, row.account_id, row.project_id) : []),
+    ];
     const back = await takeBack(changes, {
       externalId: row.external_id,
       mirror,
@@ -940,11 +946,16 @@ export async function startWork(
       60_000,
     );
   }
-  // The network list: the relay (its address can change), the package registry, and only this
-  // branch's database.
+  // The application's development secrets and the services they call (spec 021).
+  const app = deps.secrets
+    ? await developmentSecrets(deps.secrets, person.id, project.id)
+    : { variables: {}, hosts: [] };
+  // The network list: the relay (its address can change), the package registry, only this
+  // branch's database, and the services of the secrets the person gave.
   const wanted = networkAllowList(deps.relayUrl, [
     ...PACKAGE_REGISTRIES,
     ...(database ? [database.host] : []),
+    ...app.hosts,
   ]);
   if (wanted.join(',') !== sandbox.network.join(',')) {
     await deps.host.setNetwork(sandbox.externalId, wanted);
@@ -954,6 +965,18 @@ export async function startWork(
         wanted,
       ]),
     );
+  }
+  // The application's variables, single-quoted and checked in the sandbox (C4, C5).
+  for (const [file, variables] of [
+    [BRANCH_ENV_FILE, database ? { DATABASE_URL: database.uri } : {}],
+    [APP_ENV_FILE, app.variables],
+  ] as const) {
+    const written = await writeEnvFile(deps.host, sandbox.externalId, file, variables);
+    if (!written.ok)
+      deps.onFailure?.(
+        'app_env_mismatch',
+        new Error(`not whole: ${written.mismatches.join(', ')}`),
+      );
   }
   const { pass, environment } = await issuePass(deps, person, slug, agent);
   const health = await deps.bridge.health(bridge.url);
@@ -1000,6 +1023,7 @@ export async function startWork(
   active.set(id, session);
   void drive(session, {
     env: agentEnvironment(deps.host.base, {
+      ...app.variables,
       ...environment,
       ...(database ? { DATABASE_URL: database.uri } : {}),
     }),
@@ -1040,6 +1064,7 @@ export async function startWork(
         ? [`You are on the git branch ${branch}. Commit there; do not switch branches.`]
         : []),
       ...(database && deps.changes?.databases ? [deps.changes.databases.agentHint] : []),
+      ...(deps.secrets ? [secretsNote(Object.keys(app.variables), APP_ENV_FILE)] : []),
       ...(quality.skills.length ? [skillsNote(quality.skills, deps.host.base.home)] : []),
     ],
     toolNotes: deps.images ? [imagesNote(quality.images)] : [],
@@ -1969,4 +1994,61 @@ export async function generateImageFor(
     text: 'Generation failed this time; try another source.',
   }));
   return placeTaken(session, scope, target.path, taken);
+}
+
+/** request_secret (spec 021, C6): the agent asks the person for a secret the application needs. */
+export async function requestSecretFor(
+  projectId: string,
+  input: { name?: unknown; reason?: unknown; service?: unknown },
+): Promise<string> {
+  const session = runningSession(projectId);
+  if (!session?.deps.secrets) return 'No work is running for this project.';
+  const asked = await requestSecret(
+    session.deps.secrets,
+    { accountId: session.work.accountId, projectId, slug: session.work.slug },
+    { name: input.name, reason: input.reason, host: input.service, source: 'agent' },
+  ).catch((error: unknown) => (error instanceof AppError ? error.code : 'refused'));
+  if (asked === 'secret_name_invalid')
+    return 'Give the name as an environment variable: upper-case letters, digits and _ (such as MAIL_API_KEY).';
+  if (asked === 'secret_name_reserved')
+    return 'This name belongs to the sandbox or to Pono; choose another one for the application.';
+  if (asked === 'secret_host_invalid')
+    return 'Give the service as a public host name, such as api.example.com, or leave it out.';
+  if (typeof asked === 'string') return 'The request could not be recorded.';
+  if (asked.state === 'given')
+    return `${asked.name} is already given: it is in your environment and in ${APP_ENV_FILE}.`;
+  return `Asked the person for ${asked.name}: they give it in Pono's console, never in a message. Go on without it (the application says clearly where it is missing). When it is given, it is added to ${APP_ENV_FILE}.`;
+}
+
+/**
+ * Writes the application's secrets again in the running sandbox of a project, after the person gave,
+ * replaced or removed one (spec 021): the file, and the services in the network list.
+ */
+export async function refreshAppSecrets(
+  deps: WorkDeps,
+  project: { accountId: string; projectId: string },
+): Promise<void> {
+  if (!deps.secrets) return;
+  const row = await withSystem(deps.db, async (c) => {
+    const found = await c.query<{ external_id: string | null; state: string; network: string[] }>(
+      'select external_id, state, network from sandboxes where project_id = $1',
+      [project.projectId],
+    );
+    return found.rows[0];
+  });
+  if (!row?.external_id || row.state !== 'running') return;
+  const app = await developmentSecrets(deps.secrets, project.accountId, project.projectId);
+  const network = [...new Set([...row.network, ...app.hosts])];
+  if (network.length !== row.network.length) {
+    await deps.host.setNetwork(row.external_id, network);
+    await withSystem(deps.db, (c) =>
+      c.query('update sandboxes set network = $2, updated_at = now() where project_id = $1', [
+        project.projectId,
+        network,
+      ]),
+    );
+  }
+  const written = await writeEnvFile(deps.host, row.external_id, APP_ENV_FILE, app.variables);
+  if (!written.ok)
+    deps.onFailure?.('app_env_mismatch', new Error(`not whole: ${written.mismatches.join(', ')}`));
 }

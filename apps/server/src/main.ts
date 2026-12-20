@@ -19,6 +19,7 @@ import {
   workersAiGenerator,
 } from '@pono/adapter-images';
 import { imagesRoutes, type ImagesDeps } from '@pono/images';
+import { secretsRoutes, type SecretsDeps } from '@pono/secrets';
 import {
   codeHostRoutes,
   continueWork,
@@ -37,6 +38,7 @@ import {
   sandboxInstances,
   worksOfSpec,
   type WorkDeps,
+  refreshAppSecrets,
 } from '@pono/work';
 import {
   checksFailed as specChecksFailed,
@@ -165,6 +167,19 @@ const images: ImagesDeps | undefined = db
     }
   : undefined;
 
+// The application's secrets (spec 021): sealed by the vault; a change is written into the running
+// sandbox of the project.
+const secrets: SecretsDeps | undefined =
+  db && vault
+    ? {
+        db,
+        vault,
+        onChanged: async (project) => {
+          if (work) await refreshAppSecrets(work, project);
+        },
+      }
+    : undefined;
+
 const work: WorkDeps | undefined =
   db && vault && sandboxHost
     ? {
@@ -173,6 +188,7 @@ const work: WorkDeps | undefined =
         host: sandboxHost,
         bridge: webSocketBridge(),
         ...(images ? { images } : {}),
+        ...(secrets ? { secrets } : {}),
         ...(config.PONO_BROWSER_PATH
           ? { camera: browserCamera({ executablePath: config.PONO_BROWSER_PATH }) }
           : {}),
@@ -294,9 +310,10 @@ const app = createApp(
           specsRoutes({ db, deps: specs, publicUrl: config.PONO_PUBLIC_URL }),
           roadmapRoutes({ deps: { db, specs, work }, publicUrl: config.PONO_PUBLIC_URL }),
           ...(images ? [imagesRoutes({ deps: images, publicUrl: config.PONO_PUBLIC_URL })] : []),
+          ...(secrets ? [secretsRoutes({ deps: secrets, publicUrl: config.PONO_PUBLIC_URL })] : []),
           ...(monitoring ? [monitoringRoutes({ db, deps: monitoring })] : []),
           connectorRoutes({
-            deps: { db, projects, specs, work, images },
+            deps: { db, projects, specs, work, images, secrets },
             publicUrl: config.PONO_PUBLIC_URL,
             // ChatGPT passes a file the person attached when the tool names that argument.
             toolMeta: { add_photo: { 'openai/fileParams': ['file'] } },

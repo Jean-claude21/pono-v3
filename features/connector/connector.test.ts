@@ -9,6 +9,7 @@ import { PROJECTS_MIGRATIONS } from '@pono/projects';
 import { SPECS_MIGRATIONS, workEnded, type SpecsDeps, type SpecWork } from '@pono/specs';
 import { WORK_MIGRATIONS, type WorkDeps } from '@pono/work';
 import { IMAGES_MIGRATIONS, type ImagesDeps } from '@pono/images';
+import { SECRETS_MIGRATIONS, setSecret, type SecretsDeps } from '@pono/secrets';
 import {
   createDatabase,
   createVault,
@@ -29,6 +30,7 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
   let test: TestDatabase;
   let db: Database;
   let app: Hono;
+  let secrets: SecretsDeps;
   const ended: string[] = [];
   const works = new Map<string, SpecWork & { specId: string }>();
 
@@ -45,6 +47,7 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
       SPECS_MIGRATIONS,
       CONNECTOR_MIGRATIONS,
       IMAGES_MIGRATIONS,
+      SECRETS_MIGRATIONS,
     ]);
     let n = 0;
     const specs: SpecsDeps = {
@@ -100,10 +103,11 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
         },
       },
     };
+    secrets = { db, vault: createVault(randomBytes(32).toString('base64')) };
     app.route(
       '/',
       connectorRoutes({
-        deps: { db, specs, work, images },
+        deps: { db, specs, work, images, secrets },
         publicUrl: PUBLIC,
         toolMeta: { add_photo: { 'files/params': ['file'] } },
       }),
@@ -334,6 +338,7 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
       'list_specs',
       'decide',
       'wait_progress',
+      'project_secrets',
       'add_photo',
       'show_preview',
     ]);
@@ -524,6 +529,44 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
     expect(status.content[0]!.text).toContain(
       `Photos: 1 of 24. The person adds them with add_photo, or in the console: ${PUBLIC}/projects/shopfront#photos.`,
     );
+  });
+
+  it('lists and asks for the secrets of the application from the chat, never a value (021: C7)', async () => {
+    const jo = await person('jo', 'workshop');
+    const { tokens } = await connect(jo.cookie);
+    const asked = await call(tokens.access_token, 'project_secrets', {
+      project: 'workshop',
+      name: 'MAIL_API_KEY',
+      reason: 'Pour envoyer les demandes du formulaire',
+      service: 'api.mail.example',
+    });
+    expect(asked.content[0]!.text).toBe(
+      `Asked for MAIL_API_KEY (development). The person pastes it here, never in the chat: ${PUBLIC}/projects/workshop#secrets. The agent gets it at its next start, or at once if it is working.`,
+    );
+    const status = await call(tokens.access_token, 'project_status', { project: 'workshop' });
+    expect(status.content[0]!.text).toContain(
+      'Secrets asked, waiting for the person: MAIL_API_KEY.',
+    );
+    const refused = await call(tokens.access_token, 'project_secrets', {
+      project: 'workshop',
+      name: 'PATH',
+    });
+    expect(refused.isError).toBe(true);
+    await setSecret(secrets, jo.account, 'workshop', {
+      name: 'MAIL_API_KEY',
+      value: 'jo-secret-value-1',
+      host: 'api.mail.example',
+    });
+    const listed = await call(tokens.access_token, 'project_secrets', { project: 'workshop' });
+    expect(listed.content[0]!.text).toBe(
+      `Secrets given (values never shown): MAIL_API_KEY (development, api.mail.example).\nThe person gives, replaces or removes them in the console: ${PUBLIC}/projects/workshop#secrets.`,
+    );
+    expect(JSON.stringify(listed)).not.toContain('jo-secret-value-1');
+    const again = await call(tokens.access_token, 'project_secrets', {
+      project: 'workshop',
+      name: 'MAIL_API_KEY',
+    });
+    expect(again.content[0]!.text).toContain('MAIL_API_KEY is already given for workshop.');
   });
 
   it('keeps the last captures on the screens when the latest work showed none (013b, E8)', async () => {

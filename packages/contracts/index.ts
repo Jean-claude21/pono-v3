@@ -633,3 +633,28 @@ export const PhotosResponse = z.object({
   limit: z.number().int(),
 });
 export type PhotosResponse = z.infer<typeof PhotosResponse>;
+
+// Spec 021: the secrets of a project's application. Names, scopes and dates only, never a value.
+export const AppSecret = z.object({
+  name: z.string(),
+  scope: z.enum(['development', 'production']),
+  host: z.string().nullable(),
+  updatedAt: z.string(),
+});
+export type AppSecret = z.infer<typeof AppSecret>;
+export const SecretRequest = z.object({
+  id: z.string(),
+  name: z.string(),
+  scope: z.enum(['development', 'production']),
+  reason: z.string(),
+  host: z.string().nullable(),
+  source: z.enum(['agent', 'assistant']),
+  createdAt: z.string(),
+});
+export type SecretRequest = z.infer<typeof SecretRequest>;
+export const SecretsResponse = z.object({
+  secrets: z.array(AppSecret),
+  requests: z.array(SecretRequest),
+  limit: z.number().int(),
+});
+export type SecretsResponse = z.infer<typeof SecretsResponse>;
