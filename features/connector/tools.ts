@@ -1,5 +1,6 @@
 import { createProject, listProjects, type ProjectsDeps } from '@pono/projects';
 import { decideSpec, listSpecs, proposeSpec, type SpecsDeps } from '@pono/specs';
+import { addPhoto, photosOfProject, type ImagesDeps } from '@pono/images';
 import {
   captureKeys,
   captureOf,
@@ -36,6 +37,8 @@ export interface ConnectorDeps {
   projects?: ProjectsDeps | undefined;
   specs?: SpecsDeps | undefined;
   work?: WorkDeps | undefined;
+  /** The person's photos (spec 018b); absent, add_photo is refused. */
+  images?: ImagesDeps | undefined;
 }
 
 interface Person {
@@ -398,6 +401,13 @@ export async function callTool(
             : null;
         if (name === 'project_status' && project.state === 'ready') lines.push(...planLines(files));
         const base = (deps.publicUrl ?? '').replace(/\/$/, '');
+        if (name === 'project_status' && project.state === 'ready' && deps.images) {
+          const photos = await photosOfProject(deps.db, person.id, project.id);
+          const link = base ? ` ${base}/projects/${project.slug}#photos` : '';
+          lines.push(
+            `Photos: ${photos.count} of ${photos.limit}. The person adds them with add_photo, or in the console:${link || ' the project page'}.`,
+          );
+        }
         return name === 'project_status'
           ? {
               ...text(lines.join('\n')),
@@ -410,6 +420,53 @@ export async function callTool(
               }),
             }
           : text(lines.join('\n'));
+      }
+      case 'add_photo': {
+        const project = await projectOf(deps, person, args.project);
+        const file = args.file as { download_url?: unknown } | undefined;
+        const url =
+          typeof file?.download_url === 'string'
+            ? file.download_url
+            : typeof args.url === 'string'
+              ? args.url
+              : '';
+        const base = (deps.publicUrl ?? '').replace(/\/$/, '');
+        const where = base ? `${base}/projects/${project.slug}#photos` : 'the project page';
+        if (!url)
+          return text(
+            `Give the photo's public https address, or the person can add it in the console: ${where}.`,
+          );
+        try {
+          const added = await addPhoto(
+            need(deps.images, 'images_unconfigured'),
+            person,
+            project.slug,
+            {
+              url,
+              description: typeof args.description === 'string' ? args.description : '',
+              source: 'assistant',
+            },
+          );
+          return text(
+            `Photo added to ${project.name} (${added.count} of 24${added.photo.description ? `: ${added.photo.description}` : ''}). The agent can put it in the site in the next work.`,
+          );
+        } catch (error) {
+          const code = error instanceof AppError ? error.code : '';
+          const why: Record<string, string> = {
+            photos_full:
+              'the project already has 24 photos; the person can remove some in the console',
+            too_large: 'the image is larger than 15 MB',
+            not_an_image: 'the address does not give an image',
+            address_refused: 'Pono only takes images at a public https address',
+          };
+          if (!why[code]) throw error;
+          return {
+            ...text(
+              `The photo was not added: ${why[code]}. The person can also add it in the console: ${where}.`,
+            ),
+            isError: true,
+          };
+        }
       }
       case 'project_files': {
         const project = await projectOf(deps, person, args.project);

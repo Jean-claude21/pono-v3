@@ -18,6 +18,8 @@ export interface ConnectorRoutesOptions {
   deps: ConnectorDeps;
   /** The console's public address: the assistant reaches Pono there (same origin, relayed). */
   publicUrl: string;
+  /** What some assistants read in a tool's metadata (which arguments are files), given by main. */
+  toolMeta?: Record<string, Record<string, unknown>>;
 }
 
 const PROTOCOL = '2025-06-18';
@@ -34,7 +36,8 @@ function open(c: Context) {
 }
 
 /** The connector: OAuth for the assistant, the MCP server, and the console's consent and list. */
-export function connectorRoutes({ deps, publicUrl }: ConnectorRoutesOptions): Hono<AccountEnv> {
+export function connectorRoutes(options: ConnectorRoutesOptions): Hono<AccountEnv> {
+  const { deps, publicUrl } = options;
   const app = new Hono<AccountEnv>();
   const base = publicUrl.replace(/\/$/, '');
   const db: Database = deps.db;
@@ -152,7 +155,14 @@ export function connectorRoutes({ deps, publicUrl }: ConnectorRoutesOptions): Ho
         return answer({ contents: [found] });
       }
       case 'tools/list':
-        return answer({ tools: TOOLS });
+        return answer({
+          tools: TOOLS.map((tool) => {
+            const extra = options.toolMeta?.[tool.name];
+            return extra
+              ? { ...tool, _meta: { ...('_meta' in tool ? tool._meta : {}), ...extra } }
+              : tool;
+          }),
+        });
       case 'tools/call':
         return answer(
           await callTool(

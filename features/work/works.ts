@@ -5,6 +5,21 @@ import { agentStatuses, openConnection } from '@pono/keys';
 import { AGENT_NOTE, PLAN_FILES, planFiles, readPlan, planLine, type PlanFiles } from '@pono/plan';
 import { effectiveMethod, readMethod } from '@pono/methods';
 import { skillFiles } from '@pono/skills';
+import {
+  CREDITS_FILE,
+  creditLine,
+  findImages,
+  generateImage,
+  imagePath,
+  imagesNote,
+  needsVisibleCredit,
+  recordImageUse,
+  takeImage,
+  withCredit,
+  type AgentScope,
+  type Taken,
+} from '@pono/images';
+import { IMAGE_SOURCES, type ImageSource } from '@pono/contracts';
 import { findProject, type Project } from '@pono/projects';
 import { AppError, recordJournal, withAccount, withSystem, type Database } from '@pono/platform';
 import { issuePass, openSandbox, sandboxOf, type WorkDeps } from './application.ts';
@@ -860,7 +875,24 @@ export async function startWork(
         return found.rows.map((row) => row.branch);
       });
       branch = options.branch ?? nextBranch([...(await namesIn(mirror)), ...used], prompt);
-      baseSha = await sendCode(changes, { externalId: sandbox.externalId, mirror, dir, branch });
+      // The branch's last delivery failed: its commits wait in the sandbox, kept for this work.
+      const last = await withSystem(deps.db, async (c) => {
+        const found = await c.query<{ state: string | null }>(
+          `select delivery->>'state' as state from works
+           where project_id = $1 and branch = $2 and kind = 'build'
+             and delivery->>'state' in ('failed', 'pushed', 'refused')
+           order by created_at desc limit 1`,
+          [project.id, branch],
+        );
+        return found.rows[0]?.state ?? null;
+      });
+      baseSha = await sendCode(changes, {
+        externalId: sandbox.externalId,
+        mirror,
+        dir,
+        branch,
+        keepUndelivered: last === 'failed',
+      });
       quality = effectiveMethod(
         (await filesAt(mirror, baseSha, [PLAN_FILES.method]))[PLAN_FILES.method],
       ).quality;
@@ -895,8 +927,8 @@ export async function startWork(
   const since = health?.seq ?? 0;
   const id = await withAccount(deps.db, person.id, async (c) => {
     const inserted = await c.query<{ id: string }>(
-      `insert into works (project_id, account_id, agent, request, state, base_seq, last_seq, branch, base_sha, spec_id)
-       values ($1, $2, $3, $4, 'starting', $5, $5, $6, $7, $8) returning id`,
+      `insert into works (project_id, account_id, agent, request, state, base_seq, last_seq, branch, base_sha, spec_id, image_sources)
+       values ($1, $2, $3, $4, 'starting', $5, $5, $6, $7, $8, $9) returning id`,
       [
         project.id,
         person.id,
@@ -906,6 +938,7 @@ export async function startWork(
         branch,
         baseSha,
         options.spec?.id ?? options.specId ?? null,
+        quality.images,
       ],
     );
     await recordJournal(c, {
@@ -976,6 +1009,7 @@ export async function startWork(
       ...(database && deps.changes?.databases ? [deps.changes.databases.agentHint] : []),
       ...(quality.skills.length ? [skillsNote(quality.skills, deps.host.base.home)] : []),
     ],
+    toolNotes: deps.images ? [imagesNote(quality.images)] : [],
   }).catch(async (error) => {
     deps.onFailure?.('work_failed', error);
     await session.finish('failed', {
@@ -997,6 +1031,8 @@ async function drive(
     tools: { url: string; pass: string } | null;
     /** The prompt as given (the verifier's text and captures), instead of Pono's instructions. */
     blocks?: ({ type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string })[];
+    /** Said only when the agent has Pono's tools (the images tools, spec 018b). */
+    toolNotes?: string[];
   },
 ) {
   await session.connect();
@@ -1031,7 +1067,9 @@ async function drive(
           },
         ]
       : [];
-  const notes = withTools ? [...input.notes, SHARE_PROGRESS_NOTE, LOOK_NOTE] : input.notes;
+  const notes = withTools
+    ? [...input.notes, SHARE_PROGRESS_NOTE, LOOK_NOTE, ...(input.toolNotes ?? [])]
+    : input.notes;
   const created = (await session.request('session/new', { cwd: input.dir, mcpServers })) as {
     sessionId: string;
   };
@@ -1650,4 +1688,144 @@ export async function pullRequestChecks(
   } finally {
     await changes.code.revoke(token).catch(() => undefined);
   }
+}
+
+// The agent's images (spec 018b). Pono fetches, reduces and writes them into the work's folder:
+// the sandbox reaches no image service. Each answer is a sentence when something is refused.
+
+async function imageScope(session: Session): Promise<AgentScope> {
+  const row = await withSystem(session.deps.db, async (c) => {
+    const found = await c.query<{ image_sources: string[] | null }>(
+      'select image_sources from works where id = $1',
+      [session.work.id],
+    );
+    return found.rows[0];
+  });
+  const sources = (row?.image_sources ?? [...IMAGE_SOURCES]).filter((s): s is ImageSource =>
+    (IMAGE_SOURCES as readonly string[]).includes(s),
+  );
+  return { projectId: session.work.projectId, accountId: session.work.accountId, sources };
+}
+
+const runningSession = (projectId: string) =>
+  [...active.values()].find((s) => s.work.projectId === projectId && !s.closed && !s.work.verify);
+
+/** Writes bytes at a path of the sandbox, in pieces small enough for one command each. */
+async function writeInSandbox(
+  deps: WorkDeps,
+  externalId: string,
+  target: string,
+  bytes: Buffer,
+): Promise<void> {
+  const encoded = bytes.toString('base64');
+  const temp = `${target}.pono-part`;
+  const dir = target.slice(0, target.lastIndexOf('/'));
+  const first = await deps.host.run(externalId, `mkdir -p '${dir}' && : > '${temp}' && echo ok`);
+  if (!first.stdout.includes('ok')) throw new Error('write_failed');
+  for (let at = 0; at < encoded.length; at += 60_000) {
+    await deps.host.run(externalId, `printf %s '${encoded.slice(at, at + 60_000)}' >> '${temp}'`);
+  }
+  const done = await deps.host.run(
+    externalId,
+    `base64 -d '${temp}' > '${target}' && rm -f '${temp}' && echo ok`,
+  );
+  if (!done.stdout.includes('ok')) throw new Error('write_failed');
+}
+
+/** find_images: candidates with their previews (C4). */
+export async function findImagesFor(
+  projectId: string,
+  input: { source?: unknown; query?: unknown; count?: unknown },
+): Promise<{ text: string; images: { data: string; mimeType: string }[] }> {
+  const session = runningSession(projectId);
+  if (!session?.deps.images) return { text: 'No work is running for this project.', images: [] };
+  const found = await findImages(session.deps.images, await imageScope(session), {
+    source: String(input.source ?? ''),
+    query: String(input.query ?? ''),
+    count: Number(input.count) || 4,
+  });
+  if (!found.ok) return { text: found.text, images: [] };
+  const lines = found.candidates.map(
+    (c, i) =>
+      `${i + 1}. id ${c.id}: « ${c.title} »${c.creator ? ` by ${c.creator}` : ''}, ${c.width}×${c.height}${c.licence ? `, ${c.licence}` : ''}.`,
+  );
+  return {
+    text: [
+      `${found.candidates.length} image(s), previews below in the same order:`,
+      ...lines,
+      'Place one with place_image (its id and a path in the repository, such as public/images/hero.jpg).',
+    ].join('\n'),
+    images: found.previews.map((p) => ({ data: p.bytes.toString('base64'), mimeType: p.mime })),
+  };
+}
+
+async function placeTaken(
+  session: Session,
+  scope: AgentScope,
+  path: string,
+  taken: Taken,
+): Promise<string> {
+  if (!taken.ok) return taken.text;
+  const dir = workDir(session.deps.host.base.home, session.work.slug);
+  const externalId = session.work.externalId!;
+  await writeInSandbox(session.deps, externalId, `${dir}/${path}`, taken.image.bytes);
+  const credits = await session.deps.host.run(
+    externalId,
+    `cat '${dir}/${CREDITS_FILE}' 2>/dev/null`,
+  );
+  const line = creditLine(path, taken.credit);
+  await writeInSandbox(
+    session.deps,
+    externalId,
+    `${dir}/${CREDITS_FILE}`,
+    Buffer.from(withCredit(credits.exitCode === 0 ? credits.stdout : null, path, line)),
+  );
+  await recordImageUse(session.deps.db, scope, { source: taken.credit.source, path });
+  const visible =
+    taken.credit.source === 'library' && needsVisibleCredit(taken.credit.licenceCode)
+      ? ` Its licence asks for a visible credit: show « ${taken.credit.title}${taken.credit.creator ? ` by ${taken.credit.creator}` : ''}, ${taken.credit.licence} » on the site.`
+      : '';
+  return `Written at ${path} (${taken.image.width}×${taken.image.height}), credit added to ${CREDITS_FILE}. Commit both.${visible}`;
+}
+
+/** place_image: a candidate written into the repository at a path, with its credit (C5). */
+export async function placeImageFor(
+  projectId: string,
+  input: { id?: unknown; path?: unknown },
+): Promise<string> {
+  const session = runningSession(projectId);
+  if (!session?.deps.images || !session.work.externalId)
+    return 'No work is running for this project.';
+  const target = imagePath(String(input.path ?? ''));
+  if (!target)
+    return 'Give a path inside the repository ending in .jpg, .webp or .png, such as public/images/hero.jpg.';
+  const scope = await imageScope(session);
+  const taken = await takeImage(session.deps.images, scope, {
+    id: String(input.id ?? ''),
+    mime: target.mime,
+  }).catch(() => ({ ok: false as const, text: 'The image could not be read; choose another.' }));
+  return placeTaken(session, scope, target.path, taken);
+}
+
+/** generate_image: an image made from a description, written at a path, with its credit (C6). */
+export async function generateImageFor(
+  projectId: string,
+  input: { prompt?: unknown; path?: unknown; shape?: unknown },
+): Promise<string> {
+  const session = runningSession(projectId);
+  if (!session?.deps.images || !session.work.externalId)
+    return 'No work is running for this project.';
+  const target = imagePath(String(input.path ?? ''));
+  if (!target)
+    return 'Give a path inside the repository ending in .jpg, .webp or .png, such as public/images/hero.jpg.';
+  const scope = await imageScope(session);
+  const taken = await generateImage(session.deps.images, scope, {
+    prompt: String(input.prompt ?? ''),
+    shape: String(input.shape ?? 'landscape'),
+    mime: target.mime,
+  }).catch(() => ({
+    ok: false as const,
+    text: 'Generation failed this time; try another source.',
+  }));
+  return placeTaken(session, scope, target.path, taken);
 }

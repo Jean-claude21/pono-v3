@@ -104,6 +104,7 @@ export const legalFr: LegalPages = {
 <li><strong>Tes méthodes :</strong> les méthodes que tu écris pour cadrer et construire tes projets (questions, phases, exigences), gardées dans ta bibliothèque et visibles de toi seul, jusqu’à ce que ton compte soit supprimé.</li>
 <li><strong>L’adresse d’agenda d’un projet :</strong> si tu la crées, Pono ne garde qu’une empreinte de son jeton (jamais l’adresse elle-même), la langue choisie et sa date, jusqu’à ce que tu en crées une nouvelle ou que le projet soit supprimé. Ton agenda lit, à son rythme, les jalons et les échéances du plan ; Pono ne sait pas quel agenda l’utilise.</li>
 <li><strong>L’avis du vérificateur :</strong> quand une PR est prête, une session séparée de ton agent regarde des captures de l’application (dans ton sandbox, avec ton abonnement) et juge chaque critère. Pono garde son avis (réussi, échoué ou incertain, une phrase par critère) avec la spec, tant que le projet existe ; les captures qu’il a vues ne sont pas gardées pour lui.</li>
+<li><strong>Tes photos de projet :</strong> celles que tu ajoutes (dans la console, ou par ton assistant avec l’adresse d’une image), avec leur description. Pono les réduit (2000 px au plus) et retire leurs métadonnées (appareil, date, lieu GPS) avant de les garder ; 24 par projet au plus. Quand ton agent en met une dans ton site, une copie entre dans ton dépôt. Pono note aussi chaque image que ton agent place dans ton dépôt (sa source et son chemin, jamais l’image), pour la limite d’images générées.</li>
 <li><strong>Ton acceptation des conditions :</strong> la version acceptée et sa date.</li>
 <li><strong>Tes sessions :</strong> une empreinte de chaque session ouverte et sa date de fin, jamais la session elle-même.</li>
 <li><strong>Tes agents reliés :</strong> le jeton d’abonnement Claude Code ou le fichier de connexion Codex que tu colles, chiffré dès réception (AES-256-GCM, clé gardée sur le serveur seulement) et lié à ton compte. Pono ne le réaffiche jamais ; il ne l’ouvre que pour lancer un travail que tu demandes.</li>
@@ -127,7 +128,7 @@ export const legalFr: LegalPages = {
       {
         id: 'duree',
         title: 'Combien de temps',
-        html: '<p>Ton compte et son journal tant que ton compte existe. Un agent relié et ses quotas jusqu’à ce que tu choisisses « Déconnecter partout » ou que ton compte soit supprimé. Ton autorisation GitHub tant que ton compte existe, ou jusqu’à ce que tu la révoques. Tes projets, leurs bases de données et leurs travaux tant que ton compte existe. Un sandbox jusqu’à ce que tu l’arrêtes : il est alors supprimé chez Agent37 avec ce qu’il contient, et ses laissez-passer cessent aussitôt de servir. Une session dure 30 jours au plus ; une session expirée est effacée à la connexion suivante de n’importe qui.</p>',
+        html: '<p>Ton compte et son journal tant que ton compte existe. Un agent relié et ses quotas jusqu’à ce que tu choisisses « Déconnecter partout » ou que ton compte soit supprimé. Ton autorisation GitHub tant que ton compte existe, ou jusqu’à ce que tu la révoques. Tes projets, leurs bases de données et leurs travaux tant que ton compte existe. Tes photos de projet jusqu’à ce que tu les retires, ou que le projet ou ton compte soit supprimé. Un sandbox jusqu’à ce que tu l’arrêtes : il est alors supprimé chez Agent37 avec ce qu’il contient, et ses laissez-passer cessent aussitôt de servir. Une session dure 30 jours au plus ; une session expirée est effacée à la connexion suivante de n’importe qui.</p>',
       },
       {
         id: 'acces',
@@ -139,6 +140,8 @@ export const legalFr: LegalPages = {
 <li><strong>Agent37</strong>, qui héberge le sandbox de tes projets dans sa région Europe, dans le compte de Pono.</li>
 <li><strong>Anthropic, PBC</strong>, à qui Pono transmet les appels au modèle de ton agent Claude Code, avec ton propre abonnement.</li>
 <li><strong>OpenAI, L.L.C.</strong>, à qui Pono transmet les appels au modèle de ton agent Codex, avec ton propre abonnement ChatGPT.</li>
+<li><strong>Cloudflare, Inc.</strong> (Workers AI), qui génère les images que ton agent demande, sur son réseau mondial, dans le compte de Pono : il reçoit la description écrite par ton agent, jamais tes photos ni ton compte.</li>
+<li><strong>Openverse</strong> (WordPress.org), où Pono cherche des photos sous licence libre : il reçoit les mots de la recherche écrits par ton agent ; Pono télécharge ensuite la photo choisie depuis le site qui l’héberge. Rien de ton compte n’est transmis.</li>
 </ul>
 <p>Dans Pono, chaque compte est isolé des autres par la base elle-même. Seuls les administrateurs de Pono voient la liste des comptes.</p>`,
       },

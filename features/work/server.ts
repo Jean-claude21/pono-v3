@@ -33,7 +33,10 @@ import {
   captureKeys,
   captureOf,
   checksFailed,
+  findImagesFor,
+  generateImageFor,
   lookAt,
+  placeImageFor,
   shareProgress,
   cancelWork,
   continueWork,
@@ -252,6 +255,65 @@ const LOOK_TOOL = {
   },
 };
 
+/** The images tools for the agent (spec 018b): Pono fetches; the sandbox downloads nothing. */
+const IMAGE_TOOLS = [
+  {
+    name: 'find_images',
+    description:
+      "Find images for the site: source « photos » gives the person's own photos for this project, « library » searches free photos (CC0, public domain, CC BY). You get small previews and ids; then call place_image.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        source: { type: 'string', enum: ['photos', 'library'] },
+        query: {
+          type: 'string',
+          description:
+            'What the image shows, in a few English words (library), or a hint (photos).',
+        },
+        count: { type: 'number', description: 'How many candidates, 1 to 6 (default 4).' },
+      },
+      required: ['source', 'query'],
+    },
+  },
+  {
+    name: 'place_image',
+    description:
+      'Put an image found with find_images into the repository at a path (reduced for the web, credit written in CREDITS.md). Commit it with your change.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'The id given by find_images.' },
+        path: {
+          type: 'string',
+          description:
+            'Inside the repository, ending in .jpg, .webp or .png (such as public/images/hero.jpg).',
+        },
+      },
+      required: ['id', 'path'],
+    },
+  },
+  {
+    name: 'generate_image',
+    description:
+      'Make an image from a description when no photo fits, and put it into the repository at a path (credit written in CREDITS.md). Describe a photograph; never ask for text, letters or logos in it.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        prompt: {
+          type: 'string',
+          description: 'One or two sentences: subject, setting, light, style.',
+        },
+        path: {
+          type: 'string',
+          description: 'Inside the repository, ending in .jpg, .webp or .png.',
+        },
+        shape: { type: 'string', enum: ['landscape', 'portrait', 'square'] },
+      },
+      required: ['prompt', 'path'],
+    },
+  },
+];
+
 const REFUSED = { error: { code: 'agent_disconnected' } };
 
 /**
@@ -270,7 +332,7 @@ export function relayRoutes({ deps }: { deps: WorkDeps | undefined }): Hono {
       method?: string;
       params?: {
         name?: string;
-        arguments?: { message?: unknown; path?: unknown; device?: unknown };
+        arguments?: Record<string, unknown>;
         protocolVersion?: string;
       };
     } | null;
@@ -282,7 +344,28 @@ export function relayRoutes({ deps }: { deps: WorkDeps | undefined }): Hono {
         capabilities: { tools: {} },
         serverInfo: { name: 'pono', version: '1' },
       });
-    if (msg.method === 'tools/list') return answer({ tools: [SHARE_PROGRESS_TOOL, LOOK_TOOL] });
+    if (msg.method === 'tools/list')
+      return answer({
+        tools: [SHARE_PROGRESS_TOOL, LOOK_TOOL, ...(deps?.images ? IMAGE_TOOLS : [])],
+      });
+    const args = msg.params?.arguments ?? {};
+    if (msg.method === 'tools/call' && msg.params?.name === 'find_images') {
+      const found = await findImagesFor(granted.projectId, args);
+      return answer({
+        content: [
+          { type: 'text', text: found.text },
+          ...found.images.map((image) => ({ type: 'image', ...image })),
+        ],
+      });
+    }
+    if (msg.method === 'tools/call' && msg.params?.name === 'place_image')
+      return answer({
+        content: [{ type: 'text', text: await placeImageFor(granted.projectId, args) }],
+      });
+    if (msg.method === 'tools/call' && msg.params?.name === 'generate_image')
+      return answer({
+        content: [{ type: 'text', text: await generateImageFor(granted.projectId, args) }],
+      });
     if (msg.method === 'tools/call' && msg.params?.name === 'look') {
       const seen = await lookAt(granted.projectId, msg.params.arguments ?? {});
       return answer({

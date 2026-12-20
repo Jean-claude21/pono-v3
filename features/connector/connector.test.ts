@@ -8,6 +8,7 @@ import { KEYS_MIGRATIONS } from '@pono/keys';
 import { PROJECTS_MIGRATIONS } from '@pono/projects';
 import { SPECS_MIGRATIONS, workEnded, type SpecsDeps, type SpecWork } from '@pono/specs';
 import { WORK_MIGRATIONS, type WorkDeps } from '@pono/work';
+import { IMAGES_MIGRATIONS, type ImagesDeps } from '@pono/images';
 import {
   createDatabase,
   createVault,
@@ -43,6 +44,7 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
       WORK_MIGRATIONS,
       SPECS_MIGRATIONS,
       CONNECTOR_MIGRATIONS,
+      IMAGES_MIGRATIONS,
     ]);
     let n = 0;
     const specs: SpecsDeps = {
@@ -82,7 +84,30 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
       bridge: {},
     } as unknown as WorkDeps;
     app = new Hono();
-    app.route('/', connectorRoutes({ deps: { db, specs, work }, publicUrl: PUBLIC }));
+    // Photos (018b): a codec that reads « IMG », a fetch that answers one public address.
+    const images: ImagesDeps = {
+      db,
+      codec: {
+        reduce: async (bytes, { mime }) => {
+          if (!bytes.toString().startsWith('IMG')) throw new Error('not an image');
+          return { bytes, mime, width: 2000, height: 1500 };
+        },
+      },
+      fetcher: {
+        fetch: async (url) => {
+          if (url !== 'https://photos.example.org/shop.jpg') throw new Error('address_refused');
+          return Buffer.from('IMG shop');
+        },
+      },
+    };
+    app.route(
+      '/',
+      connectorRoutes({
+        deps: { db, specs, work, images },
+        publicUrl: PUBLIC,
+        toolMeta: { add_photo: { 'files/params': ['file'] } },
+      }),
+    );
     app.onError((error, c) => {
       const { status, body } = toErrorBody(error);
       return c.json(body, status as 400);
@@ -309,6 +334,7 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
       'list_specs',
       'decide',
       'wait_progress',
+      'add_photo',
       'show_preview',
     ]);
     expect((await call(tokens.access_token, 'list_projects', {})).content[0]!.text).toContain(
@@ -467,6 +493,39 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
     expect(preview.content[1]!.type).toBe('image');
   });
 
+  it("adds the person's photos from the chat and says them in the status (018b: C2, C8)", async () => {
+    const ivy = await person('ivy', 'shopfront');
+    const { tokens } = await connect(ivy.cookie);
+    const listed = (await (await mcp(tokens.access_token, 'tools/list')).json()) as {
+      result: { tools: { name: string; _meta?: Record<string, unknown> }[] };
+    };
+    expect(listed.result.tools.find((t) => t.name === 'add_photo')?._meta).toEqual({
+      'files/params': ['file'],
+    });
+    const added = await call(tokens.access_token, 'add_photo', {
+      project: 'shopfront',
+      file: { download_url: 'https://photos.example.org/shop.jpg', file_id: 'f1' },
+      description: 'La vitrine',
+    });
+    expect(added.content[0]!.text).toBe(
+      'Photo added to shopfront (1 of 24: La vitrine). The agent can put it in the site in the next work.',
+    );
+    const refused = await call(tokens.access_token, 'add_photo', {
+      project: 'shopfront',
+      url: 'http://10.0.0.1/x.jpg',
+    });
+    expect(refused.isError).toBe(true);
+    expect(refused.content[0]!.text).toBe(
+      `The photo was not added: Pono only takes images at a public https address. The person can also add it in the console: ${PUBLIC}/projects/shopfront#photos.`,
+    );
+    const none = await call(tokens.access_token, 'add_photo', { project: 'shopfront' });
+    expect(none.content[0]!.text).toContain(`${PUBLIC}/projects/shopfront#photos`);
+    const status = await call(tokens.access_token, 'project_status', { project: 'shopfront' });
+    expect(status.content[0]!.text).toContain(
+      `Photos: 1 of 24. The person adds them with add_photo, or in the console: ${PUBLIC}/projects/shopfront#photos.`,
+    );
+  });
+
   it('keeps the last captures on the screens when the latest work showed none (013b, E8)', async () => {
     const gus = await person('gus', 'bread');
     const { tokens } = await connect(gus.cookie);
@@ -549,7 +608,7 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
       result: { tools: { name: string; _meta?: { ui?: { resourceUri: string } } }[] };
     };
     const screens = Object.fromEntries(
-      tools.result.tools.filter((x) => x._meta).map((x) => [x.name, x._meta!.ui!.resourceUri]),
+      tools.result.tools.filter((x) => x._meta?.ui).map((x) => [x.name, x._meta!.ui!.resourceUri]),
     );
     expect(screens).toEqual({
       project_status: 'ui://pono/progress',

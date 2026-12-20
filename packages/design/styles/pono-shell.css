@@ -1457,3 +1457,88 @@ a.rm-ev:hover {
     grid-column: 1 / -1;
   }
 }
+
+/* The project's photos (spec 018b): a grid of the person's photos, each described for the agent. */
+.photos.is-drop {
+  border-color: var(--acc);
+  background: var(--acc-soft);
+}
+.photos-b {
+  display: grid;
+  gap: 12px;
+}
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 14px;
+}
+.photo {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  min-width: 0;
+}
+.photo img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border: 1px solid var(--b1);
+  border-radius: 2px;
+  background: var(--sec);
+}
+.photo-d textarea {
+  display: block;
+  width: 100%;
+  resize: none;
+  /* Grows with the description: nothing hidden, two lines at least. */
+  field-sizing: content;
+  min-height: calc(2lh + 14px);
+  padding: 6px 8px;
+  line-height: 1.4;
+  border: 1px solid var(--b1);
+  border-radius: 2px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+}
+.photo-d textarea::placeholder {
+  color: var(--text-3);
+}
+.photo-d textarea:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 1px;
+  border-color: transparent;
+}
+.photo-acts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+}
+.photo-acts .sp {
+  flex: 1;
+}
+.photo-acts .btn {
+  height: 32px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+.photo-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--green);
+}
+.photo-ok .ico {
+  width: 13px;
+  height: 13px;
+}
+@media (max-width: 560px) {
+  .photo-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+}

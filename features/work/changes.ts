@@ -21,7 +21,8 @@ export interface ChangesDeps {
 
 const STAGING = 'staging';
 const UPLOAD_CHUNK = 60_000;
-const DOWNLOAD_CHUNK = 3_000_000;
+// The sandbox host cuts a command's output at 512 KiB: each piece, in base64, stays under it.
+export const DOWNLOAD_CHUNK = 360_000;
 
 /** Runs git; an error never carries the command line (it may hold the auth header). */
 function git(dir: string, args: string[], extraHeader?: string): Promise<string> {
@@ -126,7 +127,18 @@ async function upload(host: SandboxHost, externalId: string, file: string, targe
  */
 export async function sendCode(
   deps: ChangesDeps,
-  input: { externalId: string; mirror: string; dir: string; branch: string },
+  input: {
+    externalId: string;
+    mirror: string;
+    dir: string;
+    branch: string;
+    /**
+     * The branch's last delivery failed (018b): its commits are only in the sandbox. The branch is
+     * kept when it extends Pono's copy, and the base returned is where it started, so the next
+     * delivery takes them all.
+     */
+    keepUndelivered?: boolean;
+  },
 ): Promise<string> {
   const file = join(tmpdir(), `pono-in-${randomBytes(6).toString('hex')}.bundle`);
   try {
@@ -146,8 +158,7 @@ export async function sendCode(
       `git fetch -q --prune origin '+refs/heads/*:refs/remotes/origin/*'`,
       `git config user.name "Pono agent" && git config user.email agent@pono.invalid`,
       `(git reset -q --hard 2>/dev/null; git clean -qfd)`,
-      `if git rev-parse -q --verify origin/${branch} >/dev/null; then git checkout -q -B ${branch} origin/${branch}; elif git rev-parse -q --verify origin/${STAGING} >/dev/null; then git checkout -q -B ${branch} origin/${STAGING}; else git checkout -q -B ${branch} origin/HEAD 2>/dev/null || git checkout -q -B ${branch} $(git for-each-ref --format='%(refname)' refs/remotes/origin | head -1); fi`,
-      `git rev-parse HEAD`,
+      `if [ ${input.keepUndelivered ? 1 : 0} = 1 ] && git rev-parse -q --verify refs/heads/${branch} >/dev/null && start=$(git rev-parse -q --verify origin/${branch} || git rev-parse -q --verify origin/${STAGING}) && git merge-base --is-ancestor $start ${branch}; then git checkout -q ${branch} && echo $start; else (if git rev-parse -q --verify origin/${branch} >/dev/null; then git checkout -q -B ${branch} origin/${branch}; elif git rev-parse -q --verify origin/${STAGING} >/dev/null; then git checkout -q -B ${branch} origin/${STAGING}; else git checkout -q -B ${branch} origin/HEAD 2>/dev/null || git checkout -q -B ${branch} $(git for-each-ref --format='%(refname)' refs/remotes/origin | head -1); fi) && git rev-parse HEAD; fi`,
     ].join(' && '),
     300_000,
   );
@@ -203,7 +214,11 @@ export async function takeBack(
       `tail -c +${at + 1} ~/pono/out.bundle | head -c ${DOWNLOAD_CHUNK} | base64 -w0`,
       120_000,
     );
-    parts.push(Buffer.from(part.stdout.trim(), 'base64'));
+    const piece = Buffer.from(part.stdout.trim(), 'base64');
+    // A piece cut short would make a broken bundle: said plainly rather than as a git error.
+    if (piece.length !== Math.min(DOWNLOAD_CHUNK, bytes - at))
+      throw new AppError('download_incomplete', 502);
+    parts.push(piece);
   }
   const file = join(tmpdir(), `pono-out-${randomBytes(6).toString('hex')}.bundle`);
   const waiting = `refs/pono/incoming/${branch}`;
