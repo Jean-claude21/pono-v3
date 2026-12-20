@@ -32,6 +32,8 @@ export const PROJECT_PROBLEM: Record<string, () => string> = {
   hosts_unconfigured: m.project_error_unconfigured,
   invalid_project: m.project_error_invalid,
   host_failed: m.project_error_host_failed,
+  confirmation_mismatch: m.project_error_confirmation_mismatch,
+  work_running: m.project_error_work_running,
 };
 
 /** Database regions as people know them. */

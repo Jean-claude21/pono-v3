@@ -79,7 +79,7 @@ tournent que dans le projet (CI, sandbox). 017, 018 et 019 ajoutent leur section
 | 020 project-page    | page du projet : aperçu, fil, captures, « oui »                                                                                                                                                      | ✅   |
 | 021 app-secrets     | secrets de l'application donnés dans la console, scellés                                                                                                                                             | ✅   |
 | 022 import-project  | importer un dépôt existant (D-035)                                                                                                                                                                   | ✅   |
-| 022b delete-project | effacer un projet depuis la console ou le chat : dépôt (au choix), bases, sandbox, lignes ; confirmation écrite                                                                                      | ⏳   |
+| 022b delete-project | effacer un projet depuis la console ou le chat : dépôt (au choix), bases, sandbox, lignes ; confirmation écrite (D-036)                                                                              | ✅   |
 | 023 starters        | starters et fonctionnalités prêtes (connexion, e-mails, paiement, contact, pages légales)                                                                                                            | ⏳   |
 | 024 quality-bench   | applications de référence reconstruites et jugées à l'aveugle à chaque changement de skill                                                                                                           | ⏳   |
 

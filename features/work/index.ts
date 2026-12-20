@@ -14,6 +14,7 @@ export type {
 } from './ports.ts';
 export {
   authorizePass,
+  forgetProjectWork,
   issuePass,
   openSandbox,
   passHash,

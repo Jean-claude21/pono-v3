@@ -115,7 +115,7 @@ phases:
         state: done
       - id: '022b'
         name: 'delete-project'
-        state: todo
+        state: done
       - id: '023'
         name: 'starters'
         state: todo

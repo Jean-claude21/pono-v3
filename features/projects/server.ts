@@ -9,6 +9,7 @@ import { requireSession, sameOrigin, type AccountEnv } from '@pono/accounts';
 import { AppError, type Database } from '@pono/platform';
 import {
   createProject,
+  deleteProject,
   findProject,
   importableRepositories,
   importProject,
@@ -96,6 +97,11 @@ export function projectsRoutes({ db, deps, publicUrl }: ProjectsRoutesOptions): 
   app.get('/v1/projects/:slug', async (c) => {
     const project = await findProject(db, c.get('account').id, c.req.param('slug'));
     return c.json<ProjectSheetResponse>(await sheet(c.get('account').id, project));
+  });
+
+  app.delete('/v1/projects/:slug', async (c) => {
+    const body = await c.req.json().catch(() => null);
+    return c.json(await deleteProject(ready(), c.get('account'), c.req.param('slug'), body));
   });
 
   app.post('/v1/projects/:slug/resume', async (c) => {

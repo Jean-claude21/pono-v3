@@ -595,5 +595,20 @@
   "project_error_invalid_repository": "Ce nom de dépôt n'est pas valable : écris-le comme propriétaire/nom.",
   "project_error_repository_in_pono": "Ce dépôt est déjà dans Pono.",
   "project_checks_existing": "Gardés : la CI du dépôt tourne sur chaque PR",
-  "project_origin_imported": "Importé depuis un dépôt existant"
+  "project_origin_imported": "Importé depuis un dépôt existant",
+  "delete_title": "Effacer le projet",
+  "delete_intro": "Efface ses bases, son sandbox et tout ce que Pono garde de lui. Le dépôt reste, sauf si tu le demandes.",
+  "delete_open": "Effacer le projet…",
+  "delete_goes": "Seront effacés, sans retour possible :",
+  "delete_goes_databases": "les bases de production et de staging, et celles des branches ;",
+  "delete_goes_sandbox": "le sandbox du projet ;",
+  "delete_goes_rows": "ses specs, travaux, bilans, photos, secrets et son calendrier dans Pono.",
+  "delete_repository": "Effacer aussi le dépôt {repository} sur GitHub (irréversible)",
+  "delete_repository_imported": "Ce dépôt existait avant Pono : laisse la case vide pour le garder.",
+  "delete_confirm_label": "Pour confirmer, écris le nom du projet : {name}",
+  "delete_button": "Effacer le projet",
+  "delete_button_repository": "Effacer le projet et le dépôt",
+  "delete_running": "Effacement…",
+  "project_error_confirmation_mismatch": "Le nom écrit ne correspond pas à ce projet : rien n'a été effacé.",
+  "project_error_work_running": "Un agent travaille sur ce projet : arrête-le d'abord. Rien n'a été effacé."
 }

@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ACCOUNTS_MIGRATIONS, signIn } from '@pono/accounts';
 import {
   createDatabase,
+  AppError,
   createVault,
   PLATFORM_MIGRATIONS,
   runMigrations,
@@ -47,6 +48,8 @@ function fakeHosts() {
     'org/shared': { files: ['a.txt'], admin: false, main: true },
   };
   const added: { repo: string; branch: string; paths: string[] }[] = [];
+  const removed: string[] = [];
+  const dropped: string[] = [];
   const piped: { repo: string; branch: string | undefined }[] = [];
   const fail = new Set<string>();
   const once = (what: string) => {
@@ -107,6 +110,10 @@ function fakeHosts() {
     async branch() {
       once('branch');
     },
+    async remove(_token, fullName) {
+      once('remove');
+      removed.push(fullName);
+    },
     async protect() {
       once('protect');
       return 'unavailable';
@@ -123,9 +130,12 @@ function fakeHosts() {
         region: 'eu-test',
       };
     },
-    async delete() {},
+    async delete(id) {
+      once('database:delete');
+      dropped.push(id);
+    },
   };
-  return { calls, fail, seeded, added, piped, repositories, databases };
+  return { calls, fail, seeded, added, piped, removed, dropped, repositories, databases };
 }
 
 describe.skipIf(!adminUrl)('projects on a real Postgres', () => {
@@ -134,6 +144,9 @@ describe.skipIf(!adminUrl)('projects on a real Postgres', () => {
   let app: Hono;
   const vault = createVault(randomBytes(32).toString('base64'));
   const hosts = fakeHosts();
+  /** What the work feature is told before a deletion; `refuse` plays a working agent. */
+  const forgotten: { projectId: string; repository: string | null }[] = [];
+  let refuse = false;
 
   beforeAll(async () => {
     test = await createTestDatabase(adminUrl!);
@@ -150,6 +163,10 @@ describe.skipIf(!adminUrl)('projects on a real Postgres', () => {
       repositories: hosts.repositories,
       databases: hosts.databases,
       repositoryToken: async () => 'token',
+      beforeDelete: async ({ projectId, repository }) => {
+        if (refuse) throw new AppError('work_running', 409);
+        forgotten.push({ projectId, repository });
+      },
     };
     app = new Hono();
     app.route('/', projectsRoutes({ db, deps, publicUrl: PUBLIC }));
@@ -413,6 +430,73 @@ describe.skipIf(!adminUrl)('projects on a real Postgres', () => {
       await db.query("select slug from projects where origin = 'imported' order by slug")
     ).rows;
     expect(names.map((r) => r.slug)).toEqual(['legacy', 'plain']);
+  });
+
+  it('deletes nothing without the written name, nor while an agent works (022b: C1, C4)', async () => {
+    const ada = await person('ada');
+    hosts.calls.length = 0;
+    const wrong = await send(ada.cookie, 'DELETE', '/v1/projects/blog', { confirm: 'blo' });
+    expect(wrong.status).toBe(400);
+    expect(await wrong.json()).toEqual({ error: { code: 'confirmation_mismatch' } });
+    expect((await send(ada.cookie, 'DELETE', '/v1/projects/blog')).status).toBe(400);
+    refuse = true;
+    const busy = await send(ada.cookie, 'DELETE', '/v1/projects/blog', { confirm: 'Blog' });
+    refuse = false;
+    expect(busy.status).toBe(409);
+    expect(await busy.json()).toEqual({ error: { code: 'work_running' } });
+    expect(hosts.calls).toEqual([]);
+    expect((await send(ada.cookie, 'GET', '/v1/projects/blog')).status).toBe(200);
+  });
+
+  it('deletes the databases, sandbox and rows, keeps the repository unless asked; resumes after a failure (022b: C2, C3, C5, C6)', async () => {
+    const ada = await person('ada');
+    const eve = await person('eve');
+    expect(
+      (await send(eve.cookie, 'DELETE', '/v1/projects/blog', { confirm: 'blog' })).status,
+    ).toBe(404);
+    const project = (await db.query("select id from projects where slug = 'blog'")).rows[0];
+    const ids = (
+      await db.query(
+        "select external_id from project_resources where project_id = $1 and step like 'database_%' order by step",
+        [project.id],
+      )
+    ).rows.map((r) => r.external_id);
+    hosts.dropped.length = 0;
+    hosts.removed.length = 0;
+    hosts.fail.add('database:delete');
+    const failed = await send(ada.cookie, 'DELETE', '/v1/projects/blog', { confirm: ' BLOG ' });
+    expect(failed.status).toBe(502);
+    expect((await send(ada.cookie, 'GET', '/v1/projects/blog')).status).toBe(200);
+    const done = await send(ada.cookie, 'DELETE', '/v1/projects/blog', { confirm: 'Blog' });
+    expect(done.status).toBe(200);
+    expect(await done.json()).toEqual({ repositoryDeleted: false, repository: 'ada/blog' });
+    expect(hosts.dropped).toEqual(ids);
+    expect(hosts.removed).toEqual([]);
+    expect(forgotten.at(-1)).toEqual({ projectId: project.id, repository: 'ada/blog' });
+    expect((await send(ada.cookie, 'GET', '/v1/projects/blog')).status).toBe(404);
+    for (const table of ['projects', 'project_resources'])
+      expect(
+        (
+          await db.query(
+            `select count(*)::int as n from ${table} where ${table === 'projects' ? 'id' : 'project_id'} = $1`,
+            [project.id],
+          )
+        ).rows[0].n,
+      ).toBe(0);
+    const journal = await db.query(
+      "select data from journal where kind = 'project.deleted' and subject = 'blog'",
+    );
+    expect(journal.rows[0].data).toEqual({
+      origin: 'created',
+      repository: 'ada/blog',
+      repositoryDeleted: false,
+    });
+    const withRepo = await send(ada.cookie, 'DELETE', '/v1/projects/plain', {
+      confirm: 'plain',
+      repository: true,
+    });
+    expect(await withRepo.json()).toEqual({ repositoryDeleted: true, repository: 'ada/plain' });
+    expect(hosts.removed).toEqual(['ada/plain']);
   });
 
   it('keeps each account to its own projects (C5)', async () => {

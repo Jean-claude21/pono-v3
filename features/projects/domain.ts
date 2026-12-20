@@ -100,6 +100,12 @@ export const ImportProject = z.object({
 });
 export type ImportProject = z.infer<typeof ImportProject>;
 
+/** What the person writes to delete a project (spec 022b): its name, and whether the repository goes. */
+export const DeleteProject = z.object({
+  confirm: z.string().trim().max(100),
+  repository: z.boolean().default(false),
+});
+
 /** Pono's files an imported repository lacks (C4): never README or .gitignore, never one present. */
 export function missingFiles(
   project: { name: string; idea: string; frame?: ProjectFrame | null },
