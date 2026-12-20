@@ -82,12 +82,27 @@ export const ProjectSummary = z.object({
   state: ProjectState,
   failedStep: ProjectStep.nullable(),
   failure: z.string().nullable(),
+  /** `imported`: an existing repository brought into Pono (spec 022). */
+  origin: z.enum(['created', 'imported']),
   createdAt: z.string(),
 });
 export type ProjectSummary = z.infer<typeof ProjectSummary>;
 
 export const ProjectsResponse = z.object({ projects: z.array(ProjectSummary) });
 export type ProjectsResponse = z.infer<typeof ProjectsResponse>;
+
+/** The repositories the person administers and can bring into Pono (spec 022). */
+export const ImportableResponse = z.object({
+  repositories: z.array(
+    z.object({
+      fullName: z.string(),
+      description: z.string(),
+      private: z.boolean(),
+      url: z.string(),
+    }),
+  ),
+});
+export type ImportableResponse = z.infer<typeof ImportableResponse>;
 
 /** The project sheet: what the project owns. Database addresses are never part of it. */
 export const ProjectSheetResponse = z.object({

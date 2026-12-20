@@ -22,6 +22,11 @@ export const STEP_LABEL: Record<Step, () => string> = {
 /** Error codes the API answers with, in the person's words. */
 export const PROJECT_PROBLEM: Record<string, () => string> = {
   repository_exists: m.project_error_repository_exists,
+  repository_not_found: m.project_error_repository_not_found,
+  repository_not_allowed: m.project_error_repository_not_allowed,
+  repository_empty: m.project_error_repository_empty,
+  invalid_repository: m.project_error_invalid_repository,
+  repository_in_pono: m.project_error_repository_in_pono,
   project_exists: m.project_error_project_exists,
   reconnect_required: m.project_error_reconnect,
   hosts_unconfigured: m.project_error_unconfigured,

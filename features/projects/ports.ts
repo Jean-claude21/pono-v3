@@ -1,7 +1,12 @@
 /** A failure a person can act on; `code` is translated by the console. */
 export class HostError extends Error {
   constructor(
-    readonly code: 'repository_exists' | 'host_failed',
+    readonly code:
+      | 'repository_exists'
+      | 'repository_not_found'
+      | 'repository_not_allowed'
+      | 'repository_empty'
+      | 'host_failed',
     message: string,
   ) {
     super(message);
@@ -22,7 +27,32 @@ export interface RepositoryHost {
    * Writes the project's generic checks on `main` (unchanged when already there); `unavailable` when the
    * code host refuses pipeline files to Pono (spec 013d).
    */
-  pipeline(token: string, fullName: string): Promise<'installed' | 'unavailable'>;
+  pipeline(token: string, fullName: string, branch?: string): Promise<'installed' | 'unavailable'>;
+  /** The repositories the person administers (spec 022), newest first. */
+  importable(
+    token: string,
+  ): Promise<{ fullName: string; description: string; private: boolean; url: string }[]>;
+  /**
+   * Takes an existing repository (spec 022): `repository_not_found`, `repository_not_allowed`
+   * (no administration right) or `repository_empty`; creates `main` from the default branch when
+   * missing, and changes nothing else.
+   */
+  adopt(
+    token: string,
+    fullName: string,
+  ): Promise<{ fullName: string; url: string; description: string; mainCreated: boolean }>;
+  /** Whether a branch already runs its own CI (spec 022: then Pono's checks are not added). */
+  ownChecks(token: string, fullName: string, branch: string): Promise<boolean>;
+  /** Every file path on a branch. */
+  paths(token: string, fullName: string, branch: string): Promise<string[]>;
+  /** Adds files to a branch in one commit. */
+  addFiles(
+    token: string,
+    fullName: string,
+    branch: string,
+    files: { path: string; content: string }[],
+    message: string,
+  ): Promise<void>;
   /** Creates `branch` from `main` when missing. */
   branch(token: string, fullName: string, branch: string): Promise<void>;
   /** Requires a pull request on these branches; `unavailable` when the account's plan forbids it. */

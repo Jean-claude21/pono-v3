@@ -1,4 +1,10 @@
-import { createProject, listProjects, type ProjectsDeps } from '@pono/projects';
+import {
+  createProject,
+  importableRepositories,
+  importProject,
+  listProjects,
+  type ProjectsDeps,
+} from '@pono/projects';
 import { decideSpec, listSpecs, proposeSpec, type SpecsDeps } from '@pono/specs';
 import { addPhoto, photosOfProject, type ImagesDeps } from '@pono/images';
 import { listSecrets, requestSecretFor, type SecretsDeps } from '@pono/secrets';
@@ -284,6 +290,25 @@ export async function callTool(
   try {
     switch (name) {
       case 'list_projects': {
+        if (args.importable === true) {
+          const repositories = await importableRepositories(
+            need(deps.projects, 'projects_unconfigured'),
+            person,
+          );
+          if (!repositories.length)
+            return text(
+              'No repository to import: none the person administers is outside Pono yet.',
+            );
+          return text(
+            [
+              'Repositories the person can import (call start_project with repository once they choose):',
+              ...repositories.map(
+                (r) =>
+                  `- ${r.fullName}${r.private ? ' (private)' : ''}${r.description ? `: ${r.description}` : ''}`,
+              ),
+            ].join('\n'),
+          );
+        }
         const projects = await listProjects(deps.db, person.id);
         if (!projects.length)
           return text('No project yet. Offer to create one with start_project.');
@@ -368,13 +393,28 @@ export async function callTool(
         );
       }
       case 'start_project': {
-        const project = await createProject(need(deps.projects, 'projects_unconfigured'), person, {
-          name: args.name,
-          idea: args.idea,
-          ...(args.method !== undefined ? { method: args.method } : {}),
-          ...(args.brief !== undefined ? { brief: args.brief } : {}),
-          ...(args.phases !== undefined ? { phases: args.phases } : {}),
-        });
+        const projectsDeps = need(deps.projects, 'projects_unconfigured');
+        const project =
+          args.repository !== undefined
+            ? await importProject(projectsDeps, person, {
+                repository: args.repository,
+                ...(typeof args.idea === 'string' ? { idea: args.idea } : {}),
+                ...(args.method !== undefined ? { method: args.method } : {}),
+              })
+            : await createProject(projectsDeps, person, {
+                name: args.name,
+                idea: args.idea,
+                ...(args.method !== undefined ? { method: args.method } : {}),
+                ...(args.brief !== undefined ? { brief: args.brief } : {}),
+                ...(args.phases !== undefined ? { phases: args.phases } : {}),
+              });
+        if (project.origin === 'imported' && project.state === 'ready')
+          return text(
+            [
+              `Repository imported as « ${project.name} » (${project.slug}). Nothing of the person's code was changed: a staging branch was created, Pono's missing files (brief, plan) were added there, main and staging now take pull requests, production and staging databases exist.`,
+              'Next: read the repository with project_files, ask what the person wants to change first, then show that spec with propose_spec.',
+            ].join('\n'),
+          );
         if (project.state !== 'ready')
           return text(
             `Project « ${project.name} » stopped at ${project.failedStep}: ${project.failure}.`,

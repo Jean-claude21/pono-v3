@@ -654,3 +654,27 @@ demander.
 
 **Pourquoi** : la personne donne une clé une fois, à un seul endroit sûr, et l'application s'en sert
 tout de suite ; l'agent n'a pas à inventer un contournement, et rien ne fuit dans le dépôt.
+
+## D-035 — Importer un dépôt existant : on ajoute, on ne réécrit rien (2026-12-20, spec 022)
+
+**Contexte** : validé avant la v3 : « importer un dépôt existant, garder tes projets existants » (la
+v2 avait `adopt_project`) ; D-025 : la CI d'un projet existant vient avec l'import. Jusqu'ici, Pono
+ne savait que créer un dépôt neuf.
+
+**Décision** :
+
+1. On importe un dépôt dont la personne est administratrice et qui n'est pas déjà dans Pono ; la
+   console et le chat listent ceux-là. Un dépôt introuvable, sans droit, vide ou déjà présent est
+   refusé avant toute création, avec un message précis.
+2. Rien n'est effacé ni réécrit : `main` est créée depuis la branche par défaut si elle manque (les
+   autres branches ne bougent pas), `staging` depuis `main`, et seuls les fichiers de Pono qui
+   manquent sont ajoutés, en un commit sur `staging` (jamais sur `main`, la production).
+3. La CI du dépôt est gardée s'il a déjà un workflow ; sinon les contrôles de Pono sont posés sur
+   `staging`.
+4. Ce qui change (protection de `main` et `staging`, deux bases) est dit avant le bouton.
+5. Le projet garde son origine (`imported`) : la 022b n'effacera jamais un dépôt importé sans que
+   la personne le demande.
+6. Dans le chat, pas de nouvel outil : `list_projects` (importable) et `start_project` (repository).
+
+**Pourquoi** : la personne amène une application qui tourne déjà sans craindre pour son code, et
+Pono y travaille ensuite comme sur un projet créé par lui.

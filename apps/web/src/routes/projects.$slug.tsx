@@ -214,6 +214,9 @@ function ProjectSheet() {
                   ) : (
                     '—'
                   )}
+                  {project.origin === 'imported' ? (
+                    <small className="sheet-n">{m.project_origin_imported()}</small>
+                  ) : null}
                 </dd>
               </div>
               <div>
@@ -225,9 +228,11 @@ function ProjectSheet() {
                 <dd>
                   {checks.done && checks.detail === 'installed'
                     ? m.project_checks_on()
-                    : checks.done || project.state === 'ready'
-                      ? m.project_checks_unavailable()
-                      : '—'}
+                    : checks.done && checks.detail === 'existing'
+                      ? m.project_checks_existing()
+                      : checks.done || project.state === 'ready'
+                        ? m.project_checks_unavailable()
+                        : '—'}
                 </dd>
               </div>
               <div>
