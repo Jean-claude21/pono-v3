@@ -67,3 +67,21 @@ describe('the review of a spec (019: C2, C3)', () => {
     expect(readReview(`{"summary": "${'s'.repeat(5000)}"}`)!.summary).toHaveLength(1200);
   });
 });
+
+describe('the pages a delivery touched (020)', () => {
+  it('keeps the site pages, as preview paths, six at most', async () => {
+    const { changedPages } = await import('./domain.ts');
+    expect(
+      changedPages([
+        'index.html',
+        'contact.html',
+        'blog/index.html',
+        'specs/004-x/spec.md',
+        'specs/004-x/preview.html',
+        'style.css',
+        'contact.html',
+      ]),
+    ).toEqual(['/', '/contact.html', '/blog/']);
+    expect(changedPages(Array.from({ length: 9 }, (_, i) => `p${i}.html`))).toHaveLength(6);
+  });
+});

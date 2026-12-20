@@ -24,6 +24,7 @@ import { Shell } from '@/shell/Shell.tsx';
 import { WorksCard } from '@/works/WorksCard.tsx';
 import { SpecsCard } from '@/specs/SpecsCard.tsx';
 import { PhotosCard } from '@/projects/PhotosCard.tsx';
+import { NowCard } from '@/projects/NowCard.tsx';
 import { RoadmapCard } from '@/roadmap/RoadmapCard.tsx';
 
 const loadSheet = createServerFn({ method: 'GET' })
@@ -184,6 +185,9 @@ function ProjectSheet() {
             </div>
           ) : null}
 
+          {project.state === 'ready' && specs ? (
+            <NowCard slug={project.slug} specs={specs.specs} />
+          ) : null}
           {project.state === 'ready' && specs ? (
             <SpecsCard slug={project.slug} initial={specs} />
           ) : null}

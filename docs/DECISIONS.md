@@ -611,3 +611,22 @@ spec dans le même tuyau ; elle ne valide jamais (B3).
 
 **Pourquoi** : la personne garde la main sur chaque changement, mais n'a plus à penser seule à la
 suite ; ce que le projet apprend s'écrit dans le dépôt, là où l'agent le relit.
+
+## D-033 — La page du projet commence par « Maintenant » : la capture, l'avis, la décision, le fil (2026-12-20, spec 020)
+
+**Contexte** : validé le 16 décembre : « page du projet : aperçu en direct, fil des étapes et
+captures, bouton oui ». Jusqu'ici, il fallait la page du travail pour voir et la page de la spec pour
+décider.
+
+**Décision** :
+
+1. Une carte « Maintenant » en tête de la page du projet, seulement quand une spec attend la
+   personne ou se construit. Le reste de la page est gardé tel quel.
+2. Ordre : la dernière capture en grand (vignettes des précédentes), l'avis du vérificateur, les
+   décisions (« Oui, sur staging », « Valider », « Renvoyer à l'agent »), puis le fil compact en
+   direct (mots et commandes de l'agent, quatre lignes).
+3. L'aperçu s'ouvre dans un onglet, jamais en cadre (constat de 013b).
+4. Le vérificateur capture aussi les pages HTML que la PR ajoute ou change.
+
+**Pourquoi** : « où on en est, et qu'est-ce que je dois faire ? » trouve sa réponse en une page, sur
+téléphone comme sur ordinateur, avec les mêmes décisions que dans le chat.

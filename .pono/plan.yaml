@@ -106,7 +106,7 @@ phases:
         state: done
       - id: '020'
         name: 'project-page'
-        state: todo
+        state: done
       - id: '021'
         name: 'app-secrets'
         state: todo
