@@ -36,6 +36,7 @@ import {
   webSocketBridge,
   workRoutes,
   sandboxInstances,
+  forgetProjectWork,
   worksOfSpec,
   type WorkDeps,
   refreshAppSecrets,
@@ -210,6 +211,8 @@ const work: WorkDeps | undefined =
       }
     : undefined;
 if (!work) log.warn('sandboxes cannot be opened: vault or sandbox host missing');
+// Deleting a project first stops at a working agent, then removes its sandboxes and mirror (022b).
+if (projects && work) projects.beforeDelete = (input) => forgetProjectWork(work, input);
 
 // Specs drive works (spec 009); works tell specs when they end and when a pull request closes.
 const specs: SpecsDeps | undefined =

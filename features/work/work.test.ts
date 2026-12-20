@@ -22,6 +22,7 @@ import {
 } from '@pono/platform';
 import { createTestDatabase, type TestDatabase } from '@pono/testing';
 import {
+  forgetProjectWork,
   issuePass,
   passHash,
   projectFiles,
@@ -475,6 +476,30 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
       'sandbox.opened',
     ]);
     expect(JSON.stringify(journal.rows)).not.toMatch(/pono-pass-|sk-ant-/);
+  });
+
+  it('before a project is deleted: refuses while an agent works, then destroys every instance (022b: C2, C4)', async () => {
+    const ada = await person('ada');
+    const projectId = (
+      await db.query("select id from projects where account_id = $1 and slug = 'shop'", [
+        ada.account.id,
+      ])
+    ).rows[0].id;
+    const input = { accountId: ada.account.id, projectId, repository: null };
+    const work = await db.query(
+      "insert into works (project_id, account_id, agent, request, state) values ($1, $2, 'claude', 'x', 'running') returning id",
+      [projectId, ada.account.id],
+    );
+    hosts.calls.length = 0;
+    await expect(forgetProjectWork(deps, input)).rejects.toMatchObject({ code: 'work_running' });
+    expect(hosts.calls).toEqual([]);
+    await db.query("update works set state = 'stopped' where id = $1", [work.rows[0].id]);
+    await forgetProjectWork(deps, input);
+    expect(hosts.calls.filter((c) => c.startsWith('destroy:')).sort()).toEqual([
+      'destroy:box-1',
+      'destroy:box-2',
+    ]);
+    await db.query('delete from works where id = $1', [work.rows[0].id]);
   });
 
   it('marks a failed environment and lets the person open again', async () => {

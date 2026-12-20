@@ -1,5 +1,6 @@
 import {
   createProject,
+  deleteProject,
   importableRepositories,
   importProject,
   listProjects,
@@ -434,6 +435,24 @@ export async function callTool(
               ? "Next: write the first spec of phase 1 (title, criteria, tasks) and show it with propose_spec; it starts on the person's « yes »."
               : 'Next: frame the first change and show it with propose_spec.',
           ].join('\n'),
+        );
+      }
+      case 'delete_project': {
+        const project = await projectOf(deps, person, args.project);
+        const done = await deleteProject(
+          need(deps.projects, 'projects_unconfigured'),
+          person,
+          project.slug,
+          { confirm: String(args.confirm ?? ''), repository: args.repository === true },
+        );
+        return text(
+          `Project « ${project.name} » deleted: its databases, its sandbox and what Pono kept about it are gone. ${
+            done.repository
+              ? done.repositoryDeleted
+                ? `The repository ${done.repository} was deleted too.`
+                : `The repository ${done.repository} is kept as it is.`
+              : ''
+          }`.trim(),
         );
       }
       case 'project_status':

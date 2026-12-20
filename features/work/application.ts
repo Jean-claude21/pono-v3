@@ -1,4 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { rm } from 'node:fs/promises';
+import { mirrorDir } from './changes.ts';
 import { openConnection } from '@pono/keys';
 import type { ImagesDeps } from '@pono/images';
 import type { SecretsDeps } from '@pono/secrets';
@@ -400,6 +402,35 @@ export async function authorizePass(
         agent: row.agent,
       }
     : null;
+}
+
+/**
+ * Before a project is deleted (spec 022b): refuses while an agent works, then destroys every
+ * sandbox instance the project had and its mirror. What is already gone counts as done.
+ */
+export async function forgetProjectWork(
+  deps: WorkDeps,
+  input: { accountId: string; projectId: string; repository: string | null },
+): Promise<void> {
+  const { live, instances } = await withAccount(deps.db, input.accountId, async (c) => ({
+    live: (
+      await c.query(
+        "select 1 from works where project_id = $1 and state in ('starting', 'running') limit 1",
+        [input.projectId],
+      )
+    ).rowCount,
+    instances: (
+      await c.query<{ external_id: string }>(
+        `select external_id from sandbox_instances where project_id = $1
+         union select external_id from sandboxes where project_id = $1 and external_id is not null`,
+        [input.projectId],
+      )
+    ).rows.map((r) => r.external_id),
+  }));
+  if (live) throw new AppError('work_running', 409);
+  for (const id of instances) await deps.host.destroy(id);
+  if (deps.changes && input.repository)
+    await rm(mirrorDir(deps.changes, input.repository), { recursive: true, force: true });
 }
 
 /** Every sandbox instance and its project, for the spend at the host (spec 013). */

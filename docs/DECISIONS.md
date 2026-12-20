@@ -678,3 +678,24 @@ ne savait que créer un dépôt neuf.
 
 **Pourquoi** : la personne amène une application qui tourne déjà sans craindre pour son code, et
 Pono y travaille ensuite comme sur un projet créé par lui.
+
+## D-036 — Effacer un projet : sur le nom écrit, le dépôt seulement sur demande (2026-12-20, spec 022b)
+
+**Contexte** : rien n'effaçait un projet ; le nettoyage des essais E8 s'est fait à la main chez
+GitHub, Neon et l'hébergeur du sandbox. D-035 : un dépôt importé n'est jamais effacé sans demande.
+
+**Décision** :
+
+1. On efface depuis la console (carte en bas de la page du projet) ou le chat (`delete_project`),
+   seulement quand la personne écrit le nom du projet.
+2. Partent : les bases de production et de staging (avec celles des branches), toutes les instances
+   du sandbox, le miroir, et les lignes du projet. Le dépôt reste, créé ou importé, sauf si la
+   personne coche la case ou le demande dans le chat.
+3. Un agent qui travaille bloque l'effacement (`work_running`) : la personne l'arrête d'abord.
+4. Ordre sûr : sandbox et miroir, bases, dépôt, puis les lignes. Chaque hébergeur accepte « déjà
+   parti » ; un échec laisse le projet en place et la même demande finit le travail.
+5. Le journal garde `project.deleted` (origine, dépôt, effacé ou non). La dépense du mois d'un
+   sandbox effacé reste dans le total, montrée à part (D-023).
+
+**Pourquoi** : sortir de Pono ou nettoyer un essai se fait en une fois, sans rien oublier qui coûte,
+et sans pouvoir perdre son code par erreur.

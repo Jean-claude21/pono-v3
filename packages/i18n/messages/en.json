@@ -595,5 +595,20 @@
   "project_error_invalid_repository": "This repository name is not valid: write it as owner/name.",
   "project_error_repository_in_pono": "This repository is already in Pono.",
   "project_checks_existing": "Kept: the repository's CI runs on every PR",
-  "project_origin_imported": "Imported from an existing repository"
+  "project_origin_imported": "Imported from an existing repository",
+  "delete_title": "Delete the project",
+  "delete_intro": "Deletes its databases, its sandbox and everything Pono keeps about it. The repository stays unless you ask.",
+  "delete_open": "Delete the project…",
+  "delete_goes": "These will be deleted, with no way back:",
+  "delete_goes_databases": "the production and staging databases, and those of the branches;",
+  "delete_goes_sandbox": "the project's sandbox;",
+  "delete_goes_rows": "its specs, works, reviews, photos, secrets and calendar in Pono.",
+  "delete_repository": "Also delete the repository {repository} on GitHub (irreversible)",
+  "delete_repository_imported": "This repository existed before Pono: leave the box empty to keep it.",
+  "delete_confirm_label": "To confirm, write the project's name: {name}",
+  "delete_button": "Delete the project",
+  "delete_button_repository": "Delete the project and the repository",
+  "delete_running": "Deleting…",
+  "project_error_confirmation_mismatch": "The name written does not match this project: nothing was deleted.",
+  "project_error_work_running": "An agent is working on this project: stop it first. Nothing was deleted."
 }
