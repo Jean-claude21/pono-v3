@@ -25,23 +25,23 @@ Elles ne bloquent que les specs qui en dépendent (indiquées entre parenthèses
 
 ## P0 · Socle : le tuyau tourne
 
-| Spec              | Contenu                                                                                                                  | État |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------ | ---- |
-| 001 repo-skeleton | monorepo, `features/`, `packages/`, contrôles d'architecture, CI, branches protégées, documentation de référence         | ✅   |
-| 002 platform      | config, journal en ajout seul, événements, base pg en TCP, RLS forcée, migrations ; design de Nettio dans la console     | ✅   |
-| 003 accounts      | connexion à la console, comptes, rôles, administration                                                                   | ✅   |
-| 004 keys          | coffre scellé, abonnement relié par collage depuis la console, quotas affichés (servi au sandbox par le relais : 006)    | ✅   |
-| 005 projects      | créer un projet : dépôt, bases Neon, fiche (sandbox : 006 ; relier l'assistant en un clic : 011)                         | ✅   |
-| 006 work-sandbox  | pause, arrêt, liste réseau, environnement construit, relais du modèle (jeton hors du sandbox), aperçu                    | ✅   |
-| 007 work-agent    | pilote ACP (Claude Code, Codex), filtre des commandes, rejeu ignoré, reprise                                             | ✅   |
-| 008 git           | miroir, bundles, contrôles, poussée, PR vers staging, branche Neon par spec                                              | ✅   |
-| 009 specs         | cycle de vie d'une spec, décisions, file simple                                                                          | ✅   |
-| 010 proofs        | capture par commit, `share_progress` par ACP, faits vérifiés, fil en direct, CI                                          | ✅   |
-| 011 connector     | outils P0, OAuth, instructions, repli texte et image                                                                     | ✅   |
-| 012 chat-screens  | cadre des écrans MCP Apps, aperçu, fil du travail                                                                        | ✅   |
-| 013 monitoring    | erreurs et santé de Pono, minutes pour la personne, coûts en Administration                                              | ✅   |
-| 013b e8-fixes     | correctifs de l'essai E8 : spec bloquée, aperçu sans cadre, règle par commande, spec redonnée, quotas, titres            | ✅   |
-| 013d project-ci   | CI générique posée par Pono à la création (l'agent ne la touche pas) ; C9 attend le droit « Workflows » de l'application | ⏸    |
+| Spec              | Contenu                                                                                                               | État |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------- | ---- |
+| 001 repo-skeleton | monorepo, `features/`, `packages/`, contrôles d'architecture, CI, branches protégées, documentation de référence      | ✅   |
+| 002 platform      | config, journal en ajout seul, événements, base pg en TCP, RLS forcée, migrations ; design de Nettio dans la console  | ✅   |
+| 003 accounts      | connexion à la console, comptes, rôles, administration                                                                | ✅   |
+| 004 keys          | coffre scellé, abonnement relié par collage depuis la console, quotas affichés (servi au sandbox par le relais : 006) | ✅   |
+| 005 projects      | créer un projet : dépôt, bases Neon, fiche (sandbox : 006 ; relier l'assistant en un clic : 011)                      | ✅   |
+| 006 work-sandbox  | pause, arrêt, liste réseau, environnement construit, relais du modèle (jeton hors du sandbox), aperçu                 | ✅   |
+| 007 work-agent    | pilote ACP (Claude Code, Codex), filtre des commandes, rejeu ignoré, reprise                                          | ✅   |
+| 008 git           | miroir, bundles, contrôles, poussée, PR vers staging, branche Neon par spec                                           | ✅   |
+| 009 specs         | cycle de vie d'une spec, décisions, file simple                                                                       | ✅   |
+| 010 proofs        | capture par commit, `share_progress` par ACP, faits vérifiés, fil en direct, CI                                       | ✅   |
+| 011 connector     | outils P0, OAuth, instructions, repli texte et image                                                                  | ✅   |
+| 012 chat-screens  | cadre des écrans MCP Apps, aperçu, fil du travail                                                                     | ✅   |
+| 013 monitoring    | erreurs et santé de Pono, minutes pour la personne, coûts en Administration                                           | ✅   |
+| 013b e8-fixes     | correctifs de l'essai E8 : spec bloquée, aperçu sans cadre, règle par commande, spec redonnée, quotas, titres         | ✅   |
+| 013d project-ci   | CI générique posée par Pono à la création (l'agent ne la touche pas) ; C9 réussi le 2026-12-20 sur essai-c9           | ✅   |
 
 Fin de P0 (J1) : une spec courte demandée depuis ChatGPT est construite, la PR vers staging a sa
 CI verte et les preuves arrivent dans le chat.
@@ -53,6 +53,7 @@ CI verte et les preuves arrivent dans le chat.
 - **Pas tenu** : « la PR vers staging a sa CI verte ». Un projet créé n'avait aucune CI et l'agent
   n'a pas le droit d'en écrire une. Corrigé par la 013d : Pono pose lui-même une CI générique. Il
   reste une action de l'auteur (droit « Workflows » de l'application GitHub) pour la voir tourner.
+  Fait le 20 décembre : sur essai-c9, la PR de l'agent a son job vert. J1 est tenu.
 - **Leçons** : les vrais assistants trouvent ce que les tests ne trouvent pas (13 défauts en E8) ;
   un aperçu en cadre dépend des cookies de l'hébergeur ; une règle de sécurité se lit commande par
   commande ; l'agent ne voit pas son propre rendu tant qu'il n'a pas de navigateur (018).
