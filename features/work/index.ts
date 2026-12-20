@@ -34,6 +34,7 @@ export {
   mergePullRequest,
   nextSpecBranch,
   projectBusy,
+  projectFiles,
   pullRequestChecks,
   shareProgress,
   worksOfSpec,

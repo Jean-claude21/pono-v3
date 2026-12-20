@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { agentStatuses, openConnection } from '@pono/keys';
+import { AGENT_NOTE, PLAN_FILES, planFiles, readPlan, planLine, type PlanFiles } from '@pono/plan';
 import { findProject, type Project } from '@pono/projects';
 import { AppError, recordJournal, withAccount, withSystem, type Database } from '@pono/platform';
 import { issuePass, openSandbox, sandboxOf, type WorkDeps } from './application.ts';
@@ -28,7 +29,7 @@ import {
 } from './domain.ts';
 import type { AgentRuntime, BridgeEntry, BridgeLink } from './ports.ts';
 import { BRANCH_PATTERN, nextBranch, prTitle, type Refusal } from './git.ts';
-import { namesIn, pushChecked, refreshMirror, sendCode, takeBack } from './changes.ts';
+import { filesAt, namesIn, pushChecked, refreshMirror, sendCode, takeBack } from './changes.ts';
 import { photograph } from './previews.ts';
 import { SHARE_PROGRESS_NOTE } from './domain.ts';
 
@@ -529,6 +530,11 @@ export async function deliver(
       const facts = { ...back.stats, preview };
       const names = await namesIn(mirror);
       const base = names.includes('staging') ? 'staging' : 'main';
+      // The plan changed: Pono says whether it reads, never blocks (spec 014, C9).
+      const planText = back.paths.includes(PLAN_FILES.plan)
+        ? (await filesAt(mirror, back.sha, [PLAN_FILES.plan]))[PLAN_FILES.plan]
+        : undefined;
+      const planCheck = planText ? readPlan(planText) : null;
       const pr = await changes.code.pullRequest(token, fullName, {
         head: row.branch,
         base,
@@ -540,6 +546,14 @@ export async function deliver(
           'Checked by Pono:',
           `- ${back.commits} commit(s), ${facts.files} file(s), +${facts.insertions} / -${facts.deletions} lines`,
           '- no CI file, no secret, size under the limit',
+          ...(planCheck
+            ? planCheck.problems.length
+              ? [
+                  `- ${PLAN_FILES.plan}: ${planCheck.problems.length} problem(s) to fix`,
+                  ...planCheck.problems.map((p) => `  - ${p}`),
+                ]
+              : [`- ${PLAN_FILES.plan} reads well. ${planLine(planCheck.summary!)}`]
+            : []),
           preview
             ? `- the application answers in the sandbox (HTTP ${preview})`
             : '- the application was not running in the sandbox',
@@ -880,6 +894,7 @@ export async function startWork(
                   `The spec's request, as the person wrote it: ${options.spec.request} The request above is a follow-up on this spec, on the same branch.`,
                 ]
               : []),
+            AGENT_NOTE,
             ...(options.spec.criteria.length
               ? [
                   `Its acceptance criteria: ${options.spec.criteria.map((c, i) => `(${i + 1}) ${c}`).join(' ')}`,
@@ -1266,6 +1281,24 @@ export async function projectBusy(deps: Pick<WorkDeps, 'db'>, projectId: string)
     );
     return Boolean(found.rowCount);
   });
+}
+
+/**
+ * The project's plan files, read on Pono's copy of its repository when someone asks (spec 014):
+ * `staging` when it exists, else `main`. Null when the project has no repository yet.
+ */
+export async function projectFiles(deps: WorkDeps, projectId: string): Promise<PlanFiles | null> {
+  const changes = deps.changes;
+  const { fullName } = changes ? await resourcesOf(deps.db, projectId) : { fullName: null };
+  if (!changes || !fullName) return null;
+  const { token } = await changes.code.repositoryToken(fullName);
+  try {
+    const mirror = await refreshMirror({ ...changes, host: deps.host }, fullName, token);
+    const ref = (await namesIn(mirror)).includes('staging') ? 'staging' : 'main';
+    return planFiles(ref, await filesAt(mirror, ref, Object.values(PLAN_FILES)));
+  } finally {
+    await changes.code.revoke(token).catch(() => undefined);
+  }
 }
 
 /** The works of a spec, most recent first. */

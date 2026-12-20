@@ -6,11 +6,13 @@ import {
   followWork,
   listWorks,
   previewSandbox,
+  projectFiles,
   workItems,
   type Work,
   type WorkDeps,
 } from '@pono/work';
 import { AppError, type Database } from '@pono/platform';
+import { planLine, PLAN_FILE_KEYS, PLAN_FILES, type PlanFileKey, type PlanFiles } from '@pono/plan';
 
 export interface ConnectorDeps {
   db: Database;
@@ -39,6 +41,60 @@ export interface ToolResult {
 }
 
 const text = (value: string): ToolResult => ({ content: [{ type: 'text', text: value }] });
+
+/** The plan files, or null when they cannot be read now (no repository, code host down). */
+async function filesOf(deps: ConnectorDeps, projectId: string): Promise<PlanFiles | null> {
+  if (!deps.work) return null;
+  return projectFiles(deps.work, projectId).catch(() => null);
+}
+
+/** The longest text of one file given to the assistant. */
+const FILE_LIMIT = 8000;
+
+/** The plan files as text for the assistant (spec 014, C7): all of them, or one. */
+function filesText(files: PlanFiles, only?: PlanFileKey): string {
+  const keys = only ? [only] : PLAN_FILE_KEYS;
+  const parts = [`Read on the branch ${files.ref} of the repository.`];
+  for (const key of keys) {
+    const path = PLAN_FILES[key];
+    const body = files.texts[key];
+    parts.push('', `=== ${path} ===`);
+    if (body === null) {
+      parts.push('(missing: the agent creates it with its next spec)');
+      continue;
+    }
+    if (key === 'plan' && files.plan) {
+      parts.push(
+        files.plan.problems.length
+          ? `Problems to fix: ${files.plan.problems.join(' ')}`
+          : files.plan.summary
+            ? planLine(files.plan.summary)
+            : '',
+      );
+    }
+    parts.push(
+      body.length > FILE_LIMIT
+        ? `${body.slice(0, FILE_LIMIT)}\n… (cut at ${FILE_LIMIT} characters)`
+        : body,
+    );
+  }
+  return parts.join('\n');
+}
+
+/** Where the project stands in its own plan, for project_status (spec 014, C6). */
+function planLines(files: PlanFiles | null): string[] {
+  if (!files) return ['Plan files: not readable now.'];
+  const lines: string[] = [];
+  if (!files.plan) lines.push(`Plan: no ${PLAN_FILES.plan} on ${files.ref}.`);
+  else if (files.plan.summary) lines.push(planLine(files.plan.summary));
+  if (files.plan?.problems.length)
+    lines.push(`Plan problems (${files.plan.problems.length}): ${files.plan.problems.join(' ')}`);
+  if (files.decisions.length)
+    lines.push(
+      `Latest decisions (${files.decisions.length} in all): ${files.decisions.slice(-3).reverse().join(' | ')}`,
+    );
+  return lines;
+}
 
 /** What the screens show: the spec the person cares about now, the last steps with their captures. */
 async function screenData(
@@ -183,6 +239,9 @@ export async function callTool(
             ? `The agent is working now (since ${live.createdAt.toISOString()}).`
             : 'No agent working now.',
           ...(specs.length ? specs.map(specLine) : ['No spec yet.']),
+          ...(name === 'project_status' && project.state === 'ready'
+            ? planLines(await filesOf(deps, project.id))
+            : []),
         ];
         return name === 'project_status'
           ? {
@@ -190,6 +249,13 @@ export async function callTool(
               structuredContent: await screenData(deps, person, project, 'progress'),
             }
           : text(lines.join('\n'));
+      }
+      case 'project_files': {
+        const project = await projectOf(deps, person, args.project);
+        const files = await filesOf(deps, project.id);
+        if (!files) return text('The plan files cannot be read now: try again in a moment.');
+        const only = PLAN_FILE_KEYS.find((key) => key === args.file);
+        return text(filesText(files, only));
       }
       case 'request_change':
       case 'propose_spec': {

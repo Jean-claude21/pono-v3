@@ -74,8 +74,45 @@ export function startingFiles(project: {
       path: '.pono/plan.yaml',
       content: `# The project's roadmap, read by Pono and the agent.\nversion: 1\nproject: ${JSON.stringify(project.name)}\nphases: []\n`,
     },
+    {
+      path: 'DECISIONS.md',
+      content: `# Decisions\n\nOne entry per choice that matters, newest last: « ## D-NNN — title (date, spec) », then context, decision and why.\n`,
+    },
+    {
+      path: 'LEARNINGS.md',
+      content: `# Lessons\n\nOne entry per lesson worth keeping, newest last: « ## date · spec », then what happened and what to do next time.\n`,
+    },
+    { path: 'AGENTS.md', content: agentsGuide(project.name) },
     { path: '.gitignore', content: 'node_modules/\n.env\n.env.*\n!.env.example\ndist/\n' },
   ];
+}
+
+/**
+ * The guide every coding agent reads first (spec 014): the same for any assistant or agent. Pono
+ * gives the same method in its instructions; this file keeps it in the repository.
+ */
+export function agentsGuide(name: string): string {
+  return [
+    `# Working on ${name}`,
+    '',
+    'Read before coding:',
+    '',
+    '- `brief.md`: what the application is for.',
+    '- `.pono/plan.yaml`: the roadmap, phases in order, each with its specs.',
+    '- `DECISIONS.md`: choices already made. Follow them; change one only with a new entry.',
+    '- `LEARNINGS.md`: lessons from earlier specs.',
+    '',
+    'How work happens:',
+    '',
+    '- One spec = one branch = one pull request to `staging`. `main` is production: it changes only',
+    "  on the person's word.",
+    '- In the same pull request as the code: list the spec in `.pono/plan.yaml` under its phase and',
+    '  mark it `done` (states: todo, in_progress, waiting, done, abandoned); one `DECISIONS.md` entry',
+    '  per choice that matters; one `LEARNINGS.md` entry per lesson worth keeping.',
+    '- Never change the CI workflow files: the checks belong to Pono.',
+    '- Commit; never push. Never commit a secret.',
+    '',
+  ].join('\n');
 }
 
 /** Branches every project has: production is `main`, the person's « yes » lands on `staging`. */

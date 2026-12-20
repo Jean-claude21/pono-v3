@@ -20,6 +20,7 @@ import { createTestDatabase, type TestDatabase } from '@pono/testing';
 import {
   issuePass,
   passHash,
+  projectFiles,
   relayRoutes,
   WORK_MIGRATIONS,
   workRoutes,
@@ -1045,6 +1046,32 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
         (await db.query('select * from branch_databases')).rows,
       ]);
       expect(kept).not.toMatch(/pw\d-secretvalue|one-hour/);
+    }, 60_000);
+
+    it('reads the plan files on staging and says in the PR whether the plan reads (014: C5, C9)', async () => {
+      const liv = await project('liv');
+      const clone = (await mkdtemp(join(tmpdir(), 'pono-014-'))).replace(/\\/g, '/');
+      await sh(
+        `git clone -q -b staging "${git.remote}" "${clone}/c" && cd "${clone}/c" && git config user.name t && git config user.email t@t && printf '# Brief\\n' > brief.md && printf '# Decisions\\n\\n## D-001 — First\\n' > DECISIONS.md && git add . && git commit -qm files && git push -q origin staging`,
+      );
+      const files = await projectFiles(deps, liv.projectId);
+      expect(files).toMatchObject({ ref: 'staging', decisions: ['D-001 — First'], plan: null });
+      expect(files!.texts.brief).toBe('# Brief\n');
+      expect(files!.texts.learnings).toBeNull();
+
+      const work = (await (
+        await launch(liv.cookie, { prompt: 'Plan the next phase', agent: 'claude' })
+      ).json()) as WorkAnswer & { branch: string };
+      const done = await finishWith(
+        liv,
+        work.id,
+        `mkdir -p .pono && printf 'version: 1\\nproject: shop\\nphases:\\n  - id: p1\\n' > .pono/plan.yaml && git add . && git commit -qm plan`,
+      );
+      // A broken plan never blocks: the PR goes, with what to fix.
+      expect(done.delivery).toMatchObject({ state: 'pushed' });
+      const pr = git.prs.find((p) => p.head === work.branch)!;
+      expect(pr.body).toContain('- .pono/plan.yaml: 1 problem(s) to fix');
+      expect(pr.body).toContain('phase 1, field title');
     }, 60_000);
 
     it('shows each commit and shared step with a capture, never holding the agent (010: C3, C4, C5, C7)', async () => {

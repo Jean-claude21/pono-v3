@@ -13,7 +13,7 @@ Date : 2026-12-20.
 | C7  | Agent inchangé           | ✅ réussi    | `app.ts` inchangé (contenu et PR seulement) ; tests de la règle `workflows` verts                   |
 | C8  | Essai réel, droit absent | ✅ réussi    | `essai-013d` créé par Pono : prêt, `ci` = `unavailable`, création allée au bout                     |
 | C9  | Essai réel, droit donné  | ⏸ en attente | droits de l'application lus le 2026-12-20 : pas de `workflows` ; l'auteur doit l'ajouter            |
-| C10 | CI de Pono               | voir la PR   |                                                                                                     |
+| C10 | CI de Pono               | ✅ réussi    | PR #35, job `check` vert en 2 min 2 s                                                               |
 
 Fait vu pendant l'essai : la protection des branches répond maintenant `protected` sur le compte de
 l'auteur (elle répondait `unavailable` en E8).

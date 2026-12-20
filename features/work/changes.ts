@@ -74,6 +74,18 @@ export async function refreshMirror(
   return dir;
 }
 
+/** The texts of files at a ref of the mirror; null when a file is not there (spec 014). */
+export async function filesAt(
+  dir: string,
+  ref: string,
+  paths: readonly string[],
+): Promise<Record<string, string | null>> {
+  const texts: Record<string, string | null> = {};
+  for (const path of paths)
+    texts[path] = await git(dir, ['show', `${ref}:${path}`]).catch(() => null);
+  return texts;
+}
+
 /** Branch names and spec folders, for the next number. */
 export async function namesIn(dir: string): Promise<string[]> {
   const heads = (await git(dir, ['for-each-ref', '--format=%(refname:short)', 'refs/heads']))

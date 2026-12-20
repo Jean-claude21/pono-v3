@@ -64,7 +64,7 @@ CI verte et les preuves arrivent dans le chat.
 
 | Spec                | Contenu                                                                                                                               | État |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ---- |
-| 014 plan-files      | `brief.md`, `plan.yaml`, `DECISIONS.md`, `LEARNINGS.md` lus et écrits par PR                                                          | ⏳   |
+| 014 plan-files      | `brief.md`, `plan.yaml`, `DECISIONS.md`, `LEARNINGS.md` lus et écrits par PR                                                          | ✅   |
 | 015 scoping-skills  | cadrage par type de projet (5 questions au plus), workflow choisi, fiche du projet pour le chat                                       | ⏳   |
 | 016 roadmap         | feuille de route en Phases, Tableau, Calendrier, Jalons ; écran dans le chat                                                          | ⏳   |
 | 017 spec-authoring  | spec, critères, `tasks.md` montrés avant le code ; écran « spec à valider »                                                           | ⏳   |

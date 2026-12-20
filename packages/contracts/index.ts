@@ -332,3 +332,32 @@ export type AdminMonitoringResponse = z.infer<typeof AdminMonitoringResponse>;
 /** A person's own minutes this month: never an amount (spec 013). */
 export const MinutesResponse = z.object({ minutes: z.number(), works: z.number() });
 export type MinutesResponse = z.infer<typeof MinutesResponse>;
+
+/**
+ * `.pono/plan.yaml`, version 1 (spec 014, D-026): the project's roadmap in its repository. Phases in
+ * order, each with its specs; changed only by pull request. Unknown fields are kept and ignored.
+ */
+export const PLAN_STATES = ['todo', 'in_progress', 'waiting', 'done', 'abandoned'] as const;
+export const PlanSpec = z.looseObject({
+  id: z.union([z.string().min(1), z.number()]).transform(String),
+  name: z.string().min(1),
+  state: z.enum(PLAN_STATES),
+});
+export const PlanPhase = z.looseObject({
+  id: z.union([z.string().min(1), z.number()]).transform(String),
+  title: z.string().min(1),
+  exit: z.string().optional(),
+  specs: z
+    .array(PlanSpec)
+    .nullish()
+    .transform((specs) => specs ?? []),
+});
+export const PlanFile = z.looseObject({
+  version: z.literal(1),
+  project: z.string().min(1),
+  phases: z
+    .array(PlanPhase)
+    .nullish()
+    .transform((phases) => phases ?? []),
+});
+export type PlanFile = z.infer<typeof PlanFile>;
