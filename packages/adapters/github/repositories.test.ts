@@ -90,6 +90,11 @@ describe('the generic checks file (013d C2, C3)', () => {
     expect(CHECKS_WORKFLOW).toContain('for script in lint typecheck build test');
     expect(CHECKS_WORKFLOW).toContain('no test specified');
     expect(CHECKS_WORKFLOW).not.toMatch(/secrets\./);
+    // 023b: a real Postgres for the project's database tests.
+    expect(CHECKS_WORKFLOW).toContain('image: postgres:17');
+    expect(CHECKS_WORKFLOW).toContain(
+      'TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres',
+    );
   });
 });
 
