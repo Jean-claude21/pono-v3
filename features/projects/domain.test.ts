@@ -12,7 +12,8 @@ describe('projects domain', () => {
 
   it('runs the steps in order and skips finished ones (C3)', () => {
     expect(nextStep(new Set())).toBe('repository');
-    expect(nextStep(new Set(['repository', 'seed']))).toBe('staging_branch');
+    expect(nextStep(new Set(['repository', 'seed']))).toBe('ci');
+    expect(nextStep(new Set(['repository', 'seed', 'ci']))).toBe('staging_branch');
     expect(nextStep(new Set(STEPS))).toBeNull();
   });
 

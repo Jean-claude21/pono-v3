@@ -18,6 +18,11 @@ export interface RepositoryHost {
   ): Promise<{ fullName: string; url: string }>;
   /** Writes the starting files as the first commits of `main`; safe to run again. */
   seed(token: string, fullName: string, files: { path: string; content: string }[]): Promise<void>;
+  /**
+   * Writes the project's generic checks on `main` (unchanged when already there); `unavailable` when the
+   * code host refuses pipeline files to Pono (spec 013d).
+   */
+  pipeline(token: string, fullName: string): Promise<'installed' | 'unavailable'>;
   /** Creates `branch` from `main` when missing. */
   branch(token: string, fullName: string, branch: string): Promise<void>;
   /** Requires a pull request on these branches; `unavailable` when the account's plan forbids it. */

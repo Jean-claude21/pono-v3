@@ -407,3 +407,23 @@ titre.
 **Reporté en 018** : le sandbox n'a ni navigateur ni accès au site de Playwright (vérifié le
 2026-12-19) ; l'agent ne peut pas se capturer. La 018 lui donnera un navigateur et la consigne de se
 relire en captures avant de rendre.
+
+## D-025 — Pono pose la CI des projets qu'il crée (2026-12-20, spec 013d)
+
+**Contexte** : le critère de fin de P0 demande une PR vers staging avec sa CI verte. Les projets
+créés n'avaient aucune CI, et l'agent n'a pas le droit de changer `.github/workflows/` (règle
+`workflows`, D-024) : il ne pouvait pas en poser une.
+
+**Décision** : à la création, une étape `ci` (après les fichiers de départ, avant `staging`) écrit un
+workflow générique `checks` avec le jeton de la personne : rien à contrôler sans `package.json` ;
+sinon installation selon le verrou, puis `lint`, `typecheck`, `build` et `test` s'ils existent (le
+`test` par défaut de `npm init` est ignoré). Le fichier vit dans l'adaptateur GitHub, pas dans le
+domaine. Si GitHub refuse le fichier (l'application n'a pas le droit « Workflows »), l'étape finit
+`unavailable` et la création continue, comme la protection.
+
+**Ce qui ne change pas** : le jeton de l'agent n'a toujours aucun droit sur les workflows ; la
+personne ne change sa CI qu'en passant par Pono. Les projets créés avant restent sans CI (la pose
+sur un projet existant viendra avec 022 import-project).
+
+**Action de l'auteur** : ajouter le droit « Workflows : lecture et écriture » à l'application GitHub
+de Pono et l'accepter sur l'installation ; sans elle, C9 reste en attente.

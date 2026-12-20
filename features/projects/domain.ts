@@ -4,6 +4,7 @@ import { z } from 'zod';
 export const STEPS = [
   'repository',
   'seed',
+  'ci',
   'staging_branch',
   'protection',
   'database_production',
