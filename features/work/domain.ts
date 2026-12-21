@@ -448,10 +448,10 @@ export const Journey = z.object({
 });
 export type Journey = z.infer<typeof Journey>;
 
-/** Journeys of one spec: four at most. */
-export const JOURNEYS_MAX = 4;
-/** Captures of journeys given to the verifier: twelve at most. */
-export const JOURNEY_SHOTS_MAX = 12;
+/** Journeys of one spec: one per criterion that needs actions, eight at most (024e). */
+export const JOURNEYS_MAX = 8;
+/** Captures of journeys given to the verifier: twenty-four at most (024e). */
+export const JOURNEY_SHOTS_MAX = 24;
 
 /** The journeys file of a spec, beside its spec.md. */
 export const journeysPath = (branch: string) => `specs/${branch}/journeys.yaml`;
@@ -487,7 +487,7 @@ export function stepText(step: JourneyStep): string {
 export function journeysNote(branch: string): string {
   return [
     `When a criterion needs a person's actions (a form sent, signing in, a refusal), write ${journeysPath(branch)}: Pono plays it in a browser on your preview for the separate verifier, who sees a capture after each click.`,
-    'Format: "journeys:" then up to 4 items, each with "name", "criteria" (the numbers it shows) and "steps" (15 at most), each step one of: goto: /path · fill: <field label> with: <value> · click: <button or link text> · check: <checkbox label> · see: <text that must appear> · shot: <capture name>.',
+    `Write one journey per criterion that needs actions, so each such criterion is shown on its own. Format: "journeys:" then up to ${JOURNEYS_MAX} items, each with "name", "criteria" (the numbers it shows) and "steps" (15 at most), each step one of: goto: /path · fill: <field label> with: <value> · click: <button or link text> · check: <checkbox label> · see: <text that must appear> · shot: <capture name>.`,
     'Find fields and buttons by the words a person reads on screen. Use made-up test data (a new e-mail each time, such as one with the date). Never put a secret in it.',
   ].join(' ');
 }
@@ -547,6 +547,7 @@ export function verifierPrompt(criteria: readonly string[], captures: readonly s
     'You are a verifier, separate from the agent that built this change. You see only the acceptance criteria below and captures of the application (each labelled with its page and device).',
     'Judge each criterion from what the captures show: "pass" when they clearly show it is met, "fail" when they clearly show it is not, "unclear" when captures cannot show it (a behaviour, an e-mail, something off screen).',
     'Captures labelled « journey » were taken while Pono played the steps a person takes (filling, clicking), in order: judge a behaviour from them. A capture « failed at step n » shows where the journey broke.',
+    'A capture labelled « before this spec » shows the same page as it is on staging, just before the capture of the change. Compare them: when a page got worse in a way no criterion asks for (spacing, alignment, overflow, a lost element, unreadable text), mark the criterion closest to that page "fail" with a reason starting with « Regression: » that says what got worse. A change a criterion asks for is never a regression.',
     'Judge only what the criterion says: never blame what the person asked for, never suggest extras. Do not run commands, read files or use tools.',
     'Write each reason in one short sentence, in the language of the criteria.',
     '',
@@ -632,6 +633,7 @@ export function reviewerPrompt(input: {
     'Answer the points of the method, in the language of the spec. Be short and concrete: what happened, not praise.',
     '"lessons" and "planChanges" hold only real items: an empty list when there is none, never a sentence saying there is none.',
     'Never validate, launch or promise anything: the person decides. The plan only changes through the next spec, once the person says yes.',
+    'Write only real facts, from the files and the verdict: never a placeholder such as « à compléter », « à renseigner », « TBD » or « to be completed ». What is not known yet is left out, not announced as missing.',
     '',
     `Spec ${input.spec.number}: ${input.spec.title}`,
     `Request: ${input.spec.request}`,

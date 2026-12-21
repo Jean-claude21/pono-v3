@@ -67,28 +67,47 @@ La méthode est une **donnée** vérifiée par un schéma (D-027, 20 décembre) 
 méthodes de base, chacun peut écrire la sienne ; le moteur reste du code de Pono, les scripts ne
 tournent que dans le projet (CI, sandbox). 017, 018 et 019 ajoutent leur section à la méthode.
 
-| Spec                   | Contenu                                                                                                                                                                                              | État |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
-| 014 plan-files         | `brief.md`, `plan.yaml`, `DECISIONS.md`, `LEARNINGS.md` lus et écrits par PR                                                                                                                         | ✅   |
-| 015 methods            | méthodes écrites en données (schéma) : cadrage (5 questions au plus), phases du workflow, exigences ; six méthodes de base ; la personne écrit les siennes ; fiche et premier plan                   | ✅   |
-| 016 roadmap            | feuille de route en Phases, Tableau, Calendrier, Jalons, Texte ; dates facultatives ; adresse d'agenda ; bande des phases dans le chat                                                               | ✅   |
-| 017 spec-authoring     | spec, critères, `tasks.md` montrés avant le code ; écran « spec à valider » ; section « spec » de la méthode ; dire « limite d’usage atteinte, reprise à… » au lieu de « rien poussé » (constat 016) | ✅   |
-| 018 quality-loop       | skill de design obligatoire, navigateur dans le sandbox et relecture en captures par l'agent, CI rouge → reprise, vérificateur séparé ; section « qualité » de la méthode                            | ✅   |
-| 018b image-sources     | images du site : photos de la personne, banques libres, génération ; fichier des crédits dans le dépôt                                                                                               | ✅   |
-| 019 plan-loop          | bilan, plan réajusté, décisions et leçons, spec suivante proposée ; section « bilan » de la méthode                                                                                                  | ✅   |
-| 020 project-page       | page du projet : aperçu, fil, captures, « oui »                                                                                                                                                      | ✅   |
-| 021 app-secrets        | secrets de l'application donnés dans la console, scellés                                                                                                                                             | ✅   |
-| 022 import-project     | importer un dépôt existant (D-035)                                                                                                                                                                   | ✅   |
-| 022b delete-project    | effacer un projet depuis la console ou le chat : dépôt (au choix), bases, sandbox, lignes ; confirmation écrite (D-036)                                                                              | ✅   |
-| 023 starters           | starter « Application Pono » (fr/en, pages légales sur faits) ; contact et e-mails prêts (D-037)                                                                                                     | ✅   |
-| 023b auth-payments     | fonctionnalités prêtes connexion (mot de passe oublié, conditions, double saisie, afficher/masquer) et paiement                                                                                      | ✅   |
-| 024 quality-bench      | applications de référence reconstruites et jugées à l'aveugle à chaque changement de skill                                                                                                           | ✅   |
-| 024b chat-agent        | choisir l'agent d'une spec depuis le chat ; la ligne de la spec dit son agent (constat J2)                                                                                                           | ✅   |
-| 024c verifier-journeys | le vérificateur voit des parcours joués (remplir, cliquer) ; vérification, juge et bilan réveillent le sandbox (constats J2)                                                                         | ✅   |
-| 024d branch-release    | Pono libère la base d'une branche qu'il fusionne ou abandonne ; une file arrêtée repart au démarrage (constat J2)                                                                                    | ✅   |
+| Spec                   | Contenu                                                                                                                                                                                                         | État |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| 014 plan-files         | `brief.md`, `plan.yaml`, `DECISIONS.md`, `LEARNINGS.md` lus et écrits par PR                                                                                                                                    | ✅   |
+| 015 methods            | méthodes écrites en données (schéma) : cadrage (5 questions au plus), phases du workflow, exigences ; six méthodes de base ; la personne écrit les siennes ; fiche et premier plan                              | ✅   |
+| 016 roadmap            | feuille de route en Phases, Tableau, Calendrier, Jalons, Texte ; dates facultatives ; adresse d'agenda ; bande des phases dans le chat                                                                          | ✅   |
+| 017 spec-authoring     | spec, critères, `tasks.md` montrés avant le code ; écran « spec à valider » ; section « spec » de la méthode ; dire « limite d’usage atteinte, reprise à… » au lieu de « rien poussé » (constat 016)            | ✅   |
+| 018 quality-loop       | skill de design obligatoire, navigateur dans le sandbox et relecture en captures par l'agent, CI rouge → reprise, vérificateur séparé ; section « qualité » de la méthode                                       | ✅   |
+| 018b image-sources     | images du site : photos de la personne, banques libres, génération ; fichier des crédits dans le dépôt                                                                                                          | ✅   |
+| 019 plan-loop          | bilan, plan réajusté, décisions et leçons, spec suivante proposée ; section « bilan » de la méthode                                                                                                             | ✅   |
+| 020 project-page       | page du projet : aperçu, fil, captures, « oui »                                                                                                                                                                 | ✅   |
+| 021 app-secrets        | secrets de l'application donnés dans la console, scellés                                                                                                                                                        | ✅   |
+| 022 import-project     | importer un dépôt existant (D-035)                                                                                                                                                                              | ✅   |
+| 022b delete-project    | effacer un projet depuis la console ou le chat : dépôt (au choix), bases, sandbox, lignes ; confirmation écrite (D-036)                                                                                         | ✅   |
+| 023 starters           | starter « Application Pono » (fr/en, pages légales sur faits) ; contact et e-mails prêts (D-037)                                                                                                                | ✅   |
+| 023b auth-payments     | fonctionnalités prêtes connexion (mot de passe oublié, conditions, double saisie, afficher/masquer) et paiement                                                                                                 | ✅   |
+| 024 quality-bench      | applications de référence reconstruites et jugées à l'aveugle à chaque changement de skill                                                                                                                      | ✅   |
+| 024b chat-agent        | choisir l'agent d'une spec depuis le chat ; la ligne de la spec dit son agent (constat J2)                                                                                                                      | ✅   |
+| 024c verifier-journeys | le vérificateur voit des parcours joués (remplir, cliquer) ; vérification, juge et bilan réveillent le sandbox (constats J2)                                                                                    | ✅   |
+| 024d branch-release    | Pono libère la base d'une branche qu'il fusionne ou abandonne ; une file arrêtée repart au démarrage (constat J2)                                                                                               | ✅   |
+| 024e j2-gaps           | un parcours par critère (plus de limite à 4) ; avant / après des pages touchées jugé par le vérificateur ; agent en attente de limite placé en dernier ; le bilan ne propose rien « à compléter » (constats J2) | ✅   |
 
 Fin de P1 (J2) : une application à plusieurs rôles, une dizaine de specs enchaînées depuis
 ChatGPT, qualité tenue de la première à la dernière. Dès J2, Pono se construit avec Pono.
+
+### Bilan de P1 (21 décembre 2026)
+
+Rapport : `pono-strategie/v3/preuves/rapport-j2.md` (essai-j2, atelier vélo à trois rôles, 7 sur 9
+critères réussis).
+
+- **Tenu** : dix specs sur staging, toutes proposées, validées et fusionnées depuis l'assistant (30
+  décisions, source assistant) ; sept venues du bilan ; CI verte avant chaque fusion ; rôles isolés
+  et prouvés par les tests du projet ; aucune commande de l'agent refusée à tort (0 sur 324) ; les
+  critères échoués repris par « change » avant la fusion (005, 007, 013).
+- **Pas tenu** : « qualité tenue de la première à la dernière » : une régression d'espacement sur
+  l'inscription est passée la CI, le vérificateur et le bilan, parce qu'aucun ne compare avec la
+  version d'avant (correctif 015 en file dans essai-j2 ; cause traitée par 024e). La partie ChatGPT
+  (J2-9) attend une session de l'auteur : l'essai a été mené depuis Claude Code.
+- **Leçons** : les parcours trouvent ce que la CI laisse passer (005) ; une ressource libérée
+  seulement par un webhook fuit quand le webhook manque (024d) ; quatre parcours ne suffisent pas à
+  une spec à plusieurs rôles ; un bilan peut proposer des textes provisoires si on ne l'interdit pas.
+- **Réajusté** : 024b, 024c, 024d ajoutées et livrées pendant l'essai ; 024e ajoutée avant P2.
 
 ## P2 · Production et bascule
 

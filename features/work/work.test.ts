@@ -39,6 +39,8 @@ import {
   type SandboxHost,
   type WorkDeps,
   startVerify,
+  launchableAgents,
+  specLooksClosed,
   startJudge,
   startReview,
 } from './index.ts';
@@ -883,6 +885,27 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
     expect((await workState(hal.cookie, hal.work.id)).work.resetsAt).toBe(
       '2027-01-01T10:00:00.000Z',
     );
+    // A spec without a named agent goes to one that can work now (024e, C5): the agent waiting
+    // for its limit comes last; it stays launchable when named.
+    const both = await db.query<{ agent: string }>(
+      'select agent from agent_connections where account_id = $1',
+      [hal.account.id],
+    );
+    const waiting = both.rows[0]!.agent as 'claude' | 'codex';
+    const other: 'claude' | 'codex' = waiting === 'claude' ? 'codex' : 'claude';
+    await db.query(
+      "insert into agent_connections (account_id, agent, sealed) values ($1, $2, 'sealed')",
+      [hal.account.id, other],
+    );
+    const runtimes = [model.runtime, { ...model.runtime, agent: other }];
+    expect(await launchableAgents({ db: deps.db, runtimes }, hal.account.id)).toEqual([
+      other,
+      waiting,
+    ]);
+    await db.query('delete from agent_connections where account_id = $1 and agent = $2', [
+      hal.account.id,
+      other,
+    ]);
 
     const ida = await started('ida', true);
     const second = [...agents.received].reverse().find((m) => m.type === 'start')!.env!
@@ -1536,6 +1559,63 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
       expect(listed.works.map((w) => w.id)).not.toContain(started!.workId);
       const prsBefore = git.prs.length;
       expect(git.prs.length).toBe(prsBefore);
+
+      // Before / after (024e, C2, C3): the verifier's page captures wait with the spec; merged,
+      // they become the pages as they are on staging, and the next verification sees each one
+      // « before this spec » just ahead of its new capture.
+      const looks = () =>
+        db.query<{ spec_id: string; path: string; device: string; merged: boolean }>(
+          'select spec_id, path, device, merged_at is not null as merged from page_looks where project_id = (select project_id from works where id = $1) order by path, device',
+          [work.id],
+        );
+      expect((await looks()).rows.map((r) => [r.path, r.device, r.merged])).toEqual([
+        ['/', 'desktop', false],
+        ['/', 'phone', false],
+        ['/gallery.html', 'desktop', false],
+        ['/gallery.html', 'phone', false],
+      ]);
+      await specLooksClosed(deps, specId, true);
+      expect((await looks()).rows.every((r) => r.merged)).toBe(true);
+      await until(
+        async () =>
+          !(await db.query("select 1 from works where state in ('starting', 'running')")).rowCount,
+        'verifier ended',
+      );
+      const again = await startVerify(
+        deps,
+        { id: pia.account.id, login: 'pia' },
+        { slug: 'shop', specId, criteria: ['A gallery shows six images', 'The page has a footer'] },
+      );
+      await until(async () => verdicts.length === 2, 'second verdict');
+      expect(again?.workId).toBeTruthy();
+      const twice = (verdicts[1] as { captures: { label: string }[] }).captures.map((c) => c.label);
+      expect(twice.slice(0, 4)).toEqual([
+        '/ on desktop, before this spec',
+        '/ on desktop',
+        '/ on phone, before this spec',
+        '/ on phone',
+      ]);
+      // A later spec merged replaces the older look of the same page; an abandoned one keeps nothing.
+      const later = randomUUID();
+      await db.query(
+        `insert into page_looks (project_id, account_id, spec_id, path, device, mime, bytes)
+         select project_id, account_id, $2, '/', 'desktop', 'image/png', '\\x00' from works where id = $1`,
+        [work.id, later],
+      );
+      await specLooksClosed(deps, later, true);
+      // (the second verification's own looks wait for its next merge)
+      const home = (await looks()).rows.filter(
+        (r) => r.path === '/' && r.device === 'desktop' && r.merged,
+      );
+      expect(home).toEqual([{ spec_id: later, path: '/', device: 'desktop', merged: true }]);
+      const dropped = randomUUID();
+      await db.query(
+        `insert into page_looks (project_id, account_id, spec_id, path, device, mime, bytes)
+         select project_id, account_id, $2, '/', 'phone', 'image/png', '\\x00' from works where id = $1`,
+        [work.id, dropped],
+      );
+      await specLooksClosed(deps, dropped, false);
+      expect((await looks()).rows.some((r) => r.spec_id === dropped)).toBe(false);
       delete deps.onVerified;
 
       // The bench's blind judge (024): a separate session, in an empty folder, without tools, that

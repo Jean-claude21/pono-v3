@@ -32,6 +32,8 @@ describe('the review of a spec (019: C2, C3)', () => {
     expect(prompt).toContain('Never validate');
     expect(prompt).toContain('an empty list when there is none');
     expect(prompt).toContain('write the next spec');
+    // J2: a review proposed legal pages « à renseigner » (024e, C4).
+    expect(prompt).toContain('never a placeholder such as « à compléter », « à renseigner »');
     const signal = reviewerPrompt({ spec, verdict: null, points: [], next: 'signal', files: {} });
     expect(signal).toContain('"next" is null');
     expect(signal).toContain('Verifier: no verdict');

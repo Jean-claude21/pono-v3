@@ -1288,6 +1288,9 @@ export async function startVerify(
   const captures: Capture[] = [];
   // The method's pages, then those the agent looked at while building and those the delivery touched (six at most).
   const pages = [...new Set([...quality.pages, ...last.pages])].slice(0, 6);
+  // Each page as it is on staging, given just before its new capture (spec 024e).
+  const before = await stagingLooks(deps, project.id, pages);
+  const looks: { path: string; device: 'desktop' | 'phone'; mime: string; bytes: Buffer }[] = [];
   for (const path of pages) {
     for (const device of ['desktop', 'phone'] as const) {
       const shot = await photograph(deps, {
@@ -1296,14 +1299,27 @@ export async function startVerify(
         path,
         ...(device === 'phone' ? { width: PHONE_WIDTH } : {}),
       }).catch(() => null);
-      if (shot)
+      if (!shot) continue;
+      const old = before.get(`${path} ${device}`);
+      if (old)
         captures.push({
-          label: `${path} on ${device}`,
-          data: shot.bytes.toString('base64'),
-          mimeType: shot.mime,
+          label: `${path} on ${device}, before this spec`,
+          data: old.bytes.toString('base64'),
+          mimeType: old.mime,
         });
+      captures.push({
+        label: `${path} on ${device}`,
+        data: shot.bytes.toString('base64'),
+        mimeType: shot.mime,
+      });
+      looks.push({ path, device, mime: shot.mime, bytes: shot.bytes });
     }
   }
+  await keepLooks(
+    deps,
+    { projectId: project.id, accountId: person.id, specId: input.specId },
+    looks,
+  );
   // The journeys the agent wrote for the criteria that need actions (spec 024c): played, never
   // blocking; a wrong file is said in the journal and the pages alone are judged.
   const journeysFile = await deps.host
@@ -1393,6 +1409,84 @@ export async function startVerify(
     await session.finish('failed', { failure: 'agent_error' });
   });
   return { workId: id };
+}
+
+/** The pages as they are on staging (spec 024e): the last merged look of each page and device. */
+async function stagingLooks(
+  deps: WorkDeps,
+  projectId: string,
+  paths: readonly string[],
+): Promise<Map<string, { mime: string; bytes: Buffer }>> {
+  if (!paths.length) return new Map();
+  return withSystem(deps.db, async (c) => {
+    const found = await c.query<{ path: string; device: string; mime: string; bytes: Buffer }>(
+      `select distinct on (path, device) path, device, mime, bytes from page_looks
+       where project_id = $1 and merged_at is not null and path = any($2)
+       order by path, device, merged_at desc`,
+      [projectId, paths],
+    );
+    return new Map(
+      found.rows.map((r) => [`${r.path} ${r.device}`, { mime: r.mime, bytes: r.bytes }]),
+    );
+  });
+}
+
+/** The verifier's page captures of a spec, kept until it reaches staging or is abandoned (024e). */
+async function keepLooks(
+  deps: WorkDeps,
+  owner: { projectId: string; accountId: string; specId: string },
+  looks: readonly { path: string; device: string; mime: string; bytes: Buffer }[],
+): Promise<void> {
+  await withSystem(deps.db, async (c) => {
+    await c.query('delete from page_looks where spec_id = $1 and merged_at is null', [
+      owner.specId,
+    ]);
+    for (const look of looks) {
+      if (look.bytes.length > 1_048_576) continue;
+      await c.query(
+        `insert into page_looks (project_id, account_id, spec_id, path, device, mime, bytes)
+         values ($1, $2, $3, $4, $5, $6, $7)`,
+        [
+          owner.projectId,
+          owner.accountId,
+          owner.specId,
+          look.path,
+          look.device,
+          look.mime,
+          look.bytes,
+        ],
+      );
+    }
+  });
+}
+
+/**
+ * A spec reached staging or was abandoned (spec 024e): merged, its last looks become the pages as
+ * they are on staging and replace the older ones of the same pages; abandoned, they go.
+ */
+export async function specLooksClosed(
+  deps: Pick<WorkDeps, 'db'>,
+  specId: string,
+  merged: boolean,
+): Promise<void> {
+  await withSystem(deps.db, async (c) => {
+    if (!merged) {
+      await c.query('delete from page_looks where spec_id = $1 and merged_at is null', [specId]);
+      return;
+    }
+    const kept = await c.query<{ project_id: string; path: string; device: string }>(
+      `update page_looks set merged_at = now() where spec_id = $1 and merged_at is null
+       returning project_id, path, device`,
+      [specId],
+    );
+    for (const look of kept.rows) {
+      await c.query(
+        `delete from page_looks where project_id = $1 and path = $2 and device = $3
+           and merged_at is not null and spec_id <> $4`,
+        [look.project_id, look.path, look.device, specId],
+      );
+    }
+  });
 }
 
 /**
@@ -1879,9 +1973,28 @@ export async function launchableAgents(
   accountId: string,
 ): Promise<('claude' | 'codex')[]> {
   const run = new Set(deps.runtimes.map((r) => r.agent));
-  return (await agentStatuses(deps.db, accountId))
+  const agents = (await agentStatuses(deps.db, accountId))
     .filter((s) => s.connectedAt !== null && run.has(s.agent))
     .map((s) => s.agent);
+  // An agent whose last work waits for a usage limit not lifted yet comes last (spec 024e): a spec
+  // without a named agent goes to one that can work now; named, it is still allowed.
+  const limited = await withAccount(deps.db, accountId, async (c) => {
+    const found = await c.query<{
+      agent: 'claude' | 'codex';
+      state: string;
+      resets_at: Date | null;
+    }>(
+      `select distinct on (agent) agent, state, resets_at from works
+       where account_id = $1 order by agent, created_at desc`,
+      [accountId],
+    );
+    return new Set(
+      found.rows
+        .filter((w) => w.state === 'waiting_quota' && w.resets_at && w.resets_at > new Date())
+        .map((w) => w.agent),
+    );
+  });
+  return [...agents.filter((a) => !limited.has(a)), ...agents.filter((a) => limited.has(a))];
 }
 
 /** Whether an agent works on the project right now. */

@@ -266,6 +266,10 @@ describe('quality of a work (018)', () => {
     expect(prompt).toContain('1. The menu shows prices');
     expect(prompt).toContain('Captures: / on desktop.');
     expect(prompt).toMatch(/never blame what the person asked for/);
+    // Before / after (024e, C4): a page that got worse fails the closest criterion.
+    expect(prompt).toContain('« before this spec »');
+    expect(prompt).toContain('« Regression: »');
+    expect(prompt).toContain('A change a criterion asks for is never a regression.');
     expect(
       readVerdict(
         'Here: [{"criterion":1,"verdict":"fail","reason":"No price"},{"criterion":9,"verdict":"pass"}]',
@@ -325,7 +329,11 @@ describe('journeys the verifier sees played (024c: C1, C2)', () => {
       problems: ['bad indentation'],
     });
     const many = { name: 'j', steps: [{ goto: '/' }] };
-    expect(checkJourneys({ ok: true, value: { journeys: Array(5).fill(many) } }).journeys).toEqual(
+    // One journey per criterion (024e, C1): eight pass, nine are too many.
+    expect(
+      checkJourneys({ ok: true, value: { journeys: Array(8).fill(many) } }).journeys,
+    ).toHaveLength(8);
+    expect(checkJourneys({ ok: true, value: { journeys: Array(9).fill(many) } }).journeys).toEqual(
       [],
     );
   });
@@ -333,6 +341,8 @@ describe('journeys the verifier sees played (024c: C1, C2)', () => {
   it('tells the agent where and how to write them, without secrets', () => {
     const note = journeysNote('003-sign-up');
     expect(note).toContain('specs/003-sign-up/journeys.yaml');
+    expect(note).toContain('one journey per criterion');
+    expect(note).toContain('up to 8 items');
     expect(note).toContain('fill: <field label> with: <value>');
     expect(note).toContain('Never put a secret in it');
   });
