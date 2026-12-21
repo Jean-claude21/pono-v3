@@ -99,6 +99,7 @@ export const INSTRUCTIONS = [
   "The project keeps its plan, decisions and lessons in its repository (project_files). A change to the plan is a change like any other: request_change, with the person's words.",
   'The plan can carry days (YYYY-MM-DD): a milestone per phase, not_before and due per spec. When the person gives a date, ask for it in the change. They see the plan in the roadmap of the console (phases, board, calendar, milestones) and can subscribe their own calendar to it there.',
   "Deleting a project is the person's decision: say what goes (databases, sandbox, specs, photos, secrets) and that the repository stays unless they ask, ask them to write the project's name, then call delete_project with what they wrote.",
+  "The person's data is theirs: for a copy, call my_data and give the link. Deleting the account is their decision: say that every project goes with it and that repositories stay unless they ask, ask them to write their login, then call delete_account with what they wrote.",
 ].join('\n');
 
 export const STATE: Record<string, string> = {
@@ -299,6 +300,33 @@ export const TOOLS = [
         },
       },
       required: ['project', 'confirm'],
+    },
+  },
+  {
+    name: 'my_data',
+    description:
+      'Gives a link to a copy of everything Pono keeps about the person (JSON), when they ask for their data. The link opens once, within ten minutes.',
+    inputSchema: { type: 'object', properties: {}, required: [] },
+  },
+  {
+    name: 'delete_account',
+    description:
+      "Deletes the person's Pono account, only when they ask for it in their own words: every project (databases, sandboxes, everything Pono keeps), then the account. Repositories stay unless they ask. Refused while an agent works.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        confirm: {
+          type: 'string',
+          description:
+            'The person’s login exactly as they wrote it to confirm; ask them to write it first.',
+        },
+        repositories: {
+          type: 'boolean',
+          description:
+            'True only when the person asked to delete their repositories too (irreversible).',
+        },
+      },
+      required: ['confirm'],
     },
   },
   {

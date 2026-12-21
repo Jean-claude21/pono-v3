@@ -54,10 +54,17 @@ export function Shell({
           ))}
         </nav>
         <div className="side-foot">
-          <span className="ini" aria-hidden="true">
-            {viewer.login.slice(0, 1).toUpperCase()}
-          </span>
-          <b title={viewer.login}>{viewer.login}</b>
+          <a
+            className="side-acct"
+            href="/account"
+            aria-current={current === '/account' ? 'page' : undefined}
+            title={m.account_title()}
+          >
+            <span className="ini" aria-hidden="true">
+              {viewer.login.slice(0, 1).toUpperCase()}
+            </span>
+            <b>{viewer.login}</b>
+          </a>
           <button type="button" className="btn ghost" onClick={signOut}>
             {m.sign_out()}
           </button>
@@ -67,6 +74,14 @@ export function Shell({
         <div className="tabs">
           <a className="brand-phone" href="/">
             {m.meta_title()}
+          </a>
+          <a
+            className="acct-phone"
+            href="/account"
+            aria-label={m.account_title()}
+            aria-current={current === '/account' ? 'page' : undefined}
+          >
+            {viewer.login.slice(0, 1).toUpperCase()}
           </a>
         </div>
         <nav className="bnav" aria-label={m.nav_label()}>

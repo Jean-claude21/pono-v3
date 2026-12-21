@@ -5,6 +5,7 @@ import { KEYS_MIGRATIONS } from '@pono/keys';
 import { METHODS_MIGRATIONS } from '@pono/methods';
 import { ROADMAP_MIGRATIONS } from '@pono/roadmap';
 import { INBOX_MIGRATIONS } from '@pono/inbox';
+import { PRIVACY_MIGRATIONS } from '@pono/privacy';
 import { IMAGES_MIGRATIONS } from '@pono/images';
 import { SECRETS_MIGRATIONS } from '@pono/secrets';
 import { PROJECTS_MIGRATIONS } from '@pono/projects';
@@ -46,6 +47,7 @@ try {
     CONNECTOR_MIGRATIONS,
     MONITORING_MIGRATIONS,
     BENCH_MIGRATIONS,
+    PRIVACY_MIGRATIONS,
   ]);
   log.info('migrations applied', { count: applied.length, applied });
 } catch (error) {

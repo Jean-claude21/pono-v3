@@ -4,6 +4,10 @@
 .brand-phone {
   display: none;
 }
+/* On a phone the account is the initial at the right of the top bar (spec 031). */
+.acct-phone {
+  display: none;
+}
 @media (max-width: 760px) {
   .brand-phone {
     display: inline-flex;
@@ -12,12 +16,39 @@
     font-weight: 600;
     letter-spacing: -0.02em;
   }
+  .acct-phone {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    margin-left: auto;
+    background: var(--sec);
+    color: var(--text);
+    font: 600 13px var(--mono);
+  }
+  .acct-phone[aria-current='page'] {
+    outline: 1px solid var(--text);
+  }
 }
 
 /* The signed-in person at the foot of the side navigation: avatar and login on one line (a long
    login is cut, never wrapped), the sign-out button on its own line below. */
 .side-foot {
   flex-wrap: wrap;
+}
+/* Avatar and login lead to the account page (spec 031). */
+.side-acct {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  gap: 8px;
+  align-items: center;
+  color: inherit;
+}
+.side-acct:hover b,
+.side-acct[aria-current='page'] b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .side-foot b {
   flex: 1;
@@ -2051,4 +2082,17 @@ a.rm-ev:hover {
 }
 .inbox + .msg {
   margin-top: 10px;
+}
+
+/* The account page (spec 031): short notes, the copy and the privacy link under them. */
+.account-b {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+.account-link {
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }

@@ -863,3 +863,25 @@ demandée) n'étaient visibles qu'en ouvrant chaque projet ou en demandant à l'
 
 **Pourquoi** : l'assistant d'abord, mais la personne ne doit pas avoir à demander pour savoir
 qu'on l'attend ; un e-mail par attente, jamais de rappel répété.
+
+## D-045 — Les droits exercés soi-même ; journal de 12 mois (2026-12-21, spec 031)
+
+**Contexte** : la confidentialité promettait la copie et la suppression du compte par e-mail ; rien
+ne le permettait dans le produit. Le journal n'avait aucune durée.
+
+**Décision** :
+
+1. Page « Compte » et outils du chat `my_data` et `delete_account`. La copie est un JSON des
+   tables listées comme une donnée ; une table avec `account_id` est copiée ou écartée avec sa
+   raison, un test lit le vrai schéma. Jamais une colonne scellée ni une image (sa taille seule).
+2. Le lien du chat s'ouvre une fois, dans les 10 minutes ; seule son empreinte est gardée.
+3. Supprimer le compte : sur l'identifiant écrit, refusé si un agent travaille ; chaque projet
+   effacé comme en 022b (dépôts gardés sauf demande), puis le compte, ses lignes et son journal.
+4. Le journal reste en ajout seul (D-011 précisée) : jamais modifié ; seul Pono, en portée système,
+   efface les lignes de plus de 12 mois ou celles d'un compte supprimé, et la base le vérifie. La
+   purge suit une requête de l'API, au plus une fois par jour : jamais de minuterie.
+5. Sauvegardes : on dit le vrai (6 heures d'historique des bases de projet chez l'hébergeur, offre
+   actuelle). La restauration relève de 026, la copie d'une base de 030.
+
+**Pourquoi** : un droit qu'on ne peut exercer qu'en écrivant n'est pas tenu ; un journal sans fin
+garde des données sans raison.
