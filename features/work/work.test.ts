@@ -1580,6 +1580,8 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
       deps.onReviewed = async (reviewed) => {
         reviews.push(reviewed);
       };
+      // The sandbox fell asleep after the « yes » (J2): the review wakes it instead of giving up.
+      await send(pia.cookie, '/v1/projects/shop/sandbox/stop');
       const reviewed = await startReview(
         deps,
         { id: pia.account.id, login: 'pia' },

@@ -1257,7 +1257,11 @@ export async function startVerify(
   if (!last || last.busy) return null;
   const runtime = deps.runtimes.find((r) => r.agent === last.agent);
   if (!runtime) return null;
-  const sandbox = await sandboxOf(deps, person, input.slug);
+  // An asleep sandbox is woken, as for a work: a separate session never gives up on it silently.
+  let sandbox = await sandboxOf(deps, person, input.slug);
+  if (sandbox.state !== 'running') {
+    sandbox = await openSandbox(deps, person, input.slug).catch(() => sandbox);
+  }
   if (sandbox.state !== 'running' || !sandbox.externalId) return null;
   const externalId = sandbox.externalId;
   const dir = workDir(deps.host.base.home, project.slug);
@@ -1400,7 +1404,11 @@ export async function startJudge(
   if (!last || last.busy) return null;
   const runtime = deps.runtimes.find((r) => r.agent === last.agent);
   if (!runtime) return null;
-  const sandbox = await sandboxOf(deps, person, input.slug);
+  // An asleep sandbox is woken, as for a work: a separate session never gives up on it silently.
+  let sandbox = await sandboxOf(deps, person, input.slug);
+  if (sandbox.state !== 'running') {
+    sandbox = await openSandbox(deps, person, input.slug).catch(() => sandbox);
+  }
   if (sandbox.state !== 'running' || !sandbox.externalId) return null;
   const externalId = sandbox.externalId;
   const bridge = await ensureBridge(deps, project, externalId);
@@ -1491,7 +1499,11 @@ export async function startReview(
   if (!last || last.busy) return null;
   const runtime = deps.runtimes.find((r) => r.agent === last.agent);
   if (!runtime) return null;
-  const sandbox = await sandboxOf(deps, person, input.slug);
+  // An asleep sandbox is woken, as for a work: a separate session never gives up on it silently.
+  let sandbox = await sandboxOf(deps, person, input.slug);
+  if (sandbox.state !== 'running') {
+    sandbox = await openSandbox(deps, person, input.slug).catch(() => sandbox);
+  }
   if (sandbox.state !== 'running' || !sandbox.externalId) return null;
   const externalId = sandbox.externalId;
   const { fullName } = await resourcesOf(deps.db, project.id);
