@@ -107,7 +107,21 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
     app.route(
       '/',
       connectorRoutes({
-        deps: { db, specs, work, images, secrets },
+        deps: {
+          db,
+          specs,
+          work,
+          images,
+          secrets,
+          // Stands for main.ts's privacy (spec 031), tested on its own in @pono/privacy.
+          privacy: {
+            link: async (who) => `${PUBLIC}/v1/data/link-of-${who.login}`,
+            deleteAccount: async (who, input) => {
+              privacyAsked.push({ login: who.login, ...input });
+              return { projects: 2, repositoriesDeleted: input.repositories === true ? 2 : 0 };
+            },
+          },
+        },
         publicUrl: PUBLIC,
         toolMeta: { add_photo: { 'files/params': ['file'] } },
       }),
@@ -182,6 +196,7 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
     ).json()) as { access_token: string; refresh_token: string };
     return { client, tokens };
   }
+  const privacyAsked: Record<string, unknown>[] = [];
   const mcp = (access: string | null, method: string, params?: unknown) =>
     app.request('/mcp', {
       method: 'POST',
@@ -332,6 +347,8 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
       'save_method',
       'start_project',
       'delete_project',
+      'my_data',
+      'delete_account',
       'project_status',
       'project_files',
       'request_change',
@@ -538,6 +555,17 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
     expect(status.content[0]!.text).toContain(
       `Photos: 1 of 24. The person adds them with add_photo, or in the console: ${PUBLIC}/projects/shopfront#photos.`,
     );
+  });
+
+  it('gives the data link and deletes the account from the chat, on the written login (031: C2, C3)', async () => {
+    const kim = await person('kim', 'kim-shop');
+    const { tokens } = await connect(kim.cookie);
+    const data = await call(tokens.access_token, 'my_data', {});
+    expect(data.content[0]!.text).toContain(`${PUBLIC}/v1/data/link-of-kim`);
+    expect(data.content[0]!.text).toContain('once, within ten minutes');
+    const gone = await call(tokens.access_token, 'delete_account', { confirm: 'kim' });
+    expect(privacyAsked).toContainEqual({ login: 'kim', confirm: 'kim', repositories: false });
+    expect(gone.content[0]!.text).toContain('The repositories stay');
   });
 
   it('lists and asks for the secrets of the application from the chat, never a value (021: C7)', async () => {

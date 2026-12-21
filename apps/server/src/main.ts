@@ -9,6 +9,7 @@ import { githubApp, githubRepositories } from '@pono/adapter-github';
 import { neonBranches, neonDatabases } from '@pono/adapter-neon';
 import {
   createProject,
+  deleteProject,
   findProject,
   projectsRoutes,
   resumeProject,
@@ -27,6 +28,7 @@ import {
 import { imagesRoutes, type ImagesDeps } from '@pono/images';
 import { secretsRoutes, type SecretsDeps } from '@pono/secrets';
 import { inboxRoutes, notifyWaiting, type InboxDeps } from '@pono/inbox';
+import { dataLink, deleteAccount, privacyRoutes, type PrivacyDeps } from '@pono/privacy';
 import { resendMailer } from '@pono/adapter-resend';
 import {
   codeHostRoutes,
@@ -202,6 +204,21 @@ const inbox: InboxDeps | undefined = db
           : null,
       publicUrl: config.PONO_PUBLIC_URL,
       onFailure: (code, error) => incident('inbox', code, error),
+    }
+  : undefined;
+
+// The person's rights done by herself (spec 031): a copy of her data, the deletion of her account
+// (each project as in 022b), the journal kept twelve months.
+const privacy: PrivacyDeps | undefined = db
+  ? {
+      db,
+      publicUrl: config.PONO_PUBLIC_URL,
+      ...(projects
+        ? {
+            removeProject: (person, slug, repository) =>
+              deleteProject(projects, person, slug, { confirm: slug, repository }),
+          }
+        : {}),
     }
   : undefined;
 
@@ -400,10 +417,36 @@ const app = createApp(
           ...(images ? [imagesRoutes({ deps: images, publicUrl: config.PONO_PUBLIC_URL })] : []),
           ...(secrets ? [secretsRoutes({ deps: secrets, publicUrl: config.PONO_PUBLIC_URL })] : []),
           ...(inbox ? [inboxRoutes({ deps: inbox })] : []),
+          ...(privacy
+            ? [
+                privacyRoutes({
+                  deps: privacy,
+                  onPruned: (lines, error) =>
+                    error
+                      ? incident('privacy', 'journal_prune_failed', error)
+                      : log.info('journal pruned', { lines }),
+                }),
+              ]
+            : []),
           ...(monitoring ? [monitoringRoutes({ db, deps: monitoring })] : []),
           ...(bench ? [benchRoutes({ db, deps: bench })] : []),
           connectorRoutes({
-            deps: { db, projects, specs, work, images, secrets },
+            deps: {
+              db,
+              projects,
+              specs,
+              work,
+              images,
+              secrets,
+              ...(privacy
+                ? {
+                    privacy: {
+                      link: (person) => dataLink(privacy, person.id),
+                      deleteAccount: (person, input) => deleteAccount(privacy, person, input),
+                    },
+                  }
+                : {}),
+            },
             publicUrl: config.PONO_PUBLIC_URL,
             // ChatGPT passes a file the person attached when the tool names that argument.
             toolMeta: { add_photo: { 'openai/fileParams': ['file'] } },

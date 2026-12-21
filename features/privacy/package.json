@@ -1,0 +1,33 @@
+{
+  "name": "@pono/privacy",
+  "private": true,
+  "type": "module",
+  "description": "The person's rights done by herself: a copy of her data, the deletion of her account, and how long the journal is kept.",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@pono/accounts": "workspace:*",
+    "@pono/platform": "workspace:*",
+    "hono": "^4.13.12",
+    "zod": "^4.6.6"
+  },
+  "devDependencies": {
+    "@pono/testing": "workspace:*",
+    "@pono/projects": "workspace:*",
+    "@pono/work": "workspace:*",
+    "@pono/specs": "workspace:*",
+    "@pono/secrets": "workspace:*",
+    "@pono/inbox": "workspace:*",
+    "@pono/keys": "workspace:*",
+    "@pono/images": "workspace:*",
+    "@pono/methods": "workspace:*",
+    "@pono/roadmap": "workspace:*",
+    "@pono/bench": "workspace:*",
+    "@pono/connector": "workspace:*",
+    "@pono/monitoring": "workspace:*"
+  }
+}

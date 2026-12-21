@@ -49,6 +49,18 @@ export interface ConnectorDeps {
   images?: ImagesDeps | undefined;
   /** The application's secrets (spec 021); absent, project_secrets is refused. */
   secrets?: SecretsDeps | undefined;
+  /** The person's rights (spec 031), given by main.ts; absent, my_data and delete_account are refused. */
+  privacy?: PrivacyTools | undefined;
+}
+
+/** What the chat may do for the person's rights (spec 031). */
+export interface PrivacyTools {
+  /** A link to a copy of her data: once, ten minutes. */
+  link(person: { id: string; login: string }): Promise<string>;
+  deleteAccount(
+    person: { id: string; login: string },
+    input: { confirm?: unknown; repositories?: unknown },
+  ): Promise<{ projects: number; repositoriesDeleted: number }>;
 }
 
 interface Person {
@@ -462,6 +474,25 @@ export async function callTool(
                 : `The repository ${done.repository} is kept as it is.`
               : ''
           }`.trim(),
+        );
+      }
+      case 'my_data': {
+        const link = await need(deps.privacy, 'privacy_unconfigured').link(person);
+        return text(
+          `A copy of everything Pono keeps about your account (JSON): ${link}\nThe link opens once, within ten minutes. Sealed values (agent tokens, keys, database addresses) are never in it; your code is in your repositories.`,
+        );
+      }
+      case 'delete_account': {
+        const done = await need(deps.privacy, 'privacy_unconfigured').deleteAccount(person, {
+          confirm: args.confirm,
+          repositories: args.repositories === true,
+        });
+        return text(
+          `Account ${person.login} deleted, with its ${done.projects} project(s): databases, sandboxes and everything Pono kept are gone. ${
+            done.repositoriesDeleted
+              ? `${done.repositoriesDeleted} repository(ies) deleted too.`
+              : 'The repositories stay in your code host account.'
+          } This assistant's connection to Pono no longer works.`,
         );
       }
       case 'project_status':
