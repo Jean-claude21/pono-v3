@@ -38,6 +38,11 @@ export interface SpecsWork {
    * the code host's event (spec 024d). Optional; a failure is ignored.
    */
   release?(projectId: string, branch: string): Promise<unknown>;
+  /**
+   * The spec reached staging (`merged`) or was abandoned: its page captures become staging's, or
+   * go (spec 024e). Optional; a failure is ignored.
+   */
+  looks?(specId: string, merged: boolean): Promise<unknown>;
   /** The state of the pull request's checks at the code host (spec 010), read when someone looks. */
   checks(
     projectId: string,

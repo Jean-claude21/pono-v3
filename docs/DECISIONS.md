@@ -823,3 +823,22 @@ n'était pas réglée. La spec est ensuite restée arrêtée sans que rien ne la
 
 **Pourquoi** : Pono ne doit pas dépendre d'un réglage externe pour ce qu'il sait déjà, et une
 personne ne doit jamais rester bloquée sur une erreur qu'elle ne peut pas corriger.
+
+## D-043 — Le vérificateur voit la page d'avant ; un parcours par critère (2026-12-21, spec 024e)
+
+**Contexte** : l'essai J2 (rapport P1) : des critères restés « incertains » faute de parcours (4 au
+plus), une régression d'espacement passée la CI, le vérificateur et le bilan, un bilan qui proposait
+des pages « à renseigner ».
+
+**Décision** :
+
+1. Huit parcours au plus, un par critère qui demande des actions ; 24 captures de parcours.
+2. Les captures de pages du vérificateur sont gardées par projet, page et appareil ; à la fusion
+   elles deviennent la page « telle qu'elle est sur staging » (la plus ancienne part), à l'abandon
+   elles partent. Le vérificateur suivant voit chaque page « avant cette spec » juste avant la
+   nouvelle ; une page dégradée sans qu'un critère le demande fait échouer le critère le plus proche
+   (« Regression: … »). Un avis, jamais un blocage : la personne décide.
+3. Le bilan n'écrit que des faits : aucun « à compléter », « à renseigner », « TBD ».
+4. Sans agent nommé, un agent en attente de limite passe en dernier.
+
+**Pourquoi** : la qualité « tenue de la première à la dernière spec » ne se juge qu'en comparant.

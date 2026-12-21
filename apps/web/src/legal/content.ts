@@ -28,7 +28,7 @@ export const LEGAL_PATHS: Record<LegalKey, string> = {
 export const LEGAL_DATES: Record<LegalKey, string> = {
   notice: '2026-12-17',
   terms: '2026-12-17',
-  privacy: '2026-12-20',
+  privacy: '2026-12-21',
 };
 
 export const LEGAL_MAIL = 'contact@kete.digital';

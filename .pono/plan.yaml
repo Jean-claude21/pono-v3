@@ -136,7 +136,7 @@ phases:
         state: done
       - id: '024e'
         name: 'j2-gaps'
-        state: todo
+        state: done
   - id: p2
     title: 'P2 · Production et bascule'
     exit: 'La v3 en production, la v2 arrêtée.'
