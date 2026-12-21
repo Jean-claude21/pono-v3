@@ -161,7 +161,7 @@ phases:
         state: todo
       - id: '031'
         name: 'data-protection'
-        state: todo
+        state: done
       - id: '032'
         name: 'billing'
         state: todo

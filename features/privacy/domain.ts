@@ -1,0 +1,288 @@
+/**
+ * What a copy of the person's data holds (spec 031, D-045), written as data. Every table with an
+ * `account_id` is either copied, with the columns named here, or skipped with its reason; a test
+ * reads the real schema so a new table cannot be forgotten. No sealed value, hash or token is ever
+ * named here.
+ */
+export interface CopiedTable {
+  table: string;
+  /** The key of this part in the copy. */
+  key: string;
+  columns: readonly string[];
+  /** The column that orders the rows, oldest first. */
+  order: string;
+  /** Binary columns (images): the copy says their size in bytes, never their content. */
+  sizes?: readonly string[];
+}
+
+export const COPIED: readonly CopiedTable[] = [
+  {
+    table: 'projects',
+    key: 'projects',
+    order: 'created_at',
+    columns: ['id', 'slug', 'name', 'idea', 'state', 'frame', 'created_at', 'updated_at'],
+  },
+  {
+    table: 'project_resources',
+    key: 'project_resources',
+    order: 'done_at',
+    columns: ['project_id', 'step', 'external_id', 'url', 'detail', 'done_at'],
+  },
+  {
+    table: 'specs',
+    key: 'specs',
+    order: 'created_at',
+    columns: [
+      'id',
+      'project_id',
+      'number',
+      'branch',
+      'title',
+      'request',
+      'criteria',
+      'tasks',
+      'agent',
+      'state',
+      'proposed_by',
+      'pr_number',
+      'pr_url',
+      'failure',
+      'created_at',
+      'updated_at',
+    ],
+  },
+  {
+    table: 'decisions',
+    key: 'decisions',
+    order: 'at',
+    columns: ['id', 'spec_id', 'gate', 'answer', 'comment', 'actor', 'source', 'at'],
+  },
+  {
+    table: 'verdicts',
+    key: 'verdicts',
+    order: 'created_at',
+    columns: ['id', 'spec_id', 'work_id', 'state', 'items', 'created_at', 'updated_at'],
+  },
+  {
+    table: 'reviews',
+    key: 'reviews',
+    order: 'created_at',
+    columns: [
+      'id',
+      'spec_id',
+      'work_id',
+      'state',
+      'summary',
+      'lessons',
+      'plan_changes',
+      'next_spec_id',
+      'created_at',
+      'updated_at',
+    ],
+  },
+  {
+    table: 'works',
+    key: 'works',
+    order: 'created_at',
+    columns: [
+      'id',
+      'project_id',
+      'spec_id',
+      'kind',
+      'agent',
+      'request',
+      'state',
+      'failure',
+      'stop_reason',
+      'summary',
+      'branch',
+      'delivery',
+      'created_at',
+      'started_at',
+      'ended_at',
+    ],
+  },
+  {
+    table: 'work_events',
+    key: 'work_events',
+    order: 'at',
+    columns: ['work_id', 'seq', 'at', 'item'],
+  },
+  {
+    table: 'captures',
+    key: 'captures',
+    order: 'created_at',
+    columns: ['work_id', 'key', 'mime', 'created_at'],
+    sizes: ['bytes'],
+  },
+  {
+    table: 'page_looks',
+    key: 'page_looks',
+    order: 'created_at',
+    columns: ['project_id', 'spec_id', 'path', 'device', 'mime', 'merged_at', 'created_at'],
+    sizes: ['bytes'],
+  },
+  {
+    table: 'photos',
+    key: 'photos',
+    order: 'created_at',
+    columns: ['id', 'project_id', 'description', 'mime', 'width', 'height', 'created_at'],
+    sizes: ['bytes'],
+  },
+  {
+    table: 'image_uses',
+    key: 'image_uses',
+    order: 'created_at',
+    columns: ['project_id', 'source', 'path', 'created_at'],
+  },
+  {
+    table: 'app_secrets',
+    key: 'app_secrets',
+    order: 'created_at',
+    columns: ['project_id', 'name', 'scope', 'host', 'created_at', 'updated_at'],
+  },
+  {
+    table: 'secret_requests',
+    key: 'secret_requests',
+    order: 'created_at',
+    columns: ['project_id', 'name', 'scope', 'reason', 'host', 'source', 'created_at', 'closed_at'],
+  },
+  {
+    table: 'calendars',
+    key: 'calendars',
+    order: 'created_at',
+    columns: ['project_id', 'locale', 'created_at'],
+  },
+  {
+    table: 'sandboxes',
+    key: 'sandboxes',
+    order: 'created_at',
+    columns: ['project_id', 'state', 'network', 'created_at', 'updated_at'],
+  },
+  {
+    table: 'sandbox_instances',
+    key: 'sandbox_instances',
+    order: 'created_at',
+    columns: ['external_id', 'project_id', 'created_at'],
+  },
+  {
+    table: 'branch_databases',
+    key: 'branch_databases',
+    order: 'created_at',
+    columns: ['project_id', 'branch', 'created_at', 'removed_at'],
+  },
+  {
+    table: 'methods',
+    key: 'methods',
+    order: 'created_at',
+    columns: ['id', 'text', 'created_at', 'updated_at'],
+  },
+  {
+    table: 'agent_connections',
+    key: 'agents',
+    order: 'connected_at',
+    columns: ['agent', 'connected_at'],
+  },
+  {
+    table: 'agent_quotas',
+    key: 'agent_quotas',
+    order: 'observed_at',
+    columns: ['agent', 'quota_window', 'used_percent', 'resets_at', 'observed_at'],
+  },
+  {
+    table: 'inbox_settings',
+    key: 'mail_setting',
+    order: 'updated_at',
+    columns: ['mail', 'updated_at'],
+  },
+  { table: 'inbox_sent', key: 'mails_sent', order: 'sent_at', columns: ['key', 'sent_at'] },
+  { table: 'identities', key: 'identities', order: 'provider', columns: ['provider', 'subject'] },
+  {
+    table: 'sessions',
+    key: 'sessions',
+    order: 'created_at',
+    columns: ['created_at', 'expires_at'],
+  },
+  {
+    table: 'oauth_grants',
+    key: 'assistants',
+    order: 'created_at',
+    columns: ['id', 'client_id', 'created_at', 'last_used_at', 'revoked_at'],
+  },
+  {
+    table: 'bench_runs',
+    key: 'bench_runs',
+    order: 'created_at',
+    columns: ['id', 'fingerprint', 'state', 'created_at', 'ended_at'],
+  },
+  {
+    table: 'bench_entries',
+    key: 'bench_entries',
+    order: 'created_at',
+    columns: [
+      'id',
+      'run_id',
+      'reference',
+      'project_slug',
+      'spec_id',
+      'state',
+      'failure',
+      'letters',
+      'scores',
+      'previous_scores',
+      'better',
+      'going_down',
+      'created_at',
+      'judged_at',
+    ],
+  },
+  {
+    table: 'journal',
+    key: 'journal',
+    order: 'at',
+    columns: ['at', 'actor', 'kind', 'subject', 'data'],
+  },
+];
+
+/** Tables with an `account_id` that the copy leaves out, and why. */
+export const SKIPPED: Readonly<Record<string, string>> = {
+  account_grants: 'only the sealed code host authorisation',
+  model_passes: 'only the hash of the pass given to the agent',
+  oauth_codes: 'only the hash of a one-minute code',
+  oauth_tokens: 'only the hash of an access token',
+  bench_captures: 'images of a benchmark, listed in bench_entries',
+  data_links: 'only the hash of the link that gives this copy',
+};
+
+/** The account's own row: never the role of others, only hers. */
+export const ACCOUNT_COLUMNS = [
+  'id',
+  'login',
+  'name',
+  'email',
+  'role',
+  'terms_version',
+  'terms_accepted_at',
+  'created_at',
+] as const;
+
+/** Column names that would carry a secret: never copied (checked by the test). */
+export const SECRET_COLUMN = /sealed|hash|token|password|secret/i;
+
+/** How long journal lines are kept. */
+export const JOURNAL_MONTHS = 12;
+/** A chat link to the copy lives this long, and opens once. */
+export const LINK_MINUTES = 10;
+/** The journal is pruned at most this often. */
+export const PRUNE_EVERY_MS = 24 * 60 * 60 * 1000;
+
+/** The file name of a copy: `pono-<login>-<YYYY-MM-DD>.json`. */
+export function copyName(login: string, at: Date): string {
+  const safe = login.replace(/[^A-Za-z0-9_-]/g, '-').slice(0, 60) || 'account';
+  return `pono-${safe}-${at.toISOString().slice(0, 10)}.json`;
+}
+
+/** Whether the person wrote her own login to confirm (case ignored, spaces trimmed). */
+export function confirmsLogin(written: unknown, login: string): boolean {
+  return typeof written === 'string' && written.trim().toLowerCase() === login.toLowerCase();
+}
