@@ -2015,3 +2015,40 @@ a.rm-ev:hover {
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+/* « À décider » on the home screen (spec 027): oldest first, one line per waiting decision. */
+.inbox {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.inbox-what {
+  grid-column: 1 / -1;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.inbox-since {
+  grid-column: 1 / -1;
+  color: var(--text-3);
+  font-size: 12px;
+}
+.inbox-empty {
+  padding: 16px;
+  color: var(--text-2);
+  font-size: 13.5px;
+}
+.inbox-mail {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.inbox-hint {
+  padding-left: 28px;
+  color: var(--text-3);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.inbox + .msg {
+  margin-top: 10px;
+}

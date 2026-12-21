@@ -20,6 +20,7 @@ import {
   checksFailed,
   ciPrompt,
   verdictGiven,
+  proposeSpec,
   reviewGiven,
   nextRequest,
   workEnded,
@@ -428,7 +429,14 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
         launch: true,
       }),
     );
+    // « À décider » (027, C2, C3): the person launched it herself, nothing; delivered, the e-mail
+    // waits for the verdict to say it.
+    const waits: string[] = [];
+    deps.onWaiting = async (event) => {
+      waits.push(event.specId);
+    };
     await workEnded(deps, work.end(s.lastWork!.id, 11));
+    expect(waits).toEqual([]);
     const v = work.verifies.at(-1)!;
     expect(v).toMatchObject({
       specId: s.id,
@@ -445,6 +453,25 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
         { criterion: 2, verdict: 'fail', reason: 'The grid overflows at 390 px.' },
       ],
     });
+    expect(waits).toEqual([s.id]);
+    // A spec the review proposes wakes the person; one she proposes does not.
+    await proposeSpec(
+      deps,
+      { id: fay.account.id, login: 'fay' },
+      'flowers',
+      { request: 'Gift cards' },
+      'console',
+    );
+    expect(waits).toHaveLength(1);
+    const next = await proposeSpec(
+      deps,
+      { id: fay.account.id, login: 'fay' },
+      'flowers',
+      { request: 'Opening hours' },
+      'review',
+    );
+    expect(waits).toEqual([s.id, next.id]);
+    delete deps.onWaiting;
     const done = (await json<{ spec: V }>(call(fay.cookie, `/v1/specs/${s.id}`))).spec;
     expect(done.verdict).toMatchObject({ state: 'done' });
     expect(done.verdict!.items.map((i) => i.verdict)).toEqual(['pass', 'fail']);

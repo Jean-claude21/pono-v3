@@ -842,3 +842,24 @@ des pages « à renseigner ».
 4. Sans agent nommé, un agent en attente de limite passe en dernier.
 
 **Pourquoi** : la qualité « tenue de la première à la dernière spec » ne se juge qu'en comparant.
+
+## D-044 — « À décider » : un écran, un e-mail par attente (2026-12-21, spec 027)
+
+**Contexte** : pendant l'essai J2, les attentes (spec à valider, PR à relire, agent arrêté, clé
+demandée) n'étaient visibles qu'en ouvrant chaque projet ou en demandant à l'assistant.
+
+**Décision** :
+
+1. L'accueil de la console devient « À décider » : tout ce qui attend la parole de la personne,
+   tous projets confondus, la plus ancienne attente d'abord ; chaque ligne mène à l'endroit où
+   décider. La liste est calculée depuis les specs et les demandes de clé ; rien n'est copié.
+2. Un e-mail par attente que Pono crée (spec proposée par le bilan, livraison après le verdict,
+   travail arrêté sans livraison, clé demandée par l'agent), une seule fois, en français puis en
+   anglais. Rien pour ce que la personne vient de demander elle-même.
+3. Activé par défaut, coupé d'un clic sur l'accueil ; sans adresse e-mail ou sans service d'envoi,
+   rien ne part et rien ne casse.
+4. Une attente de limite d'agent ou une vérification en cours n'est pas une attente : Pono reprend
+   seul.
+
+**Pourquoi** : l'assistant d'abord, mais la personne ne doit pas avoir à demander pour savoir
+qu'on l'attend ; un e-mail par attente, jamais de rappel répété.

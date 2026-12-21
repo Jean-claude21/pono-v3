@@ -321,6 +321,11 @@ describe.skipIf(!adminUrl)('secrets on a real Postgres (021)', () => {
   it('records a request once, closes it when given, says when already given (C6)', async () => {
     const eva = await person('eva', 'potter');
     const project = { accountId: eva.account.id, projectId: eva.projectId, slug: 'potter' };
+    // Asked by the agent, the inbox is told once (027, C2); asked in the chat, not.
+    const asked: string[] = [];
+    deps.onAsked = async (event) => {
+      asked.push(event.secretRequestId);
+    };
     const ask = () =>
       requestSecret(deps, project, {
         name: 'MAIL_API_KEY',
@@ -350,7 +355,10 @@ describe.skipIf(!adminUrl)('secrets on a real Postgres (021)', () => {
     ]);
 
     // A request can be dismissed without giving anything.
+    expect(asked).toHaveLength(1);
     await requestSecret(deps, project, { name: 'PAY_KEY', source: 'assistant' });
+    expect(asked).toHaveLength(1);
+    delete deps.onAsked;
     listed = (await (
       await call(eva.cookie, 'GET', '/v1/projects/potter/secrets')
     ).json()) as SecretsResponse;

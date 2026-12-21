@@ -149,7 +149,7 @@ phases:
         state: todo
       - id: '027'
         name: 'notifications'
-        state: todo
+        state: done
       - id: '028'
         name: 'production-loop'
         state: todo
