@@ -430,6 +430,22 @@ export type AdminBenchResponse = z.infer<typeof AdminBenchResponse>;
 export const MinutesResponse = z.object({ minutes: z.number(), works: z.number() });
 export type MinutesResponse = z.infer<typeof MinutesResponse>;
 
+/** « À décider » (spec 027): what waits for the person's word, and her e-mail choice. */
+export const WaitingResponse = z.object({
+  items: z.array(
+    z.object({
+      kind: z.enum(['validate', 'review', 'stuck', 'secret']),
+      project: z.object({ slug: z.string(), name: z.string() }),
+      subject: z.string(),
+      verdict: z.object({ pass: z.number(), total: z.number() }).nullable(),
+      since: z.string(),
+      path: z.string(),
+    }),
+  ),
+  mail: z.object({ enabled: z.boolean(), available: z.boolean() }),
+});
+export type WaitingResponse = z.infer<typeof WaitingResponse>;
+
 /**
  * `.pono/plan.yaml`, version 1 (spec 014, D-026): the project's roadmap in its repository. Phases in
  * order, each with its specs; changed only by pull request. Unknown fields are kept and ignored.

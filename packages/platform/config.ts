@@ -41,6 +41,9 @@ const Env = z.object({
   /** The agent the bench always builds with, so that two passes compare (spec 024). */
   PONO_BENCH_AGENT: z.enum(['claude', 'codex']).default('codex'),
   // Image generation for the agents (spec 018b): the account and a token limited to it; empty: none.
+  // Pono's own « À décider » e-mails (spec 027): without them, the screen alone tells.
+  PONO_MAIL_KEY: optional,
+  PONO_MAIL_FROM: optional,
   PONO_IMAGES_ACCOUNT_ID: optional,
   PONO_IMAGES_TOKEN: optional,
   // Comma-separated logins that get the admin role at sign-in.

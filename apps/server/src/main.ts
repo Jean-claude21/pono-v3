@@ -26,6 +26,8 @@ import {
 } from '@pono/adapter-images';
 import { imagesRoutes, type ImagesDeps } from '@pono/images';
 import { secretsRoutes, type SecretsDeps } from '@pono/secrets';
+import { inboxRoutes, notifyWaiting, type InboxDeps } from '@pono/inbox';
+import { resendMailer } from '@pono/adapter-resend';
 import {
   codeHostRoutes,
   continueWork,
@@ -190,6 +192,19 @@ const images: ImagesDeps | undefined = db
     }
   : undefined;
 
+// « À décider » (spec 027): the list, and one e-mail per wait Pono creates when a mailer is set.
+const inbox: InboxDeps | undefined = db
+  ? {
+      db,
+      mailer:
+        config.PONO_MAIL_KEY && config.PONO_MAIL_FROM
+          ? resendMailer({ apiKey: config.PONO_MAIL_KEY, from: config.PONO_MAIL_FROM })
+          : null,
+      publicUrl: config.PONO_PUBLIC_URL,
+      onFailure: (code, error) => incident('inbox', code, error),
+    }
+  : undefined;
+
 // The application's secrets (spec 021): sealed by the vault; a change is written into the running
 // sandbox of the project.
 const secrets: SecretsDeps | undefined =
@@ -200,6 +215,7 @@ const secrets: SecretsDeps | undefined =
         onChanged: async (project) => {
           if (work) await refreshAppSecrets(work, project);
         },
+        onAsked: async (event) => (inbox ? notifyWaiting(inbox, event) : undefined),
       }
     : undefined;
 
@@ -242,6 +258,7 @@ const specs: SpecsDeps | undefined =
     ? {
         db,
         onFailure: (code, error) => incident('spec', code, error),
+        onWaiting: async (event) => (inbox ? notifyWaiting(inbox, event) : undefined),
         work: {
           nextBranch: (projectId, request, taken) =>
             nextSpecBranch(work, projectId, request, taken),
@@ -382,6 +399,7 @@ const app = createApp(
           roadmapRoutes({ deps: { db, specs, work }, publicUrl: config.PONO_PUBLIC_URL }),
           ...(images ? [imagesRoutes({ deps: images, publicUrl: config.PONO_PUBLIC_URL })] : []),
           ...(secrets ? [secretsRoutes({ deps: secrets, publicUrl: config.PONO_PUBLIC_URL })] : []),
+          ...(inbox ? [inboxRoutes({ deps: inbox })] : []),
           ...(monitoring ? [monitoringRoutes({ db, deps: monitoring })] : []),
           ...(bench ? [benchRoutes({ db, deps: bench })] : []),
           connectorRoutes({

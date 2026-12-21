@@ -1,0 +1,12 @@
+{
+  "name": "@pono/adapter-resend",
+  "private": true,
+  "type": "module",
+  "description": "Pono's own e-mails (spec 027) through Resend's HTTP API: one message, no retry, the reason when refused.",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}

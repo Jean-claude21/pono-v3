@@ -1,0 +1,174 @@
+import { withAccount, withSystem, type Database } from '@pono/platform';
+import { mailOf, secretKey, specKey, type Waiting, type WaitingKind } from './domain.ts';
+
+/** Sends one e-mail (an adapter chosen in main.ts); throws when the service refuses. */
+export interface Mailer {
+  send(message: { to: string; subject: string; text: string; html: string }): Promise<void>;
+}
+
+export interface InboxDeps {
+  db: Database;
+  /** Null when no mailer is configured: the screen still lists, nothing is sent. */
+  mailer: Mailer | null;
+  publicUrl: string;
+  onFailure?: (code: string, error: unknown) => void;
+}
+
+const STOPPED = ['done', 'stopped', 'interrupted', 'failed'];
+
+/** What waits for the person's word across her projects, the oldest first (spec 027). */
+export async function waitingFor(
+  deps: Pick<InboxDeps, 'db'>,
+  accountId: string,
+): Promise<Waiting[]> {
+  return withAccount(deps.db, accountId, async (c) => {
+    const specs = await c.query<{
+      id: string;
+      number: string;
+      title: string;
+      state: string;
+      updated_at: Date;
+      slug: string;
+      name: string;
+      last_state: string | null;
+      last_ended: Date | null;
+      items: { verdict: string }[] | null;
+    }>(
+      `select s.id, s.number, s.title, s.state, s.updated_at, p.slug, p.name,
+              w.state as last_state, w.ended_at as last_ended, v.items
+       from specs s join projects p on p.id = s.project_id
+       left join lateral (select state, ended_at from works
+                          where spec_id = s.id order by created_at desc limit 1) w on true
+       left join lateral (select items from verdicts
+                          where spec_id = s.id and state = 'done' order by created_at desc limit 1) v on true
+       where s.account_id = $1 and s.state in ('proposed', 'to_review', 'in_progress')`,
+      [accountId],
+    );
+    const secrets = await c.query<{
+      id: string;
+      name: string;
+      created_at: Date;
+      slug: string;
+      pname: string;
+    }>(
+      `select r.id, r.name, r.created_at, p.slug, p.name as pname
+       from secret_requests r join projects p on p.id = r.project_id
+       where r.account_id = $1 and r.closed_at is null`,
+      [accountId],
+    );
+    const items: Waiting[] = [];
+    for (const s of specs.rows) {
+      // Stuck: the spec's last work (build or check) ended without a delivery. A work waiting for
+      // its agent's quota resumes by itself, so it waits for no one.
+      const ended = s.last_state !== null && STOPPED.includes(s.last_state);
+      const kind: WaitingKind | null =
+        s.state === 'proposed'
+          ? 'validate'
+          : s.state === 'to_review'
+            ? 'review'
+            : s.state === 'in_progress' && ended
+              ? 'stuck'
+              : null;
+      if (!kind) continue;
+      const since = kind === 'stuck' ? (s.last_ended ?? s.updated_at) : s.updated_at;
+      const judged = kind === 'review' && Array.isArray(s.items) && s.items.length;
+      items.push({
+        kind,
+        project: { slug: s.slug, name: s.name },
+        subject: `${s.number} « ${s.title} »`,
+        verdict: judged
+          ? { pass: s.items!.filter((i) => i.verdict === 'pass').length, total: s.items!.length }
+          : null,
+        since,
+        path: `/projects/${s.slug}/specs/${s.id}`,
+        key: specKey(s.id, kind, since),
+      });
+    }
+    for (const r of secrets.rows) {
+      items.push({
+        kind: 'secret',
+        project: { slug: r.slug, name: r.pname },
+        subject: r.name,
+        verdict: null,
+        since: r.created_at,
+        path: `/projects/${r.slug}`,
+        key: secretKey(r.id),
+      });
+    }
+    return items.sort((a, b) => +a.since - +b.since);
+  });
+}
+
+/** Whether e-mails go: the person's choice, and whether Pono can send and knows her address. */
+export async function mailSetting(
+  deps: Pick<InboxDeps, 'db' | 'mailer'>,
+  accountId: string,
+): Promise<{ enabled: boolean; available: boolean }> {
+  return withAccount(deps.db, accountId, async (c) => {
+    const found = await c.query<{ email: string | null; mail: boolean | null }>(
+      `select a.email, s.mail from accounts a left join inbox_settings s on s.account_id = a.id
+       where a.id = $1`,
+      [accountId],
+    );
+    const row = found.rows[0];
+    return {
+      enabled: row?.mail ?? true,
+      available: Boolean(deps.mailer && row?.email),
+    };
+  });
+}
+
+export async function setMail(
+  deps: Pick<InboxDeps, 'db'>,
+  accountId: string,
+  enabled: boolean,
+): Promise<void> {
+  await withAccount(deps.db, accountId, (c) =>
+    c.query(
+      `insert into inbox_settings (account_id, mail) values ($1, $2)
+       on conflict (account_id) do update set mail = excluded.mail, updated_at = now()`,
+      [accountId, enabled],
+    ),
+  );
+}
+
+/**
+ * Pono just created a wait (a review proposed a spec, an agent delivered or stopped, an agent asked
+ * a secret): one e-mail for it, once, when the person wants e-mails and Pono can send. Never throws.
+ */
+export async function notifyWaiting(
+  deps: InboxDeps,
+  event: { accountId: string; specId?: string; secretRequestId?: string },
+): Promise<'sent' | 'skipped'> {
+  try {
+    if (!deps.mailer) return 'skipped';
+    const setting = await mailSetting(deps, event.accountId);
+    if (!setting.enabled || !setting.available) return 'skipped';
+    const prefix = event.specId
+      ? `spec:${event.specId}:`
+      : event.secretRequestId
+        ? secretKey(event.secretRequestId)
+        : null;
+    if (!prefix) return 'skipped';
+    const item = (await waitingFor(deps, event.accountId)).find((w) => w.key.startsWith(prefix));
+    if (!item) return 'skipped';
+    const to = await withSystem(deps.db, async (c) => {
+      const claimed = await c.query(
+        'insert into inbox_sent (account_id, key) values ($1, $2) on conflict do nothing',
+        [event.accountId, item.key],
+      );
+      if (!claimed.rowCount) return null;
+      const found = await c.query<{ email: string | null }>(
+        'select email from accounts where id = $1',
+        [event.accountId],
+      );
+      return found.rows[0]?.email ?? null;
+    });
+    if (!to) return 'skipped';
+    await deps.mailer.send({ to, ...mailOf(item, deps.publicUrl) });
+    return 'sent';
+  } catch (error) {
+    deps.onFailure?.('inbox_mail_failed', error);
+    return 'skipped';
+  }
+}
