@@ -788,3 +788,22 @@ voulue avec Codex est partie chez Claude, à sa limite d'usage.
 sinon le premier agent connecté. La ligne d'une spec dans le chat dit son agent.
 
 **Pourquoi** : assistant d'abord : ce que la console permet, le chat le permet aussi.
+
+## D-041 — Le vérificateur voit des parcours joués (2026-12-21, spec 024c)
+
+**Contexte** : dans l'essai J2, presque tous les critères d'essai-j2 restaient « incertains » : le
+vérificateur ne voyait que des pages immobiles, jamais une inscription faite ni un refus. Et le
+bilan d'une spec fusionnée n'avait pas lieu quand le sandbox s'était endormi.
+
+**Décision** :
+
+1. Pour les critères qui demandent des actions, l'agent écrit `specs/<branche>/journeys.yaml` :
+   quatre parcours au plus, étapes `goto`, `fill`/`with`, `click`, `check`, `see`, `shot`, les champs
+   et boutons trouvés par les mots qu'une personne lit.
+2. Pono les joue sur l'aperçu dans le vrai navigateur ; une capture après chaque clic, chaque `shot`
+   et à la fin, douze au plus ; une étape qui échoue arrête son parcours avec une capture qui le dit.
+3. Un fichier faux est noté au journal et ne bloque rien : les pages seules sont jugées.
+4. Le vérificateur, le juge et le bilan réveillent le sandbox comme un travail, au lieu d'abandonner
+   en silence.
+
+**Pourquoi** : un avis sur « l'inscription marche » doit venir d'une inscription faite.
