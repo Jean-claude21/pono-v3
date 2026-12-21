@@ -1437,6 +1437,42 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
       deps.onVerified = async (verified) => {
         verdicts.push(verified);
       };
+      // Journeys (024c): the agent wrote two; the camera plays them on the preview.
+      const played: unknown[][] = [];
+      deps.camera!.journey = async (steps) => {
+        played.push([...steps]);
+        const broken = steps.some((step) => 'click' in step && step.click === 'Missing button');
+        return broken
+          ? {
+              shots: [{ step: 1, bytes: Buffer.from('fail'), mime: 'image/jpeg' }],
+              failed: { step: 1, reason: 'no button named Missing button' },
+            }
+          : {
+              shots: [
+                { step: 2, bytes: Buffer.from('a'), mime: 'image/jpeg' },
+                { step: 3, bytes: Buffer.from('b'), mime: 'image/jpeg' },
+              ],
+              failed: null,
+            };
+      };
+      await inBox(
+        [
+          'b=$(git rev-parse --abbrev-ref HEAD) && mkdir -p specs/$b && cat > specs/$b/journeys.yaml <<EOF',
+          'journeys:',
+          '  - name: Gallery',
+          '    criteria: [1]',
+          '    steps:',
+          '      - goto: /gallery.html',
+          '      - fill: Search',
+          '        with: vase',
+          '      - click: Show',
+          '      - see: six images',
+          '  - name: Broken',
+          '    steps:',
+          '      - click: Missing button',
+          'EOF',
+        ].join('\n'),
+      );
       const before = shots.length;
       const started = await startVerify(
         deps,
@@ -1463,7 +1499,15 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
         '/ on phone',
         '/gallery.html on desktop',
         '/gallery.html on phone',
+        'journey « Gallery », after step 3 (click « Show ») on desktop',
+        'journey « Gallery », after step 4 (see « six images ») on desktop',
+        'journey « Broken », failed at step 1 (click « Missing button »): no button named Missing button',
       ]);
+      // A journey's own address is the preview's; one without a first page starts on the home page.
+      expect((played[0]![0] as { goto: string }).goto).toMatch(/\/gallery\.html\?sig=x$/);
+      expect(played[1]![0]).toMatchObject({ goto: expect.stringMatching(/^https:\/\//) });
+      expect(played[1]![1]).toEqual({ click: 'Missing button' });
+      delete deps.camera!.journey;
       const session = agents.received.filter((m) => m.msg?.method === 'session/new').at(-1)!;
       expect(session.msg!.params).toMatchObject({
         cwd: `${hosts.host.base.home}/verify`,
@@ -1472,8 +1516,10 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
       const asked = agents.received.filter((m) => m.msg?.method === 'session/prompt').at(-1)!;
       const blocks = (asked.msg!.params as { prompt: { type: string; text?: string }[] }).prompt;
       expect(blocks[0]!.text).toContain('1. A gallery shows six images');
-      // The method's page and the page the agent looked at, each on desktop and phone.
-      expect(blocks.filter((b) => b.type === 'image')).toHaveLength(4);
+      // The method's page and the page the agent looked at, each on desktop and phone, then the
+      // three captures of the journeys (024c).
+      expect(blocks.filter((b) => b.type === 'image')).toHaveLength(7);
+      expect(blocks[0]!.text).toContain('Captures labelled « journey »');
       expect(blocks[0]!.text).toContain('/gallery.html on phone');
       expect(shots.slice(before).map((shot) => shot.replace(/^https:\/\/[^/]+/, ''))).toEqual([
         '/?sig=x',
@@ -1534,6 +1580,8 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
       deps.onReviewed = async (reviewed) => {
         reviews.push(reviewed);
       };
+      // The sandbox fell asleep after the « yes » (J2): the review wakes it instead of giving up.
+      await send(pia.cookie, '/v1/projects/shop/sandbox/stop');
       const reviewed = await startReview(
         deps,
         { id: pia.account.id, login: 'pia' },

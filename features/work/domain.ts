@@ -420,6 +420,78 @@ export function specFilesNote(branch: string): string {
   return `Write the spec down in specs/${branch}/spec.md (the request, the acceptance criteria) and its tasks in specs/${branch}/tasks.md as a checklist ("- [ ] task"). Tick a task ("- [x] task") only when it is done and checked, in the same commit; leave it unticked when you could not do or check it, and say why in your summary. Keep both files short.`;
 }
 
+/**
+ * A journey the verifier sees played (spec 024c): the steps a person takes, found by what they read
+ * (a field's label, a button's text), never by code selectors.
+ */
+export const JourneyStep = z.union([
+  z
+    .object({
+      goto: z
+        .string()
+        .regex(/^\/[^\s]*$/)
+        .max(200),
+    })
+    .strict(),
+  z.object({ fill: z.string().trim().min(1).max(80), with: z.string().max(200) }).strict(),
+  z.object({ click: z.string().trim().min(1).max(80) }).strict(),
+  z.object({ check: z.string().trim().min(1).max(160) }).strict(),
+  z.object({ see: z.string().trim().min(1).max(160) }).strict(),
+  z.object({ shot: z.string().trim().min(1).max(80) }).strict(),
+]);
+export type JourneyStep = z.infer<typeof JourneyStep>;
+
+export const Journey = z.object({
+  name: z.string().trim().min(1).max(80),
+  criteria: z.array(z.number().int().min(1).max(20)).max(8).default([]),
+  steps: z.array(JourneyStep).min(1).max(15),
+});
+export type Journey = z.infer<typeof Journey>;
+
+/** Journeys of one spec: four at most. */
+export const JOURNEYS_MAX = 4;
+/** Captures of journeys given to the verifier: twelve at most. */
+export const JOURNEY_SHOTS_MAX = 12;
+
+/** The journeys file of a spec, beside its spec.md. */
+export const journeysPath = (branch: string) => `specs/${branch}/journeys.yaml`;
+
+/** The journeys file read (its parsed YAML): the journeys, or the problems in one line each. */
+export function checkJourneys(
+  parsed: { ok: true; value: unknown } | { ok: false; message: string },
+): { journeys: Journey[]; problems: string[] } {
+  if (!parsed.ok) return { journeys: [], problems: [parsed.message] };
+  const checked = z
+    .object({ journeys: z.array(Journey).min(1).max(JOURNEYS_MAX) })
+    .safeParse(parsed.value);
+  if (checked.success) return { journeys: checked.data.journeys, problems: [] };
+  return {
+    journeys: [],
+    problems: checked.error.issues.map(
+      (issue) => `${issue.path.join('.') || 'journeys'}: ${issue.message}`,
+    ),
+  };
+}
+
+/** What a step does, in words, for the label of its capture. */
+export function stepText(step: JourneyStep): string {
+  if ('goto' in step) return `open ${step.goto}`;
+  if ('fill' in step) return `fill « ${step.fill} »`;
+  if ('click' in step) return `click « ${step.click} »`;
+  if ('check' in step) return `tick « ${step.check} »`;
+  if ('see' in step) return `see « ${step.see} »`;
+  return step.shot;
+}
+
+/** What the agent is told about journeys (spec 024c). */
+export function journeysNote(branch: string): string {
+  return [
+    `When a criterion needs a person's actions (a form sent, signing in, a refusal), write ${journeysPath(branch)}: Pono plays it in a browser on your preview for the separate verifier, who sees a capture after each click.`,
+    'Format: "journeys:" then up to 4 items, each with "name", "criteria" (the numbers it shows) and "steps" (15 at most), each step one of: goto: /path · fill: <field label> with: <value> · click: <button or link text> · check: <checkbox label> · see: <text that must appear> · shot: <capture name>.',
+    'Find fields and buttons by the words a person reads on screen. Use made-up test data (a new e-mail each time, such as one with the date). Never put a secret in it.',
+  ].join(' ');
+}
+
 /** Counts the ticked tasks of a tasks.md checklist. */
 export function taskCount(text: string): { done: number; total: number } {
   let done = 0;
@@ -474,6 +546,7 @@ export function verifierPrompt(criteria: readonly string[], captures: readonly s
   return [
     'You are a verifier, separate from the agent that built this change. You see only the acceptance criteria below and captures of the application (each labelled with its page and device).',
     'Judge each criterion from what the captures show: "pass" when they clearly show it is met, "fail" when they clearly show it is not, "unclear" when captures cannot show it (a behaviour, an e-mail, something off screen).',
+    'Captures labelled « journey » were taken while Pono played the steps a person takes (filling, clicking), in order: judge a behaviour from them. A capture « failed at step n » shows where the journey broke.',
     'Judge only what the criterion says: never blame what the person asked for, never suggest extras. Do not run commands, read files or use tools.',
     'Write each reason in one short sentence, in the language of the criteria.',
     '',
