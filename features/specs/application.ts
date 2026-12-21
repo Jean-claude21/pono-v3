@@ -371,6 +371,7 @@ export async function decideSpec(
   );
   if (effect === 'abandon') {
     await journal(deps.db, row, person.login, 'spec.abandoned', { source });
+    await releaseBranch(deps, row);
   } else if (effect === 'queue') {
     await journal(deps.db, row, person.login, 'spec.validated', { source });
   } else if (effect === 'continue') {
@@ -399,6 +400,8 @@ export async function decideSpec(
       : ({ merged: false, reason: 'no_pull_request' } as const);
     if (merged.merged) {
       await journal(deps.db, row, person.login, 'spec.on_staging', { source });
+      // Before the next spec starts (pump): the staging database has few branches.
+      await releaseBranch(deps, row);
       await reviewSpec(deps, row);
     } else {
       // Back to review, with the reason the code host gave.
@@ -411,6 +414,11 @@ export async function decideSpec(
   }
   await pump(deps, row.project_id);
   return toSpec(deps, (await rowOf(deps.db, id))!);
+}
+
+/** The branch's database goes as soon as Pono itself closes the branch (spec 024d). */
+async function releaseBranch(deps: SpecsDeps, row: { project_id: string; branch: string }) {
+  await deps.work.release?.(row.project_id, row.branch).catch(() => undefined);
 }
 
 /** Puts a validated spec first in the queue. */
@@ -478,6 +486,21 @@ export async function pump(deps: SpecsDeps, projectId: string): Promise<void> {
       failure: (error as { code?: string }).code ?? 'start_failed',
     });
   }
+}
+
+/**
+ * Once at start (spec 024d): a queue whose first spec could not start (a full database host, a
+ * sandbox that failed) is tried again, after the previous works are reattached. Never on a timer.
+ */
+export async function resumeQueues(deps: SpecsDeps): Promise<number> {
+  const projects = await withSystem(deps.db, async (c) => {
+    const found = await c.query<{ project_id: string }>(
+      "select distinct project_id from specs where state = 'validated'",
+    );
+    return found.rows.map((r) => r.project_id);
+  });
+  for (const projectId of projects) await pump(deps, projectId);
+  return projects.length;
 }
 
 /** A work ended: its spec goes to review when its commits became a pull request. */

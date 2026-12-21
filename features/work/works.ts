@@ -812,6 +812,20 @@ export async function branchClosed(
   });
   return true;
 }
+
+/**
+ * Pono itself merged or abandoned the branch (spec 024d): its database goes now, so the next spec
+ * never waits for the code host's event to find a free database branch.
+ */
+export async function releaseBranch(
+  deps: WorkDeps,
+  projectId: string,
+  branch: string,
+): Promise<boolean> {
+  const { fullName } = await resourcesOf(deps.db, projectId);
+  if (!fullName) return false;
+  return branchClosed(deps, { fullName, branch });
+}
 const MAX_CONTINUATIONS = 3;
 
 // ── Use cases ───────────────────────────────────────────────────────────────────────────────────

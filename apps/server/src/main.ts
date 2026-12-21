@@ -31,6 +31,7 @@ import {
   continueWork,
   launchableAgents,
   mergePullRequest,
+  releaseBranch,
   nextSpecBranch,
   projectBusy,
   pullRequestChecks,
@@ -57,6 +58,7 @@ import {
   proposeSpec,
   reviewGiven,
   workEnded,
+  resumeQueues,
   type SpecsDeps,
 } from '@pono/specs';
 import { connectorRoutes } from '@pono/connector';
@@ -249,6 +251,7 @@ const specs: SpecsDeps | undefined =
           continue: (person, workId, prompt, spec) =>
             continueWork(work, person, workId, { prompt }, spec),
           merge: (projectId, number) => mergePullRequest(work, projectId, number),
+          release: (projectId, branch) => releaseBranch(work, projectId, branch),
           checks: (projectId, number) => pullRequestChecks(work, projectId, number),
           verify: (person, input) => startVerify(work, person, input),
           review: (person, input) => startReview(work, person, input),
@@ -394,13 +397,17 @@ serve({ fetch: app.fetch, port: config.PORT, hostname: '0.0.0.0' }, ({ port }) =
   log.info('pono server listening', { port, providers: providers.map((p) => p.id) });
   // Works left running by the previous process are reattached once (no polling afterwards).
   if (work) {
-    resumeWorks(work).then(
-      (resumed) => log.info('works resumed', resumed),
-      (error) =>
+    resumeWorks(work)
+      .then(async (resumed) => {
+        log.info('works resumed', resumed);
+        // Then queues stopped by a failed start go on (spec 024d), once.
+        if (specs) log.info('queues resumed', { projects: await resumeQueues(specs) });
+      })
+      .catch((error) =>
         log.warn('works not resumed', {
           reason: error instanceof Error ? error.message : 'unknown',
         }),
-    );
+      );
   }
   // New skills start a bench pass once, when PONO_BENCH=auto (spec 024); never on a timer.
   if (bench) {

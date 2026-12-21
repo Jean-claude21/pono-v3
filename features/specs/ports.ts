@@ -33,6 +33,11 @@ export interface SpecsWork {
     projectId: string,
     prNumber: number,
   ): Promise<{ merged: true } | { merged: false; reason: string }>;
+  /**
+   * The branch is done (merged or abandoned by Pono): its database goes now, without waiting for
+   * the code host's event (spec 024d). Optional; a failure is ignored.
+   */
+  release?(projectId: string, branch: string): Promise<unknown>;
   /** The state of the pull request's checks at the code host (spec 010), read when someone looks. */
   checks(
     projectId: string,

@@ -23,6 +23,7 @@ import {
   reviewGiven,
   nextRequest,
   workEnded,
+  resumeQueues,
   type ReviewAnswer,
   type SpecsDeps,
   type SpecWork,
@@ -85,8 +86,13 @@ function fakeWork() {
     return { id };
   };
   const verifies: { specId: string; criteria: readonly string[]; workId: string }[] = [];
+  /** The next starts fail with these (a full database host, a failed sandbox). */
+  const failStarts: { code: string }[] = [];
   const reviews: { specId: string; verdict: string | null; workId: string }[] = [];
+  const released: string[] = [];
   return {
+    released,
+    failStarts,
     reviews,
     started,
     tasks,
@@ -108,6 +114,7 @@ function fakeWork() {
         input: { prompt: string },
         spec: { id: string; branch: string; tasks?: readonly string[] },
       ) => {
+        if (failStarts.length) throw failStarts.shift();
         tasks.push(spec.tasks);
         started.push({ slug, branch: spec.branch, specId: spec.id, prompt: input.prompt });
         return make(spec.id, projectOfSlug.get(slug)!, spec.branch, input.prompt);
@@ -128,6 +135,10 @@ function fakeWork() {
       merge: async (_p: string, number: number) => {
         merges.push(number);
         return mergeAnswer;
+      },
+      release: async (_p: string, branch: string) => {
+        released.push(branch);
+        throw new Error('the host may fail: the decision still stands');
       },
       checks: async () => ({ state: 'success' as const, url: 'https://code.test/checks' }),
       verify: async (
@@ -295,6 +306,21 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
     expect(by(b.id).state).toBe('validated');
   });
 
+  it('a queue stopped by a failed start goes on once Pono starts again (024d)', async () => {
+    const fay = await person('fay', 'farm');
+    work.failStarts.push({ code: 'database_branches_full' });
+    const s = await json<S>(
+      call(fay.cookie, '/v1/projects/farm/specs', { request: 'Farm page', launch: true }),
+    );
+    expect(s).toMatchObject({ state: 'validated', failure: 'database_branches_full' });
+    expect(await resumeQueues(deps)).toBeGreaterThanOrEqual(1);
+    const spec = ((await json<S>(call(fay.cookie, `/v1/specs/${s.id}`))) as unknown as { spec: S })
+      .spec;
+    expect(spec).toMatchObject({ state: 'in_progress', failure: null });
+    expect(work.started.at(-1)!.branch).toBe(s.branch);
+    await workEnded(deps, work.end(spec.lastWork!.id));
+  });
+
   it('review: « change » continues on the branch, « yes » merges, a refused merge keeps its reason (C5)', async () => {
     const cy = await person('cy', 'cafe');
     const s = await json<S>(
@@ -327,10 +353,21 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
     work.answerMerge({ merged: false, reason: 'not_mergeable' });
     const refused = await json<S>(call(cy.cookie, `/v1/specs/${s.id}/decide`, { answer: 'yes' }));
     expect(refused).toMatchObject({ state: 'to_review', failure: 'not_mergeable' });
+    // A refused merge keeps the branch, and its database.
+    expect(work.released).not.toContain(s.branch);
     work.answerMerge({ merged: true });
     const merged = await json<S>(call(cy.cookie, `/v1/specs/${s.id}/decide`, { answer: 'yes' }));
     expect(merged).toMatchObject({ state: 'on_staging', gate: null, failure: null });
     expect(work.merges.slice(-2)).toEqual([3, 3]);
+    // Merged by Pono: the branch's database goes at once, even if the host fails (024d).
+    expect(work.released).toContain(s.branch);
+    const gone = await json<S>(
+      call(cy.cookie, '/v1/projects/cafe/specs', { request: 'Gone page' }),
+    );
+    expect(
+      (await json<S>(call(cy.cookie, `/v1/specs/${gone.id}/decide`, { answer: 'abandon' }))).state,
+    ).toBe('abandoned');
+    expect(work.released).toContain(gone.branch);
   });
 
   it('is stuck when the agent ends without any pull request, and « change » restarts it', async () => {
