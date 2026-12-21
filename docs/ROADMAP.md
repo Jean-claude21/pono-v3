@@ -86,9 +86,28 @@ tournent que dans le projet (CI, sandbox). 017, 018 et 019 ajoutent leur section
 | 024b chat-agent        | choisir l'agent d'une spec depuis le chat ; la ligne de la spec dit son agent (constat J2)                                                                                                           | ✅   |
 | 024c verifier-journeys | le vérificateur voit des parcours joués (remplir, cliquer) ; vérification, juge et bilan réveillent le sandbox (constats J2)                                                                         | ✅   |
 | 024d branch-release    | Pono libère la base d'une branche qu'il fusionne ou abandonne ; une file arrêtée repart au démarrage (constat J2)                                                                                    | ✅   |
+| 024e j2-gaps           | un parcours par critère (plus de limite à 4) ; avant / après des pages touchées jugé par le vérificateur ; agent à sa limite écarté ; le bilan ne propose rien « à compléter » (constats J2)         | ⏳   |
 
 Fin de P1 (J2) : une application à plusieurs rôles, une dizaine de specs enchaînées depuis
 ChatGPT, qualité tenue de la première à la dernière. Dès J2, Pono se construit avec Pono.
+
+### Bilan de P1 (21 décembre 2026)
+
+Rapport : `pono-strategie/v3/preuves/rapport-j2.md` (essai-j2, atelier vélo à trois rôles, 7 sur 9
+critères réussis).
+
+- **Tenu** : dix specs sur staging, toutes proposées, validées et fusionnées depuis l'assistant (30
+  décisions, source assistant) ; sept venues du bilan ; CI verte avant chaque fusion ; rôles isolés
+  et prouvés par les tests du projet ; aucune commande de l'agent refusée à tort (0 sur 324) ; les
+  critères échoués repris par « change » avant la fusion (005, 007, 013).
+- **Pas tenu** : « qualité tenue de la première à la dernière » : une régression d'espacement sur
+  l'inscription est passée la CI, le vérificateur et le bilan, parce qu'aucun ne compare avec la
+  version d'avant (correctif 015 en file dans essai-j2 ; cause traitée par 024e). La partie ChatGPT
+  (J2-9) attend une session de l'auteur : l'essai a été mené depuis Claude Code.
+- **Leçons** : les parcours trouvent ce que la CI laisse passer (005) ; une ressource libérée
+  seulement par un webhook fuit quand le webhook manque (024d) ; quatre parcours ne suffisent pas à
+  une spec à plusieurs rôles ; un bilan peut proposer des textes provisoires si on ne l'interdit pas.
+- **Réajusté** : 024b, 024c, 024d ajoutées et livrées pendant l'essai ; 024e ajoutée avant P2.
 
 ## P2 · Production et bascule
 
