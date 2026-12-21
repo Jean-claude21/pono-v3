@@ -85,6 +85,7 @@ tournent que dans le projet (CI, sandbox). 017, 018 et 019 ajoutent leur section
 | 024 quality-bench      | applications de référence reconstruites et jugées à l'aveugle à chaque changement de skill                                                                                                           | ✅   |
 | 024b chat-agent        | choisir l'agent d'une spec depuis le chat ; la ligne de la spec dit son agent (constat J2)                                                                                                           | ✅   |
 | 024c verifier-journeys | le vérificateur voit des parcours joués (remplir, cliquer) ; vérification, juge et bilan réveillent le sandbox (constats J2)                                                                         | ✅   |
+| 024d branch-release    | Pono libère la base d'une branche qu'il fusionne ou abandonne ; une file arrêtée repart au démarrage (constat J2)                                                                                    | ✅   |
 
 Fin de P1 (J2) : une application à plusieurs rôles, une dizaine de specs enchaînées depuis
 ChatGPT, qualité tenue de la première à la dernière. Dès J2, Pono se construit avec Pono.

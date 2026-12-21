@@ -131,6 +131,9 @@ phases:
       - id: '024c'
         name: 'verifier-journeys'
         state: done
+      - id: '024d'
+        name: 'branch-release'
+        state: done
   - id: p2
     title: 'P2 · Production et bascule'
     exit: 'La v3 en production, la v2 arrêtée.'

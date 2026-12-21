@@ -33,6 +33,7 @@ export {
   deliver,
   launchableAgents,
   mergePullRequest,
+  releaseBranch,
   nextSpecBranch,
   projectBusy,
   projectFiles,
