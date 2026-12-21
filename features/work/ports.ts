@@ -169,10 +169,31 @@ export interface DatabaseBranches {
 }
 
 /** Photographs a page (spec 010): the application of the work, as a compressed image. */
+/** A step of a journey as the camera plays it: `goto` already holds the full address. */
+export type CameraStep =
+  | { goto: string }
+  | { fill: string; with: string }
+  | { click: string }
+  | { check: string }
+  | { see: string }
+  | { shot: string };
+
 export interface Camera {
   /** A capture of the page, at `width` pixels wide (desktop by default). */
   capture(
     url: string,
     options?: { width?: number },
   ): Promise<{ bytes: Buffer; mime: string } | null>;
+  /**
+   * Plays the steps in one browser page (spec 024c): a capture after each click, each `shot` and
+   * at the end, `max` at most. A step that fails stops the journey with a capture of the page and
+   * its index. Never throws.
+   */
+  journey?(
+    steps: readonly CameraStep[],
+    options: { max: number },
+  ): Promise<{
+    shots: { step: number; bytes: Buffer; mime: string }[];
+    failed: { step: number; reason: string } | null;
+  }>;
 }

@@ -1,7 +1,40 @@
-import { chromium, type Browser } from 'playwright-core';
+import { chromium, type Browser, type Page } from 'playwright-core';
 
 /** Longest capture kept: a page taller than this is cut (most of what changed is above). */
 const MAX_HEIGHT = 2400;
+
+/** A step of a journey, as work's Camera port gives it (`goto` holds the full address). */
+type Step =
+  | { goto: string }
+  | { fill: string; with: string }
+  | { click: string }
+  | { check: string }
+  | { see: string }
+  | { shot: string };
+
+const STEP_MS = 10_000;
+
+/** One step played like a person: a field by its label (or placeholder), a button by its text. */
+async function play(page: Page, step: Step): Promise<void> {
+  if ('goto' in step) {
+    await page.goto(step.goto, { waitUntil: 'networkidle', timeout: 20_000 });
+  } else if ('fill' in step) {
+    const byLabel = page.getByLabel(step.fill, { exact: false }).first();
+    const field = (await byLabel.count()) ? byLabel : page.getByPlaceholder(step.fill).first();
+    await field.fill(step.with, { timeout: STEP_MS });
+  } else if ('click' in step) {
+    const byRole = page
+      .getByRole('button', { name: step.click })
+      .or(page.getByRole('link', { name: step.click }));
+    const target = (await byRole.count()) ? byRole.first() : page.getByText(step.click).first();
+    await target.click({ timeout: STEP_MS });
+    await page.waitForLoadState('networkidle', { timeout: STEP_MS }).catch(() => undefined);
+  } else if ('check' in step) {
+    await page.getByLabel(step.check, { exact: false }).first().check({ timeout: STEP_MS });
+  } else if ('see' in step) {
+    await page.getByText(step.see, { exact: false }).first().waitFor({ timeout: STEP_MS });
+  }
+}
 
 /**
  * Photographs a page with a headless Chromium (implements work's Camera). One browser, started on
@@ -39,6 +72,40 @@ export function browserCamera(options: {
         return { bytes, mime: 'image/jpeg' };
       } catch {
         return null;
+      } finally {
+        await page.close().catch(() => undefined);
+      }
+    },
+    async journey(
+      steps: readonly Step[],
+      limits: { max: number },
+    ): Promise<{
+      shots: { step: number; bytes: Buffer; mime: string }[];
+      failed: { step: number; reason: string } | null;
+    }> {
+      const shots: { step: number; bytes: Buffer; mime: string }[] = [];
+      const page = await (await open()).newPage({ viewport: { width, height } });
+      const take = async (step: number) => {
+        if (shots.length >= limits.max) return;
+        const bytes = await page
+          .screenshot({ type: 'jpeg', quality: 70, fullPage: false })
+          .catch(() => null);
+        if (bytes) shots.push({ step, bytes, mime: 'image/jpeg' });
+      };
+      try {
+        for (const [index, step] of steps.entries()) {
+          try {
+            await play(page, step);
+          } catch (error) {
+            await take(index);
+            const reason = error instanceof Error ? error.message.split('\n')[0]! : 'failed';
+            return { shots, failed: { step: index, reason: reason.slice(0, 160) } };
+          }
+          if ('click' in step || 'shot' in step) await take(index);
+        }
+        const last = steps.length - 1;
+        if (!shots.some((shot) => shot.step === last)) await take(last);
+        return { shots, failed: null };
       } finally {
         await page.close().catch(() => undefined);
       }

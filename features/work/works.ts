@@ -2,7 +2,15 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { agentStatuses, openConnection } from '@pono/keys';
-import { AGENT_NOTE, PLAN_FILES, planFiles, readPlan, planLine, type PlanFiles } from '@pono/plan';
+import {
+  AGENT_NOTE,
+  PLAN_FILES,
+  planFiles,
+  readPlan,
+  readYaml,
+  planLine,
+  type PlanFiles,
+} from '@pono/plan';
 import { effectiveMethod, readMethod } from '@pono/methods';
 import { skillFiles } from '@pono/skills';
 import { readyFeatureFiles, readyFeaturesNote } from '@pono/starters';
@@ -46,6 +54,10 @@ import {
   type WorkState,
   specFilesNote,
   taskCount,
+  checkJourneys,
+  journeysNote,
+  journeysPath,
+  JOURNEY_SHOTS_MAX,
 } from './domain.ts';
 import type { AgentRuntime, BridgeEntry, BridgeLink } from './ports.ts';
 import { BRANCH_PATTERN, nextBranch, prTitle, type Refusal } from './git.ts';
@@ -59,7 +71,13 @@ import {
   takeBack,
 } from './changes.ts';
 import { developmentSecrets, requestSecret, secretsNote, secretValues } from '@pono/secrets';
-import { APP_ENV_FILE, BRANCH_ENV_FILE, photograph, writeEnvFile } from './previews.ts';
+import {
+  APP_ENV_FILE,
+  BRANCH_ENV_FILE,
+  photograph,
+  playJourneys,
+  writeEnvFile,
+} from './previews.ts';
 import {
   isPagePath,
   LOOK_NOTE,
@@ -1078,6 +1096,7 @@ export async function startWork(
               ? [`Its tasks: ${options.spec.tasks.map((t, i) => `(${i + 1}) ${t}`).join(' ')}`]
               : []),
             ...(branch ? [specFilesNote(branch)] : []),
+            ...(branch && options.spec.criteria.length ? [journeysNote(branch)] : []),
           ]
         : []),
       ...(branch
@@ -1267,6 +1286,28 @@ export async function startVerify(
         });
     }
   }
+  // The journeys the agent wrote for the criteria that need actions (spec 024c): played, never
+  // blocking; a wrong file is said in the journal and the pages alone are judged.
+  const journeysFile = await deps.host
+    .run(
+      externalId,
+      `cd ${dir} && b=$(git rev-parse --abbrev-ref HEAD) && cat "${journeysPath('$b')}" 2>/dev/null || true`,
+      20_000,
+    )
+    .catch(() => ({ stdout: '' }));
+  const journeys = journeysFile.stdout.trim()
+    ? checkJourneys(readYaml(journeysFile.stdout))
+    : { journeys: [], problems: [] };
+  if (journeys.journeys.length) {
+    captures.push(
+      ...(await playJourneys(deps, {
+        externalId,
+        dir,
+        journeys: journeys.journeys,
+        max: JOURNEY_SHOTS_MAX,
+      }).catch(() => [])),
+    );
+  }
   const bridge = await ensureBridge(deps, project, externalId);
   const verifyDir = `${deps.host.base.home}/verify`;
   await deps.host.run(externalId, `rm -rf ${verifyDir} && mkdir -p ${verifyDir}`, 20_000);
@@ -1284,7 +1325,12 @@ export async function startVerify(
       actor: 'pono',
       kind: 'work.verify_started',
       subject: project.slug,
-      data: { work: inserted.rows[0]!.id, captures: captures.length },
+      data: {
+        work: inserted.rows[0]!.id,
+        captures: captures.length,
+        journeys: journeys.journeys.length,
+        ...(journeys.problems.length ? { journeyProblems: journeys.problems.slice(0, 5) } : {}),
+      },
     });
     return inserted.rows[0]!.id;
   });
