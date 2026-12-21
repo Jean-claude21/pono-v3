@@ -34,6 +34,7 @@ export {
   launchableAgents,
   mergePullRequest,
   releaseBranch,
+  specLooksClosed,
   nextSpecBranch,
   projectBusy,
   projectFiles,

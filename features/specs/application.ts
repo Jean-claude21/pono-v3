@@ -371,7 +371,7 @@ export async function decideSpec(
   );
   if (effect === 'abandon') {
     await journal(deps.db, row, person.login, 'spec.abandoned', { source });
-    await releaseBranch(deps, row);
+    await releaseBranch(deps, row, false);
   } else if (effect === 'queue') {
     await journal(deps.db, row, person.login, 'spec.validated', { source });
   } else if (effect === 'continue') {
@@ -401,7 +401,7 @@ export async function decideSpec(
     if (merged.merged) {
       await journal(deps.db, row, person.login, 'spec.on_staging', { source });
       // Before the next spec starts (pump): the staging database has few branches.
-      await releaseBranch(deps, row);
+      await releaseBranch(deps, row, true);
       await reviewSpec(deps, row);
     } else {
       // Back to review, with the reason the code host gave.
@@ -417,8 +417,18 @@ export async function decideSpec(
 }
 
 /** The branch's database goes as soon as Pono itself closes the branch (spec 024d). */
-async function releaseBranch(deps: SpecsDeps, row: { project_id: string; branch: string }) {
+async function releaseBranch(
+  deps: SpecsDeps,
+  row: { id: string; project_id: string; branch: string },
+  merged: boolean,
+) {
   await deps.work.release?.(row.project_id, row.branch).catch(() => undefined);
+  await closeLooks(deps, row.id, merged);
+}
+
+/** Merged, the spec's page captures become staging's; abandoned, they go (spec 024e). */
+async function closeLooks(deps: SpecsDeps, specId: string, merged: boolean) {
+  await deps.work.looks?.(specId, merged).catch(() => undefined);
 }
 
 /** Puts a validated spec first in the queue. */
@@ -697,6 +707,7 @@ export async function pullRequestClosed(
   const state: SpecState = event.merged ? 'on_staging' : 'abandoned';
   await setState(deps.db, row.id, { state });
   await journal(deps.db, row, 'pono', `spec.${state}`, { source: 'code_host' });
+  await closeLooks(deps, row.id, state === 'on_staging');
   if (state === 'on_staging') await reviewSpec(deps, row);
   await pump(deps, row.project_id);
 }
