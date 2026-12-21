@@ -30,6 +30,8 @@
     "@pono/platform": "workspace:*",
     "@pono/projects": "workspace:*",
     "@pono/roadmap": "workspace:*",
+    "@pono/inbox": "workspace:*",
+    "@pono/adapter-resend": "workspace:*",
     "@pono/secrets": "workspace:*",
     "@pono/skills": "workspace:*",
     "@pono/specs": "workspace:*",

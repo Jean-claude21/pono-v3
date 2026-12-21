@@ -16,6 +16,8 @@ export interface SecretsDeps {
   vault: Vault;
   /** Told after a secret was given, replaced or removed: the sandbox's file is written again. */
   onChanged?: (project: { accountId: string; projectId: string }) => Promise<void>;
+  /** An agent asked a secret (spec 027): the inbox may send one e-mail. */
+  onAsked?: (event: { accountId: string; secretRequestId: string }) => Promise<unknown>;
 }
 
 interface Person {
@@ -217,28 +219,42 @@ export async function requestSecret(
   const scope = scopeOf(input.scope);
   const host = hostOf(input.host);
   const reason = (typeof input.reason === 'string' ? input.reason : '').trim().slice(0, REASON_MAX);
-  return withAccount(deps.db, project.accountId, async (c) => {
-    const given = await c.query(
-      'select 1 from app_secrets where project_id = $1 and name = $2 and scope = $3',
-      [project.projectId, name, scope],
-    );
-    if (given.rowCount) return { state: 'given' as const, name, scope };
-    const inserted = await c.query(
-      `insert into secret_requests (project_id, account_id, name, scope, reason, host, source)
+  const asked: Asked & { id?: string } = await withAccount(
+    deps.db,
+    project.accountId,
+    async (c) => {
+      const given = await c.query(
+        'select 1 from app_secrets where project_id = $1 and name = $2 and scope = $3',
+        [project.projectId, name, scope],
+      );
+      if (given.rowCount) return { state: 'given' as const, name, scope };
+      const inserted = await c.query<{ id: string }>(
+        `insert into secret_requests (project_id, account_id, name, scope, reason, host, source)
        values ($1, $2, $3, $4, $5, $6, $7)
-       on conflict (project_id, name, scope) where closed_at is null do nothing`,
-      [project.projectId, project.accountId, name, scope, reason, host, input.source],
-    );
-    if (!inserted.rowCount) return { state: 'already_asked' as const, name, scope };
-    await recordJournal(c, {
-      accountId: project.accountId,
-      actor: input.source === 'agent' ? 'agent' : 'assistant',
-      kind: 'secret.requested',
-      subject: project.slug,
-      data: { name, scope },
-    });
-    return { state: 'asked' as const, name, scope };
-  });
+       on conflict (project_id, name, scope) where closed_at is null do nothing
+       returning id`,
+        [project.projectId, project.accountId, name, scope, reason, host, input.source],
+      );
+      if (!inserted.rowCount) return { state: 'already_asked' as const, name, scope };
+      await recordJournal(c, {
+        accountId: project.accountId,
+        actor: input.source === 'agent' ? 'agent' : 'assistant',
+        kind: 'secret.requested',
+        subject: project.slug,
+        data: { name, scope },
+      });
+      return { state: 'asked' as const, name, scope, id: inserted.rows[0]!.id };
+    },
+  );
+  // Asked by the agent, the person may be away: one e-mail (spec 027). Asked in the chat, she knows.
+  if (asked.state === 'asked' && input.source === 'agent' && asked.id) {
+    await deps
+      .onAsked?.({ accountId: project.accountId, secretRequestId: asked.id })
+      .catch(() => undefined);
+  }
+  return asked.state === 'asked'
+    ? { state: asked.state, name: asked.name, scope: asked.scope }
+    : asked;
 }
 
 /** The assistant's door to `requestSecret`, by slug. */

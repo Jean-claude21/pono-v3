@@ -1,0 +1,100 @@
+/** What waits for the person's word (spec 027). */
+export type WaitingKind = 'validate' | 'review' | 'stuck' | 'secret';
+
+export interface Waiting {
+  kind: WaitingKind;
+  project: { slug: string; name: string };
+  /** The spec (number and title) or the secret's name. */
+  subject: string;
+  /** For a review: the verifier's count, when it has judged. */
+  verdict: { pass: number; total: number } | null;
+  since: Date;
+  /** Where the person decides, from the console's root. */
+  path: string;
+  /** One e-mail per wait: which spec at which gate, or which secret. */
+  key: string;
+}
+
+/** The key of a spec waiting at a gate; a new gate (or a new delivery) is a new wait. */
+export const specKey = (specId: string, kind: WaitingKind, at: Date) =>
+  `spec:${specId}:${kind}:${at.getTime()}`;
+export const secretKey = (requestId: string) => `secret:${requestId}`;
+
+const WHAT = {
+  fr: {
+    validate: 'une spec à valider',
+    review: 'une spec à relire',
+    stuck: 'une spec arrêtée',
+    secret: 'un secret demandé',
+  },
+  en: {
+    validate: 'a spec to validate',
+    review: 'a spec to review',
+    stuck: 'a stopped spec',
+    secret: 'a secret asked',
+  },
+} as const;
+
+const LEAD = {
+  fr: {
+    validate: 'Pono propose la spec suivante. Elle attend ton « oui » pour partir.',
+    review: 'Ton agent a livré. La PR attend ta relecture.',
+    stuck: 'Ton agent s’est arrêté sans livrer. Dis-lui quoi changer, ou abandonne la spec.',
+    secret: 'Ton agent a besoin d’un secret de ton application. Tu le donnes dans la console.',
+  },
+  en: {
+    validate: 'Pono proposes the next spec. It waits for your « yes » to start.',
+    review: 'Your agent delivered. The pull request waits for your review.',
+    stuck: 'Your agent stopped without delivering. Tell it what to change, or abandon the spec.',
+    secret: 'Your agent needs a secret of your application. You give it in the console.',
+  },
+} as const;
+
+const VERDICT = {
+  fr: (v: { pass: number; total: number }) =>
+    `Vérificateur : ${v.pass} critère(s) sur ${v.total} réussi(s).`,
+  en: (v: { pass: number; total: number }) => `Verifier: ${v.pass} of ${v.total} criteria passed.`,
+};
+const OPEN = { fr: 'Ouvrir dans Pono', en: 'Open in Pono' };
+const WHY = {
+  fr: 'Tu reçois cet e-mail parce que les e-mails « À décider » sont activés sur ton accueil Pono.',
+  en: 'You receive this e-mail because « À décider » e-mails are on in your Pono home.',
+};
+
+const escape = (text: string) =>
+  text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
+/** The one format of every « À décider » e-mail: French then English, one link. */
+export function mailOf(
+  item: Waiting,
+  publicUrl: string,
+): { subject: string; text: string; html: string } {
+  const link = `${publicUrl.replace(/\/$/, '')}${item.path}`;
+  const subject = `À décider · ${item.project.name} · ${WHAT.fr[item.kind]} / ${WHAT.en[item.kind]}`;
+  const part = (lang: 'fr' | 'en') =>
+    [
+      `${item.project.name} — ${item.subject}`,
+      LEAD[lang][item.kind],
+      ...(item.verdict ? [VERDICT[lang](item.verdict)] : []),
+    ].filter(Boolean);
+  const text = [
+    ...part('fr'),
+    `${OPEN.fr} : ${link}`,
+    '',
+    '—',
+    '',
+    ...part('en'),
+    `${OPEN.en}: ${link}`,
+    '',
+    WHY.fr,
+    WHY.en,
+  ].join('\n');
+  const block = (lang: 'fr' | 'en') =>
+    `<div lang="${lang}">${part(lang)
+      .map((line, i) =>
+        i === 0 ? `<p><strong>${escape(line)}</strong></p>` : `<p>${escape(line)}</p>`,
+      )
+      .join('')}<p><a href="${escape(link)}">${OPEN[lang]}</a></p></div>`;
+  const html = `<!doctype html><html><body style="font-family:system-ui,sans-serif;line-height:1.5;color:#1c1b19">${block('fr')}<hr style="border:0;border-top:1px solid #ddd">${block('en')}<p style="color:#6b6863;font-size:13px">${escape(WHY.fr)}<br>${escape(WHY.en)}</p></body></html>`;
+  return { subject, text, html };
+}

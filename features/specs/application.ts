@@ -16,6 +16,13 @@ export interface SpecsDeps {
   db: Database;
   work: SpecsWork;
   onFailure?: (code: string, error: unknown) => void;
+  /** Pono just made the spec wait for the person (spec 027): one e-mail may go. Never awaited long. */
+  onWaiting?: (event: { accountId: string; specId: string }) => Promise<unknown>;
+}
+
+/** Tells the inbox a spec now waits for the person's word; a failure changes nothing. */
+async function waiting(deps: SpecsDeps, row: { account_id: string; id: string }) {
+  await deps.onWaiting?.({ accountId: row.account_id, specId: row.id }).catch(() => undefined);
 }
 
 interface Person {
@@ -321,6 +328,8 @@ export async function proposeSpec(
     { source },
   );
   if (spec.launch) await pump(deps, project.id);
+  // Only what Pono proposes wakes the person: what she proposed herself, she already knows.
+  if (source === 'review') await waiting(deps, row);
   return toSpec(deps, (await rowOf(deps.db, id))!);
 }
 
@@ -530,7 +539,8 @@ export async function workEnded(
       ...(delivery.prUrl ? { prUrl: delivery.prUrl } : {}),
     });
     await journal(deps.db, row, 'pono', 'spec.to_review', { pr: delivery.prNumber });
-    await verifySpec(deps, row);
+    // The e-mail waits for the verdict when a verifier runs, to say it (spec 027).
+    if (!(await verifySpec(deps, row))) await waiting(deps, row);
   } else if (
     row.state === 'in_progress' &&
     ended?.state === 'done' &&
@@ -542,26 +552,32 @@ export async function workEnded(
     await setState(deps.db, row.id, { state: 'to_review' });
     await journal(deps.db, row, 'pono', 'spec.to_review', { pr: row.pr_number, unchanged: true });
   }
+  // The agent stopped without delivering (a failure, nothing to push): the spec waits for the
+  // person's « change » or « abandon » (spec 027). The inbox skips a work waiting for its quota.
+  const after = await rowOf(deps.db, row.id);
+  if (after?.state === 'in_progress' && ended && !['starting', 'running'].includes(ended.state)) {
+    await waiting(deps, after);
+  }
   await pump(deps, row.project_id);
 }
 
 /** Starts the separate verifier on a delivered spec (spec 018); never blocks the review. */
-async function verifySpec(deps: SpecsDeps, row: SpecRow): Promise<void> {
-  if (!deps.work.verify || !row.criteria.length) return;
+async function verifySpec(deps: SpecsDeps, row: SpecRow): Promise<boolean> {
+  if (!deps.work.verify || !row.criteria.length) return false;
   const login = await withSystem(deps.db, async (c) => {
     const found = await c.query<{ login: string }>('select login from accounts where id = $1', [
       row.account_id,
     ]);
     return found.rows[0]?.login;
   });
-  if (!login) return;
+  if (!login) return false;
   const started = await deps.work
     .verify(
       { id: row.account_id, login },
       { slug: row.slug, specId: row.id, criteria: row.criteria },
     )
     .catch(() => null);
-  if (!started) return;
+  if (!started) return false;
   await withSystem(deps.db, (c) =>
     c.query('insert into verdicts (spec_id, account_id, work_id) values ($1, $2, $3)', [
       row.id,
@@ -569,6 +585,7 @@ async function verifySpec(deps: SpecsDeps, row: SpecRow): Promise<void> {
       started.workId,
     ]),
   );
+  return true;
 }
 
 /** The verifier answered (spec 018): its verdict is kept; the journal keeps only the counts. */
@@ -599,6 +616,7 @@ export async function verdictGiven(
     unclear: count('unclear'),
     readable: Boolean(verified.items),
   });
+  if (row.state === 'to_review') await waiting(deps, row);
 }
 
 /** What the agent is told when the checks of its pull request ended red (spec 018). */

@@ -4,6 +4,7 @@ import { ACCOUNTS_MIGRATIONS } from '@pono/accounts';
 import { KEYS_MIGRATIONS } from '@pono/keys';
 import { METHODS_MIGRATIONS } from '@pono/methods';
 import { ROADMAP_MIGRATIONS } from '@pono/roadmap';
+import { INBOX_MIGRATIONS } from '@pono/inbox';
 import { IMAGES_MIGRATIONS } from '@pono/images';
 import { SECRETS_MIGRATIONS } from '@pono/secrets';
 import { PROJECTS_MIGRATIONS } from '@pono/projects';
@@ -39,6 +40,7 @@ try {
     WORK_MIGRATIONS,
     SPECS_MIGRATIONS,
     ROADMAP_MIGRATIONS,
+    INBOX_MIGRATIONS,
     IMAGES_MIGRATIONS,
     SECRETS_MIGRATIONS,
     CONNECTOR_MIGRATIONS,
