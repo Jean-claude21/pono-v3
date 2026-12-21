@@ -9,6 +9,7 @@ export {
   proposeSpec,
   pullRequestClosed,
   pump,
+  resumeQueues,
   specOf,
   checksFailed,
   ciPrompt,

@@ -807,3 +807,19 @@ bilan d'une spec fusionnée n'avait pas lieu quand le sandbox s'était endormi.
    en silence.
 
 **Pourquoi** : un avis sur « l'inscription marche » doit venir d'une inscription faite.
+
+## D-042 — Pono libère lui-même la base d'une branche qu'il ferme (2026-12-21, spec 024d)
+
+**Contexte** : dans l'essai J2, la dixième spec n'a pas démarré : les neuf specs fusionnées
+gardaient leur base, parce que seule l'annonce de l'hébergeur de code la libérait, et cette annonce
+n'était pas réglée. La spec est ensuite restée arrêtée sans que rien ne la relance.
+
+**Décision** :
+
+1. Quand Pono fusionne une PR ou abandonne une spec, il libère la base de la branche aussitôt,
+   avant la spec suivante ; un échec de l'hébergeur de base ne défait pas la décision.
+2. L'annonce de l'hébergeur de code reste le chemin des PR fermées hors de Pono.
+3. Au démarrage, une file arrêtée par un départ manqué repart une fois ; jamais de minuteur.
+
+**Pourquoi** : Pono ne doit pas dépendre d'un réglage externe pour ce qu'il sait déjà, et une
+personne ne doit jamais rester bloquée sur une erreur qu'elle ne peut pas corriger.
