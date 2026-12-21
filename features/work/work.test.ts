@@ -1516,8 +1516,10 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
       const asked = agents.received.filter((m) => m.msg?.method === 'session/prompt').at(-1)!;
       const blocks = (asked.msg!.params as { prompt: { type: string; text?: string }[] }).prompt;
       expect(blocks[0]!.text).toContain('1. A gallery shows six images');
-      // The method's page and the page the agent looked at, each on desktop and phone.
-      expect(blocks.filter((b) => b.type === 'image')).toHaveLength(4);
+      // The method's page and the page the agent looked at, each on desktop and phone, then the
+      // three captures of the journeys (024c).
+      expect(blocks.filter((b) => b.type === 'image')).toHaveLength(7);
+      expect(blocks[0]!.text).toContain('Captures labelled « journey »');
       expect(blocks[0]!.text).toContain('/gallery.html on phone');
       expect(shots.slice(before).map((shot) => shot.replace(/^https:\/\/[^/]+/, ''))).toEqual([
         '/?sig=x',
