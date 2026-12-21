@@ -1,6 +1,6 @@
 import { envCheckCommand, envFile, envMismatches } from '@pono/secrets';
-import { pageUrl, PREVIEW_PORT } from './domain.ts';
-import type { Camera, SandboxHost } from './ports.ts';
+import { pageUrl, PREVIEW_PORT, stepText, type Journey } from './domain.ts';
+import type { Camera, CameraStep, SandboxHost } from './ports.ts';
 
 /** The application's secrets (spec 021), and the branch's database, as sh files in the sandbox. */
 export const APP_ENV_FILE = '~/pono/app.env';
@@ -105,6 +105,59 @@ export async function photograph(
   input: { externalId: string; dir: string; path?: string; width?: number },
 ): Promise<{ bytes: Buffer; mime: string; status: number } | null> {
   if (!deps.camera) return null;
+  const preview = await startPreview(deps, input);
+  if (!preview) return null;
+  const shot = await deps.camera.capture(
+    input.path && input.path !== '/' ? pageUrl(preview.url, input.path) : preview.url,
+    input.width ? { width: input.width } : {},
+  );
+  return shot ? { ...shot, status: preview.status } : null;
+}
+
+/**
+ * The verifier's journeys played on the preview (spec 024c): each capture labelled with its
+ * journey and step, a failed step said in its label. Empty without a camera that plays journeys.
+ */
+export async function playJourneys(
+  deps: { host: SandboxHost; camera?: Camera | undefined },
+  input: { externalId: string; dir: string; journeys: readonly Journey[]; max: number },
+): Promise<{ label: string; data: string; mimeType: string }[]> {
+  const camera = deps.camera;
+  if (!camera?.journey || !input.journeys.length) return [];
+  const preview = await startPreview(deps, input);
+  if (!preview) return [];
+  const captures: { label: string; data: string; mimeType: string }[] = [];
+  for (const journey of input.journeys) {
+    const left = input.max - captures.length;
+    if (left <= 0) break;
+    const steps: CameraStep[] = journey.steps.map((step) =>
+      'goto' in step ? { goto: pageUrl(preview.url, step.goto) } : step,
+    );
+    // A journey starts on the home page unless its first step opens another.
+    if (!('goto' in journey.steps[0]!)) steps.unshift({ goto: preview.url });
+    const offset = steps.length - journey.steps.length;
+    const played = await camera.journey(steps, { max: left });
+    for (const shot of played.shots) {
+      const index = shot.step - offset;
+      const step = journey.steps[Math.max(0, index)]!;
+      const failed = played.failed?.step === shot.step ? played.failed : null;
+      captures.push({
+        label: failed
+          ? `journey « ${journey.name} », failed at step ${index + 1} (${stepText(step)}): ${failed.reason}`
+          : `journey « ${journey.name} », after step ${index + 1} (${stepText(step)}) on desktop`,
+        data: shot.bytes.toString('base64'),
+        mimeType: shot.mime,
+      });
+    }
+  }
+  return captures;
+}
+
+/** Starts the application again from the work folder; its link, or null when it does not answer. */
+async function startPreview(
+  deps: { host: SandboxHost },
+  input: { externalId: string; dir: string },
+): Promise<{ url: string; status: number } | null> {
   // The scripts are written before each start: a sandbox made before 010 has none.
   const installed = await deps.host.run(
     input.externalId,
@@ -130,9 +183,5 @@ export async function photograph(
   }
   if (!(status >= 200 && status < 500)) return null;
   const link = await deps.host.previewLink(input.externalId, PREVIEW_PORT, 600);
-  const shot = await deps.camera.capture(
-    input.path && input.path !== '/' ? pageUrl(link.url, input.path) : link.url,
-    input.width ? { width: input.width } : {},
-  );
-  return shot ? { ...shot, status } : null;
+  return { url: link.url, status };
 }

@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  checkJourneys,
+  journeysNote,
+  stepText,
   isPagePath,
   pageUrl,
   readVerdict,
@@ -277,5 +280,60 @@ describe('quality of a work (018)', () => {
     );
     expect(readVerdict('I cannot tell.', 2)).toBeNull();
     expect(readVerdict('[not json]', 2)).toBeNull();
+  });
+});
+
+describe('journeys the verifier sees played (024c: C1, C2)', () => {
+  it('reads a journeys file and refuses a wrong one in one line per problem', () => {
+    const read = checkJourneys({
+      ok: true,
+      value: {
+        journeys: [
+          {
+            name: 'Sign up',
+            criteria: [1, 4],
+            steps: [
+              { goto: '/account/sign-up' },
+              { fill: 'E-mail', with: 'a@example.test' },
+              { check: 'J’accepte les conditions' },
+              { click: 'Créer mon compte' },
+              { see: 'Mon espace' },
+              { shot: 'after sign-up' },
+            ],
+          },
+        ],
+      },
+    });
+    expect(read.problems).toEqual([]);
+    expect(read.journeys[0]!.steps.map(stepText)).toEqual([
+      'open /account/sign-up',
+      'fill « E-mail »',
+      'tick « J’accepte les conditions »',
+      'click « Créer mon compte »',
+      'see « Mon espace »',
+      'after sign-up',
+    ]);
+    const wrong = checkJourneys({
+      ok: true,
+      value: { journeys: [{ name: 'x', steps: [{ goto: 'no-slash' }, { press: 'Enter' }] }] },
+    });
+    expect(wrong.journeys).toEqual([]);
+    expect(wrong.problems.length).toBeGreaterThan(0);
+    expect(wrong.problems.join(' ')).toMatch(/journeys\.0\.steps\.0/);
+    expect(checkJourneys({ ok: false, message: 'bad indentation' })).toEqual({
+      journeys: [],
+      problems: ['bad indentation'],
+    });
+    const many = { name: 'j', steps: [{ goto: '/' }] };
+    expect(checkJourneys({ ok: true, value: { journeys: Array(5).fill(many) } }).journeys).toEqual(
+      [],
+    );
+  });
+
+  it('tells the agent where and how to write them, without secrets', () => {
+    const note = journeysNote('003-sign-up');
+    expect(note).toContain('specs/003-sign-up/journeys.yaml');
+    expect(note).toContain('fill: <field label> with: <value>');
+    expect(note).toContain('Never put a secret in it');
   });
 });
