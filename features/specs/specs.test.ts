@@ -89,7 +89,7 @@ const PUBLIC = 'https://console.test';
 function fakeWork() {
   const works = new Map<
     string,
-    SpecWork & { specId: string; projectBusy: string; branch: string; prompt: string }
+    SpecWork & { specId: string; projectBusy: string; branch: string }
   >();
   const busy = new Set<string>();
   const started: { slug: string; branch: string; specId: string; prompt: string }[] = [];
@@ -830,6 +830,7 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
     const prompt = work.started.at(-1)!.prompt;
     expect(prompt.split('\n')[0]).toBe('Menu page');
     expect(prompt).toContain('stopped by its usage limit');
+    expect(prompt).not.toContain('still to be done');
     expect(waitingCalls).toHaveLength(told);
     // The next delivery goes to review, and the count starts over.
     await workEnded(deps, work.end(now.lastWork!.id, 41));
@@ -863,6 +864,23 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
     expect(work.continued.slice(count)).toEqual([{ workId: first.id, agent: 'claude' }]);
     expect(await s.read()).toMatchObject({ state: 'in_progress', resume_at: null, resumes: 1 });
     await workEnded(deps, work.end((await s.read()).lastWork!.id, 42));
+    setLimits({ agent: 'claude', until: null });
+  });
+
+  it('a relaunch still asks for what the cut work was asked, through several cuts (037: C1)', async () => {
+    const s = await building('rio', 'rides');
+    await workEnded(deps, work.end((await s.read()).lastWork!.id, 43));
+    await call(s.cookie, `/v1/specs/${s.id}/decide`, {
+      answer: 'change',
+      comment: 'Look at the mechanic page too',
+    });
+    setLimits({ agent: 'claude', until: null }, { agent: 'codex', until: null });
+    for (let cut = 0; cut < 2; cut += 1) {
+      await workEnded(deps, work.limit((await s.read()).lastWork!.id, later(1)));
+      const prompt = work.started.at(-1)!.prompt;
+      expect(prompt.match(/Look at the mechanic page too/g)).toHaveLength(1);
+      expect(prompt.match(/stopped by its usage limit/g)).toHaveLength(1);
+    }
     setLimits({ agent: 'claude', until: null });
   });
 

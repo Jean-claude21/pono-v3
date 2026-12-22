@@ -83,6 +83,8 @@ export interface SpecsWork {
 
 export interface SpecWork {
   id: string;
+  /** What the agent was asked: the spec's request, a « change », a red CI or a relaunch (037). */
+  prompt: string;
   agent: 'claude' | 'codex';
   state: string;
   /** When the agent's usage limit lifts, for a work it stopped (spec 017). */

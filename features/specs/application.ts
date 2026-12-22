@@ -7,6 +7,7 @@ import {
   gateOf,
   MAX_RESUMES,
   NewSpec,
+  interruptedAsk,
   resumeHour,
   resumePrompt,
   titleOf,
@@ -609,11 +610,12 @@ async function relaunch(
   });
   if (!claimed) return;
   const login = (await loginOf(deps.db, row.account_id)) ?? 'pono';
+  const prompts = (await deps.work.works(row.id)).map((w) => w.prompt);
   try {
     await deps.work.continue(
       { id: row.account_id, login },
       last.id,
-      resumePrompt(row.title),
+      resumePrompt(row.title, interruptedAsk(prompts, row)),
       briefOf(row),
       agent,
     );

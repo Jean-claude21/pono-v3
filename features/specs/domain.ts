@@ -85,12 +85,28 @@ export function freeAgent(
   return free.includes(preferred) ? preferred : (free[0] ?? null);
 }
 
+const CUT = 'The agent that worked on this spec was stopped by its usage limit before the end.';
+
+/**
+ * What the interrupted agent had been asked beyond the spec (a « change », a red CI): the last prompt
+ * that is not itself a relaunch. Null when it was building the spec from its request.
+ */
+export function interruptedAsk(
+  prompts: readonly string[],
+  spec: { request: string },
+): string | null {
+  const ask = prompts.find((p) => !p.includes(CUT))?.trim();
+  return ask && ask !== spec.request.trim() ? ask : null;
+}
+
 /** What the agent that takes over is told, after the spec itself. The title names the pull request. */
-export const resumePrompt = (title: string) =>
+export const resumePrompt = (title: string, ask: string | null = null) =>
   [
     title,
     '',
-    'The agent that worked on this spec was stopped by its usage limit before the end. Continue on this branch: read its commits, the tasks already ticked and the files in place first, keep what is right and finish the rest. The last commit may hold unfinished work that Pono saved: check it before you build on it.',
+    `${CUT} Continue on this branch: read its commits, the tasks already ticked and the files in place first, keep what is right and finish the rest. The last commit may hold unfinished work that Pono saved: check it before you build on it.`,
+    // A prompt is 8000 characters at most.
+    ...(ask ? ['', 'It was working on this request, still to be done:', ask.slice(0, 7000)] : []),
   ].join('\n');
 
 /** A spec's title: the request's first sentence, 72 characters at most. */

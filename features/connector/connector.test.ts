@@ -68,6 +68,7 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
             id,
             specId: spec.id,
             agent: input.agent,
+            prompt: input.prompt,
             state: 'running',
             summary: null,
             delivery: null,

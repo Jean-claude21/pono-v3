@@ -305,6 +305,7 @@ const specs: SpecsDeps | undefined =
             (await worksOfSpec(db, specId)).map((w) => ({
               id: w.id,
               agent: w.agent,
+              prompt: w.request,
               state: w.state,
               resetsAt: w.resetsAt,
               summary: w.summary,

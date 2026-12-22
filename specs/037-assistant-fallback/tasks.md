@@ -8,4 +8,4 @@
 - [x] « À décider », feuille de route, chat, textes fr et en, page Agents, confidentialité
 - [x] Bilan : la parole de la personne
 - [x] Tests
-- [ ] Essai réel, captures, rapport
+- [x] Essai réel, captures, rapport

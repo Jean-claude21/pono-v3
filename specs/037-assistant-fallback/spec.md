@@ -24,7 +24,8 @@ Hors de cette spec : le budget **par boucle** (il suppose les réglages de 035) 
 ## Choix
 
 1. **Bascule d'abord** : si un autre agent relié n'est pas à sa limite, il continue tout de suite
-   sur la même branche. Il reçoit la spec entière et la consigne de lire ce qui est déjà fait.
+   sur la même branche. Il reçoit la spec entière et la consigne de lire ce qui est déjà fait. Si l'agent coupé répondait à un
+   « changer » ou à une CI rouge, cette demande suit, même après plusieurs coupures.
 2. **Sinon, file** : la spec garde l'heure de reprise (`resume_at`), l'heure pile qui suit la
    première limite levée. À cette heure, l'agent de la spec repart s'il est libre, sinon l'autre.
 3. **Sans sondage** : une seule minuterie en mémoire, réglée sur la prochaine reprise ; relue une
