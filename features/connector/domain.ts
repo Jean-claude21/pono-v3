@@ -1,4 +1,4 @@
-import type { AutonomyResponse } from '@pono/contracts';
+import { mainProof, type AutonomyResponse, type CriterionProof } from '@pono/contracts';
 
 /** What a tool says about a spec (the fields it reads, from the specs feature). */
 export interface SpecView {
@@ -18,7 +18,13 @@ export interface SpecView {
   /** The separate verifier's verdict (spec 018). */
   verdict?: {
     state: 'running' | 'done' | 'unreadable';
-    items: { criterion: number; verdict: string; reason: string }[];
+    items: {
+      criterion: number;
+      verdict: string;
+      reason: string;
+      proofs?: CriterionProof[] | undefined;
+    }[];
+    workId?: string | null;
   } | null;
   /** The review once on staging (spec 019). */
   review?: {
@@ -126,6 +132,33 @@ export const STATE: Record<string, string> = {
   on_staging: 'on staging',
   abandoned: 'abandoned',
 };
+
+/** What a proof shows, in words for the assistant (spec 038c). */
+export function proofText({ source }: CriterionProof): string {
+  if (source.kind === 'page')
+    return `${source.path} on ${source.device}${source.before ? ', before this spec' : ''}`;
+  return `journey « ${source.name} », ${source.failed ? 'failed at' : 'after'} step ${source.step}`;
+}
+
+/**
+ * The capture that shows best what does not pass (spec 038c): one per criterion, the failed ones
+ * first; the application as it is now rather than before the spec.
+ */
+export function doubtProofs(
+  verdict: SpecView['verdict'],
+  verdicts: readonly string[],
+  max: number,
+): { criterion: number; verdict: string; workId: string; proof: CriterionProof }[] {
+  if (verdict?.state !== 'done' || !verdict.workId) return [];
+  const { workId } = verdict;
+  return verdicts
+    .flatMap((v) => verdict.items.filter((item) => item.verdict === v))
+    .flatMap((item) => {
+      const proof = mainProof(item.proofs ?? []);
+      return proof ? [{ criterion: item.criterion, verdict: item.verdict, workId, proof }] : [];
+    })
+    .slice(0, max);
+}
 
 /** The verifier's verdict in words for the assistant (spec 018). */
 export function verdictText(verdict: NonNullable<SpecView['verdict']>): string {

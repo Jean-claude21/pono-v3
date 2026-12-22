@@ -195,7 +195,7 @@ phases:
         state: done
       - id: '038c'
         name: 'decision-proofs'
-        state: todo
+        state: done
       - id: '038d'
         name: 'connected-tools'
         state: todo

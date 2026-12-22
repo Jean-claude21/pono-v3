@@ -148,7 +148,7 @@ par rapport à la v2 sont aussi réparés ici : les outils branchés et les skil
 | Spec                 | Contenu                                                                                                               | État |
 | -------------------- | --------------------------------------------------------------------------------------------------------------------- | ---- |
 | 038b guided-flow     | onglets, pleine largeur, accueil par priorité, décision sans défiler, « Décision suivante », première visite          | ✅   |
-| 038c decision-proofs | les images du vérificateur gardées et montrées critère par critère                                                    | ⏳   |
+| 038c decision-proofs | les images du vérificateur gardées et montrées critère par critère                                                    | ✅   |
 | 038d connected-tools | chacun relie ses comptes par catégorie (en ligne ou auto-hébergés) et choisit par projet ; MCP d'abord, clé API sinon | ⏳   |
 | 038e skills          | menu Skills : celles de Pono, les siennes, ajout (dossier, zip, GitHub, annuaire), activation par projet              | ⏳   |
 

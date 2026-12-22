@@ -20,6 +20,7 @@ import { listSecrets, requestSecretFor, type SecretsDeps } from '@pono/secrets';
 import {
   captureKeys,
   captureOf,
+  proofOf,
   followWork,
   listWorks,
   previewSandbox,
@@ -83,7 +84,15 @@ interface Person {
 }
 
 import { readyFeatures } from '@pono/starters';
-import { autonomyText, INSTRUCTIONS, specLine, TOOLS } from './domain.ts';
+import {
+  autonomyText,
+  doubtProofs,
+  INSTRUCTIONS,
+  proofText,
+  specLine,
+  TOOLS,
+  type SpecView,
+} from './domain.ts';
 import { readAutonomy, setAutonomy, type AutonomyDeps } from '@pono/autonomy';
 import { readSummary, setSummary, summaryOf, summaryWords, type InboxDeps } from '@pono/inbox';
 import { routineRun, routineSetup, type RoutineProject } from './routine.ts';
@@ -258,6 +267,17 @@ async function screenData(
     steps.push({ text: step.text, image });
   }
   const base = (deps.publicUrl ?? '').replace(/\/$/, '');
+  // What does not pass is seen, not only read (spec 038c).
+  const proofs = new Map<number, string>();
+  if (spec?.gate === 'review')
+    for (const doubt of doubtProofs(spec.verdict, ['fail', 'unclear'], 3)) {
+      const shot = await proofOf(deps.db, person, doubt.workId, doubt.proof.n).catch(() => null);
+      if (shot)
+        proofs.set(
+          doubt.criterion,
+          `data:${shot.mime};base64,${Buffer.from(shot.bytes).toString('base64')}`,
+        );
+    }
   return {
     screen,
     project: { name: project.name, slug: project.slug },
@@ -280,7 +300,17 @@ async function screenData(
           autostart: spec.autostart
             ? { at: spec.autostart.at?.toISOString() ?? null, held: spec.autostart.held }
             : null,
-          verdict: spec.verdict ? { state: spec.verdict.state, items: spec.verdict.items } : null,
+          verdict: spec.verdict
+            ? {
+                state: spec.verdict.state,
+                items: spec.verdict.items.map(({ criterion, verdict, reason }) => ({
+                  criterion,
+                  verdict,
+                  reason,
+                  image: proofs.get(criterion) ?? null,
+                })),
+              }
+            : null,
           review: spec.review
             ? {
                 state: spec.review.state,
@@ -330,6 +360,28 @@ async function latestCapture(
   if (!key) return [];
   const shot = await captureOf(deps.db, person, work.id, key);
   return [{ type: 'image', data: Buffer.from(shot.bytes).toString('base64'), mimeType: shot.mime }];
+}
+
+/** The captures that show the failed criteria of a spec to review, each said first (spec 038c). */
+async function failedProofs(
+  deps: ConnectorDeps,
+  person: Person,
+  spec: { gate: string | null; verdict?: SpecView['verdict'] } | undefined,
+): Promise<Content[]> {
+  if (spec?.gate !== 'review') return [];
+  const content: Content[] = [];
+  for (const doubt of doubtProofs(spec.verdict, ['fail'], 2)) {
+    const shot = await proofOf(deps.db, person, doubt.workId, doubt.proof.n).catch(() => null);
+    if (!shot) continue;
+    content.push(
+      {
+        type: 'text',
+        text: `Criterion ${doubt.criterion}, failed: the capture the verifier relied on (${proofText(doubt.proof)}).`,
+      },
+      { type: 'image', data: Buffer.from(shot.bytes).toString('base64'), mimeType: shot.mime },
+    );
+  }
+  return content;
 }
 
 /** The spec the person names, by its number or a part of its title. */
@@ -953,10 +1005,16 @@ export async function callTool(
             : []),
           `cursor: ${items.at(-1)?.seq ?? cursor}`,
         ];
+        // Ready to review: the assistant sees what does not pass, not only the last capture (038c).
+        const toReview =
+          !live && now?.specId && deps.specs
+            ? (await listSpecs(deps.specs, person, project.slug)).find((s) => s.id === now.specId)
+            : undefined;
         return {
           content: [
             { type: 'text', text: lines.join('\n') },
             ...(await latestCapture(deps, person, now)),
+            ...(await failedProofs(deps, person, toReview)),
           ],
           structuredContent: await screenData(
             deps,
@@ -994,6 +1052,7 @@ export async function callTool(
               person,
               spec ? works.find((w) => w.specId === spec.id) : works[0],
             )),
+            ...(await failedProofs(deps, person, spec)),
           ],
           structuredContent: await screenData(
             deps,

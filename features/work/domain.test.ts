@@ -266,7 +266,7 @@ describe('quality of a work (018)', () => {
       ['/ on desktop'],
     );
     expect(prompt).toContain('1. The menu shows prices');
-    expect(prompt).toContain('Captures: / on desktop.');
+    expect(prompt).toContain('Captures: 1. / on desktop.');
     expect(prompt).toMatch(/never blame what the person asked for/);
     // Before / after (024e, C4): a page that got worse fails the closest criterion.
     expect(prompt).toContain('« before this spec »');
@@ -278,9 +278,17 @@ describe('quality of a work (018)', () => {
         2,
       ),
     ).toEqual([
-      { criterion: 1, verdict: 'fail', reason: 'No price' },
-      { criterion: 2, verdict: 'unclear', reason: '' },
+      { criterion: 1, verdict: 'fail', reason: 'No price', captures: [] },
+      { criterion: 2, verdict: 'unclear', reason: '', captures: [] },
     ]);
+    // The captures it cites (038c, C1): numbers it was not given, doubles and a fifth are ignored.
+    expect(
+      readVerdict(
+        '[null,{"criterion":1,"verdict":"fail","reason":"","captures":[3,0,"1",3,9,2,4,5]},{"criterion":2,"verdict":"pass","captures":"1"}]',
+        2,
+        5,
+      )?.map((item) => item.captures),
+    ).toEqual([[3, 1, 2, 4], []]);
     expect(readVerdict('[{"criterion":1,"verdict":"maybe","reason":"?"}]', 1)?.[0]?.verdict).toBe(
       'unclear',
     );

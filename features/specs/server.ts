@@ -57,9 +57,7 @@ export const specView = (spec: Spec): SpecResponse => ({
   autostart: spec.autostart
     ? { at: spec.autostart.at?.toISOString() ?? null, held: spec.autostart.held }
     : null,
-  verdict: spec.verdict
-    ? { state: spec.verdict.state, items: spec.verdict.items, at: spec.verdict.at.toISOString() }
-    : null,
+  verdict: spec.verdict ? { ...spec.verdict, at: spec.verdict.at.toISOString() } : null,
   review: spec.review ? { ...spec.review, at: spec.review.at.toISOString() } : null,
   proposedBy: spec.proposedBy,
   independent: spec.independent,

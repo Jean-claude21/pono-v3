@@ -822,5 +822,14 @@
   "spec_note_abandoned": "Tu l’as abandonnée.",
   "verdict_score": "{pass} sur {total} réussis",
   "verdict_failed": "en échec : {count}",
-  "work_about": "Ce travail"
+  "work_about": "Ce travail",
+  "proof_none": "Aucune image ne le montre : regarde ce point toi-même.",
+  "proof_list": "Images du critère {n}",
+  "proof_home": "Accueil",
+  "proof_phone": "téléphone",
+  "proof_desktop": "ordinateur",
+  "proof_before": "avant",
+  "proof_journey": "Parcours « {name} », étape {step}",
+  "proof_journey_failed": "Parcours « {name} », bloqué à l’étape {step}",
+  "screen_proof_alt": "Image du critère {n}"
 }

@@ -1,3 +1,4 @@
+import type { CriterionVerdict } from '@pono/contracts';
 import { findProject } from '@pono/projects';
 import { AppError, recordJournal, withAccount, withSystem, type Database } from '@pono/platform';
 import {
@@ -146,7 +147,9 @@ const COLUMNS = `s.id, s.project_id, s.account_id, p.slug, s.number, s.branch, s
 
 export interface SpecVerdict {
   state: 'running' | 'done' | 'unreadable';
-  items: { criterion: number; verdict: 'pass' | 'fail' | 'unclear'; reason: string }[];
+  items: CriterionVerdict[];
+  /** The verification, whose captures the person may look at (spec 038c). */
+  workId: string | null;
   at: Date;
 }
 
@@ -155,10 +158,11 @@ async function verdictOf(db: Database, specId: string, works: readonly SpecWork[
     c.query<{
       state: SpecVerdict['state'];
       items: SpecVerdict['items'];
+      work_id: string | null;
       created_at: Date;
       updated_at: Date;
     }>(
-      'select state, items, created_at, updated_at from verdicts where spec_id = $1 order by created_at desc limit 1',
+      'select state, items, work_id, created_at, updated_at from verdicts where spec_id = $1 order by created_at desc limit 1',
       [specId],
     ),
   );
@@ -169,7 +173,7 @@ async function verdictOf(db: Database, specId: string, works: readonly SpecWork[
   const live = works[0] && ['starting', 'running'].includes(works[0].state);
   const pushed = works.find((w) => w.delivery?.state === 'pushed');
   if (live || (pushed && v.created_at < pushed.createdAt)) return null;
-  return { state: v.state, items: v.items, at: v.updated_at };
+  return { state: v.state, items: v.items, workId: v.work_id, at: v.updated_at };
 }
 
 async function reviewOf(db: Database, specId: string): Promise<SpecReview | null> {
