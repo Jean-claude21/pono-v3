@@ -351,7 +351,7 @@ function SpecPage() {
             </button>
           </div>
         ) : null}
-        {canAbandon ? (
+        {canAbandon && !taken ? (
           <div className="acts quiet">
             {confirmAbandon ? (
               <>

@@ -192,7 +192,7 @@ phases:
         state: done
       - id: '038b'
         name: 'guided-flow'
-        state: in_progress
+        state: done
       - id: '038c'
         name: 'decision-proofs'
         state: todo

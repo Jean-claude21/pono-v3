@@ -815,7 +815,7 @@
   "spec_noted": "Noted",
   "spec_noted_kept": "Kept: it is part of the test version.",
   "spec_noted_build": "Your agent can start building.",
-  "spec_noted_change": "Your agent takes the spec back with your remark.",
+  "spec_noted_change": "Your agent is on it, with your remark.",
   "spec_noted_abandon": "Abandoned: nothing of it will be kept.",
   "spec_note_in_progress": "Your agent is working on it. You decide when it is ready.",
   "spec_note_on_staging": "You kept it: it is part of the test version.",
