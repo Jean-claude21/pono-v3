@@ -1046,3 +1046,22 @@ n'apparaît que le jour où il sert.
 5. Le chat reçoit l'image de ce qui échoue, dans tous les assistants.
 
 **Conséquences** : le poids reste borné (quelques images par spec). Précise D-041 et D-043.
+
+## D-054 — Chacun relie ses outils et choisit par projet (2026-12-22, spec 038d)
+
+**Contexte** : l'un met en ligne chez Netlify, l'autre sur son propre Coolify. Écrire un hébergeur dans
+Pono exclurait l'autre.
+
+**Décision** :
+
+1. Pono connaît des catégories (hébergement, base de données, e-mails). Un outil est un adaptateur.
+2. Une clé est essayée chez l'outil avant d'être gardée, puis scellée. Aucune réponse ne la rend.
+3. L'adresse d'un outil auto-hébergé est en `https` et publique, contrôlée à la connexion même. Aucune
+   redirection n'est suivie : la clé partirait avec.
+4. La base se choisit à la création du projet et ne change plus.
+5. Pour les e-mails, l'application reçoit une clé qui ne sait qu'envoyer, propre au projet. La clé du
+   compte reste chez Pono.
+6. Un compte utilisé par un projet ne se retire pas ; sa clé se remplace si elle atteint les mêmes lieux.
+
+**Conséquences** : 025 publie sur le compte choisi. Le MCP d'un outil pour l'agent est la spec 038f. Précise
+D-015 et D-034.

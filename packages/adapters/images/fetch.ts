@@ -1,32 +1,6 @@
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
-
-/** Whether an address is private, local or reserved: never fetched for a person. */
-export function privateAddress(ip: string): boolean {
-  const v = isIP(ip);
-  if (v === 4) {
-    const [a = 0, b = 0] = ip.split('.').map(Number);
-    return (
-      a === 0 ||
-      a === 10 ||
-      a === 127 ||
-      (a === 100 && b >= 64 && b <= 127) ||
-      (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) ||
-      (a === 198 && (b === 18 || b === 19)) ||
-      a >= 224
-    );
-  }
-  if (v === 6) {
-    const s = ip.toLowerCase();
-    if (s.startsWith('::ffff:')) return privateAddress(s.slice(7));
-    return (
-      s === '::' || s === '::1' || /^f[cd]/.test(s) || /^fe[89ab]/.test(s) || s.startsWith('ff')
-    );
-  }
-  return true;
-}
+import { privateAddress } from '@pono/platform';
 
 async function checkHost(url: URL): Promise<void> {
   if (url.protocol !== 'https:') throw new Error('address_refused');

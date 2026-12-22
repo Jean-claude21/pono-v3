@@ -1,0 +1,422 @@
+import { randomBytes } from 'node:crypto';
+import { Hono } from 'hono';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { ACCOUNTS_MIGRATIONS, signIn } from '@pono/accounts';
+import type { ProjectToolsResponse, ToolsResponse } from '@pono/contracts';
+import {
+  createDatabase,
+  createVault,
+  PLATFORM_MIGRATIONS,
+  privateAddress,
+  publicFetch,
+  runMigrations,
+  toErrorBody,
+  withSystem,
+  type Database,
+} from '@pono/platform';
+import {
+  createProject,
+  deleteProject,
+  PROJECTS_MIGRATIONS,
+  type ProjectsDeps,
+} from '@pono/projects';
+import { secretValues, SECRETS_MIGRATIONS } from '@pono/secrets';
+import { createTestDatabase, type TestDatabase } from '@pono/testing';
+import { freeLabel, placeFor, senderPlace } from './domain.ts';
+import {
+  chooseDatabase,
+  checkAddress,
+  databaseAccess,
+  forgetProjectTools,
+  TOOLS_MIGRATIONS,
+  toolsRoutes,
+  type ToolHost,
+  type ToolsDeps,
+} from './index.ts';
+
+describe('addresses, places and names (038d)', () => {
+  it('takes an https address only, without sign-in or query (C4)', () => {
+    expect(checkAddress('host.example.com/')).toBe('https://host.example.com');
+    expect(checkAddress(' https://a.example/tools/ ')).toBe('https://a.example/tools');
+    for (const bad of ['http://a.example', 'https://u:p@a.example', 'localhost', 'ftp://a.b', ''])
+      expect(checkAddress(bad), bad).toBeNull();
+  });
+
+  it('never reaches a private address, by number or by name (C4)', async () => {
+    for (const ip of [
+      '127.0.0.1',
+      '10.1.2.3',
+      '169.254.169.254',
+      '::1',
+      '::ffff:7f00:1',
+      'fd00::1',
+    ])
+      expect(privateAddress(ip), ip).toBe(true);
+    expect(privateAddress('93.184.216.34')).toBe(false);
+    for (const address of [
+      'http://example.com/',
+      'https://127.0.0.1/',
+      'https://2130706433/',
+      'https://[::1]/',
+      // A name that leads to this machine.
+      'https://localhost/',
+    ])
+      await expect(publicFetch(address), address).rejects.toMatchObject({
+        code: 'address_refused',
+      });
+  });
+
+  it('takes the only place, asks among several, and reads the domain of a sender', () => {
+    const one = [{ id: 'a', name: 'mail.example' }];
+    const two = [...one, { id: 'b', name: 'b.example' }];
+    expect(placeFor(one, null)?.id).toBe('a');
+    expect(placeFor(two, null)).toBeUndefined();
+    expect(placeFor(two, 'c')).toBeUndefined();
+    expect(senderPlace(two, 'hello@B.example')?.id).toBe('b');
+    for (const bad of [
+      'hello@other.example',
+      'x@sub.b.example',
+      'b.example',
+      'a@b.example\nBcc: x',
+    ])
+      expect(senderPlace(two, bad), bad).toBeUndefined();
+    expect(freeLabel('Host', ['host', 'Host 2'])).toBe('Host 3');
+  });
+});
+
+const serverUrl = process.env.PONO_TEST_DATABASE_URL;
+const ORIGIN = 'https://pono.test';
+
+describe.skipIf(!serverUrl)('the accounts of a person at outside tools (038d)', () => {
+  let test: TestDatabase;
+  let db: Database;
+  let app: Hono;
+  let deps: ToolsDeps;
+  let projects: ProjectsDeps;
+  let ana: { id: string; login: string };
+  let ivo: { id: string; login: string };
+  let anaCookie: string;
+  let ivoCookie: string;
+  const mailKeys = new Map<string, string>();
+  let places = [{ id: 'team', name: 'Team' }];
+  let created: string[] = [];
+
+  const host = (
+    id: string,
+    category: ToolHost['category'],
+    more: Partial<ToolHost> = {},
+  ): ToolHost => ({
+    id,
+    name: id,
+    category,
+    selfHosted: false,
+    keyPage: `https://${id}.example/keys`,
+    probe: async ({ key }) => {
+      if (key.startsWith('bad')) throw Object.assign(new Error(key), { code: 'tool_key_refused' });
+      if (key.startsWith('weak')) throw Object.assign(new Error(key), { code: 'tool_key_limited' });
+      if (key.startsWith('down')) throw new Error(`boom ${key}`);
+      return { identity: `owner of ${key.slice(0, 3)}`, places };
+    },
+    ...more,
+  });
+
+  async function person(login: string) {
+    const { token, account } = await signIn(
+      db,
+      { provider: 'fake', subject: login, login, name: null, email: null },
+      { adminLogins: [] },
+    );
+    await db.query("update accounts set terms_version = '2026-12-17' where id = $1", [account.id]);
+    return { who: { id: account.id, login }, cookie: `pono_session=${token}` };
+  }
+
+  const ask = async (cookie: string, method: string, path: string, body?: unknown) => {
+    const response = await app.request(`${ORIGIN}${path}`, {
+      method,
+      headers: { cookie, origin: ORIGIN, 'content-type': 'application/json' },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    const text = await response.text();
+    return { status: response.status, text, code: /"code":"(\w+)"/.exec(text)?.[1] };
+  };
+  const connect = async (kind: string, key = 'key-value-1', more: object = {}) =>
+    (
+      JSON.parse((await ask(anaCookie, 'POST', '/v1/tools', { kind, key, ...more })).text) as {
+        id: string;
+      }
+    ).id;
+  const list = async (cookie = anaCookie) =>
+    JSON.parse((await ask(cookie, 'GET', '/v1/tools')).text) as ToolsResponse;
+
+  beforeAll(async () => {
+    test = await createTestDatabase(serverUrl!);
+    db = createDatabase(test.url);
+    await runMigrations(db, [
+      PLATFORM_MIGRATIONS,
+      ACCOUNTS_MIGRATIONS,
+      PROJECTS_MIGRATIONS,
+      SECRETS_MIGRATIONS,
+      TOOLS_MIGRATIONS,
+    ]);
+    const vault = createVault(randomBytes(32).toString('base64'));
+    deps = {
+      db,
+      vault,
+      secrets: { db, vault },
+      hosts: [
+        host('alpha', 'hosting'),
+        host('beta', 'hosting', { selfHosted: true, keyPage: '/keys' }),
+        host('base', 'database'),
+        host('post', 'email', {
+          mail: {
+            host: 'api.post.example',
+            issue: async (_access, { name }) => {
+              const id = `k${mailKeys.size + 1}`;
+              mailKeys.set(id, name);
+              return { id, key: `send-only-${id}` };
+            },
+            revoke: async (_access, id) => void mailKeys.delete(id),
+          },
+        }),
+      ],
+    };
+    projects = {
+      db,
+      vault,
+      repositoryToken: async () => 'token',
+      repositories: {} as ProjectsDeps['repositories'],
+      databases: {
+        create: async (name, projectId) => {
+          const own = await databaseAccess(deps, { projectId });
+          created.push(`${own ? `${own.key}@${own.place}` : 'pono'}`);
+          return { id: `db-${name}`, connectionUri: 'postgres://x', region: 'r' };
+        },
+        delete: async (id) => {
+          const own = await databaseAccess(deps, { databaseId: id });
+          created.push(`deleted with ${own ? own.key : 'pono'}`);
+        },
+      },
+      ownDatabase: (who, project, choice) => chooseDatabase(deps, who, project, choice),
+      beforeDelete: (input) => forgetProjectTools(deps, input),
+    };
+    app = new Hono();
+    app.onError((error, c) => {
+      const { status, body } = toErrorBody(error);
+      return c.json(body, status as 400);
+    });
+    app.route('/', toolsRoutes({ deps, publicUrl: ORIGIN }));
+    ({ who: ana, cookie: anaCookie } = await person('ana'));
+    ({ who: ivo, cookie: ivoCookie } = await person('ivo'));
+  }, 60_000);
+
+  beforeEach(async () => {
+    places = [{ id: 'team', name: 'Team' }];
+    created = [];
+    mailKeys.clear();
+    await withSystem(db, async (c) => {
+      await c.query('delete from projects');
+      await c.query('delete from tool_accounts');
+    });
+  });
+
+  afterAll(async () => {
+    await db?.end();
+    await test?.drop();
+  });
+
+  async function project(slug: string) {
+    await withSystem(db, (c) =>
+      c.query(
+        `insert into projects (account_id, slug, name, idea, state) values ($1, $2, $2, '', 'ready')`,
+        [ana.id, slug],
+      ),
+    );
+  }
+
+  it('tries a key before keeping it, and says which way it failed (C1, C3)', async () => {
+    for (const [key, code] of [
+      ['bad-key', 'tool_key_refused'],
+      ['weak-key', 'tool_key_limited'],
+      ['down-key', 'tool_unreachable'],
+    ] as const) {
+      const answer = await ask(anaCookie, 'POST', '/v1/tools', { kind: 'alpha', key });
+      expect(answer.code).toBe(code);
+      expect(answer.text).not.toContain(key);
+    }
+    expect(
+      (await ask(anaCookie, 'POST', '/v1/tools', { kind: 'beta', key: 'k', address: 'http://a.b' }))
+        .code,
+    ).toBe('tool_address_refused');
+    expect((await list()).accounts).toEqual([]);
+
+    await connect('alpha', 'secret-key-one');
+    const { accounts } = await list();
+    expect(accounts[0]).toMatchObject({ label: 'alpha', identity: 'owner of sec', problem: null });
+    const kept = await withSystem(db, async (c) => ({
+      rows: (await c.query('select * from tool_accounts')).rows,
+      journal: (await c.query('select * from journal')).rows,
+    }));
+    expect(JSON.stringify([accounts, kept])).not.toContain('secret-key-one');
+  });
+
+  it('keeps several accounts of the same tool, visible to their person only (C2, C5)', async () => {
+    const first = await connect('alpha');
+    await connect('alpha', 'other-key');
+    await connect('alpha', 'third-key', { label: 'Client' });
+    expect((await list()).accounts.map((a) => a.label)).toEqual(['alpha', 'alpha 2', 'Client']);
+    expect((await list(ivoCookie)).accounts).toEqual([]);
+    for (const [method, path, body] of [
+      ['POST', `/v1/tools/${first}/check`, {}],
+      ['PUT', `/v1/tools/${first}/key`, { key: 'mine' }],
+      ['DELETE', `/v1/tools/${first}`, undefined],
+    ] as const)
+      expect((await ask(ivoCookie, method, path, body)).status, path).toBe(404);
+    expect((await app.request(`${ORIGIN}/v1/tools`)).status).toBe(401);
+    expect(ivo.id).not.toBe(ana.id);
+  });
+
+  it('lets each project choose its host, and keeps a tool in use (C6, C10)', async () => {
+    await project('shop');
+    await project('blog');
+    const alpha = await connect('alpha');
+    const beta = await connect('beta', 'k2', { address: 'host.example' });
+    await ask(anaCookie, 'PUT', '/v1/projects/shop/tools/hosting', { tool: alpha });
+    await ask(anaCookie, 'PUT', '/v1/projects/blog/tools/hosting', { tool: beta, place: 'team' });
+    const chosen = async (slug: string) =>
+      (
+        JSON.parse(
+          (await ask(anaCookie, 'GET', `/v1/projects/${slug}/tools`)).text,
+        ) as ProjectToolsResponse
+      ).choices;
+    expect(await chosen('shop')).toEqual([
+      { category: 'hosting', tool: alpha, place: 'team', sender: null },
+    ]);
+    expect((await chosen('blog'))[0]!.tool).toBe(beta);
+    expect((await ask(ivoCookie, 'GET', '/v1/projects/shop/tools')).status).toBe(404);
+
+    expect((await ask(anaCookie, 'DELETE', `/v1/tools/${alpha}`)).code).toBe('tool_in_use');
+    expect((await list()).accounts[0]!.projects).toEqual([{ slug: 'shop', name: 'shop' }]);
+    // Another account's key would leave the project's place out of reach.
+    places = [{ id: 'elsewhere', name: 'Elsewhere' }];
+    expect((await ask(anaCookie, 'PUT', `/v1/tools/${alpha}/key`, { key: 'new' })).code).toBe(
+      'tool_other_account',
+    );
+    places = [{ id: 'team', name: 'Team' }];
+    expect((await ask(anaCookie, 'PUT', `/v1/tools/${alpha}/key`, { key: 'new' })).status).toBe(
+      204,
+    );
+    await ask(anaCookie, 'DELETE', '/v1/projects/shop/tools/hosting');
+    expect((await ask(anaCookie, 'DELETE', `/v1/tools/${alpha}`)).status).toBe(204);
+  });
+
+  it('says a key that stopped working, and keeps the account (C1)', async () => {
+    const id = await connect('alpha', 'fine');
+    const probe = deps.hosts[0]!.probe;
+    deps.hosts[0]!.probe = async () => {
+      throw Object.assign(new Error('x'), { code: 'tool_key_refused' });
+    };
+    await ask(anaCookie, 'POST', `/v1/tools/${id}/check`, {});
+    deps.hosts[0]!.probe = probe;
+    expect((await list()).accounts[0]).toMatchObject({
+      problem: 'tool_key_refused',
+      identity: 'owner of fin',
+    });
+    await ask(anaCookie, 'POST', `/v1/tools/${id}/check`, {});
+    expect((await list()).accounts[0]!.problem).toBeNull();
+  });
+
+  it('gives the application a key that only sends, and removes it (C9)', async () => {
+    await project('shop');
+    places = [{ id: 'd1', name: 'mail.example' }];
+    const post = await connect('post', 'account-key');
+    const url = '/v1/projects/shop/tools/email';
+    expect((await ask(anaCookie, 'PUT', url, { tool: post, sender: 'a@other.example' })).code).toBe(
+      'tool_sender_refused',
+    );
+    expect(mailKeys.size).toBe(0);
+    await ask(anaCookie, 'PUT', url, { tool: post, sender: 'hi@mail.example' });
+    const shop = (
+      await withSystem(db, (c) =>
+        c.query<{ id: string }>("select id from projects where slug = 'shop'"),
+      )
+    ).rows[0]!;
+    const values = () => secretValues(deps.secrets, ana.id, shop.id);
+    expect(JSON.stringify(await values())).toContain('send-only-k1');
+    expect(JSON.stringify(await values())).not.toContain('account-key');
+    // Another sender: a new key, the former removed.
+    mailKeys.set('spare', 'spare');
+    await ask(anaCookie, 'PUT', url, { tool: post, sender: 'team@mail.example' });
+    expect([...mailKeys.keys()]).toEqual(['spare', 'k3']);
+    expect((await ask(anaCookie, 'DELETE', url)).status).toBe(204);
+    expect([...mailKeys.keys()]).toEqual(['spare']);
+    expect(JSON.stringify(await values())).not.toContain('send-only');
+
+    await ask(anaCookie, 'PUT', url, { tool: post, sender: 'hi@mail.example' });
+    expect(mailKeys.size).toBe(2);
+    await deleteProject(projects, ana, 'shop', { confirm: 'shop' });
+    expect([...mailKeys.keys()]).toEqual(['spare']);
+  });
+
+  it("creates and deletes a project's databases with the person's key, then fixes them (C7, C8)", async () => {
+    const base = await connect('base', 'base-key');
+    // The repository step is not under test: the databases come after it.
+    projects.repositories = new Proxy({} as ProjectsDeps['repositories'], {
+      get: () => async () => ({ fullName: 'ana/own', url: 'https://code.example/ana/own' }),
+    });
+    await createProject(projects, ana, { name: 'Own', starter: 'none', database: { tool: base } });
+    expect((await databaseAccess(deps, await idOf('own')))?.key).toBe('base-key');
+    await withSystem(db, async (c) => {
+      const { projectId } = await idOf('own');
+      await c.query(
+        `insert into project_resources (project_id, account_id, step, external_id)
+         values ($1, $2, 'database_staging', 'db-1') on conflict do nothing`,
+        [projectId, ana.id],
+      );
+    });
+    expect((await databaseAccess(deps, { databaseId: await stagingOf('own') }))?.place).toBe(
+      'team',
+    );
+    expect(
+      (await ask(anaCookie, 'PUT', '/v1/projects/own/tools/database', { tool: base })).code,
+    ).toBe('tool_database_fixed');
+    expect((await ask(anaCookie, 'DELETE', '/v1/projects/own/tools/database')).code).toBe(
+      'tool_database_fixed',
+    );
+    created = [];
+    await deleteProject(projects, ana, 'own', { confirm: 'own' });
+    expect(created).toContain('deleted with base-key');
+
+    await project('old');
+    expect(await databaseAccess(deps, await idOf('old'))).toBeNull();
+    // A place to choose, or someone else's account: no project is left behind.
+    places = [...places, { id: 'two', name: 'Two' }];
+    const several = await connect('base', 'base-two');
+    for (const [who, tool] of [
+      [ana, several],
+      [ivo, base],
+    ] as const)
+      await expect(
+        createProject(projects, who, { name: 'Lost', starter: 'none', database: { tool } }),
+      ).rejects.toMatchObject({ code: who === ana ? 'tool_place_missing' : 'not_found' });
+    const left = await withSystem(db, (c) => c.query("select 1 from projects where slug = 'lost'"));
+    expect(left.rowCount).toBe(0);
+  });
+
+  const idOf = async (slug: string) => ({
+    projectId: (
+      await withSystem(db, (c) =>
+        c.query<{ id: string }>('select id from projects where slug = $1', [slug]),
+      )
+    ).rows[0]!.id,
+  });
+  const stagingOf = async (slug: string) =>
+    (
+      await withSystem(db, (c) =>
+        c.query<{ external_id: string }>(
+          `select r.external_id from project_resources r join projects p on p.id = r.project_id
+           where p.slug = $1 and r.step = 'database_staging'`,
+          [slug],
+        ),
+      )
+    ).rows[0]!.external_id;
+});

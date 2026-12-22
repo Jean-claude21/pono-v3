@@ -1,4 +1,12 @@
-import { mainProof, type AutonomyResponse, type CriterionProof } from '@pono/contracts';
+import {
+  mainProof,
+  TOOL_CATEGORIES,
+  type AutonomyResponse,
+  type CriterionProof,
+  type ProjectToolsResponse,
+  type ToolCategory,
+  type ToolsResponse,
+} from '@pono/contracts';
 
 /** What a tool says about a spec (the fields it reads, from the specs feature). */
 export interface SpecView {
@@ -117,6 +125,7 @@ export const INSTRUCTIONS = [
   'Several specs can be open at once: one agent builds them one after the other. A spec waits for those before it unless it is independent (say it in propose_spec or request_change, or later with queue). A change asked while the agent is busy is kept and goes next. When a spec conflicts with what reached staging, the agent brings it in and the person reads that spec again. show_preview takes a spec: with several to review, name the one the person looks at.',
   'The spec number is shown but never required: the person may name a spec by its title.',
   "Images: the agent uses the person's photos first, then free photos (credited), then generated images. When the person gives a photo, add it with add_photo; when you cannot pass it, give them the link to the project's photos in the console (project_status says it).",
+  "Outside tools: the person links their own hosting, database and e-mail accounts in the console (Connections, Tools) and chooses them project by project; project_status names those a project uses and gives the link. Never ask for a tool's key in the chat. When an e-mail account is chosen for the project, the application already has MAIL_API_KEY and MAIL_FROM.",
   'Secrets: when the application needs a key (e-mail, payment…), ask for it with project_secrets and give the person the console link it returns. Never ask them to paste a key in the chat; if they do, tell them to give it in the console and to replace it at the service, since the chat keeps it.',
   "The project keeps its plan, decisions and lessons in its repository (project_files). A change to the plan is a change like any other: request_change, with the person's words.",
   'The plan can carry days (YYYY-MM-DD): a milestone per phase, not_before and due per spec. When the person gives a date, ask for it in the change. They see the plan in the roadmap of the console (phases, board, calendar, milestones) and can subscribe their own calendar to it there.',
@@ -333,6 +342,13 @@ export const TOOLS = [
           description:
             'An existing repository to import (owner/name), chosen by the person; name, brief and phases are then left out.',
         },
+        database: {
+          type: 'object',
+          description:
+            "Only when the person wants the project's databases on their own account (frame_project lists them): its tool and place ids. Left out, Pono hosts them. It cannot change later.",
+          properties: { tool: { type: 'string' }, place: { type: 'string' } },
+          required: ['tool'],
+        },
         idea: {
           type: 'string',
           description: "What the application is for, in the person's words.",
@@ -422,7 +438,7 @@ export const TOOLS = [
   {
     name: 'project_status',
     description:
-      'Where a project is: its phase in its plan (« phase n of m »), its specs, what the agent is doing, what waits for the person, its latest decisions.',
+      'Where a project is: its phase in its plan (« phase n of m »), its specs, what the agent is doing, what waits for the person, its latest decisions, the outside tools it uses.',
     inputSchema: {
       type: 'object',
       properties: { project: { type: 'string', description: "The project's name or slug." } },
@@ -690,3 +706,40 @@ export const TOOLS = [
     _meta: { ui: { resourceUri: 'ui://pono/preview' } },
   },
 ] as const;
+
+const TOOL_CATEGORY = {
+  hosting: 'hosting',
+  database: 'databases',
+  email: 'e-mails',
+} as const satisfies Record<ToolCategory, string>;
+
+/** The outside tools a project uses, in one line; a problem said, never a key (spec 038d). */
+export function projectToolsText(
+  tools: ToolsResponse,
+  chosen: ProjectToolsResponse,
+  link: string,
+): string {
+  const parts = TOOL_CATEGORIES.map((category) => {
+    const choice = chosen.choices.find((c) => c.category === category);
+    const account = tools.accounts.find((a) => a.id === choice?.tool);
+    if (!choice || !account)
+      return `${TOOL_CATEGORY[category]}: ${category === 'database' ? "on Pono's account" : 'none chosen'}`;
+    const place = account.places.find((p) => p.id === choice.place)?.name;
+    const detail = choice.sender ?? place;
+    return `${TOOL_CATEGORY[category]}: ${account.label}${detail ? ` (${detail})` : ''}${account.problem ? `, key to check (${account.problem})` : ''}`;
+  });
+  return `Outside tools: ${parts.join('; ')}. The person changes them in the console: ${link}.`;
+}
+
+/** The person's own database accounts, offered when a project is framed: the choice is final. */
+export function databaseChoices(tools: ToolsResponse): string[] {
+  const own = tools.accounts.filter((a) => a.category === 'database' && a.places.length);
+  if (!own.length) return [];
+  return [
+    '',
+    'Databases: Pono hosts them unless the person prefers their own account. Ask once, it cannot change later; then pass database to start_project:',
+    ...own.flatMap((a) =>
+      a.places.map((p) => `- ${a.label}, ${p.name}: tool ${a.id}, place ${p.id}`),
+    ),
+  ];
+}

@@ -198,9 +198,12 @@ phases:
         state: done
       - id: '038d'
         name: 'connected-tools'
-        state: todo
+        state: done
       - id: '038e'
         name: 'skills'
+        state: todo
+      - id: '038f'
+        name: 'mcp-tools'
         state: todo
       - id: '039'
         name: 'project-members'

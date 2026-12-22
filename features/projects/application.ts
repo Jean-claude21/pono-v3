@@ -57,6 +57,12 @@ export interface ProjectsDeps {
   databases: DatabaseHost;
   /** A usable token to act as the person at the repository host (accounts' grant, D-015). */
   repositoryToken: (accountId: string) => Promise<string>;
+  /** The project's databases go to the person's own account (spec 038d): refused, nothing starts. */
+  ownDatabase?: (
+    person: { id: string; login: string },
+    project: { id: string; slug: string },
+    choice: { tool: string; place?: string | null | undefined },
+  ) => Promise<void>;
   /**
    * What other features own outside Pono's database (spec 022b): the sandbox and the mirror. Runs
    * first; throws `work_running` while an agent works. Must accept what is already gone.
@@ -169,6 +175,7 @@ export async function createProject(
     });
     return toProject(inserted.rows[0]!);
   });
+  await useOwnDatabase(deps, person, project, parsed.data.database);
   const result = await runSteps(deps, person, project);
   if (
     result.state === 'failed' &&
@@ -229,6 +236,7 @@ export async function importProject(
     });
     return toProject(inserted.rows[0]!);
   });
+  await useOwnDatabase(deps, person, project, parsed.data.database);
   const result = await runSteps(deps, person, project);
   const refused =
     result.failedStep === 'repository' && result.failure
@@ -299,6 +307,25 @@ export async function resumeProject(
   const project = await findProject(deps.db, person.id, slug);
   if (project.state === 'ready') return project;
   return runSteps(deps, person, project);
+}
+
+/** The person's own database account, taken before any resource exists; refused, no project is left. */
+async function useOwnDatabase(
+  deps: ProjectsDeps,
+  person: Person,
+  project: Project,
+  choice: NewProject['database'],
+): Promise<void> {
+  if (!choice) return;
+  try {
+    if (!deps.ownDatabase) throw new AppError('tool_unknown', 404);
+    await deps.ownDatabase(person, project, choice);
+  } catch (error) {
+    await withAccount(deps.db, person.id, (c) =>
+      c.query('delete from projects where account_id = $1 and id = $2', [person.id, project.id]),
+    );
+    throw error;
+  }
 }
 
 async function runSteps(deps: ProjectsDeps, person: Person, project: Project): Promise<Project> {
@@ -410,7 +437,10 @@ async function runStep(
     case 'database_production':
     case 'database_staging': {
       const kind = step === 'database_production' ? 'production' : 'staging';
-      const database = await deps.databases.create(databaseName(project.slug, project.id, kind));
+      const database = await deps.databases.create(
+        databaseName(project.slug, project.id, kind),
+        project.id,
+      );
       return {
         externalId: database.id,
         detail: database.region,

@@ -1,13 +1,15 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { Icon } from '@pono/design';
-import type { ImportableResponse, ProjectSheetResponse } from '@pono/contracts';
+import type { ImportableResponse, ProjectSheetResponse, ToolsResponse } from '@pono/contracts';
 import { requireMember } from '@/account/guards.ts';
 import { sendJson } from '@/account/viewer.ts';
 import * as m from '@/paraglide/messages.js';
 import { PROJECT_PROBLEM } from '@/projects/labels.ts';
 import { Shell } from '@/shell/Shell.tsx';
 import { Pane } from '@/shell/Tabs.tsx';
+import { DatabaseField, type DatabaseChoice } from '@/tools/DatabaseField.tsx';
+import { useTools } from '@/tools/useTools.ts';
 
 export const Route = createFileRoute('/projects/new')({
   beforeLoad: ({ context }) => ({ viewer: requireMember(context.viewer) }),
@@ -64,6 +66,7 @@ function Problem({ code, next }: { code: string; next: string }) {
 function NewProject() {
   const { viewer } = Route.useRouteContext();
   const [mode, setMode] = useState<Mode>('new');
+  const { tools } = useTools();
   return (
     <Shell
       title={m.projects_new()}
@@ -80,15 +83,16 @@ function NewProject() {
       }}
     >
       <Pane on={mode === 'new'}>
-        <CreateForm />
+        <CreateForm tools={tools} />
       </Pane>
-      {mode === 'import' ? <ImportForm /> : null}
+      {mode === 'import' ? <ImportForm tools={tools} /> : null}
     </Shell>
   );
 }
 
 /** An existing repository brought into Pono (spec 022): what changes is said before the button. */
-function ImportForm() {
+function ImportForm({ tools }: Readonly<{ tools: ToolsResponse | null }>) {
+  const [database, setDatabase] = useState<DatabaseChoice | null>(null);
   const [repositories, setRepositories] = useState<Repository[] | null>(null);
   const [filter, setFilter] = useState('');
   const [chosen, setChosen] = useState<string | null>(null);
@@ -125,9 +129,10 @@ function ImportForm() {
     if (!chosen) return;
     setBusy(true);
     setProblem(null);
-    const response = await sendJson('POST', '/v1/projects/import', { repository: chosen }).catch(
-      () => null,
-    );
+    const response = await sendJson('POST', '/v1/projects/import', {
+      repository: chosen,
+      ...(database ? { database } : {}),
+    }).catch(() => null);
     const code = await opened(response);
     if (code) {
       setBusy(false);
@@ -180,6 +185,7 @@ function ImportForm() {
             </div>
           </fieldset>
         ) : null}
+        <DatabaseField tools={tools} value={database} onChange={setDatabase} />
         <div className="project-plan">
           <p>{m.import_plan_intro()}</p>
           <ul>
@@ -214,7 +220,8 @@ function ImportForm() {
   );
 }
 
-function CreateForm() {
+function CreateForm({ tools }: Readonly<{ tools: ToolsResponse | null }>) {
+  const [database, setDatabase] = useState<DatabaseChoice | null>(null);
   const [name, setName] = useState('');
   const [idea, setIdea] = useState('');
   const [starter, setStarter] = useState<'app' | 'none'>('app');
@@ -226,9 +233,12 @@ function CreateForm() {
     event.preventDefault();
     setBusy(true);
     setProblem(null);
-    const response = await sendJson('POST', '/v1/projects', { name, idea, starter }).catch(
-      () => null,
-    );
+    const response = await sendJson('POST', '/v1/projects', {
+      name,
+      idea,
+      starter,
+      ...(database ? { database } : {}),
+    }).catch(() => null);
     const code = await opened(response);
     if (code) {
       setBusy(false);
@@ -284,6 +294,7 @@ function CreateForm() {
             ))}
           </div>
         </fieldset>
+        <DatabaseField tools={tools} value={database} onChange={setDatabase} />
         <div className="project-plan">
           <p>{m.project_plan_intro()}</p>
           <ul>

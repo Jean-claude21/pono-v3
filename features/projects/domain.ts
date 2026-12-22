@@ -55,6 +55,9 @@ export const PhaseInput = z.object({
 export type PhaseInput = z.infer<typeof PhaseInput>;
 
 /** What the person gives to create a project; the framing is optional (spec 015). */
+/** The person's own database account for this project (spec 038d); absent, Pono's. */
+const OwnDatabase = z.object({ tool: z.uuid(), place: z.string().max(200).nullish() });
+
 export const NewProject = z.object({
   name: z.string().trim().min(2).max(60),
   idea: z.string().trim().max(500).default(''),
@@ -64,6 +67,7 @@ export const NewProject = z.object({
   phases: z.array(PhaseInput).max(12).optional(),
   /** What the repository starts from (spec 023): Pono's application starter, or nothing. */
   starter: z.enum(['app', 'none']).default('app'),
+  database: OwnDatabase.optional(),
 });
 export type NewProject = z.infer<typeof NewProject>;
 
@@ -118,6 +122,7 @@ export const ImportProject = z.object({
     .regex(/^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/)?[A-Za-z0-9._-]{1,100}$/),
   idea: z.string().trim().max(500).default(''),
   method: z.string().trim().max(40).optional(),
+  database: OwnDatabase.optional(),
 });
 export type ImportProject = z.infer<typeof ImportProject>;
 
