@@ -136,6 +136,7 @@ function fakeWork() {
     specId: string;
     verdict: string | null;
     words: string[];
+    open: string[];
     workId: string;
   }[] = [];
   const released: string[] = [];
@@ -215,13 +216,20 @@ function fakeWork() {
       },
       review: async (
         _person: unknown,
-        input: { slug: string; specId: string; verdict: string | null; words: string[] },
+        input: {
+          slug: string;
+          specId: string;
+          verdict: string | null;
+          words: string[];
+          open: string[];
+        },
       ) => {
         const workId = `00000000-0000-4000-a000-${String(reviews.length + 1).padStart(12, '0')}`;
         reviews.push({
           specId: input.specId,
           verdict: input.verdict,
           words: input.words,
+          open: input.open,
           workId,
         });
         return { workId };
@@ -1250,6 +1258,8 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
     expect(work.reviews).toHaveLength(reviews);
     await workEnded(deps, work.end((await read(p.cookie, b.id)).lastWork!.id, 2));
     expect(work.reviews.slice(reviews).map((r) => r.specId)).toEqual([a.id]);
+    // It knows the specs still open, so it proposes none of them again.
+    expect(work.reviews.at(-1)!.open).toEqual(['002 Beta page', '003 Gamma page']);
   });
 
   it('a conflict with staging goes to the agent, then back to review for a new « yes » (038: C5)', async () => {

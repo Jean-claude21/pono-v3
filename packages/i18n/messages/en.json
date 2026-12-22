@@ -744,7 +744,7 @@
   "agents_routine": "To let your plan move without you, ask your assistant: « Create my Pono routine ». At each run it prepares the next spec; your autonomy settings decide what follows.",
   "spec_gate_queued_independent": "It does not wait for the specs to review: it starts as soon as the agent is free.",
   "spec_gate_asked": "Your request is kept: the agent takes it as soon as it finishes its current work.",
-  "spec_catching_up": "Staging changed in the same places. The agent brings those changes in, then you read this spec one last time.",
+  "spec_catching_up": "Staging changed in the same places. The agent brings those changes in, then you read this spec again.",
   "spec_independent": "Build without waiting",
   "spec_dependent": "Wait for the others",
   "now_also_working": "Meanwhile, the agent is building",

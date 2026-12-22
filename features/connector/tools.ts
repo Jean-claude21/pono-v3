@@ -224,6 +224,8 @@ async function screenData(
   const spec =
     specs.find((s) => s.id === specId) ??
     specs.find((s) => s.gate === 'review' || s.gate === 'stuck' || s.gate === 'validate') ??
+    // The one being built, before one whose request waits for the agent (038).
+    specs.find((s) => s.state === 'in_progress' && !s.gate) ??
     specs.find((s) => s.state === 'in_progress') ??
     // Otherwise the spec that moved last (a spec just reviewed on staging), never the oldest (019).
     [...specs].sort((a, b) => +b.updatedAt - +a.updatedAt)[0];

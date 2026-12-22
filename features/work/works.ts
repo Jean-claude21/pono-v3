@@ -1761,6 +1761,8 @@ interface ReviewInput {
   spec: { number: string; title: string; request: string; criteria: readonly string[] };
   verdict: string | null;
   words?: readonly string[];
+  /** The project's other specs not on staging yet (spec 038). */
+  open?: readonly string[];
   fallback?: boolean;
   /** False: the review only, nothing proposed (spec 035). */
   propose?: boolean;
@@ -1869,6 +1871,7 @@ async function launchReview(
           spec: input.spec,
           verdict: input.verdict,
           words: input.words ?? [],
+          open: input.open ?? [],
           points: method.points,
           next,
           files,

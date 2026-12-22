@@ -1345,6 +1345,14 @@ async function reviewSpec(deps: SpecsDeps, row: SpecRow): Promise<void> {
   if (!login) return;
   const works = await deps.work.works(row.id);
   const verdict = await verdictOf(deps.db, row.id, works);
+  const open = await withSystem(deps.db, async (c) => {
+    const found = await c.query<{ number: string; title: string }>(
+      `select number, title from specs where project_id = $1 and id <> $2
+         and state in ('proposed', 'validated', 'in_progress', 'to_review') order by position limit 20`,
+      [row.project_id, row.id],
+    );
+    return found.rows.map((s) => `${s.number} ${s.title}`);
+  });
   // The person's words settle the verdict: without them, a review once proposed to undo a change
   // the person had asked for and accepted (037).
   const words = await withSystem(deps.db, async (c) => {
@@ -1370,6 +1378,7 @@ async function reviewSpec(deps: SpecsDeps, row: SpecRow): Promise<void> {
         },
         verdict: verdictWords(verdict, row.criteria),
         words,
+        open,
         fallback: rules.fallback,
         propose: rules.level !== 'signal',
       },

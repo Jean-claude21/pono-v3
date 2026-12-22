@@ -744,7 +744,7 @@
   "agents_routine": "Pour que ton plan avance sans toi, demande à ton assistant : « Crée ma routine Pono ». À chaque passage, elle prépare la spec suivante ; tes réglages d’autonomie décident de la suite.",
   "spec_gate_queued_independent": "Elle n’attend pas les specs à relire : elle part dès que l’agent est libre.",
   "spec_gate_asked": "Ta demande est gardée : l’agent la prend dès qu’il a fini son travail en cours.",
-  "spec_catching_up": "Staging a changé aux mêmes endroits. L’agent intègre ces changements, puis tu relis cette spec une dernière fois.",
+  "spec_catching_up": "Staging a changé aux mêmes endroits. L’agent intègre ces changements, puis tu relis cette spec.",
   "spec_independent": "Construire sans attendre",
   "spec_dependent": "Attendre les autres",
   "now_also_working": "Pendant ce temps, l’agent construit",

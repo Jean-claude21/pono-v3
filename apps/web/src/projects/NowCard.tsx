@@ -20,6 +20,8 @@ type Spec = SpecListResponse['specs'][number];
 export function specNow(specs: readonly Spec[]): Spec | null {
   return (
     specs.find((s) => s.gate === 'review' || s.gate === 'stuck' || s.gate === 'validate') ??
+    // The one being built, before one whose request waits for the agent (038).
+    specs.find((s) => s.state === 'in_progress' && !s.gate) ??
     specs.find((s) => s.state === 'in_progress') ??
     null
   );
