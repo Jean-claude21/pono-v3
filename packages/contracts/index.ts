@@ -365,7 +365,7 @@ export const SpecResponse = z.object({
   /** The review once on staging (spec 019), and the next spec it proposed. */
   review: SpecReview.nullable().default(null),
   /** Who proposed the spec: the person (through the assistant or the console) or a review. */
-  proposedBy: z.enum(['person', 'review']).default('person'),
+  proposedBy: z.enum(['person', 'review', 'routine']).default('person'),
   lastWork: SpecWorkResponse.nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -488,6 +488,22 @@ export type AdminBenchResponse = z.infer<typeof AdminBenchResponse>;
 export const MinutesResponse = z.object({ minutes: z.number(), works: z.number() });
 export type MinutesResponse = z.infer<typeof MinutesResponse>;
 
+/** The moment the person chose for her summary (spec 036): days (1 Monday), a full hour. */
+export const SummarySettings = z.object({
+  days: z
+    .array(z.number().int().min(1).max(7))
+    .min(1)
+    .transform((days) => [...new Set(days)].sort((a, b) => a - b)),
+  hour: z.number().int().min(0).max(23),
+  timeZone: z.string().min(1).max(60).refine(isTimeZone),
+});
+export type SummarySettings = z.infer<typeof SummarySettings>;
+export const SummaryResponse = z.object({
+  settings: SummarySettings.nullable(),
+  nextAt: z.string().nullable(),
+});
+export type SummaryResponse = z.infer<typeof SummaryResponse>;
+
 /** « À décider » (spec 027): what waits for the person's word, and her e-mail choice. */
 export const WaitingResponse = z.object({
   items: z.array(
@@ -505,6 +521,7 @@ export const WaitingResponse = z.object({
     }),
   ),
   mail: z.object({ enabled: z.boolean(), available: z.boolean() }),
+  summary: SummaryResponse.default({ settings: null, nextAt: null }),
 });
 export type WaitingResponse = z.infer<typeof WaitingResponse>;
 

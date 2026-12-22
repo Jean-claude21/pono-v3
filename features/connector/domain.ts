@@ -29,7 +29,7 @@ export interface SpecView {
     next: { number: string; title: string } | null;
   } | null;
   /** Who proposed the spec: the person, or the review of the spec before it (spec 019). */
-  proposedBy?: 'person' | 'review';
+  proposedBy?: 'person' | 'review' | 'routine';
   /** The last work: what became of its commits (a refused push says why, 023b). */
   lastWork?: {
     delivery: {
@@ -98,6 +98,7 @@ export const INSTRUCTIONS = [
   'When a spec is ready to review, a separate verifier judges each criterion from captures: tell the person its verdict (a failed criterion first) before asking for « yes ». It is an opinion: the person decides. When the CI is red, Pono makes the agent resume by itself.',
   'Once a spec is on staging, a separate review writes what held, what the plan should change and the lesson, and may propose the next spec: tell the person, show that spec with its criteria, and wait for their « yes ». The review never validates anything.',
   'How far Pono goes without the person is their choice, per project (autonomy): review only, propose the next spec, or build it in their autonomous work windows. Change it only with what they said; ask them the days and hours, never suggest or name any. Whatever the level, only their « yes » moves a spec to staging.',
+  'When the person comes back or asks what happened, call summary and tell them first what waits for their word. When they want their plan to move forward by itself, offer a routine (routine) and the autonomy setting.',
   'The spec number is shown but never required: the person may name a spec by its title.',
   "Images: the agent uses the person's photos first, then free photos (credited), then generated images. When the person gives a photo, add it with add_photo; when you cannot pass it, give them the link to the project's photos in the console (project_status says it).",
   'Secrets: when the application needs a key (e-mail, payment…), ask for it with project_secrets and give the person the console link it returns. Never ask them to paste a key in the chat; if they do, tell them to give it in the console and to replace it at the service, since the chat keeps it.',
@@ -143,7 +144,7 @@ export function reviewText(review: NonNullable<SpecView['review']>): string {
 
 export const specLine = (spec: SpecView) =>
   [
-    `Spec ${spec.number} « ${spec.title} »${spec.agent ? ` (${spec.agent})` : ''}: ${spec.autostart?.at ? 'proposed' : (STATE[spec.state] ?? spec.state)}${spec.proposedBy === 'review' ? ' (proposed by the review of the spec before)' : ''}`,
+    `Spec ${spec.number} « ${spec.title} »${spec.agent ? ` (${spec.agent})` : ''}: ${spec.autostart?.at ? 'proposed' : (STATE[spec.state] ?? spec.state)}${spec.proposedBy === 'review' ? ' (proposed by the review of the spec before)' : spec.proposedBy === 'routine' ? " (prepared by the person's routine)" : ''}`,
     spec.prUrl ? `PR #${spec.prNumber}: ${spec.prUrl}` : null,
     spec.quota
       ? `the agent reached its usage limit${spec.quota.resumesAt ? `: Pono starts it again by itself at ${spec.quota.resumesAt.toISOString()}, nothing to do` : `${spec.quota.until ? `; it can resume after ${spec.quota.until.toISOString()}` : ''}: the person says « change » to relaunch it then`}`
@@ -419,6 +420,11 @@ export const TOOLS = [
         project: { type: 'string' },
         request: { type: 'string', description: REQUEST_TEXT },
         ...SPEC_FIELDS,
+        routine: {
+          type: 'boolean',
+          description:
+            'True only during a scheduled routine (see routine): the spec then follows the autonomy setting of the project.',
+        },
       },
       required: ['project', 'request'],
     },
@@ -537,6 +543,44 @@ export const TOOLS = [
         },
       },
       required: ['project'],
+    },
+  },
+  {
+    name: 'routine',
+    description:
+      "The person's routine: a scheduled task of their own assistant that prepares the next spec of their plan. Without run: the text to paste into that task. With run: true, only from the scheduled task: what this run may do, project by project.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        run: { type: 'boolean', description: 'True only when the scheduled task runs.' },
+      },
+    },
+  },
+  {
+    name: 'summary',
+    description:
+      'What waits for the person and what moved while they were away, across their projects, with captures of the specs to review. Also sets the summary sent by e-mail at the days and hour the person chooses (never suggest or name a time of day), or stops it.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        since_hours: {
+          type: 'integer',
+          description: 'How far back to look; since the last summary when left out.',
+        },
+        days: {
+          type: 'array',
+          items: { type: 'integer', minimum: 1, maximum: 7 },
+          description: 'To set the e-mail: the days, 1 Monday to 7 Sunday.',
+        },
+        hour: {
+          type: 'integer',
+          minimum: 0,
+          maximum: 23,
+          description: 'To set the e-mail: the full hour.',
+        },
+        time_zone: { type: 'string', description: "The person's, such as Europe/Paris." },
+        off: { type: 'boolean', description: 'True to stop the e-mail.' },
+      },
     },
   },
   {

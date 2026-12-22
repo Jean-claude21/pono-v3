@@ -100,6 +100,15 @@ describe('the pages a delivery touched (020)', () => {
   });
 });
 
+describe('the next spec of a review (036)', () => {
+  it('is one the agent can finish alone (found in the real run of 035)', () => {
+    const spec = { number: '001', title: 'A', request: 'A', criteria: ['x'] };
+    const input = { spec, verdict: null, points: [], files: {} };
+    expect(reviewerPrompt({ ...input, next: 'propose' })).toContain('without asking the person');
+    expect(reviewerPrompt({ ...input, next: 'signal' })).not.toContain('without asking the person');
+  });
+});
+
 describe('what the review may propose (035: C3)', () => {
   it('needs both the method and the person: each can only tighten', () => {
     expect(reviewNext('propose')).toBe('propose');

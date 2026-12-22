@@ -1,9 +1,15 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import type { WaitingResponse } from '@pono/contracts';
+import type { SummaryResponse, WaitingResponse } from '@pono/contracts';
 import { requireSession, sameOrigin, type AccountEnv } from '@pono/accounts';
 import { AppError } from '@pono/platform';
+import { readSummary, setSummary } from './summary.ts';
 import { mailSetting, setMail, waitingFor, type InboxDeps } from './application.ts';
+
+const moment = async (deps: InboxDeps, accountId: string): Promise<SummaryResponse> => {
+  const { settings, nextAt } = await readSummary(deps, accountId);
+  return { settings, nextAt };
+};
 
 /** « À décider »: the list, and the switch for its e-mails (spec 027). */
 export function inboxRoutes({ deps }: { deps: InboxDeps }): Hono<AccountEnv> {
@@ -20,7 +26,13 @@ export function inboxRoutes({ deps }: { deps: InboxDeps }): Hono<AccountEnv> {
         resumesAt: resumesAt?.toISOString() ?? null,
       })),
       mail: await mailSetting(deps, account.id),
+      summary: await moment(deps, account.id),
     });
+  });
+  // The moment of the summary (spec 036); null stops it.
+  app.put('/v1/me/waiting/summary', async (c) => {
+    const input: unknown = await c.req.json().catch(() => undefined);
+    return c.json<SummaryResponse>(await setSummary(deps, c.get('account').id, input));
   });
   app.put('/v1/me/waiting/mail', async (c) => {
     const parsed = z

@@ -729,5 +729,17 @@
   "inbox_held_budget": "autonomous budget used up",
   "screen_autostart": "Pono starts it by itself on {day} at {hour}, in your autonomous work window. « Yes » starts it now.",
   "screen_held_no_window": "Pono did not start it: no autonomous work window is set.",
-  "screen_held_budget": "Pono did not start it: the autonomous work budget is used up."
+  "screen_held_budget": "Pono did not start it: the autonomous work budget is used up.",
+  "spec_gate_validate_routine": "Prepared by your assistant’s routine: read it, then say yes or what to change.",
+  "screen_proposed_by_routine": "Prepared by your assistant’s routine.",
+  "summary_title": "Summary by e-mail",
+  "summary_off": "At the moment you choose: what waits for you, what moved, and the captures to review. Nothing new, no e-mail.",
+  "summary_choose": "Choose the moment",
+  "summary_on": "{days} at {hour} ({zone}). Next summary: {next}.",
+  "summary_change": "Change",
+  "summary_stop": "Stop",
+  "summary_hour": "Hour it goes",
+  "summary_save": "Save",
+  "summary_error": "The summary was not saved. Try again.",
+  "agents_routine": "To let your plan move without you, ask your assistant: « Create my Pono routine ». At each run it prepares the next spec; your autonomy settings decide what follows."
 }

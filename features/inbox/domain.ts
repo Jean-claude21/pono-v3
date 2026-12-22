@@ -58,7 +58,7 @@ const LEAD = {
   },
 } as const;
 
-const VERDICT = {
+export const VERDICT = {
   fr: (v: { pass: number; total: number }) =>
     `Vérificateur : ${v.pass} critère(s) sur ${v.total} réussi(s).`,
   en: (v: { pass: number; total: number }) => `Verifier: ${v.pass} of ${v.total} criteria passed.`,
@@ -92,7 +92,7 @@ const WHY = {
   en: 'You receive this e-mail because « À décider » e-mails are on in your Pono home.',
 };
 
-const escape = (text: string) =>
+export const escape = (text: string) =>
   text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 /** The one format of every « À décider » e-mail: French then English, one link. */

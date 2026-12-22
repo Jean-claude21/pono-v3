@@ -183,7 +183,7 @@ phases:
         state: done
       - id: '036'
         name: 'rhythm-loop'
-        state: todo
+        state: done
       - id: '037'
         name: 'assistant-fallback'
         state: done
