@@ -402,6 +402,7 @@ export function relayRoutes({ deps }: { deps: WorkDeps | undefined }): Hono {
           LOOK_TOOL,
           ...(deps?.images ? IMAGE_TOOLS : []),
           ...(deps?.secrets ? [REQUEST_SECRET_TOOL] : []),
+          ...((await deps?.outside?.list(granted.projectId)) ?? []),
         ],
       });
     const args = msg.params?.arguments ?? {};
@@ -441,6 +442,11 @@ export function relayRoutes({ deps }: { deps: WorkDeps | undefined }): Hono {
         ? await shareProgress(granted.projectId, message)
         : 'Say in one sentence what the person can now see.';
       return answer({ content: [{ type: 'text', text }] });
+    }
+    // Any other name is for the tools the person linked: refused in a sentence when it is not one.
+    if (msg.method === 'tools/call' && msg.params?.name && deps?.outside) {
+      const said = await deps.outside.call(granted.projectId, msg.params.name, args);
+      return answer({ content: [{ type: 'text', text: said.text }], isError: said.failed });
     }
     if (msg.method === 'ping') return answer({});
     return c.json({

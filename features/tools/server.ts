@@ -13,6 +13,7 @@ import {
   replaceKey,
   type ToolsDeps,
 } from './application.ts';
+import { setAgentReads } from './agent.ts';
 import { Category } from './domain.ts';
 
 export interface ToolsRoutesOptions {
@@ -67,6 +68,17 @@ export function toolsRoutes({ deps, publicUrl }: ToolsRoutesOptions): Hono<Accou
       c.req.param('slug'),
       category(c.req.param('category')),
       await body(c),
+    );
+    return c.body(null, 204);
+  });
+  app.put('/v1/projects/:slug/tools/:category/agent', async (c) => {
+    const { on } = (await body(c)) as { on?: unknown };
+    await setAgentReads(
+      deps,
+      c.get('account'),
+      c.req.param('slug'),
+      category(c.req.param('category')),
+      on,
     );
     return c.body(null, 204);
   });

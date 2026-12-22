@@ -2,6 +2,16 @@ export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 
 const API = 'https://api.netlify.com/api/v1';
 
+const GUIDES = [
+  'functions',
+  'edge-functions',
+  'config',
+  'frameworks',
+  'forms',
+  'caching',
+  'deploy',
+];
+
 const problem = (code: string, status: number) =>
   Object.assign(new Error(`hosting: ${status}`), { code });
 
@@ -23,6 +33,30 @@ export function netlifyTool(options: { fetch?: Fetch } = {}) {
     name: 'Netlify',
     category: 'hosting' as const,
     selfHosted: false,
+    /** What an agent may read, through Pono (spec 038f): the official guides for its code. */
+    agent: {
+      address: 'https://netlify-mcp.netlify.app/mcp',
+      tools: [
+        {
+          name: 'hosting_guide',
+          reads: 'guide',
+          description:
+            "Netlify's own guide on one subject, to read before writing code that depends on this host.",
+          inputSchema: {
+            type: 'object',
+            properties: { subject: { type: 'string', enum: GUIDES } },
+            required: ['subject'],
+          },
+          remote: (args: Record<string, unknown>) =>
+            GUIDES.includes(String(args.subject))
+              ? {
+                  name: 'get-netlify-coding-context',
+                  arguments: { creationType: `netlify-${String(args.subject)}` },
+                }
+              : null,
+        },
+      ],
+    },
     keyPage: 'https://app.netlify.com/user/applications#personal-access-tokens',
     async probe({ key }: { key: string; address: string | null }) {
       const [user, teams] = await Promise.all([

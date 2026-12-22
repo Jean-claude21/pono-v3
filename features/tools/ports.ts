@@ -27,6 +27,28 @@ export interface ToolAccess {
   address: string | null;
 }
 
+/** The only places of an account an agent may read: those of its project. */
+export interface AgentScope {
+  place: string | null;
+  database: string | null;
+}
+
+/** One reading offered to the agent (spec 038f), written by Pono: never the tool's own words. */
+export interface AgentTool {
+  name: string;
+  /** What it lets the agent read, in the console's words. */
+  reads: string;
+  /** The place it cannot do without; absent, it reads public pages. */
+  needs?: keyof AgentScope;
+  description: string;
+  inputSchema: Record<string, unknown>;
+  /** The call at the tool; the place comes from the scope alone. Null when an argument is wrong. */
+  remote(
+    args: Record<string, unknown>,
+    scope: AgentScope,
+  ): { name: string; arguments: Record<string, unknown> } | null;
+}
+
 /** One kind of tool Pono can use, as its adapter gives it. Errors carry a `ToolProblem` as `code`. */
 export interface ToolHost {
   id: string;
@@ -49,4 +71,6 @@ export interface ToolHost {
     /** Already gone counts as done. */
     revoke(access: ToolAccess, id: string): Promise<void>;
   };
+  /** What an agent may read through the tool's own MCP server (spec 038f). */
+  agent?: { address: string; tools: readonly AgentTool[] };
 }
