@@ -24,12 +24,15 @@ import { secretValues, SECRETS_MIGRATIONS } from '@pono/secrets';
 import { createTestDatabase, type TestDatabase } from '@pono/testing';
 import { freeLabel, placeFor, senderPlace } from './domain.ts';
 import {
+  agentTools,
+  callAgentTool,
   chooseDatabase,
   checkAddress,
   databaseAccess,
   forgetProjectTools,
   TOOLS_MIGRATIONS,
   toolsRoutes,
+  type AgentTool,
   type ToolHost,
   type ToolsDeps,
 } from './index.ts';
@@ -289,7 +292,7 @@ describe.skipIf(!serverUrl)('the accounts of a person at outside tools (038d)', 
         ) as ProjectToolsResponse
       ).choices;
     expect(await chosen('shop')).toEqual([
-      { category: 'hosting', tool: alpha, place: 'team', sender: null },
+      { category: 'hosting', tool: alpha, place: 'team', sender: null, agentReads: true },
     ]);
     expect((await chosen('blog'))[0]!.tool).toBe(beta);
     expect((await ask(ivoCookie, 'GET', '/v1/projects/shop/tools')).status).toBe(404);
@@ -419,4 +422,130 @@ describe.skipIf(!serverUrl)('the accounts of a person at outside tools (038d)', 
         ),
       )
     ).rows[0]!.external_id;
+
+  describe('what the agent of a project reads (038f)', () => {
+    const calls: { address: string; key: string; tool: string; arguments: unknown }[] = [];
+    let answer: () => Promise<{ text: string; failed: boolean }>;
+    const read = (tool: string, needs?: 'place' | 'database'): AgentTool => ({
+      name: tool,
+      reads: 'things',
+      ...(needs ? { needs } : {}),
+      description: `Reads ${tool}.`,
+      inputSchema: { type: 'object' },
+      remote: (args, scope) =>
+        args.wrong
+          ? null
+          : { name: `far_${tool}`, arguments: { of: needs ? scope[needs] : 'all' } },
+    });
+    const agentDeps = () => ({
+      ...deps,
+      hosts: deps.hosts.map((h) =>
+        h.id === 'base'
+          ? {
+              ...h,
+              agent: {
+                address: 'https://mcp.base.example',
+                tools: [read('tables', 'database'), read('docs')],
+              },
+            }
+          : h.id === 'post'
+            ? {
+                ...h,
+                agent: { address: 'https://mcp.post.example', tools: [read('mail', 'place')] },
+              }
+            : h,
+      ),
+      callMcp: async (input: (typeof calls)[number]) => {
+        calls.push(input);
+        return answer();
+      },
+    });
+
+    async function linked(slug: string, database: string | null) {
+      await project(slug);
+      const tool = await connect('base', `key-of-${slug}`);
+      return withSystem(db, async (c) => {
+        const found = await c.query<{ id: string }>('select id from projects where slug = $1', [
+          slug,
+        ]);
+        const id = found.rows[0]!.id;
+        await c.query(
+          `insert into project_tools (project_id, account_id, category, tool_id, place)
+           values ($1, $2, 'database', $3, 'team')`,
+          [id, ana.id, tool],
+        );
+        if (database)
+          await c.query(
+            `insert into project_resources (project_id, account_id, step, external_id)
+             values ($1, $2, 'database_staging', $3)`,
+            [id, ana.id, database],
+          );
+        return id;
+      });
+    }
+
+    beforeEach(() => {
+      calls.length = 0;
+      answer = async () => ({ text: 'orders', failed: false });
+    });
+
+    it('offers the listed readings of the linked tools, on its own places only (C1, C2, C3)', async () => {
+      const shop = await linked('shop', 'db-shop');
+      const blog = await linked('blog', null);
+      const names = async (id: string) => (await agentTools(agentDeps(), id)).map((t) => t.name);
+      expect(await names(shop)).toEqual(['tables', 'docs']);
+      // No database yet: nothing to read in it.
+      expect(await names(blog)).toEqual(['docs']);
+
+      const said = await callAgentTool(agentDeps(), shop, 'tables', { of: 'db-blog' });
+      expect(said).toEqual({ text: expect.stringContaining('orders'), failed: false });
+      expect(calls).toEqual([
+        {
+          address: 'https://mcp.base.example',
+          key: 'key-of-shop',
+          tool: 'far_tables',
+          arguments: { of: 'db-shop' },
+        },
+      ]);
+      for (const name of ['mail', 'far_tables', 'run_sql'])
+        expect((await callAgentTool(agentDeps(), shop, name, {})).failed, name).toBe(true);
+      expect((await callAgentTool(agentDeps(), shop, 'docs', { wrong: true })).failed).toBe(true);
+      expect(calls).toHaveLength(1);
+    });
+
+    it('stops at the next call once the person closes it, theirs only (C5)', async () => {
+      const shop = await linked('shop', 'db-shop');
+      const path = '/v1/projects/shop/tools/database/agent';
+      expect((await ask(ivoCookie, 'PUT', path, { on: false })).status).toBe(404);
+      expect((await ask(anaCookie, 'PUT', path, { on: 'no' })).status).toBe(422);
+      expect(
+        (await ask(anaCookie, 'PUT', '/v1/projects/shop/tools/email/agent', { on: true })).status,
+      ).toBe(404);
+      expect((await ask(anaCookie, 'PUT', path, { on: false })).status).toBe(204);
+      expect(await agentTools(agentDeps(), shop)).toEqual([]);
+      expect((await callAgentTool(agentDeps(), shop, 'tables', {})).text).toMatch(/not open/);
+      expect(calls).toEqual([]);
+    });
+
+    it('never gives the key, cuts what is too long, and says a failure in a sentence (C4, C6, C7)', async () => {
+      const shop = await linked('shop', 'db-shop');
+      answer = async () => ({ text: `key-of-shop ${'x'.repeat(30_000)}`, failed: false });
+      const long = await callAgentTool(agentDeps(), shop, 'tables', {});
+      expect(long.text).not.toContain('key-of-shop');
+      expect(long.text.length).toBeLessThan(20_300);
+      expect(long.text).toMatch(/Cut by Pono: \d+ more/);
+      for (const [code, words] of [
+        ['refused', /refuses the person's key/],
+        ['unreachable', /does not answer/],
+      ] as const) {
+        answer = async () => {
+          throw Object.assign(new Error('key-of-shop'), { code });
+        };
+        const said = await callAgentTool(agentDeps(), shop, 'tables', {});
+        expect(said.failed).toBe(true);
+        expect(said.text).toMatch(words);
+        expect(said.text).not.toContain('key-of-shop');
+      }
+    });
+  });
 });

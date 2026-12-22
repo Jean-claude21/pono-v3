@@ -41,6 +41,8 @@ import {
   databaseAccess,
   forgetProjectTools,
   toolsRoutes,
+  agentTools,
+  callAgentTool,
   type ToolsDeps,
 } from '@pono/tools';
 import {
@@ -319,6 +321,12 @@ const tools: ToolsDeps | undefined =
         onFailure: (code, error) => incident('tools', code, error),
       }
     : undefined;
+// The agent reads the project's own places at these tools, never with the key (spec 038f).
+if (work && tools)
+  work.outside = {
+    list: (projectId) => agentTools(tools, projectId),
+    call: (projectId, name, args) => callAgentTool(tools, projectId, name, args),
+  };
 if (projects && tools)
   projects.ownDatabase = (person, project, choice) =>
     chooseDatabase(tools, person, project, choice);

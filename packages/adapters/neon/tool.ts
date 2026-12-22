@@ -1,3 +1,4 @@
+import { neonAgent } from './agent.ts';
 import type { Fetch } from './index.ts';
 
 const problem = (code: string, status: number) =>
@@ -11,6 +12,7 @@ export function neonTool(options: { fetch?: Fetch } = {}) {
     name: 'Neon',
     category: 'database' as const,
     selfHosted: false,
+    agent: neonAgent,
     keyPage: 'https://console.neon.tech/app/settings/api-keys',
     /** Needs a personal key: it is the one that lists the organisations. */
     async probe({ key }: { key: string; address: string | null }) {

@@ -1085,3 +1085,20 @@ voyait pas. Elle ne pouvait pas en apporter une.
 
 **Conséquences** : complète la spec 018. Le partage entre comptes et la mise à jour depuis la source ne
 sont pas faits.
+
+## D-056 — L'agent lit les outils reliés par une liste choisie, jamais par le MCP entier (2026-12-22, spec 038f)
+
+**Contexte** : Neon, Netlify, Resend et Coolify ont un MCP officiel qui accepte la clé reliée. Cette clé
+ouvre tout le compte, et des gestes « en lecture » rendent des mots de passe ou les e-mails d'autres projets.
+
+**Décision** :
+
+1. Chaque adaptateur nomme les gestes offerts à l'agent, avec les mots de Pono. Le reste n'existe pas pour lui.
+2. Le projet et ses lieux sont imposés par Pono. L'agent ne peut pas les nommer.
+3. Lecture seulement. Écrire passe par les migrations du dépôt, publier par 025.
+4. L'appel part de Pono, sans redirection. La clé n'entre pas dans le sandbox et est retirée des réponses.
+5. Ouvert par défaut, dit à l'écran, coupable par projet et par outil, avec effet à l'appel suivant.
+6. Un geste qui échoue sur un compte normal n'est pas offert.
+
+**Conséquences** : 025 ajoute les déploiements et les journaux du site du projet, Coolify compris. Complète
+D-054.
