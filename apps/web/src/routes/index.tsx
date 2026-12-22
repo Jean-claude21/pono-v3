@@ -1,56 +1,84 @@
 import { zone } from '@/shell/zone.ts';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequestHeader } from '@tanstack/react-start/server';
-import type { MinutesResponse, WaitingResponse } from '@pono/contracts';
+import type {
+  AgentsResponse,
+  MinutesResponse,
+  ProjectsResponse,
+  ShotsResponse,
+  WaitingResponse,
+} from '@pono/contracts';
 import { requireMember } from '@/account/guards.ts';
+import type { AssistantsList } from '@/account/AssistantsCard.tsx';
 import { SummaryMoment } from '@/account/SummaryMoment.tsx';
 import { sendJson } from '@/account/viewer.ts';
+import { ProjectShot, type LatestShot } from '@/inbox/ProjectShot.tsx';
+import { decisionsOf, decisionTitle, isUrgent, type Decision } from '@/inbox/waiting.ts';
 import * as m from '@/paraglide/messages.js';
 import { getLocale } from '@/paraglide/runtime.js';
 import { Shell } from '@/shell/Shell.tsx';
+import { Pane, pageSearch, tabOf, type PageTab } from '@/shell/Tabs.tsx';
+import { usePageSearch } from '@/shell/usePageSearch.ts';
 
-const API = () => process.env.PONO_API_URL ?? 'http://127.0.0.1:8787';
-
-/** The person's minutes this month (spec 013): never an amount. */
-const loadMinutes = createServerFn({ method: 'GET' }).handler(async () => {
-  const response = await fetch(`${API()}/v1/me/minutes`, {
-    headers: { cookie: getRequestHeader('cookie') ?? '' },
-  });
-  return response.ok ? ((await response.json()) as MinutesResponse) : null;
-});
-
-/** What waits for the person's word across her projects (spec 027). */
-const loadWaiting = createServerFn({ method: 'GET' }).handler(async () => {
-  const response = await fetch(`${API()}/v1/me/waiting`, {
-    headers: { cookie: getRequestHeader('cookie') ?? '' },
-  });
-  return response.ok ? ((await response.json()) as WaitingResponse) : null;
+/**
+ * What the home shows: the person's minutes, never an amount (spec 013), what waits for their word
+ * (spec 027), the latest image of each project, and the first steps while there is no project (038b).
+ */
+const loadHome = createServerFn({ method: 'GET' }).handler(async () => {
+  const headers = { cookie: getRequestHeader('cookie') ?? '' };
+  const read = async <T,>(path: string): Promise<T | null> => {
+    const response = await fetch(`${process.env.PONO_API_URL ?? 'http://127.0.0.1:8787'}${path}`, {
+      headers,
+    });
+    return response.ok ? ((await response.json()) as T) : null;
+  };
+  const [minutes, waiting, shots, projects] = await Promise.all([
+    read<MinutesResponse>('/v1/me/minutes'),
+    read<WaitingResponse>('/v1/me/waiting'),
+    read<ShotsResponse>('/v1/me/shots'),
+    read<ProjectsResponse>('/v1/projects'),
+  ]);
+  const first = projects?.projects.length === 0;
+  const [assistants, agents] = first
+    ? await Promise.all([
+        read<AssistantsList>('/v1/assistants'),
+        read<AgentsResponse>('/v1/agents'),
+      ])
+    : [null, null];
+  return {
+    minutes,
+    waiting,
+    shots: shots?.shots ?? [],
+    start: first
+      ? {
+          assistant: Boolean(assistants?.assistants.length),
+          agent: Boolean(agents?.agents.some((a) => a.connectedAt)),
+        }
+      : null,
+  };
 });
 
 export const Route = createFileRoute('/')({
+  validateSearch: pageSearch,
   beforeLoad: ({ context }) => ({ viewer: requireMember(context.viewer) }),
-  loader: async () => {
-    const [minutes, waiting] = await Promise.all([loadMinutes(), loadWaiting()]);
-    return { minutes, waiting };
-  },
+  loader: () => loadHome(),
   component: Home,
 });
 
-type Item = WaitingResponse['items'][number];
-
-const KIND: Record<Item['kind'], { label: () => string; tone: string }> = {
-  validate: { label: m.inbox_kind_validate, tone: 'state' },
-  review: { label: m.inbox_kind_review, tone: 'state' },
+const KIND: Record<Decision['kind'], { label: () => string; tone: string }> = {
+  validate: { label: m.inbox_kind_validate, tone: 'state wait' },
+  review: { label: m.inbox_kind_review, tone: 'state wait' },
   stuck: { label: m.inbox_kind_stuck, tone: 'state bad' },
   limit: { label: m.inbox_kind_limit, tone: 'state' },
-  secret: { label: m.inbox_kind_secret, tone: 'state' },
+  secret: { label: m.inbox_kind_secret, tone: 'state bad' },
 };
 
 function Home() {
   const { viewer } = Route.useRouteContext();
-  const { minutes, waiting } = Route.useLoaderData();
+  const { minutes, waiting, shots, start } = Route.useLoaderData();
+  const at = usePageSearch(Route.useSearch());
   const date = new Intl.DateTimeFormat(getLocale(), {
     day: 'numeric',
     month: 'long',
@@ -58,64 +86,197 @@ function Home() {
     minute: '2-digit',
     timeZone: zone(),
   });
-  const items = waiting?.items ?? [];
+  const decisions = decisionsOf(waiting?.items ?? []);
+  const slugs = [...new Set(decisions.map((d) => d.project.slug))];
+  const urgent = slugs.filter((s) => decisions.some((d) => d.project.slug === s && isUrgent(d)));
+  const later = slugs.filter((s) => !urgent.includes(s));
+  const items: PageTab[] = [
+    { key: 'decide', label: m.inbox_title(), count: decisions.length, todo: true },
+    ...(waiting?.mail.available ? [{ key: 'mail', label: m.home_tab_mail() }] : []),
+  ];
+  const tab = tabOf(at.tab, items);
+  const part = (title: string, note: string, list: string[]) =>
+    list.length ? (
+      <section className="part">
+        <header>
+          <h2>{title}</h2>
+          <p>{note}</p>
+        </header>
+        <div className="wt-g">
+          {list.map((slug) => (
+            <Waiting
+              key={slug}
+              decisions={decisions.filter((d) => d.project.slug === slug)}
+              shot={shots.find((s) => s.slug === slug)}
+              date={date}
+            />
+          ))}
+        </div>
+      </section>
+    ) : null;
+
   return (
-    <Shell title={m.nav_home()} current="/" viewer={viewer}>
-      <div className="thread">
-        <div className="col">
-          <section className="inbox" aria-labelledby="inbox-title">
-            <p className="msg" id="inbox-title">
-              <b>{m.inbox_title()}</b> · <span className="num">{items.length}</span>
-            </p>
-            {items.length ? (
-              <ul className="projects inbox-list">
-                {items.map((item) => (
-                  <li key={`${item.kind}-${item.path}-${item.subject}`}>
-                    <a href={item.path}>
-                      <span className="projects-name">{item.project.name}</span>
-                      <span className={KIND[item.kind].tone}>
-                        <i aria-hidden="true" />
-                        {KIND[item.kind].label()}
-                      </span>
-                      <span className="inbox-what">
-                        {item.subject}
-                        {item.verdict
-                          ? ` · ${m.inbox_verdict({
-                              pass: String(item.verdict.pass),
-                              total: String(item.verdict.total),
-                            })}`
-                          : null}
-                        {item.held
-                          ? ` · ${item.held === 'budget' ? m.inbox_held_budget() : m.inbox_held_no_window()}`
-                          : null}
-                      </span>
-                      <span className="inbox-since">
-                        {item.resumesAt
-                          ? m.inbox_resumes({ date: date.format(new Date(item.resumesAt)) })
-                          : m.inbox_since({ date: date.format(new Date(item.since)) })}
-                      </span>
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="box inbox-empty">{m.inbox_empty()}</p>
-            )}
-            {waiting?.mail.available ? <MailSwitch initial={waiting.mail.enabled} /> : null}
-            {waiting?.mail.available ? (
-              <SummaryMoment initial={waiting.summary} format={date} />
-            ) : null}
-          </section>
+    <Shell
+      title={m.nav_home()}
+      current="/"
+      viewer={viewer}
+      tabs={
+        items.length > 1
+          ? { items, current: tab, onSelect: (key) => at.go({ tab: key }) }
+          : undefined
+      }
+    >
+      <Pane on={tab === 'decide'}>
+        {start ? <FirstSteps {...start} /> : null}
+        {!start && !decisions.length ? (
+          <p className="box pg-empty">{waiting ? m.inbox_empty() : m.error_network()}</p>
+        ) : null}
+        {part(m.home_urgent(), m.home_urgent_note(), urgent)}
+        {part(urgent.length ? m.home_later() : m.home_now(), m.home_later_note(), later)}
+        <footer className="home-foot">
           <p className="msg">{m.home_tagline()}</p>
           {minutes && minutes.works > 0 ? (
-            <p className="done">
+            <p className="st-note">
               {m.home_minutes({ minutes: String(minutes.minutes), works: String(minutes.works) })}
             </p>
           ) : null}
-          <p className="done">{m.home_status()}</p>
+          <p className="st-note">{m.home_status()}</p>
+        </footer>
+      </Pane>
+      {waiting?.mail.available ? (
+        <Pane on={tab === 'mail'}>
+          <div className="g-2">
+            <section className="box" aria-label={m.inbox_mail()}>
+              <div className="box-b">
+                <MailSwitch initial={waiting.mail.enabled} />
+              </div>
+            </section>
+            <section className="box" aria-label={m.summary_title()}>
+              <div className="box-b home-summary">
+                <SummaryMoment initial={waiting.summary} format={date} />
+              </div>
+            </section>
+          </div>
+        </Pane>
+      ) : null}
+    </Shell>
+  );
+}
+
+/** One project that waits for the person: its application, then each decision. */
+function Waiting({
+  decisions,
+  shot,
+  date,
+}: Readonly<{
+  decisions: Decision[];
+  shot: LatestShot | undefined;
+  date: Intl.DateTimeFormat;
+}>) {
+  const project = decisions[0]!.project;
+  const detail = (d: Decision) =>
+    [
+      d.verdict
+        ? m.inbox_verdict({ pass: String(d.verdict.pass), total: String(d.verdict.total) })
+        : null,
+      d.verdict?.fail ? m.verdict_failed({ count: String(d.verdict.fail) }) : null,
+      d.held ? (d.held === 'budget' ? m.inbox_held_budget() : m.inbox_held_no_window()) : null,
+      d.resumesAt
+        ? m.inbox_resumes({ date: date.format(new Date(d.resumesAt)) })
+        : m.inbox_since({ date: date.format(new Date(d.since)) }),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  return (
+    <article className="wt">
+      <ProjectShot shot={shot} name={project.name} />
+      <div>
+        <h3>
+          <a href={`/projects/${project.slug}`}>{project.name}</a>
+        </h3>
+        <ul>
+          {decisions.map((d) => (
+            <li key={`${d.kind}-${d.path}-${d.subject}`}>
+              <a href={d.path}>
+                <b>{decisionTitle(d)}</b>
+                <span className={KIND[d.kind].tone}>
+                  <i aria-hidden="true" />
+                  {KIND[d.kind].label()}
+                </span>
+                <small>{detail(d)}</small>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </article>
+  );
+}
+
+/** The first visit: three steps, each with where it really stands. */
+function FirstSteps({ assistant, agent }: Readonly<{ assistant: boolean; agent: boolean }>) {
+  const step = (
+    n: number,
+    title: string,
+    text: string,
+    done: boolean | null,
+    href: string,
+    label: string,
+    main: boolean,
+  ): ReactNode => (
+    <section className="box" aria-labelledby={`first-${n}`}>
+      <header className="box-h">
+        <h2 id={`first-${n}`}>
+          {n}. {title}
+        </h2>
+        <span className="sp" />
+        {done === null ? null : (
+          <span className={done ? 'state ok' : 'state wait'}>
+            <i aria-hidden="true" />
+            {done ? m.first_done() : m.first_todo()}
+          </span>
+        )}
+      </header>
+      <div className="box-b stack">
+        <p className="msg">{text}</p>
+        <div className="acts">
+          <a className={main ? 'btn pri' : 'btn'} href={href}>
+            {label}
+          </a>
         </div>
       </div>
-    </Shell>
+    </section>
+  );
+  return (
+    <div className="g-3">
+      {step(
+        1,
+        m.first_assistant(),
+        m.first_assistant_text(),
+        assistant,
+        '/connections',
+        m.first_assistant_go(),
+        !assistant,
+      )}
+      {step(
+        2,
+        m.first_agent(),
+        m.first_agent_text(),
+        agent,
+        '/connections?tab=agents',
+        m.first_agent_go(),
+        assistant && !agent,
+      )}
+      {step(
+        3,
+        m.first_idea(),
+        m.first_idea_text(),
+        null,
+        '/projects/new',
+        m.projects_new(),
+        assistant && agent,
+      )}
+    </div>
   );
 }
 

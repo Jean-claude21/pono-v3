@@ -1,9 +1,10 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Icon, type IconName } from '@pono/design';
 import type { MeResponse } from '@pono/contracts';
 import { postJson } from '@/account/viewer.ts';
 import * as m from '@/paraglide/messages.js';
 import { Preferences } from './Preferences.tsx';
+import { PageTabs, type PageTabsProps } from './Tabs.tsx';
 
 interface NavItem {
   to: string;
@@ -15,7 +16,7 @@ interface NavItem {
 const NAV: NavItem[] = [
   { to: '/', label: m.nav_home, icon: 'i-list' },
   { to: '/projects', label: m.nav_projects, icon: 'i-box' },
-  { to: '/agents', label: m.nav_agents, icon: 'i-plug' },
+  { to: '/connections', label: m.nav_connections, icon: 'i-plug' },
   { to: '/admin', label: m.nav_admin, icon: 'i-shield', admin: true },
 ];
 
@@ -24,9 +25,33 @@ export function Shell({
   title,
   current,
   viewer,
+  crumb,
+  state,
+  actions,
+  tabs,
+  stick,
   children,
-}: Readonly<{ title: string; current: string; viewer: MeResponse; children: ReactNode }>) {
+}: Readonly<{
+  title: string;
+  current: string;
+  viewer: MeResponse;
+  /** The page above this one. */
+  crumb?: { label: string; href: string };
+  state?: ReactNode;
+  actions?: ReactNode;
+  tabs?: PageTabsProps;
+  /** On a phone, the decision stays above the bottom navigation (spec 038b). */
+  stick?: ReactNode;
+  children: ReactNode;
+}>) {
   const items = NAV.filter((item) => !item.admin || viewer.role === 'admin');
+
+  // Another tab starts at its top.
+  const page = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Never returned: newer browsers answer with a promise, which is not a clean-up.
+    page.current?.scrollTo(0, 0);
+  }, [tabs?.current]);
 
   async function signOut() {
     await postJson('/auth/sign-out').catch(() => null);
@@ -34,7 +59,11 @@ export function Shell({
   }
 
   return (
-    <div className="win">
+    <div
+      className={['win', stick && 'has-stick', current === '/account' && 'has-theme']
+        .filter(Boolean)
+        .join(' ')}
+    >
       <aside className="side">
         <div className="side-top" />
         <a className="side-head" href="/">
@@ -104,14 +133,28 @@ export function Shell({
         <div className="cards">
           <main className="panel">
             <header className="vh">
-              <h1>{title}</h1>
+              <div className="crumb">
+                {crumb ? (
+                  <>
+                    <a href={crumb.href}>{crumb.label}</a>
+                    <span aria-hidden="true">/</span>
+                  </>
+                ) : null}
+                <h1>{title}</h1>
+              </div>
+              {state}
               <span className="sp" />
+              {actions}
               <Preferences />
             </header>
-            {children}
+            {tabs ? <PageTabs {...tabs} /> : null}
+            <div className="pg" ref={page}>
+              {children}
+            </div>
           </main>
         </div>
       </div>
+      {stick ? <div className="stick">{stick}</div> : null}
     </div>
   );
 }

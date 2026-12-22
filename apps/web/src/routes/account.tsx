@@ -31,40 +31,38 @@ function Account() {
   const { projects } = Route.useLoaderData();
   return (
     <Shell title={m.account_title()} current="/account" viewer={viewer}>
-      <div className="thread">
-        <div className="col">
-          <section className="box" aria-labelledby="account-who">
-            <header className="box-h">
-              <h2 id="account-who">{viewer.name ?? viewer.login}</h2>
-            </header>
-            <div className="box-b account-b">
-              <p className="st-note">{m.account_login({ login: viewer.login })}</p>
-            </div>
-          </section>
-          <section className="box" aria-labelledby="account-copy">
-            <header className="box-h">
-              <h2 id="account-copy">{m.account_copy_title()}</h2>
-            </header>
-            <div className="box-b account-b">
-              <p className="st-note">{m.account_copy_intro()}</p>
-              <a className="btn" href="/v1/me/data" download>
-                {m.account_copy_button()}
-              </a>
-            </div>
-          </section>
-          <section className="box" aria-labelledby="account-keep">
-            <header className="box-h">
-              <h2 id="account-keep">{m.account_keep_title()}</h2>
-            </header>
-            <div className="box-b account-b">
-              <p className="st-note">{m.account_keep_journal()}</p>
-              <a className="account-link" href="/legal/privacy">
-                {m.account_keep_privacy()}
-              </a>
-            </div>
-          </section>
-          <DeleteAccount viewer={viewer} projects={projects} />
-        </div>
+      <div className="g-2">
+        <section className="box" aria-labelledby="account-who">
+          <header className="box-h">
+            <h2 id="account-who">{viewer.name ?? viewer.login}</h2>
+          </header>
+          <div className="box-b account-b">
+            <p className="st-note">{m.account_login({ login: viewer.login })}</p>
+          </div>
+        </section>
+        <section className="box" aria-labelledby="account-copy">
+          <header className="box-h">
+            <h2 id="account-copy">{m.account_copy_title()}</h2>
+          </header>
+          <div className="box-b account-b">
+            <p className="st-note">{m.account_copy_intro()}</p>
+            <a className="btn" href="/v1/me/data" download>
+              {m.account_copy_button()}
+            </a>
+          </div>
+        </section>
+        <section className="box" aria-labelledby="account-keep">
+          <header className="box-h">
+            <h2 id="account-keep">{m.account_keep_title()}</h2>
+          </header>
+          <div className="box-b account-b">
+            <p className="st-note">{m.account_keep_journal()}</p>
+            <a className="account-link" href="/legal/privacy">
+              {m.account_keep_privacy()}
+            </a>
+          </div>
+        </section>
+        <DeleteAccount viewer={viewer} projects={projects} />
       </div>
     </Shell>
   );

@@ -7,6 +7,7 @@ import { sendJson } from '@/account/viewer.ts';
 import * as m from '@/paraglide/messages.js';
 import { PROJECT_PROBLEM } from '@/projects/labels.ts';
 import { Shell } from '@/shell/Shell.tsx';
+import { Pane } from '@/shell/Tabs.tsx';
 
 export const Route = createFileRoute('/projects/new')({
   beforeLoad: ({ context }) => ({ viewer: requireMember(context.viewer) }),
@@ -64,25 +65,24 @@ function NewProject() {
   const { viewer } = Route.useRouteContext();
   const [mode, setMode] = useState<Mode>('new');
   return (
-    <Shell title={m.projects_new()} current="/projects" viewer={viewer}>
-      <div className="thread">
-        <div className="col">
-          <div className="seg start-mode" role="group" aria-label={m.project_mode_label()}>
-            {(['new', 'import'] as const).map((value) => (
-              <button
-                key={value}
-                type="button"
-                className={mode === value ? 'on' : ''}
-                aria-pressed={mode === value}
-                onClick={() => setMode(value)}
-              >
-                {value === 'new' ? m.project_mode_new() : m.project_mode_import()}
-              </button>
-            ))}
-          </div>
-          {mode === 'new' ? <CreateForm /> : <ImportForm />}
-        </div>
-      </div>
+    <Shell
+      title={m.projects_new()}
+      current="/projects"
+      viewer={viewer}
+      crumb={{ label: m.nav_projects(), href: '/projects' }}
+      tabs={{
+        items: [
+          { key: 'new', label: m.project_mode_new() },
+          { key: 'import', label: m.project_mode_import() },
+        ],
+        current: mode,
+        onSelect: (key) => setMode(key as Mode),
+      }}
+    >
+      <Pane on={mode === 'new'}>
+        <CreateForm />
+      </Pane>
+      {mode === 'import' ? <ImportForm /> : null}
     </Shell>
   );
 }

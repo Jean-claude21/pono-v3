@@ -2,9 +2,10 @@ import { Icon } from '@pono/design';
 import type { WorkItemResponse } from '@pono/contracts';
 import * as m from '@/paraglide/messages.js';
 import { Markdown } from '@/works/Markdown.tsx';
+import { spoken } from '@/works/spoken.ts';
 import { clock, RULE_LABEL } from '@/works/labels.ts';
 
-/** The feed of a work (spec 010), shared by the work page and the project's « Now » card (020). */
+/** The feed of a work (spec 010), shared by the work page, the spec and the project's overview. */
 type Item = WorkItemResponse['item'];
 export type Line =
   | { key: string; at: string; kind: 'message' | 'thought'; text: string }
@@ -24,7 +25,7 @@ export type Line =
  * The feed as a person reads it: the agent's words joined into paragraphs, each tool once with
  * its latest status, only the latest plan.
  */
-export function linesOf(items: WorkItemResponse[], summary: string | null): Line[] {
+export function linesOf(items: WorkItemResponse[]): Line[] {
   const lines: Line[] = [];
   const tools = new Map<string, Extract<Line, { kind: 'tool' }>>();
   let plan: Extract<Line, { kind: 'plan' }> | null = null;
@@ -68,9 +69,6 @@ export function linesOf(items: WorkItemResponse[], summary: string | null): Line
       lines.push({ key: `s${seq}`, at, kind: 'other', item });
     }
   }
-  // The last words are the summary, shown above once the work ended.
-  const last = lines[lines.length - 1];
-  if (summary && last?.kind === 'message' && last.text.trim() === summary) lines.pop();
   return lines;
 }
 
@@ -89,7 +87,7 @@ export function FeedLine({
       <li className="wf-msg">
         {time}
         <i aria-hidden="true" />
-        <Markdown text={line.text} />
+        <Markdown text={spoken(line.text)} />
       </li>
     );
   if (line.kind === 'thought')

@@ -478,7 +478,7 @@ export const TOOLS = [
   {
     name: 'decide',
     description:
-      "The person's word on a spec: « yes » (validate a proposed spec, or move a spec to review onto staging), « change » with what to change, or « abandon ». Only with what the person said.",
+      "The person's word on a spec: « yes » (validate a proposed spec, or keep a spec to review: it joins the test version), « change » with what to change (a proposed spec then starts with that remark in its request; propose it again when its criteria must change), or « abandon ». Only with what the person said.",
     inputSchema: {
       type: 'object',
       properties: {
