@@ -1,0 +1,11 @@
+{
+  "family": "features",
+  "label": {
+    "fr": "Exports",
+    "en": "Exports"
+  },
+  "about": {
+    "fr": "Emporter ses données en CSV ou en PDF.",
+    "en": "Take data out as CSV or PDF."
+  }
+}

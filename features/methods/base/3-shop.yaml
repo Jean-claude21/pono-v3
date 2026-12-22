@@ -28,7 +28,7 @@ spec:
     - One criterion says how the total is computed and checked.
     - Each task is one change a person can check.
 quality:
-  skills: [impeccable]
+  skills: [impeccable, honest-copy, emails, legal-pages, seo]
   pages: ['/']
   verify: true
   ci_retries: 2

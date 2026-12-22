@@ -1065,3 +1065,23 @@ Pono exclurait l'autre.
 
 **Conséquences** : 025 publie sur le compte choisi. Le MCP d'un outil pour l'agent est la spec 038f. Précise
 D-015 et D-034.
+
+## D-055 — Les skills sont des données que la personne choisit par projet (2026-12-22, spec 038e)
+
+**Contexte** : Pono n'avait que deux skills, choisies par la méthode dans un fichier que la personne ne
+voyait pas. Elle ne pouvait pas en apporter une.
+
+**Décision** :
+
+1. Une skill est un dossier de texte avec `SKILL.md`. Celles de Pono portent leur nom et leur phrase en
+   deux langues et leur famille.
+2. La méthode propose, la personne active ou coupe. Pono ne garde que sa parole, pas une copie de la
+   liste : une méthode qui change continue de proposer.
+3. « Pas de secrets » et « Migrations sûres » sont toujours actives. Une skill ajoutée ne prend pas le nom
+   d'une skill de Pono et ne lève aucune règle : secrets, branches et permissions sont tenus hors du texte.
+4. Lire puis ajouter, en deux gestes. Rien n'est gardé avant le second. 60 fichiers texte et 600 Ko au plus.
+5. Avant chaque travail, les skills du travail précédent sont retirées du sandbox, puis les actives écrites.
+6. Un projet existant garde la liste de sa propre méthode : les skills nouvelles s'y activent à la main.
+
+**Conséquences** : complète la spec 018. Le partage entre comptes et la mise à jour depuis la source ne
+sont pas faits.

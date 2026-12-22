@@ -129,3 +129,4 @@ export function githubIdentity(options: { clientId: string; clientSecret: string
 
 export { githubRepositories, GithubRepositoryError } from './repositories.ts';
 export { githubApp } from './app.ts';
+export { publicArchives } from './archives.ts';

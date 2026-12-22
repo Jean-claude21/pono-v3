@@ -1,0 +1,11 @@
+{
+  "family": "ways",
+  "label": {
+    "fr": "Spec avant le code",
+    "en": "Spec before code"
+  },
+  "about": {
+    "fr": "Une spec, une branche et une PR par demande.",
+    "en": "One spec, one branch and one pull request per request."
+  }
+}

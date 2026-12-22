@@ -24,6 +24,7 @@
     "@pono/adapter-neon": "workspace:*",
     "@pono/adapter-netlify": "workspace:*",
     "@pono/adapter-openai": "workspace:*",
+    "@pono/adapter-skills-directory": "workspace:*",
     "@pono/adapter-resend": "workspace:*",
     "@pono/bench": "workspace:*",
     "@pono/connector": "workspace:*",
@@ -40,6 +41,7 @@
     "@pono/secrets": "workspace:*",
     "@pono/skills": "workspace:*",
     "@pono/specs": "workspace:*",
+    "@pono/library": "workspace:*",
     "@pono/tools": "workspace:*",
     "@pono/work": "workspace:*",
     "hono": "^4.13.12"

@@ -1,0 +1,26 @@
+{
+  "name": "@pono/library",
+  "private": true,
+  "type": "module",
+  "description": "The skills of a person and of their projects (spec 038e): read, added, turned on project by project.",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@pono/accounts": "workspace:*",
+    "@pono/contracts": "workspace:*",
+    "@pono/platform": "workspace:*",
+    "@pono/projects": "workspace:*",
+    "@pono/skills": "workspace:*",
+    "hono": "^4.13.12",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.6"
+  },
+  "devDependencies": {
+    "@pono/testing": "workspace:*",
+    "fflate": "0.8.4"
+  }
+}

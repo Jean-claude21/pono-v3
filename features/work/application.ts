@@ -27,6 +27,7 @@ import {
   stateFromHost,
   type HostStatus,
   type SandboxState,
+  type AgentSkill,
 } from './domain.ts';
 import type {
   AgentRuntime,
@@ -44,6 +45,12 @@ export interface WorkDeps {
   host: SandboxHost;
   /** The images the agent can find, place and generate (spec 018b); absent, no image tools. */
   images?: ImagesDeps;
+  /** The skills on in a project, `proposed` by its method (spec 038e); absent, only those. */
+  skills?: (
+    accountId: string,
+    projectId: string,
+    proposed: readonly string[],
+  ) => Promise<AgentSkill[]>;
   /** The application's secrets (spec 021); absent, the agent gets none and cannot ask. */
   secrets?: SecretsDeps;
   /** Photographs the application of a work (spec 010); absent, steps have no image. */

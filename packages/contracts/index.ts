@@ -907,3 +907,69 @@ export const ProjectToolsResponse = z.object({
   ),
 });
 export type ProjectToolsResponse = z.infer<typeof ProjectToolsResponse>;
+
+const SkillText = z.object({ fr: z.string(), en: z.string() });
+export const SKILL_FAMILIES = ['design', 'safety', 'features', 'ways'] as const;
+
+/** `GET /v1/skills` (spec 038e): Pono's skills and the person's own. */
+export const SkillsResponse = z.object({
+  pono: z.array(
+    z.object({
+      key: z.string(),
+      name: z.string(),
+      family: z.enum(SKILL_FAMILIES),
+      label: SkillText,
+      about: SkillText,
+      /** On in every project. */
+      always: z.boolean(),
+    }),
+  ),
+  mine: z.array(
+    z.object({
+      key: z.string(),
+      name: z.string(),
+      description: z.string(),
+      source: z.string().nullable(),
+      updatedAt: z.string(),
+    }),
+  ),
+});
+export type SkillsResponse = z.infer<typeof SkillsResponse>;
+
+const SkillFile = z.object({ path: z.string(), content: z.string() });
+export const SkillFilesResponse = z.object({ files: z.array(SkillFile) });
+export type SkillFilesResponse = z.infer<typeof SkillFilesResponse>;
+
+/** `POST /v1/skills/read`: a skill to read before it is kept, or the folders to choose from. */
+export const SkillReading = z.object({
+  choices: z.array(z.object({ folder: z.string(), name: z.string() })),
+  skill: z
+    .object({
+      name: z.string(),
+      description: z.string(),
+      files: z.array(SkillFile),
+      /** Files left out because they are not text. */
+      left: z.array(z.string()),
+      source: z.string().nullable(),
+    })
+    .nullable(),
+});
+export type SkillReading = z.infer<typeof SkillReading>;
+
+/** `GET /v1/skills/search`: what the public directory answers. */
+export const SkillSearchResponse = z.object({
+  found: z.array(z.object({ repository: z.string(), skill: z.string(), installs: z.number() })),
+});
+export type SkillSearchResponse = z.infer<typeof SkillSearchResponse>;
+
+/** `GET /v1/projects/:slug/skills`: which skills are on, and why. */
+export const ProjectSkillsResponse = z.object({
+  skills: z.array(
+    z.object({
+      key: z.string(),
+      on: z.boolean(),
+      why: z.enum(['always', 'method', 'person']).nullable(),
+    }),
+  ),
+});
+export type ProjectSkillsResponse = z.infer<typeof ProjectSkillsResponse>;

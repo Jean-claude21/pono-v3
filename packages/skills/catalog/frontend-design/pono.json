@@ -1,0 +1,11 @@
+{
+  "family": "design",
+  "label": {
+    "fr": "Frontend design",
+    "en": "Frontend design"
+  },
+  "about": {
+    "fr": "Un design voulu, qui ne fait pas « modèle par défaut ».",
+    "en": "An intentional design that does not look like a default template."
+  }
+}

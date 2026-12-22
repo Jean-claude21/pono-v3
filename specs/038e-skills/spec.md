@@ -26,7 +26,7 @@ part et ne peut pas en apporter une.
 4. **L'agent** reçoit les skills actives, avec leur phrase : il lit celle qui sert, au moment où elle
    sert. Le contexte reste léger.
 5. **Une skill ajoutée est un texte donné à l'agent** : 60 fichiers et 600 Ko au plus, du texte
-   seulement, chemins contrôlés. Elle est privée à son compte. Elle ne coupe jamais une skill de
+   seulement (le reste est laissé de côté et nommé), chemins contrôlés. Elle est privée à son compte. Elle ne coupe jamais une skill de
    sécurité et ne prend pas le nom d'une skill de Pono.
 6. **Lire puis ajouter** : deux gestes. Pono ne garde rien avant le second.
 7. **Annuaire** : recherche dans skills.sh, un clic de la personne par recherche.
@@ -47,18 +47,18 @@ part et ne peut pas en apporter une.
 
 ## Critères (réussi / échoué)
 
-| #   | Critère                                                                                        |
-| --- | ---------------------------------------------------------------------------------------------- |
-| C1  | Les skills de Pono sont listées par famille, en français et en anglais, et se lisent en entier |
-| C2  | Par projet : la méthode propose, la personne active ou coupe, le choix tient                   |
-| C3  | Une skill de sécurité ne se coupe pas, ni par la console, ni par l'API, ni par le chat         |
-| C4  | L'agent reçoit exactement les skills actives, les siennes comprises                            |
-| C5  | Ajout depuis GitHub, un dossier, un zip, l'annuaire et l'écriture ; lue avant d'être gardée    |
-| C6  | Trop lourd, binaire, chemin qui sort du dossier, sans `SKILL.md` : refusé avec la raison       |
-| C7  | Une skill n'est visible et utilisable que par son compte                                       |
-| C8  | Modifier et retirer la sienne ; la retirer la coupe partout                                    |
-| C9  | Le chat liste, active et coupe                                                                 |
-| C10 | Aucun texte d'une skill de Pono ne nomme un outil de la v2                                     |
-| C11 | Clavier ; aucun débordement à 1920, 1366, 1024 et 390 px, en français et en anglais            |
-| C12 | Essai réel : une skill de l'annuaire ajoutée, activée, lue par un vrai agent                   |
-| C13 | Contrôles, tests, Impeccable, CI ; copie des données et confidentialité à jour                 |
+| #   | Critère                                                                                                                                  |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| C1  | Les skills de Pono sont listées par famille, en français et en anglais, et se lisent en entier                                           |
+| C2  | Par projet : la méthode propose, la personne active ou coupe, le choix tient                                                             |
+| C3  | Une skill de sécurité ne se coupe pas, ni par la console, ni par l'API, ni par le chat                                                   |
+| C4  | L'agent reçoit exactement les skills actives, les siennes comprises                                                                      |
+| C5  | Ajout depuis GitHub, un dossier, un zip, l'annuaire et l'écriture ; lue avant d'être gardée                                              |
+| C6  | Trop lourd, chemin qui sort du dossier, sans `SKILL.md` : refusé avec la raison ; un fichier qui n'est pas du texte est laissé, et nommé |
+| C7  | Une skill n'est visible et utilisable que par son compte                                                                                 |
+| C8  | Modifier et retirer la sienne ; la retirer la coupe partout                                                                              |
+| C9  | Le chat liste, active et coupe                                                                                                           |
+| C10 | Aucun texte d'une skill de Pono ne nomme un outil de la v2                                                                               |
+| C11 | Clavier ; aucun débordement à 1920, 1366, 1024 et 390 px, en français et en anglais                                                      |
+| C12 | Essai réel : une skill de l'annuaire ajoutée, activée, lue par un vrai agent                                                             |
+| C13 | Contrôles, tests, Impeccable, CI ; copie des données et confidentialité à jour                                                           |

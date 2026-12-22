@@ -1,0 +1,11 @@
+{
+  "family": "features",
+  "label": {
+    "fr": "Formulaire de contact",
+    "en": "Contact form"
+  },
+  "about": {
+    "fr": "Un formulaire qui envoie vraiment.",
+    "en": "A form that really sends."
+  }
+}

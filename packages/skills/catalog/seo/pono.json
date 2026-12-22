@@ -1,0 +1,11 @@
+{
+  "family": "features",
+  "label": {
+    "fr": "Référencement",
+    "en": "Search engines"
+  },
+  "about": {
+    "fr": "Des pages publiques trouvables et rapides.",
+    "en": "Public pages that are found, and quick."
+  }
+}

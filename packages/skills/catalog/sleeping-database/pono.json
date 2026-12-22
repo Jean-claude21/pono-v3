@@ -1,0 +1,11 @@
+{
+  "family": "ways",
+  "label": {
+    "fr": "Base qui dort",
+    "en": "Sleeping database"
+  },
+  "about": {
+    "fr": "Ne jamais réveiller la base pour rien.",
+    "en": "Never wake the database for nothing."
+  }
+}

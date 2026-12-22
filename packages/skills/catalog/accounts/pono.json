@@ -1,0 +1,11 @@
+{
+  "family": "features",
+  "label": {
+    "fr": "Comptes",
+    "en": "Accounts"
+  },
+  "about": {
+    "fr": "Connexion, sessions et rôles.",
+    "en": "Sign-in, sessions and roles."
+  }
+}

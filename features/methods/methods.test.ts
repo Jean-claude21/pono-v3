@@ -173,9 +173,13 @@ describe.skipIf(!adminUrl)("each person's methods on a real Postgres (C5)", () =
 
 describe('quality section of a method (018)', () => {
   it('every base method names its skills, pages, verifier and CI retries (C1)', () => {
+    const known = readdirSync(new URL('../../packages/skills/catalog', import.meta.url));
     for (const { method } of baseMethods()) {
+      // Design always, then what this kind of project needs (038e): only skills Pono has.
+      expect(method.quality?.skills?.[0]).toBe('impeccable');
+      expect(known).toEqual(expect.arrayContaining(method.quality!.skills!));
       expect(method.quality).toEqual({
-        skills: ['impeccable'],
+        skills: expect.any(Array),
         pages: ['/'],
         verify: true,
         ci_retries: 2,
@@ -215,7 +219,7 @@ describe('quality section of a method (018)', () => {
     const own = 'version: 1\nid: shop\nlabel: Mine\nquality: { verify: false }\n';
     expect(effectiveMethod(own).quality).toMatchObject({ verify: false, pages: ['/'] });
     const noQuality = 'version: 1\nid: shop\nlabel: Mine\n';
-    expect(effectiveMethod(noQuality).quality.skills).toEqual(['impeccable']);
+    expect(effectiveMethod(noQuality).quality.skills).toContain('emails');
     expect(effectiveMethod(null).quality.ci_retries).toBe(2);
     expect(effectiveMethod('version: 1\nid: mine\nlabel: Mine\n').spec?.criteria?.min).toBe(2);
   });
