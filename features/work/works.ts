@@ -2320,6 +2320,27 @@ export async function captureKeys(db: Database, workId: string): Promise<string[
   });
 }
 
+/** The latest capture of each of the person's projects, without its bytes (spec 038b). */
+export async function latestShots(
+  db: Database,
+  person: Pick<Person, 'id'>,
+): Promise<{ slug: string; workId: string; key: string; at: Date }[]> {
+  return withAccount(db, person.id, async (c) => {
+    const found = await c.query<{ slug: string; work_id: string; key: string; created_at: Date }>(
+      `select distinct on (p.id) p.slug, c.work_id, c.key, c.created_at
+       from captures c join works w on w.id = c.work_id join projects p on p.id = w.project_id
+       where c.account_id = $1 order by p.id, c.created_at desc`,
+      [person.id],
+    );
+    return found.rows.map((r) => ({
+      slug: r.slug,
+      workId: r.work_id,
+      key: r.key,
+      at: r.created_at,
+    }));
+  });
+}
+
 /** One capture of the person's work; another account's is « not found ». */
 export async function captureOf(
   db: Database,

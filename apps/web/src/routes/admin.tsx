@@ -12,6 +12,8 @@ import { requireAdmin } from '@/account/guards.ts';
 import * as m from '@/paraglide/messages.js';
 import { getLocale } from '@/paraglide/runtime.js';
 import { Shell } from '@/shell/Shell.tsx';
+import { Pane, pageSearch, tabOf, type PageTab } from '@/shell/Tabs.tsx';
+import { usePageSearch } from '@/shell/usePageSearch.ts';
 
 const API = () => process.env.PONO_API_URL ?? 'http://127.0.0.1:8787';
 
@@ -33,6 +35,7 @@ const loadAdmin = createServerFn({ method: 'GET' }).handler(async () => {
 });
 
 export const Route = createFileRoute('/admin')({
+  validateSearch: pageSearch,
   beforeLoad: ({ context }) => ({ viewer: requireAdmin(context.viewer) }),
   loader: () => loadAdmin(),
   head: () => ({ meta: [{ title: `${m.nav_admin()} · ${m.meta_title()}` }] }),
@@ -54,6 +57,7 @@ const STEP: Record<string, () => string> = {
 function Admin() {
   const { viewer } = Route.useRouteContext();
   const { accounts, monitoring, bench } = Route.useLoaderData();
+  const at = usePageSearch(Route.useSearch());
   const locale = getLocale();
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: zone() });
   const moment = new Intl.DateTimeFormat(locale, {
@@ -74,69 +78,85 @@ function Admin() {
     );
   const decimal = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
   const { costs } = monitoring;
+  const items: PageTab[] = [
+    { key: 'health', label: m.admin_tab_health(), count: monitoring.incidents.length },
+    ...(bench ? [{ key: 'quality', label: m.admin_tab_quality() }] : []),
+    { key: 'costs', label: m.admin_tab_costs() },
+    { key: 'accounts', label: m.admin_accounts(), count: accounts.length },
+  ];
+  const tab = tabOf(at.tab, items);
   return (
-    <Shell title={m.nav_admin()} current="/admin" viewer={viewer}>
-      <div className="thread">
-        <div className="col">
-          <section aria-labelledby="admin-health">
-            <p className="msg" id="admin-health">
-              <b>{m.admin_health()}</b> · <span className="muted">{m.admin_health_note()}</span>
-            </p>
-            <ul className="facts health">
-              {monitoring.health.map((h) => (
-                <li key={h.name}>
-                  <span className={`ci ${h.ok ? 'is-success' : 'is-failure'}`}>
-                    <i aria-hidden="true" />
-                    <b>{CHECK[h.name]()}</b>
-                  </span>
-                  <span className="num">
-                    {h.ok
-                      ? m.admin_health_ok({ ms: String(h.ms) })
-                      : m.admin_health_down({ ms: String(h.ms) })}
-                  </span>
-                  {h.detail ? <span className="muted">{h.detail}</span> : null}
-                </li>
-              ))}
-            </ul>
-          </section>
+    <Shell
+      title={m.nav_admin()}
+      current="/admin"
+      viewer={viewer}
+      tabs={{ items, current: tab, onSelect: (key) => at.go({ tab: key }) }}
+    >
+      <Pane on={tab === 'health'}>
+        <section aria-labelledby="admin-health">
+          <p className="msg" id="admin-health">
+            <b>{m.admin_health()}</b> · <span className="muted">{m.admin_health_note()}</span>
+          </p>
+          <ul className="facts health">
+            {monitoring.health.map((h) => (
+              <li key={h.name}>
+                <span className={`ci ${h.ok ? 'is-success' : 'is-failure'}`}>
+                  <i aria-hidden="true" />
+                  <b>{CHECK[h.name]()}</b>
+                </span>
+                <span className="num">
+                  {h.ok
+                    ? m.admin_health_ok({ ms: String(h.ms) })
+                    : m.admin_health_down({ ms: String(h.ms) })}
+                </span>
+                {h.detail ? <span className="muted">{h.detail}</span> : null}
+              </li>
+            ))}
+          </ul>
+        </section>
 
-          <section aria-labelledby="admin-incidents">
-            <p className="msg" id="admin-incidents">
-              <b>{m.admin_incidents()}</b> ·{' '}
-              <span className="num">{monitoring.incidents.length}</span>
-            </p>
-            {monitoring.incidents.length === 0 ? (
-              <p className="done">{m.admin_incidents_none()}</p>
-            ) : (
-              <div className="poster">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>{m.admin_col_kind()}</th>
-                      <th>{m.admin_col_code()}</th>
-                      <th>{m.admin_col_count()}</th>
-                      <th>{m.admin_col_last()}</th>
-                      <th>{m.admin_col_sample()}</th>
+        <section aria-labelledby="admin-incidents">
+          <p className="msg" id="admin-incidents">
+            <b>{m.admin_incidents()}</b> ·{' '}
+            <span className="num">{monitoring.incidents.length}</span>
+          </p>
+          {monitoring.incidents.length === 0 ? (
+            <p className="done">{m.admin_incidents_none()}</p>
+          ) : (
+            <div className="poster">
+              <table>
+                <thead>
+                  <tr>
+                    <th>{m.admin_col_kind()}</th>
+                    <th>{m.admin_col_code()}</th>
+                    <th>{m.admin_col_count()}</th>
+                    <th>{m.admin_col_last()}</th>
+                    <th>{m.admin_col_sample()}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {monitoring.incidents.map((i) => (
+                    <tr key={`${i.kind}:${i.code}`}>
+                      <td>{i.kind}</td>
+                      <td className="mono">{i.code}</td>
+                      <td className="num">{i.count}</td>
+                      <td className="num">{moment.format(new Date(i.lastAt))}</td>
+                      <td className="sample">{i.sample || '—'}</td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {monitoring.incidents.map((i) => (
-                      <tr key={`${i.kind}:${i.code}`}>
-                        <td>{i.kind}</td>
-                        <td className="mono">{i.code}</td>
-                        <td className="num">{i.count}</td>
-                        <td className="num">{moment.format(new Date(i.lastAt))}</td>
-                        <td className="sample">{i.sample || '—'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
-
-          {bench ? <BenchCard bench={bench} /> : null}
-
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </Pane>
+      {bench ? (
+        <Pane on={tab === 'quality'}>
+          <BenchCard bench={bench} />
+        </Pane>
+      ) : null}
+      <Pane on={tab === 'costs'}>
+        <div className="g-2">
           <section aria-labelledby="admin-costs">
             <p className="msg" id="admin-costs">
               <b>{m.admin_costs()}</b>
@@ -191,40 +211,40 @@ function Admin() {
             ) : (
               <p className="done">{m.admin_costs_unavailable()}</p>
             )}
-            {monitoring.databases.length > 0 ? (
-              <>
-                <p className="msg">
-                  <b>{m.admin_databases()}</b>
-                </p>
-                <div className="poster">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>{m.admin_col_project()}</th>
-                        <th>{m.admin_col_step()}</th>
-                        <th>{m.admin_col_compute()}</th>
-                        <th>{m.admin_col_storage()}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {monitoring.databases.map((d) => (
-                        <tr key={`${d.projectSlug}/${d.step}`}>
-                          <td>{d.projectSlug}</td>
-                          <td>{STEP[d.step]?.() ?? d.step}</td>
-                          <td className="num">
-                            {d.computeHours === null ? '—' : decimal.format(d.computeHours)}
-                          </td>
-                          <td className="num">
-                            {d.storageGb === null ? '—' : decimal.format(d.storageGb)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </>
-            ) : null}
           </section>
+          {monitoring.databases.length > 0 ? (
+            <section aria-label={m.admin_databases()}>
+              <p className="msg">
+                <b>{m.admin_databases()}</b>
+              </p>
+              <div className="poster">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>{m.admin_col_project()}</th>
+                      <th>{m.admin_col_step()}</th>
+                      <th>{m.admin_col_compute()}</th>
+                      <th>{m.admin_col_storage()}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {monitoring.databases.map((d) => (
+                      <tr key={`${d.projectSlug}/${d.step}`}>
+                        <td>{d.projectSlug}</td>
+                        <td>{STEP[d.step]?.() ?? d.step}</td>
+                        <td className="num">
+                          {d.computeHours === null ? '—' : decimal.format(d.computeHours)}
+                        </td>
+                        <td className="num">
+                          {d.storageGb === null ? '—' : decimal.format(d.storageGb)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          ) : null}
 
           <section aria-labelledby="admin-minutes">
             <p className="msg" id="admin-minutes">
@@ -251,44 +271,45 @@ function Admin() {
               </table>
             </div>
           </section>
-
-          <section aria-labelledby="admin-accounts">
-            <p className="msg" id="admin-accounts">
-              <b>{m.admin_accounts()}</b> · <span className="num">{accounts.length}</span>
-            </p>
-            <div className="poster">
-              <table>
-                <thead>
-                  <tr>
-                    <th>{m.admin_col_login()}</th>
-                    <th>{m.admin_col_name()}</th>
-                    <th>{m.admin_col_email()}</th>
-                    <th>{m.admin_col_role()}</th>
-                    <th>{m.admin_col_created()}</th>
-                    <th>{m.admin_col_terms()}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {accounts.map((account) => (
-                    <tr key={account.id}>
-                      <td>{account.login}</td>
-                      <td>{account.name ?? '—'}</td>
-                      <td>{account.email ?? '—'}</td>
-                      <td>{ROLE[account.role]()}</td>
-                      <td className="num">{date.format(new Date(account.createdAt))}</td>
-                      <td className="num">
-                        {account.termsAcceptedAt
-                          ? date.format(new Date(account.termsAcceptedAt))
-                          : m.admin_terms_pending()}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
         </div>
-      </div>
+      </Pane>
+      <Pane on={tab === 'accounts'}>
+        <section aria-labelledby="admin-accounts">
+          <p className="msg" id="admin-accounts">
+            <b>{m.admin_accounts()}</b> · <span className="num">{accounts.length}</span>
+          </p>
+          <div className="poster">
+            <table>
+              <thead>
+                <tr>
+                  <th>{m.admin_col_login()}</th>
+                  <th>{m.admin_col_name()}</th>
+                  <th>{m.admin_col_email()}</th>
+                  <th>{m.admin_col_role()}</th>
+                  <th>{m.admin_col_created()}</th>
+                  <th>{m.admin_col_terms()}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {accounts.map((account) => (
+                  <tr key={account.id}>
+                    <td>{account.login}</td>
+                    <td>{account.name ?? '—'}</td>
+                    <td>{account.email ?? '—'}</td>
+                    <td>{ROLE[account.role]()}</td>
+                    <td className="num">{date.format(new Date(account.createdAt))}</td>
+                    <td className="num">
+                      {account.termsAcceptedAt
+                        ? date.format(new Date(account.termsAcceptedAt))
+                        : m.admin_terms_pending()}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </Pane>
     </Shell>
   );
 }

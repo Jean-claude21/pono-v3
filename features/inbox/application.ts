@@ -99,7 +99,11 @@ export async function waitingFor(
         project: { slug: s.slug, name: s.name },
         subject: `${s.number} « ${s.title} »`,
         verdict: judged
-          ? { pass: s.items!.filter((i) => i.verdict === 'pass').length, total: s.items!.length }
+          ? {
+              pass: s.items!.filter((i) => i.verdict === 'pass').length,
+              fail: s.items!.filter((i) => i.verdict === 'fail').length,
+              total: s.items!.length,
+            }
           : null,
         since,
         resumesAt: kind === 'limit' ? s.resets_at : null,
@@ -117,7 +121,7 @@ export async function waitingFor(
         since: r.created_at,
         resumesAt: null,
         held: null,
-        path: `/projects/${r.slug}`,
+        path: `/projects/${r.slug}?tab=tools&view=secrets`,
         key: secretKey(r.id),
       });
     }

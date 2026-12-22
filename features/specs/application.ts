@@ -431,7 +431,7 @@ export async function decideSpec(
   const target: SpecState =
     effect === 'abandon'
       ? 'abandoned'
-      : effect === 'queue'
+      : effect === 'queue' || effect === 'amend'
         ? 'validated'
         : effect === 'continue'
           ? 'in_progress'
@@ -440,10 +440,18 @@ export async function decideSpec(
     const updated = await c.query(
       `update specs set state = $2, failure = null, resume_at = null, resumes = 0,
          starts_at = null, held = null, ask = $5, due = null, catching_up = false,
+         request = case when $6::text is null then request else request || E'\n\n' || $6 end,
          updated_at = now(), version = version + 1
        where id = $1 and state = $3 and version = $4`,
       // A change is kept until the agent takes it: it is never refused because the agent is busy.
-      [id, target, row.state, row.version, effect === 'continue' ? comment! : null],
+      [
+        id,
+        target,
+        row.state,
+        row.version,
+        effect === 'continue' ? comment! : null,
+        effect === 'amend' ? comment! : null,
+      ],
     );
     return updated.rowCount === 1;
   });
@@ -458,8 +466,11 @@ export async function decideSpec(
   if (effect === 'abandon') {
     await journal(deps.db, row, person.login, 'spec.abandoned', { source });
     await releaseBranch(deps, row, false);
-  } else if (effect === 'queue') {
-    await journal(deps.db, row, person.login, 'spec.validated', { source });
+  } else if (effect === 'queue' || effect === 'amend') {
+    await journal(deps.db, row, person.login, 'spec.validated', {
+      source,
+      ...(effect === 'amend' ? { amended: true } : {}),
+    });
   } else if (effect === 'continue') {
     await journal(deps.db, row, person.login, 'spec.changes_requested', { source });
     const failed = (await deps.work.busy(row.project_id)) ? null : await runAsk(deps, id);

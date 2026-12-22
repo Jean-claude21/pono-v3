@@ -854,7 +854,7 @@ export async function callTool(
               ? spec.state === 'proposed'
                 ? 'Prepared. Nothing more to do for this project: never answer « yes » here.'
                 : "Pono starts it in the person's autonomous work window. Nothing more to do for this project."
-              : 'The screen shows the spec with a Yes button. Ask the person: their « yes » (button or decide) starts it; for a change, propose the spec again with their words.',
+              : 'The screen shows the spec with a Yes button. Ask the person: their « yes » (button or decide) starts it; a small remark goes with decide « change » and starts it; when the criteria must change, propose the spec again with their words.',
         ];
         return name === 'propose_spec'
           ? {

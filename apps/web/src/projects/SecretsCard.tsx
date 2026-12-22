@@ -3,6 +3,8 @@ import { useEffect, useId, useState, type FormEvent } from 'react';
 import { Icon } from '@pono/design';
 import type { AppSecret, SecretRequest, SecretsResponse } from '@pono/contracts';
 import { sendJson } from '@/account/viewer.ts';
+import { NextDecision, useAfter } from '@/inbox/NextDecision.tsx';
+import { keyName } from '@/inbox/waiting.ts';
 import { getLocale } from '@/paraglide/runtime.js';
 import * as m from '@/paraglide/messages.js';
 
@@ -38,6 +40,8 @@ interface Draft {
 export function SecretsCard({ slug }: Readonly<{ slug: string }>) {
   const [read, setRead] = useState<SecretsResponse | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  // A key asked for was given or set aside: once none is left, what to decide next (038b).
+  const [settled, setSettled] = useState(false);
   const base = `/v1/projects/${slug}/secrets`;
 
   async function load() {
@@ -50,6 +54,7 @@ export function SecretsCard({ slug }: Readonly<{ slug: string }>) {
 
   const secrets = read?.secrets ?? [];
   const requests = read?.requests ?? [];
+  const after = useAfter(settled && read?.requests.length === 0, slug, `/projects/${slug}`);
   const full = read ? secrets.length >= read.limit : false;
   const date = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeZone: zone() });
 
@@ -88,11 +93,15 @@ export function SecretsCard({ slug }: Readonly<{ slug: string }>) {
                     replacing: false,
                   })
                 }
-                onDismissed={() => void load()}
+                onDismissed={() => {
+                  setSettled(true);
+                  void load();
+                }}
               />
             ))}
           </ul>
         ) : null}
+        <NextDecision after={after} />
         {draft ? (
           <SecretForm
             key={`${draft.name}:${draft.scope}`}
@@ -100,6 +109,7 @@ export function SecretsCard({ slug }: Readonly<{ slug: string }>) {
             draft={draft}
             onCancel={() => setDraft(null)}
             onSaved={() => {
+              if (requests.some((r) => r.name === draft.name)) setSettled(true);
               setDraft(null);
               void load();
             }}
@@ -133,6 +143,17 @@ export function SecretsCard({ slug }: Readonly<{ slug: string }>) {
   );
 }
 
+/** A key Pono knows is said in the person's words, its technical name beside it (spec 038b). */
+function KeyName({ name }: Readonly<{ name: string }>) {
+  const plain = keyName(name);
+  return (
+    <>
+      {plain ? <b className="sec-plain">{plain}</b> : null}
+      <code className="sec-name">{name}</code>
+    </>
+  );
+}
+
 function Asked({
   request,
   base,
@@ -152,7 +173,7 @@ function Asked({
           <i aria-hidden="true" />
           {request.source === 'agent' ? m.secrets_asked_agent() : m.secrets_asked_assistant()}
         </span>
-        <code className="sec-name">{request.name}</code>
+        <KeyName name={request.name} />
         {request.scope === 'production' ? (
           <span className="sec-scope">{SCOPE_LABEL.production()}</span>
         ) : null}
@@ -333,7 +354,7 @@ function SecretRow({
   return (
     <li className="sec-row">
       <div className="sec-row-t">
-        <code className="sec-name">{secret.name}</code>
+        <KeyName name={secret.name} />
         <span className="sec-scope">{SCOPE_LABEL[secret.scope]()}</span>
         <span className="sp" />
         <span className="sec-sealed">

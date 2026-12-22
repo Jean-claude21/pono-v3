@@ -8,9 +8,12 @@ import { requireMember } from '@/account/guards.ts';
 import { sendJson } from '@/account/viewer.ts';
 import * as m from '@/paraglide/messages.js';
 import { Shell } from '@/shell/Shell.tsx';
+import { Pane, pageSearch, tabOf, type PageTab } from '@/shell/Tabs.tsx';
+import { usePageSearch } from '@/shell/usePageSearch.ts';
 import { Markdown } from '@/works/Markdown.tsx';
 import { Facts } from '@/works/Facts.tsx';
 import { FeedLine, linesOf } from '@/works/Feed.tsx';
+import { spoken } from '@/works/spoken.ts';
 import {
   dateTime,
   duration,
@@ -35,6 +38,7 @@ const loadWork = createServerFn({ method: 'GET' })
   });
 
 export const Route = createFileRoute('/projects/$slug_/works/$id')({
+  validateSearch: pageSearch,
   beforeLoad: ({ context }) => ({ viewer: requireMember(context.viewer) }),
   loader: async ({ params }) => {
     const detail = await loadWork({ data: params.id });
@@ -103,6 +107,7 @@ function WorkPage() {
   const { viewer } = Route.useRouteContext();
   const loaded = Route.useLoaderData();
   const navigate = useNavigate();
+  const at = usePageSearch(Route.useSearch());
   const [work, setWork] = useState<WorkResponse>(loaded.work);
   const [items, setItems] = useState<WorkItemResponse[]>(loaded.items);
   const [shots, setShots] = useState<string[]>(loaded.captures);
@@ -151,10 +156,7 @@ function WorkPage() {
     return () => clearInterval(timer);
   }, [live]);
 
-  const lines = useMemo(
-    () => linesOf(items, !isLive(work.state) ? work.summary : null),
-    [items, work.state, work.summary],
-  );
+  const lines = useMemo(() => linesOf(items), [items]);
 
   async function stop() {
     setBusy('stop');
@@ -194,189 +196,209 @@ function WorkPage() {
   }
 
   const brand = BRANDS[work.agent]!;
+  const pages: PageTab[] = [
+    { key: 'feed', label: m.work_feed() },
+    { key: 'report', label: m.spec_tab_report() },
+    { key: 'request', label: m.work_request() },
+  ];
+  const tab = tabOf(at.tab, pages);
   return (
-    <Shell title={m.works_title()} current="/projects" viewer={viewer}>
-      <div className="thread">
-        <div className="col">
-          <div className="projects-head">
-            <a className="btn ghost" href={`/projects/${slug}`}>
-              <Icon name="i-back" />
-              {m.work_back()}
-            </a>
-            <span className={workStateClass(work.state)}>
-              {live ? <span className="live" aria-hidden="true" /> : <i aria-hidden="true" />}
-              {WORK_STATE_LABEL[work.state]()}
-            </span>
-          </div>
-
-          <section className="box" aria-labelledby="work-request">
-            <header className="box-h">
-              <h2 id="work-request">{m.work_request()}</h2>
-              <span className="sp" />
-              <span className="works-agent">
-                <Icon name={brand.icon} />
-                {brand.name}
-              </span>
-            </header>
-            <div className="box-b works-b">
-              <p className="work-request">{work.request}</p>
-              <p className="st-note">
-                {m.work_started_at({ date: dateTime(work.createdAt) })} ·{' '}
-                {m.work_duration({ duration: duration(work.createdAt, work.endedAt) })}
-              </p>
-              {work.specId ? (
-                <p className="st-note">
-                  {m.work_spec_note()}{' '}
-                  <a className="lnk" href={`/projects/${slug}/specs/${work.specId}`}>
-                    {m.work_spec_link()}
-                  </a>
-                </p>
-              ) : null}
-              {work.branch ? (
-                <dl className="sheet">
-                  <div>
-                    <dt>{m.work_branch()}</dt>
-                    <dd className="mono">{work.branch}</dd>
-                  </div>
-                  {work.delivery ? (
-                    <div>
-                      <dt>{m.work_delivery()}</dt>
-                      <dd>
-                        <DeliveryView delivery={work.delivery} />
-                      </dd>
-                    </div>
-                  ) : null}
-                </dl>
-              ) : null}
-              {work.state === 'waiting_quota' ? (
-                <p className="err" role="status">
-                  <Icon name="i-clock" />
-                  <span>
-                    {work.resetsAt
-                      ? m.work_waiting_quota({ date: dateTime(work.resetsAt) })
-                      : m.work_waiting_quota_unknown()}{' '}
-                    <a className="lnk" href="/agents">
-                      {m.work_to_agents()}
-                    </a>
-                  </span>
-                </p>
-              ) : null}
-              {work.failure ? (
-                <p className="err" role="alert">
-                  <Icon name="i-alert" />
-                  <span>
-                    {(WORK_FAILURE[work.failure] ?? WORK_FAILURE.agent_error!)()}
-                    {work.failure === 'agent_token_rejected' ? (
-                      <>
-                        {' '}
-                        <a className="lnk" href="/agents">
-                          {m.work_to_agents()}
-                        </a>
-                      </>
-                    ) : null}
-                  </span>
-                </p>
-              ) : null}
-              {problem ? (
-                <p className="err" role="alert">
-                  <Icon name="i-alert" />
-                  <span>{problem}</span>
-                </p>
-              ) : null}
-              <div className="acts">
-                {live ? (
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={stop}
-                    disabled={busy !== null || work.state === 'starting'}
-                  >
-                    {busy === 'stop' ? m.work_stopping() : m.work_stop()}
-                  </button>
-                ) : work.specId ? null : (
-                  <button
-                    type="button"
-                    className={work.branch ? 'btn' : 'btn pri'}
-                    onClick={() => launchNext(work.request)}
-                    disabled={busy !== null}
-                  >
-                    {m.work_relaunch()}
-                  </button>
-                )}
-              </div>
-              {!live && work.branch && !work.specId ? (
-                <form
-                  className="works-form"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    void launchNext(next);
-                  }}
-                >
-                  <div className="field">
-                    <label htmlFor="work-next">{m.work_continue_label()}</label>
-                    <textarea
-                      id="work-next"
-                      className="in-ta"
-                      rows={3}
-                      maxLength={8000}
-                      value={next}
-                      onChange={(event) => setNext(event.target.value)}
-                      aria-describedby="work-next-hint"
-                    />
-                    <p id="work-next-hint" className="st-note">
-                      {m.work_continue_hint()}
-                    </p>
-                  </div>
-                  <div className="works-go">
-                    <span className="sp" />
-                    <button
-                      type="submit"
-                      className="btn pri"
-                      disabled={busy !== null || next.trim().length < 3}
-                    >
-                      {m.work_continue()}
-                    </button>
-                  </div>
-                </form>
-              ) : null}
-            </div>
-          </section>
-
-          {work.summary && !live ? (
-            <section className="box" aria-labelledby="work-summary">
+    <Shell
+      title={work.request.split('\n')[0] ?? m.works_title()}
+      current="/projects"
+      viewer={viewer}
+      crumb={{ label: slug, href: `/projects/${slug}` }}
+      state={
+        <span className={workStateClass(work.state)}>
+          {live ? <span className="live" aria-hidden="true" /> : <i aria-hidden="true" />}
+          {WORK_STATE_LABEL[work.state]()}
+        </span>
+      }
+      tabs={{ items: pages, current: tab, onSelect: (key) => at.go({ tab: key }) }}
+    >
+      <div className="g-main">
+        <div className="g-col">
+          <Pane on={tab === 'feed'}>
+            <section className="box" aria-labelledby="work-feed">
               <header className="box-h">
-                <h2 id="work-summary">{m.work_summary()}</h2>
+                <h2 id="work-feed">{m.work_feed()}</h2>
+                <span className="sp" />
+                {live ? (
+                  <span className="state">
+                    <span className="live" aria-hidden="true" />
+                    {m.work_live()}
+                  </span>
+                ) : null}
               </header>
               <div className="box-b">
-                <Markdown className="work-summary" text={work.summary} />
+                {lines.length === 0 ? (
+                  <p className="st-note">{m.work_feed_empty()}</p>
+                ) : (
+                  <ol className="work-feed" aria-live={live ? 'polite' : 'off'}>
+                    {lines.map((line) => (
+                      <FeedLine key={line.key} line={line} workId={work.id} ready={ready} />
+                    ))}
+                  </ol>
+                )}
               </div>
             </section>
-          ) : null}
-
-          <section className="box" aria-labelledby="work-feed">
-            <header className="box-h">
-              <h2 id="work-feed">{m.work_feed()}</h2>
-              <span className="sp" />
-              {live ? (
-                <span className="state">
-                  <span className="live" aria-hidden="true" />
-                  {m.work_live()}
+          </Pane>
+          <Pane on={tab === 'report'}>
+            {work.summary && !live ? (
+              <section className="box" aria-labelledby="work-summary">
+                <header className="box-h">
+                  <h2 id="work-summary">{m.work_summary()}</h2>
+                </header>
+                <div className="box-b">
+                  <Markdown className="work-summary" text={spoken(work.summary)} />
+                </div>
+              </section>
+            ) : (
+              <p className="box pg-empty">{m.spec_report_none()}</p>
+            )}
+          </Pane>
+          <Pane on={tab === 'request'}>
+            <section className="box" aria-labelledby="work-request">
+              <header className="box-h">
+                <h2 id="work-request">{m.work_request()}</h2>
+              </header>
+              <div className="box-b">
+                <p className="work-request">{work.request}</p>
+              </div>
+            </section>
+          </Pane>
+        </div>
+        <section className="box first-ph" aria-labelledby="work-state">
+          <header className="box-h">
+            <h2 id="work-state">{m.work_about()}</h2>
+            <span className="sp" />
+            <span className="works-agent">
+              <Icon name={brand.icon} />
+              {brand.name}
+            </span>
+          </header>
+          <div className="box-b works-b">
+            <p className="st-note">
+              {m.work_started_at({ date: dateTime(work.createdAt) })} ·{' '}
+              {m.work_duration({ duration: duration(work.createdAt, work.endedAt) })}
+            </p>
+            {work.specId ? (
+              <p className="st-note">
+                {m.work_spec_note()}{' '}
+                <a className="lnk" href={`/projects/${slug}/specs/${work.specId}`}>
+                  {m.work_spec_link()}
+                </a>
+              </p>
+            ) : null}
+            {work.branch ? (
+              <dl className="sheet">
+                <div>
+                  <dt>{m.work_branch()}</dt>
+                  <dd className="mono">{work.branch}</dd>
+                </div>
+                {work.delivery ? (
+                  <div>
+                    <dt>{m.work_delivery()}</dt>
+                    <dd>
+                      <DeliveryView delivery={work.delivery} />
+                    </dd>
+                  </div>
+                ) : null}
+              </dl>
+            ) : null}
+            {work.state === 'waiting_quota' ? (
+              <p className="err" role="status">
+                <Icon name="i-clock" />
+                <span>
+                  {work.resetsAt
+                    ? m.work_waiting_quota({ date: dateTime(work.resetsAt) })
+                    : m.work_waiting_quota_unknown()}{' '}
+                  <a className="lnk" href="/connections?tab=agents">
+                    {m.work_to_agents()}
+                  </a>
                 </span>
-              ) : null}
-            </header>
-            <div className="box-b">
-              {lines.length === 0 ? (
-                <p className="st-note">{m.work_feed_empty()}</p>
-              ) : (
-                <ol className="work-feed" aria-live={live ? 'polite' : 'off'}>
-                  {lines.map((line) => (
-                    <FeedLine key={line.key} line={line} workId={work.id} ready={ready} />
-                  ))}
-                </ol>
+              </p>
+            ) : null}
+            {work.failure ? (
+              <p className="err" role="alert">
+                <Icon name="i-alert" />
+                <span>
+                  {(WORK_FAILURE[work.failure] ?? WORK_FAILURE.agent_error!)()}
+                  {work.failure === 'agent_token_rejected' ? (
+                    <>
+                      {' '}
+                      <a className="lnk" href="/connections?tab=agents">
+                        {m.work_to_agents()}
+                      </a>
+                    </>
+                  ) : null}
+                </span>
+              </p>
+            ) : null}
+            {problem ? (
+              <p className="err" role="alert">
+                <Icon name="i-alert" />
+                <span>{problem}</span>
+              </p>
+            ) : null}
+            <div className="acts">
+              {live ? (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={stop}
+                  disabled={busy !== null || work.state === 'starting'}
+                >
+                  {busy === 'stop' ? m.work_stopping() : m.work_stop()}
+                </button>
+              ) : work.specId ? null : (
+                <button
+                  type="button"
+                  className={work.branch ? 'btn' : 'btn pri'}
+                  onClick={() => launchNext(work.request)}
+                  disabled={busy !== null}
+                >
+                  {m.work_relaunch()}
+                </button>
               )}
             </div>
-          </section>
-        </div>
+            {!live && work.branch && !work.specId ? (
+              <form
+                className="works-form"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void launchNext(next);
+                }}
+              >
+                <div className="field">
+                  <label htmlFor="work-next">{m.work_continue_label()}</label>
+                  <textarea
+                    id="work-next"
+                    className="in-ta"
+                    rows={3}
+                    maxLength={8000}
+                    value={next}
+                    onChange={(event) => setNext(event.target.value)}
+                    aria-describedby="work-next-hint"
+                  />
+                  <p id="work-next-hint" className="st-note">
+                    {m.work_continue_hint()}
+                  </p>
+                </div>
+                <div className="works-go">
+                  <span className="sp" />
+                  <button
+                    type="submit"
+                    className="btn pri"
+                    disabled={busy !== null || next.trim().length < 3}
+                  >
+                    {m.work_continue()}
+                  </button>
+                </div>
+              </form>
+            ) : null}
+          </div>
+        </section>
       </div>
     </Shell>
   );

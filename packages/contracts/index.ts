@@ -245,6 +245,14 @@ export const WorkDetailResponse = z.object({
 });
 export type WorkDetailResponse = z.infer<typeof WorkDetailResponse>;
 
+/** The latest capture of each project, for its card (spec 038b); the image is the work's capture. */
+export const ShotsResponse = z.object({
+  shots: z.array(
+    z.object({ slug: z.string(), workId: z.string(), key: z.string(), at: z.string() }),
+  ),
+});
+export type ShotsResponse = z.infer<typeof ShotsResponse>;
+
 /** A spec: one branch, one pull request, one path (spec 009). */
 const SpecWorkResponse = z.object({
   id: z.string(),
@@ -517,7 +525,9 @@ export const WaitingResponse = z.object({
       kind: z.enum(['validate', 'review', 'stuck', 'limit', 'secret']),
       project: z.object({ slug: z.string(), name: z.string() }),
       subject: z.string(),
-      verdict: z.object({ pass: z.number(), total: z.number() }).nullable(),
+      verdict: z
+        .object({ pass: z.number(), fail: z.number().default(0), total: z.number() })
+        .nullable(),
       since: z.string(),
       /** An agent at its usage limit: when it can be started again, if known (spec 027b). */
       resumesAt: z.string().nullable(),

@@ -15,7 +15,7 @@ export type Answer = 'yes' | 'change' | 'abandon';
 /** Where the person's word is awaited. `stuck`: the agent ended and the spec has no pull request. */
 export type Gate = 'validate' | 'review' | 'stuck' | 'queued';
 
-export type Effect = 'queue' | 'continue' | 'merge' | 'abandon';
+export type Effect = 'queue' | 'amend' | 'continue' | 'merge' | 'abandon';
 
 /** The gate a spec waits at, if any. `asked`: a request on it waits for the agent (038). */
 export function gateOf(state: SpecState, lastWorkEnded: boolean, asked = false): Gate | null {
@@ -34,7 +34,8 @@ export function gateOf(state: SpecState, lastWorkEnded: boolean, asked = false):
 export function effectOf(gate: Gate | null, answer: Answer): Effect | null {
   if (!gate) return null;
   if (answer === 'abandon') return 'abandon';
-  if (gate === 'validate') return answer === 'yes' ? 'queue' : null;
+  // A remark on a proposal is a « yes, with this »: it joins the request and the spec leaves (038b).
+  if (gate === 'validate') return answer === 'yes' ? 'queue' : 'amend';
   if (gate === 'review') return answer === 'yes' ? 'merge' : 'continue';
   if (gate === 'stuck') return answer === 'change' ? 'continue' : null;
   return null;

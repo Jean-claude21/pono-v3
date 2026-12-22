@@ -14,6 +14,7 @@ import { Route as AccountRouteImport } from './routes/account'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AgentsRouteImport } from './routes/agents'
 import { Route as ConnectRouteImport } from './routes/connect'
+import { Route as ConnectionsRouteImport } from './routes/connections'
 import { Route as HealthRouteImport } from './routes/health'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as WelcomeRouteImport } from './routes/welcome'
@@ -48,6 +49,11 @@ const AgentsRoute = AgentsRouteImport.update({
 const ConnectRoute = ConnectRouteImport.update({
   id: '/connect',
   path: '/connect',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConnectionsRoute = ConnectionsRouteImport.update({
+  id: '/connections',
+  path: '/connections',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HealthRoute = HealthRouteImport.update({
@@ -107,6 +113,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRoute
   '/agents': typeof AgentsRoute
   '/connect': typeof ConnectRoute
+  '/connections': typeof ConnectionsRoute
   '/health': typeof HealthRoute
   '/sign-in': typeof SignInRoute
   '/welcome': typeof WelcomeRoute
@@ -124,6 +131,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
   '/agents': typeof AgentsRoute
   '/connect': typeof ConnectRoute
+  '/connections': typeof ConnectionsRoute
   '/health': typeof HealthRoute
   '/sign-in': typeof SignInRoute
   '/welcome': typeof WelcomeRoute
@@ -142,6 +150,7 @@ export interface FileRoutesById {
   '/admin': typeof AdminRoute
   '/agents': typeof AgentsRoute
   '/connect': typeof ConnectRoute
+  '/connections': typeof ConnectionsRoute
   '/health': typeof HealthRoute
   '/sign-in': typeof SignInRoute
   '/welcome': typeof WelcomeRoute
@@ -161,6 +170,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/agents'
     | '/connect'
+    | '/connections'
     | '/health'
     | '/sign-in'
     | '/welcome'
@@ -178,6 +188,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/agents'
     | '/connect'
+    | '/connections'
     | '/health'
     | '/sign-in'
     | '/welcome'
@@ -195,6 +206,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/agents'
     | '/connect'
+    | '/connections'
     | '/health'
     | '/sign-in'
     | '/welcome'
@@ -213,6 +225,7 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRoute
   AgentsRoute: typeof AgentsRoute
   ConnectRoute: typeof ConnectRoute
+  ConnectionsRoute: typeof ConnectionsRoute
   HealthRoute: typeof HealthRoute
   SignInRoute: typeof SignInRoute
   WelcomeRoute: typeof WelcomeRoute
@@ -260,6 +273,13 @@ declare module '@tanstack/react-router' {
       path: '/connect'
       fullPath: '/connect'
       preLoaderRoute: typeof ConnectRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/connections': {
+      id: '/connections'
+      path: '/connections'
+      fullPath: '/connections'
+      preLoaderRoute: typeof ConnectionsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/health': {
@@ -341,6 +361,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRoute,
   AgentsRoute: AgentsRoute,
   ConnectRoute: ConnectRoute,
+  ConnectionsRoute: ConnectionsRoute,
   HealthRoute: HealthRoute,
   SignInRoute: SignInRoute,
   WelcomeRoute: WelcomeRoute,

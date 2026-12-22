@@ -3,6 +3,7 @@ import { streamSSE } from 'hono/streaming';
 import type {
   PreviewResponse,
   SandboxResponse,
+  ShotsResponse,
   WorkDetailResponse,
   WorkItemResponse,
   WorkListResponse,
@@ -35,6 +36,7 @@ import {
   checksFailed,
   findImagesFor,
   generateImageFor,
+  latestShots,
   lookAt,
   placeImageFor,
   requestSecretFor,
@@ -89,6 +91,7 @@ export function workRoutes({ db, deps, publicUrl }: WorkRoutesOptions): Hono<Acc
   app.use('/v1/projects/:slug/sandbox', sameOrigin(publicUrl), requireSession(db, { terms: true }));
   app.use('/v1/projects/:slug/works', sameOrigin(publicUrl), requireSession(db, { terms: true }));
   app.use('/v1/works/*', sameOrigin(publicUrl), requireSession(db, { terms: true }));
+  app.use('/v1/me/shots', sameOrigin(publicUrl), requireSession(db, { terms: true }));
   const ready = (): WorkDeps => {
     if (!deps) throw new AppError('sandbox_unconfigured', 503);
     return deps;
@@ -146,6 +149,12 @@ export function workRoutes({ db, deps, publicUrl }: WorkRoutesOptions): Hono<Acc
       work: workView(work),
       items: items.map(itemView),
       captures: await captureKeys(db, work.id),
+    });
+  });
+  app.get('/v1/me/shots', async (c) => {
+    const shots = await latestShots(db, c.get('account'));
+    return c.json<ShotsResponse>({
+      shots: shots.map((s) => ({ ...s, at: s.at.toISOString() })),
     });
   });
   // A capture of a step (spec 010): only for the work's own account.
