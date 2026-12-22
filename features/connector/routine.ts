@@ -1,0 +1,52 @@
+/**
+ * The routine of the person's own assistant (spec 036): a scheduled task of ChatGPT, Claude or
+ * Codex that calls Pono. Pono never sets one up in her place and never suggests an hour.
+ */
+export const ROUTINE_TEXT =
+  'Call the Pono tool « routine » with run: true and do only what it answers. Never say « yes » in my place, never launch a spec, never delete anything. When it says there is nothing to do, stop. At the end, tell me in two sentences what you prepared.';
+
+/** The answer when the person asks for a routine: the text to paste, and how it behaves. */
+export const routineSetup = (): string =>
+  [
+    "Set up a scheduled task in the person's own assistant (this one if it has them), with this text exactly:",
+    '',
+    ROUTINE_TEXT,
+    '',
+    'Ask the person when it should run; never suggest or name a time of day. The task needs access to the Pono connector.',
+    "At each run, it prepares the next ready spec of each project's plan. What happens then follows the person's setting in Pono (autonomy): it waits for their « yes », or Pono builds it in an autonomous work window. The setting « review only » prepares nothing.",
+  ].join('\n');
+
+export interface RoutineProject {
+  name: string;
+  slug: string;
+  level: 'signal' | 'propose' | 'build';
+  /** The spec already waiting, queued, being built or to review, if any. */
+  active: string | null;
+  /** The plan could not be read now. */
+  unread: boolean;
+  next: { id: string; name: string; phase: string } | null;
+}
+
+function situation(p: RoutineProject): string {
+  if (p.level === 'signal') return "nothing to do: the person's setting is « review only ».";
+  if (p.active) return `nothing to do: spec ${p.active} comes first.`;
+  if (p.unread) return 'nothing to do now: the plan could not be read.';
+  if (!p.next) return 'nothing to do: no spec of the plan is ready.';
+  return `PREPARE plan entry ${p.next.id} « ${p.next.name} » (phase « ${p.next.phase} »).`;
+}
+
+/** What one run may do, project by project (C1, C4). */
+export function routineRun(projects: RoutineProject[]): string {
+  if (!projects.length) return 'No project: nothing to do.';
+  const todo = projects.some((p) => situation(p).startsWith('PREPARE'));
+  return [
+    ...projects.map((p) => `${p.name} (${p.slug}): ${situation(p)}`),
+    ...(todo
+      ? [
+          '',
+          'For each project to PREPARE: read its files (project_files), then write one spec for that plan entry only, in the language of the brief: a short title, acceptance criteria and tasks that follow its method, with facts found in those files and never a placeholder. Send it with propose_spec and routine: true. If a fact only the person has is missing, do not propose: tell them which one.',
+          'Never call decide, request_change or autonomy during a routine.',
+        ]
+      : []),
+  ].join('\n');
+}

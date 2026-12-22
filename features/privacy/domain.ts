@@ -201,6 +201,12 @@ export const COPIED: readonly CopiedTable[] = [
     order: 'updated_at',
     columns: ['mail', 'updated_at'],
   },
+  {
+    table: 'summary_settings',
+    key: 'summary_setting',
+    order: 'updated_at',
+    columns: ['days', 'hour', 'time_zone', 'next_at', 'last_at', 'updated_at'],
+  },
   { table: 'inbox_sent', key: 'mails_sent', order: 'sent_at', columns: ['key', 'sent_at'] },
   { table: 'identities', key: 'identities', order: 'provider', columns: ['provider', 'subject'] },
   {

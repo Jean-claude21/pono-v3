@@ -3,7 +3,14 @@ import { mailOf, secretKey, specKey, type Waiting, type WaitingKind } from './do
 
 /** Sends one e-mail (an adapter chosen in main.ts); throws when the service refuses. */
 export interface Mailer {
-  send(message: { to: string; subject: string; text: string; html: string }): Promise<void>;
+  send(message: {
+    to: string;
+    subject: string;
+    text: string;
+    html: string;
+    /** Shown inside the html as `cid:<id>` (spec 036). */
+    images?: { id: string; mime: string; bytes: Buffer }[];
+  }): Promise<void>;
 }
 
 export interface InboxDeps {
@@ -12,6 +19,8 @@ export interface InboxDeps {
   mailer: Mailer | null;
   publicUrl: string;
   onFailure?: (code: string, error: unknown) => void;
+  /** Asks for `sendSummaries` at that hour (spec 036): the one alarm of the server. */
+  wakeAt?: (at: Date) => void;
 }
 
 const STOPPED = ['done', 'stopped', 'interrupted', 'failed'];

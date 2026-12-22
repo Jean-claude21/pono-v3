@@ -2194,3 +2194,14 @@ a.rm-ev:hover {
 .auto-f .auto-wrong {
   color: var(--red);
 }
+
+/* The summary's moment (spec 036), under the « À décider » switch. */
+.summary-h {
+  margin: 10px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.summary-note {
+  margin: 0;
+  padding-left: 0;
+}

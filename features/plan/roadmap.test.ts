@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calendarFile, readPlan, roadmap, type SpecFact } from './index.ts';
+import { calendarFile, nextReady, readPlan, roadmap, type SpecFact } from './index.ts';
 
 const PLAN = `version: 1
 project: pressing
@@ -58,6 +58,17 @@ describe('the roadmap (016)', () => {
     expect(map.phases[1]!.milestone).toBeNull();
     expect(map.phases[0]!.specs[3]!.due).toBeNull();
     expect(readPlan(PLAN).problems).toEqual([]);
+  });
+
+  it('gives a routine the first spec to do, after its day, not in Pono yet (036: C2)', () => {
+    const plan = readPlan(PLAN).plan!;
+    const next = (facts: SpecFact[], today: string) =>
+      nextReady(roadmap(plan, facts, today), today)?.id ?? null;
+    expect(next([], '2026-12-12')).toBe('004');
+    expect(next([fact('4')], '2026-12-12')).toBe('p2.1');
+    expect(next([fact('4')], '2026-12-28')).toBe('p1.5');
+    expect(next([fact('4', { state: 'abandoned' })], '2026-12-12')).toBe('p2.1');
+    expect(nextReady({ phases: [] }, '2026-12-12')).toBeNull();
   });
 
   it('a proposal Pono starts by itself is no decision; a held one is (035)', () => {

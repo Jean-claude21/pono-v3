@@ -4,6 +4,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequestHeader } from '@tanstack/react-start/server';
 import type { MinutesResponse, WaitingResponse } from '@pono/contracts';
 import { requireMember } from '@/account/guards.ts';
+import { SummaryMoment } from '@/account/SummaryMoment.tsx';
 import { sendJson } from '@/account/viewer.ts';
 import * as m from '@/paraglide/messages.js';
 import { getLocale } from '@/paraglide/runtime.js';
@@ -99,6 +100,9 @@ function Home() {
               <p className="box inbox-empty">{m.inbox_empty()}</p>
             )}
             {waiting?.mail.available ? <MailSwitch initial={waiting.mail.enabled} /> : null}
+            {waiting?.mail.available ? (
+              <SummaryMoment initial={waiting.summary} format={date} />
+            ) : null}
           </section>
           <p className="msg">{m.home_tagline()}</p>
           {minutes && minutes.works > 0 ? (

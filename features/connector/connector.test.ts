@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { AUTONOMY_MIGRATIONS } from '@pono/autonomy';
+import { INBOX_MIGRATIONS } from '@pono/inbox';
 import { METHODS_MIGRATIONS } from '@pono/methods';
 import { Script } from 'node:vm';
 import { Hono } from 'hono';
@@ -50,6 +51,7 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
       IMAGES_MIGRATIONS,
       SECRETS_MIGRATIONS,
       AUTONOMY_MIGRATIONS,
+      INBOX_MIGRATIONS,
     ]);
     let n = 0;
     const specs: SpecsDeps = {
@@ -122,6 +124,7 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
           images,
           secrets,
           autonomy: { db },
+          inbox: { db },
           // Stands for main.ts's privacy (spec 031), tested on its own in @pono/privacy.
           privacy: {
             link: async (who) => `${PUBLIC}/v1/data/link-of-${who.login}`,
@@ -367,6 +370,8 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
       'wait_progress',
       'project_secrets',
       'autonomy',
+      'routine',
+      'summary',
       'add_photo',
       'show_preview',
     ]);
@@ -568,8 +573,8 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
   });
 
   it('gives the data link and deletes the account from the chat, on the written login (031: C2, C3)', async () => {
-    const kim = await person('kim', 'kim-shop');
-    const { tokens } = await connect(kim.cookie);
+    const lina = await person('kim', 'kim-shop');
+    const { tokens } = await connect(lina.cookie);
     const data = await call(tokens.access_token, 'my_data', {});
     expect(data.content[0]!.text).toContain(`${PUBLIC}/v1/data/link-of-kim`);
     expect(data.content[0]!.text).toContain('once, within ten minutes');
@@ -608,6 +613,43 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
     expect(
       (await call(theirs.tokens.access_token, 'autonomy', { project: 'bakery' })).isError,
     ).toBe(true);
+  });
+
+  it('gives a routine and a summary from the chat, on her projects only (036: C1, C7, C8)', async () => {
+    const kim = await person('lina', 'library');
+    const { tokens } = await connect(kim.cookie);
+    const setup = await call(tokens.access_token, 'routine', {});
+    expect(setup.content[0]!.text).toContain('« routine » with run: true');
+    // No readable repository in this test: the run says so and prepares nothing.
+    const run = (await call(tokens.access_token, 'routine', { run: true })).content[0]!.text;
+    expect(run).toBe('library (library): nothing to do now: the plan could not be read.');
+    const made = await call(tokens.access_token, 'propose_spec', {
+      project: 'library',
+      request: 'Opening hours',
+      routine: true,
+    });
+    expect(made.content[0]!.text).toContain("prepared by the person's routine");
+    expect(made.content[0]!.text).toContain('never answer « yes » here');
+    const again = await call(tokens.access_token, 'propose_spec', {
+      project: 'library',
+      request: 'Another',
+      routine: true,
+    });
+    expect(again.isError).toBe(true);
+    const words = (await call(tokens.access_token, 'summary', {})).content[0]!.text;
+    expect(words).toContain('Opening hours');
+    expect(words).not.toContain('cafe');
+    const wrong = await call(tokens.access_token, 'summary', { days: [1] });
+    expect(wrong.isError).toBe(true);
+    const saved = await call(tokens.access_token, 'summary', {
+      days: [1, 4],
+      hour: 18,
+      time_zone: 'Europe/Paris',
+    });
+    expect(saved.content[0]!.text).toContain('Saved');
+    expect((await call(tokens.access_token, 'summary', { off: true })).content[0]!.text).toContain(
+      'stopped',
+    );
   });
 
   it('lists and asks for the secrets of the application from the chat, never a value (021: C7)', async () => {

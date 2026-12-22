@@ -264,3 +264,18 @@ export function calendarFile(
   lines.push('END:VCALENDAR');
   return `${lines.map(fold).join('\r\n')}\r\n`;
 }
+
+/**
+ * The next spec a routine may prepare (spec 036): the first one to do in the plan's order, not in
+ * Pono yet and not before its day.
+ */
+export function nextReady(
+  map: Pick<Roadmap, 'phases'>,
+  today: string,
+): { id: string; name: string; phase: string } | null {
+  for (const phase of map.phases)
+    for (const spec of phase.specs)
+      if (spec.column === 'todo' && !spec.pono && (!spec.notBefore || spec.notBefore <= today))
+        return { id: spec.id, name: spec.name, phase: phase.title };
+  return null;
+}

@@ -268,6 +268,9 @@ importers:
       '@pono/images':
         specifier: workspace:*
         version: link:../images
+      '@pono/inbox':
+        specifier: workspace:*
+        version: link:../inbox
       '@pono/methods':
         specifier: workspace:*
         version: link:../methods
@@ -336,6 +339,9 @@ importers:
       '@pono/accounts':
         specifier: workspace:*
         version: link:../accounts
+      '@pono/autonomy':
+        specifier: workspace:*
+        version: link:../autonomy
       '@pono/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts

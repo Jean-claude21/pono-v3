@@ -33,6 +33,7 @@ import {
   planLine,
   PLAN_FILE_KEYS,
   PLAN_FILES,
+  nextReady,
   roadmap,
   type PlanFileKey,
   type PlanFiles,
@@ -51,6 +52,8 @@ export interface ConnectorDeps {
   secrets?: SecretsDeps | undefined;
   /** How far Pono goes without the person (spec 035). */
   autonomy?: AutonomyDeps | undefined;
+  /** The summary of what waits and moved (spec 036). */
+  inbox?: Pick<InboxDeps, 'db' | 'wakeAt'> | undefined;
   /** The person's rights (spec 031), given by main.ts; absent, my_data and delete_account are refused. */
   privacy?: PrivacyTools | undefined;
 }
@@ -73,6 +76,8 @@ interface Person {
 import { readyFeatures } from '@pono/starters';
 import { autonomyText, INSTRUCTIONS, specLine, TOOLS } from './domain.ts';
 import { readAutonomy, setAutonomy, type AutonomyDeps } from '@pono/autonomy';
+import { readSummary, setSummary, summaryOf, summaryWords, type InboxDeps } from '@pono/inbox';
+import { routineRun, routineSetup, type RoutineProject } from './routine.ts';
 
 export { INSTRUCTIONS, TOOLS };
 
@@ -146,15 +151,8 @@ function planLines(files: PlanFiles | null): string[] {
   return lines;
 }
 
-/**
- * The phases band of the progress screen (spec 016, C8): one cell per spec, coloured by where it
- * stands; null when the plan cannot be read.
- */
-function phasesBand(
-  files: PlanFiles | null,
-  specs: Awaited<ReturnType<typeof listSpecs>>,
-  url: string | null,
-) {
+/** The project's roadmap joined to Pono's specs; null when the plan cannot be read. */
+function roadmapNow(files: PlanFiles | null, specs: Awaited<ReturnType<typeof listSpecs>>) {
   const plan = files?.plan?.plan;
   if (!plan || !plan.phases.length) return null;
   const facts = specs.map((s) => ({
@@ -176,7 +174,20 @@ function phasesBand(
       : null,
     updatedAt: s.updatedAt.toISOString(),
   }));
-  const map = roadmap(plan, facts, new Date().toISOString().slice(0, 10));
+  return roadmap(plan, facts, new Date().toISOString().slice(0, 10));
+}
+
+/**
+ * The phases band of the progress screen (spec 016, C8): one cell per spec, coloured by where it
+ * stands; null when the plan cannot be read.
+ */
+function phasesBand(
+  files: PlanFiles | null,
+  specs: Awaited<ReturnType<typeof listSpecs>>,
+  url: string | null,
+) {
+  const map = roadmapNow(files, specs);
+  if (!map) return null;
   return {
     current: map.current,
     total: map.phases.length,
@@ -309,6 +320,10 @@ async function latestCapture(
   const shot = await captureOf(deps.db, person, work.id, key);
   return [{ type: 'image', data: Buffer.from(shot.bytes).toString('base64'), mimeType: shot.mime }];
 }
+
+/** A routine looks at this many projects at most. */
+const MAX_ROUTINE_PROJECTS = 20;
+const ACTIVE = ['proposed', 'validated', 'in_progress', 'to_review'];
 
 const clip = (value: string, max: number) =>
   value.length > max ? `${value.slice(0, max - 1)}…` : value;
@@ -592,6 +607,76 @@ export async function callTool(
           throw error;
         }
       }
+      case 'routine': {
+        if (args.run !== true) return text(routineSetup());
+        const autonomy = need(deps.autonomy, 'not_found');
+        const today = new Date().toISOString().slice(0, 10);
+        const ready = (await listProjects(deps.db, person.id)).filter((p) => p.state === 'ready');
+        const found: RoutineProject[] = [];
+        for (const p of ready.slice(0, MAX_ROUTINE_PROJECTS)) {
+          const { level } = (await readAutonomy(autonomy, person, p.slug)).settings;
+          const specs = await listSpecs(need(deps.specs, 'specs_unconfigured'), person, p.slug);
+          const active = specs.find((s) => ACTIVE.includes(s.state));
+          // The plan is read from the code host only when it can be of use.
+          const files = level === 'signal' || active ? null : await filesOf(deps, p.id);
+          const map = roadmapNow(files, specs);
+          found.push({
+            name: p.name,
+            slug: p.slug,
+            level,
+            active: active ? `${active.number} « ${active.title} »` : null,
+            unread: !files,
+            next: map ? nextReady(map, today) : null,
+          });
+        }
+        return text(routineRun(found));
+      }
+      case 'summary': {
+        const inbox = need(deps.inbox, 'not_found');
+        if (args.off === true) {
+          await setSummary(inbox, person.id, null);
+          return text(
+            'The summary by e-mail is stopped. The person can ask for one here any time.',
+          );
+        }
+        if (args.days !== undefined || args.hour !== undefined) {
+          try {
+            const { nextAt } = await setSummary(inbox, person.id, {
+              days: args.days,
+              hour: args.hour,
+              timeZone: args.time_zone,
+            });
+            return text(
+              `Saved: a summary by e-mail at that moment, when there is something new. The next: ${nextAt}.`,
+            );
+          } catch (error) {
+            if (error instanceof AppError && error.code === 'invalid_summary')
+              return {
+                ...text(
+                  'Not saved: give days (1 Monday to 7 Sunday), hour (0 to 23) and time_zone (such as Europe/Paris), all said by the person.',
+                ),
+                isError: true,
+              };
+            throw error;
+          }
+        }
+        const { lastAt } = await readSummary(inbox, person.id);
+        const back = typeof args.since_hours === 'number' ? args.since_hours : null;
+        const since =
+          back !== null
+            ? new Date(Date.now() - Math.min(Math.max(back, 1), 24 * 30) * 3_600_000)
+            : (lastAt ?? new Date(Date.now() - 24 * 3_600_000));
+        const summary = await summaryOf(inbox, person.id, since);
+        return {
+          content: [
+            { type: 'text', text: summaryWords(summary) },
+            ...summary.images.flatMap((i): Content[] => [
+              { type: 'text', text: `Capture: ${i.subject}` },
+              { type: 'image', data: i.bytes.toString('base64'), mimeType: i.mime },
+            ]),
+          ],
+        };
+      }
       case 'project_secrets': {
         const project = await projectOf(deps, person, args.project);
         const secrets = need(deps.secrets, 'secrets_unconfigured');
@@ -710,7 +795,7 @@ export async function callTool(
             ...(args.agent === 'claude' || args.agent === 'codex' ? { agent: args.agent } : {}),
             launch: name === 'request_change',
           },
-          'assistant',
+          args.routine === true && name === 'propose_spec' ? 'routine' : 'assistant',
         );
         // The project's method says how a spec is written; a gap is said, never refused (C3).
         const files = await filesOf(deps, project.id);
@@ -733,7 +818,11 @@ export async function callTool(
             ? spec.state === 'in_progress'
               ? 'The agent started. Use wait_progress to follow it.'
               : 'It waits for the spec in progress to reach staging.'
-            : 'The screen shows the spec with a Yes button. Ask the person: their « yes » (button or decide) starts it; for a change, propose the spec again with their words.',
+            : args.routine === true
+              ? spec.state === 'proposed'
+                ? 'Prepared. Nothing more to do for this project: never answer « yes » here.'
+                : "Pono starts it in the person's autonomous work window. Nothing more to do for this project."
+              : 'The screen shows the spec with a Yes button. Ask the person: their « yes » (button or decide) starts it; for a change, propose the spec again with their words.',
         ];
         return name === 'propose_spec'
           ? {
