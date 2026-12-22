@@ -53,6 +53,9 @@ export const specView = (spec: Spec): SpecResponse => ({
         resumesAt: spec.quota.resumesAt?.toISOString() ?? null,
       }
     : null,
+  autostart: spec.autostart
+    ? { at: spec.autostart.at?.toISOString() ?? null, held: spec.autostart.held }
+    : null,
   verdict: spec.verdict
     ? { state: spec.verdict.state, items: spec.verdict.items, at: spec.verdict.at.toISOString() }
     : null,

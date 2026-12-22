@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ACCOUNTS_MIGRATIONS, signIn } from '@pono/accounts';
+import { AUTONOMY_MIGRATIONS } from '@pono/autonomy';
 import { BENCH_MIGRATIONS } from '@pono/bench';
 import { CONNECTOR_MIGRATIONS } from '@pono/connector';
 import { IMAGES_MIGRATIONS } from '@pono/images';
@@ -76,6 +77,7 @@ describe.skipIf(!adminUrl)('the person’s rights on a real Postgres (031)', () 
       WORK_MIGRATIONS,
       SPECS_MIGRATIONS,
       ROADMAP_MIGRATIONS,
+      AUTONOMY_MIGRATIONS,
       INBOX_MIGRATIONS,
       IMAGES_MIGRATIONS,
       SECRETS_MIGRATIONS,

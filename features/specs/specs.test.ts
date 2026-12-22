@@ -27,6 +27,8 @@ import {
   workEnded,
   resumeQueues,
   resumeLimited,
+  replanSpecs,
+  wakeSpecs,
   resumeHour,
   freeAgent,
   MAX_RESUMES,
@@ -940,6 +942,172 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
     expect(failed.resume_at).not.toBeNull();
     await resumeLimited(deps, new Date(+failed.resume_at! + 1000));
     expect(await s.read()).toMatchObject({ failure: null, resume_at: null, resumes: 2 });
+  });
+
+  /** A project with settings, and a spec its review proposed (035). */
+  const DEFAULT_RULES = { level: 'propose', fallback: true, startsAt: null, spent: false } as const;
+  type Rules = Awaited<ReturnType<NonNullable<SpecsDeps['autonomy']>['rules']>>;
+  const autonomous = async (login: string, set: Partial<Rules> & { opensAt?: Date }) => {
+    const who = await person(login, `${login}-lab`);
+    const rules: Partial<Rules> & { opensAt?: Date } = { ...set };
+    deps.onWaiting = async ({ specId }) => void waitingCalls.push(specId);
+    deps.autonomy = {
+      rules: async (projectId, at) => {
+        if (projectId !== who.projectId) return DEFAULT_RULES;
+        const { opensAt, ...rest } = rules;
+        const startsAt = opensAt ? (at < opensAt ? opensAt : at) : null;
+        return { ...DEFAULT_RULES, startsAt, ...rest };
+      },
+    };
+    const proposed = (request = 'Next page') =>
+      proposeSpec(
+        deps,
+        { id: who.account.id, login },
+        who.slug,
+        { request, criteria: ['It shows'] },
+        'review',
+      );
+    const read = async (id: string) =>
+      (
+        await json<{
+          spec: S & {
+            agent: string;
+            autostart: { at: string | null; held: string | null } | null;
+            quota: { until: string; resumesAt: string | null } | null;
+          };
+        }>(call(who.cookie, `/v1/specs/${id}`))
+      ).spec;
+    return { ...who, rules, proposed, read };
+  };
+  const past = new Date(Date.now() - 60_000);
+
+  it('« propose » and « signal » never start what the review proposed (035: C1, C2)', async () => {
+    for (const level of ['propose', 'signal'] as const) {
+      const p = await autonomous(`auto-${level}`, { level, opensAt: past });
+      const started = work.started.length;
+      const told = waitingCalls.length;
+      const spec = await p.proposed();
+      expect(await p.read(spec.id)).toMatchObject({ gate: 'validate', autostart: null });
+      expect(work.started).toHaveLength(started);
+      expect(waitingCalls.slice(told)).toEqual([spec.id]);
+    }
+  });
+
+  it('« build » inside a window starts at once and stops at « to review », never merged (035: C2)', async () => {
+    const p = await autonomous('uma', { level: 'build', opensAt: past });
+    const told = waitingCalls.length;
+    const merges = work.merges.length;
+    const spec = await p.proposed();
+    const now = await p.read(spec.id);
+    expect(now).toMatchObject({ state: 'in_progress', gate: null, autostart: null });
+    expect(waitingCalls).toHaveLength(told);
+    await workEnded(deps, work.end(now.lastWork!.id, 61));
+    const verify = work.verifies.at(-1)!;
+    await verdictGiven(deps, { workId: verify.workId, specId: spec.id, items: [] });
+    expect(await p.read(spec.id)).toMatchObject({ state: 'to_review', gate: 'review' });
+    expect(work.merges).toHaveLength(merges);
+    // Pono's own launch is never written as the person's « yes ».
+    const decided = await db.query('select 1 from decisions where spec_id = $1', [spec.id]);
+    expect(decided.rowCount).toBe(0);
+    const journal = await db.query(
+      "select actor from journal where kind = 'spec.autostarted' and account_id = $1",
+      [p.account.id],
+    );
+    expect(journal.rows).toEqual([{ actor: 'pono' }]);
+  });
+
+  it('« build » outside a window plans one start, with one alarm (035: C4, C5, C8)', async () => {
+    const opensAt = later(5);
+    const p = await autonomous('vic', { level: 'build', opensAt });
+    const told = waitingCalls.length;
+    const asked = wakes.length;
+    const started = work.started.length;
+    const spec = await p.proposed();
+    expect((await p.read(spec.id)).autostart).toEqual({ at: opensAt.toISOString(), held: null });
+    expect(wakes.slice(asked)).toEqual([opensAt]);
+    expect(waitingCalls).toHaveLength(told);
+    // Too early: nothing starts, and the same hour is given back.
+    expect(await wakeSpecs(deps)).toEqual(opensAt);
+    expect(work.started).toHaveLength(started);
+    // The hour comes: two callers at once start it once.
+    const at = new Date(+opensAt + 1000);
+    p.rules.opensAt = past;
+    await Promise.all([wakeSpecs(deps, at), wakeSpecs(deps, at)]);
+    expect(work.started).toHaveLength(started + 1);
+    expect(await p.read(spec.id)).toMatchObject({ state: 'in_progress', autostart: null });
+  });
+
+  it('the person’s « yes » starts a planned spec at once, whatever the hour or budget (035: C5)', async () => {
+    const p = await autonomous('wes', { level: 'build', opensAt: later(5) });
+    const spec = await p.proposed();
+    p.rules.spent = true;
+    const answer = await call(p.cookie, `/v1/specs/${spec.id}/decide`, { answer: 'yes' });
+    expect(answer.status).toBe(200);
+    expect(await p.read(spec.id)).toMatchObject({ state: 'in_progress', autostart: null });
+  });
+
+  it('without a window or a budget left, the person decides and reads why (035: C5, C6)', async () => {
+    const p = await autonomous('xia', { level: 'build' });
+    const told = waitingCalls.length;
+    const started = work.started.length;
+    const spec = await p.proposed();
+    expect(await p.read(spec.id)).toMatchObject({
+      gate: 'validate',
+      autostart: { at: null, held: 'no_window' },
+    });
+    p.rules.opensAt = past;
+    p.rules.spent = true;
+    await replanSpecs(deps, p.projectId);
+    expect((await p.read(spec.id)).autostart).toEqual({ at: null, held: 'budget' });
+    expect(work.started).toHaveLength(started);
+    expect(waitingCalls.slice(told)).toEqual([spec.id]);
+    // The settings change again: a plan, then none.
+    Object.assign(p.rules, { spent: false, opensAt: later(3) });
+    await replanSpecs(deps, p.projectId);
+    expect((await p.read(spec.id)).autostart?.at).toBe(p.rules.opensAt.toISOString());
+    p.rules.level = 'propose';
+    await replanSpecs(deps, p.projectId);
+    expect(await p.read(spec.id)).toMatchObject({ gate: 'validate', autostart: null });
+    expect(work.started).toHaveLength(started);
+  });
+
+  it('kept behind another spec past its window, waits for the next one (035: C4)', async () => {
+    const p = await autonomous('yan', { level: 'build', opensAt: past });
+    const first = await json<S>(
+      call(p.cookie, `/v1/projects/${p.slug}/specs`, { request: 'Hers first', launch: true }),
+    );
+    const spec = await p.proposed();
+    expect(await p.read(spec.id)).toMatchObject({ state: 'validated', gate: 'queued' });
+    p.rules.opensAt = later(4);
+    await workEnded(deps, work.end(first.lastWork!.id, 62));
+    await call(p.cookie, `/v1/specs/${first.id}/decide`, { answer: 'yes' });
+    expect(await p.read(spec.id)).toMatchObject({
+      state: 'proposed',
+      autostart: { at: p.rules.opensAt.toISOString(), held: null },
+    });
+  });
+
+  it('a refused backup agent: the same agent goes on at the full hour (035: C7)', async () => {
+    const p = await autonomous('zed', { fallback: false });
+    const s = await json<S>(
+      call(p.cookie, `/v1/projects/${p.slug}/specs`, { request: 'Menu page', launch: true }),
+    );
+    const until = later(3);
+    setLimits({ agent: 'claude', until }, { agent: 'codex', until: null });
+    const continued = work.continued.length;
+    await workEnded(deps, work.limit(s.lastWork!.id, until));
+    expect(work.continued).toHaveLength(continued);
+    const at = resumeHour(until, new Date());
+    expect((await p.read(s.id)).quota?.resumesAt).toBe(at.toISOString());
+    // Codex stays free: still not used.
+    await resumeLimited(deps, new Date(+at + 1000));
+    expect(work.continued).toHaveLength(continued);
+    setLimits({ agent: 'claude', until: null }, { agent: 'codex', until: null });
+    const again = new Date((await p.read(s.id)).quota!.resumesAt!);
+    await resumeLimited(deps, new Date(+again + 1000));
+    expect(work.continued.at(-1)).toMatchObject({ agent: 'claude' });
+    setLimits({ agent: 'claude', until: null });
+    delete deps.autonomy;
   });
 
   it('follows the code host: merged → on staging, closed → abandoned (C6)', async () => {

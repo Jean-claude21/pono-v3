@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@pono/accounts": "workspace:*",
+    "@pono/autonomy": "workspace:*",
     "@pono/contracts": "workspace:*",
     "@pono/i18n": "workspace:*",
     "@pono/images": "workspace:*",

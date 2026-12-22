@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { AUTONOMY_MIGRATIONS } from '@pono/autonomy';
 import { METHODS_MIGRATIONS } from '@pono/methods';
 import { Script } from 'node:vm';
 import { Hono } from 'hono';
@@ -48,6 +49,7 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
       CONNECTOR_MIGRATIONS,
       IMAGES_MIGRATIONS,
       SECRETS_MIGRATIONS,
+      AUTONOMY_MIGRATIONS,
     ]);
     let n = 0;
     const specs: SpecsDeps = {
@@ -119,6 +121,7 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
           work,
           images,
           secrets,
+          autonomy: { db },
           // Stands for main.ts's privacy (spec 031), tested on its own in @pono/privacy.
           privacy: {
             link: async (who) => `${PUBLIC}/v1/data/link-of-${who.login}`,
@@ -363,6 +366,7 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
       'decide',
       'wait_progress',
       'project_secrets',
+      'autonomy',
       'add_photo',
       'show_preview',
     ]);
@@ -572,6 +576,38 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
     const gone = await call(tokens.access_token, 'delete_account', { confirm: 'kim' });
     expect(privacyAsked).toContainEqual({ login: 'kim', confirm: 'kim', repositories: false });
     expect(gone.content[0]!.text).toContain('The repositories stay');
+  });
+
+  it('reads and changes the autonomy of a project from the chat (035: C10)', async () => {
+    const lou = await person('lou', 'bakery');
+    const { tokens } = await connect(lou.cookie);
+    const say = async (args: object) =>
+      call(tokens.access_token, 'autonomy', { project: 'bakery', ...args });
+    const first = (await say({})).content[0]!.text;
+    expect(first).toContain('Pono proposes the next spec and waits for the yes');
+    expect(first).not.toContain('Changed.');
+    const changed = (
+      await say({
+        level: 'build',
+        windows: [{ days: [6, 7], from: 20, to: 2 }],
+        time_zone: 'Europe/Paris',
+        weekly_minutes: 90,
+        fallback: false,
+      })
+    ).content[0]!.text;
+    expect(changed).toContain('Changed.');
+    expect(changed).toContain('Windows (Europe/Paris): Sat Sun 20:00 to 02:00 the day after.');
+    expect(changed).toContain('0 minutes of 90');
+    expect(changed).toContain('waits for the same agent');
+    expect(changed).toContain('Only the person’s « yes » reaches staging'.replace('’', "'"));
+    expect((await say({ weekly_minutes: 0 })).content[0]!.text).toContain('no budget');
+    const wrong = await say({ level: 'merge' });
+    expect(wrong.isError).toBe(true);
+    const other = await person('max', 'garage-max');
+    const theirs = await connect(other.cookie);
+    expect(
+      (await call(theirs.tokens.access_token, 'autonomy', { project: 'bakery' })).isError,
+    ).toBe(true);
   });
 
   it('lists and asks for the secrets of the application from the chat, never a value (021: C7)', async () => {

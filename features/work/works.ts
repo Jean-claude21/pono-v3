@@ -88,6 +88,7 @@ import {
   changedPages,
   readReview,
   reviewerPrompt,
+  reviewNext,
   SHARE_PROGRESS_NOTE,
   verifierPrompt,
   SKILLS_ROOT,
@@ -1271,7 +1272,7 @@ export async function continueWork(
 export async function startVerify(
   deps: WorkDeps,
   person: Person,
-  input: { slug: string; specId: string; criteria: readonly string[] },
+  input: { slug: string; specId: string; criteria: readonly string[]; fallback?: boolean },
 ): Promise<{ workId: string } | null> {
   if (!input.criteria.length) return null;
   const project = await findProject(deps.db, person.id, input.slug);
@@ -1288,7 +1289,7 @@ export async function startVerify(
   });
   if (!last || last.busy) return null;
   // The builder's agent, unless it is at its limit and another one is free (spec 037).
-  last.agent = await ableAgent(deps, person.id, last.agent);
+  if (input.fallback !== false) last.agent = await ableAgent(deps, person.id, last.agent);
   const runtime = deps.runtimes.find((r) => r.agent === last.agent);
   if (!runtime) return null;
   // An asleep sandbox is woken, as for a work: a separate session never gives up on it silently.
@@ -1611,6 +1612,9 @@ export async function startReview(
     spec: { number: string; title: string; request: string; criteria: readonly string[] };
     verdict: string | null;
     words?: readonly string[];
+    fallback?: boolean;
+    /** False: the review only, nothing proposed (spec 035). */
+    propose?: boolean;
   },
 ): Promise<{ workId: string } | null> {
   const changes = deps.changes;
@@ -1627,7 +1631,7 @@ export async function startReview(
   });
   if (!last || last.busy) return null;
   // The builder's agent, unless it is at its limit and another one is free (spec 037).
-  last.agent = await ableAgent(deps, person.id, last.agent);
+  if (input.fallback !== false) last.agent = await ableAgent(deps, person.id, last.agent);
   const runtime = deps.runtimes.find((r) => r.agent === last.agent);
   if (!runtime) return null;
   // An asleep sandbox is woken, as for a work: a separate session never gives up on it silently.
@@ -1649,6 +1653,7 @@ export async function startReview(
     PLAN_FILES.learnings,
   ]);
   const method = effectiveMethod(files[PLAN_FILES.method]?.trim() || null).review;
+  const next = reviewNext(method.next, input.propose);
   const bridge = await ensureBridge(deps, project, externalId);
   const reviewDir = `${deps.host.base.home}/review`;
   await deps.host.run(externalId, `rm -rf ${reviewDir} && mkdir -p ${reviewDir}`, 20_000);
@@ -1679,7 +1684,7 @@ export async function startReview(
       slug: project.slug,
       agent: last.agent,
       externalId,
-      review: { specId: input.specId, propose: method.next === 'propose' },
+      review: { specId: input.specId, propose: next === 'propose' },
     },
     runtime,
     bridge,
@@ -1701,7 +1706,7 @@ export async function startReview(
           verdict: input.verdict,
           words: input.words ?? [],
           points: method.points,
-          next: method.next,
+          next,
           files,
         }),
       },

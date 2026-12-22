@@ -60,6 +60,22 @@ describe('the roadmap (016)', () => {
     expect(readPlan(PLAN).problems).toEqual([]);
   });
 
+  it('a proposal Pono starts by itself is no decision; a held one is (035)', () => {
+    const plan = readPlan(PLAN).plan!;
+    const of = (at: string | null, held: 'budget' | null) =>
+      roadmap(
+        plan,
+        [fact('004', { state: 'proposed', gate: 'validate', autostart: { at, held } })],
+        '2026-12-12',
+      );
+    const planned = of('2026-12-13T20:00:00.000Z', null);
+    expect(planned.phases[0]!.specs[3]!.column).toBe('todo');
+    expect(planned.decision).toBeNull();
+    const held = of(null, 'budget');
+    expect(held.phases[0]!.specs[3]!.column).toBe('decide');
+    expect(held.decision?.id).toBe('004');
+  });
+
   it('joins the plan to Pono by number, phases, columns, decision, events (C2)', () => {
     const map = roadmap(readPlan(PLAN).plan!, FACTS, '2026-12-12');
     expect(map.phases.map((p) => p.status)).toEqual(['current', 'planned', 'planned']);

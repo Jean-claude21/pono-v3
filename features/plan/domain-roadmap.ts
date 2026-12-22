@@ -1,4 +1,4 @@
-import type { PlanFile, Roadmap, RoadmapEvent, RoadmapSpec } from '@pono/contracts';
+import type { PlanFile, Roadmap, RoadmapEvent, RoadmapSpec, SpecAutostart } from '@pono/contracts';
 
 /** Whether a text is a real day written `YYYY-MM-DD` (2027-02-30 is not). */
 export function isDay(value: string): boolean {
@@ -37,14 +37,17 @@ export interface SpecFact {
   updatedAt: string;
   /** The agent's usage limit stopped its last work (spec 017). */
   quota?: { until: string | null; resumesAt: string | null } | null;
+  /** Pono starts it by itself in a window, or says why it cannot (spec 035). */
+  autostart?: SpecAutostart | null;
 }
 
 /** « 016 », « 16 » and 16 name the same spec. */
 const key = (id: string) => (/^\d+$/.test(id) ? String(Number(id)) : id.toLowerCase());
 const day = (value: string | undefined) => (value && isDay(value) ? value : null);
 const WAITING = new Set(['validate', 'review', 'stuck']);
-/** Not a decision: Pono starts the spec again by itself once the usage limit lifts (spec 037). */
-const planned = (fact: { quota?: SpecFact['quota'] } | null) => Boolean(fact?.quota?.resumesAt);
+/** Not a decision: Pono starts it by itself, in a window (035) or once a usage limit lifts (037). */
+const planned = (fact: Pick<SpecFact, 'quota' | 'autostart'> | null) =>
+  Boolean(fact?.quota?.resumesAt ?? fact?.autostart?.at);
 
 /** Where a spec stands on the board: Pono's live state first, else what the plan says. */
 function columnOf(state: string, fact: SpecFact | undefined): RoadmapSpec['column'] {
@@ -72,6 +75,7 @@ const ponoOf = (fact: SpecFact | undefined): RoadmapSpec['pono'] =>
         prNumber: fact.prNumber,
         prUrl: fact.prUrl,
         quota: fact.quota ?? null,
+        autostart: fact.autostart ?? null,
       }
     : null;
 
