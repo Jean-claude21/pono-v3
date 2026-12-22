@@ -1,3 +1,4 @@
+import { zone } from '@/shell/zone.ts';
 import type { RoadmapPhase, RoadmapResponse, RoadmapSpec } from '@pono/contracts';
 import * as m from '@/paraglide/messages.js';
 import { getLocale } from '@/paraglide/runtime.js';
@@ -60,8 +61,8 @@ export const shortDay = (date: string) =>
 
 /** Today as the plan writes days, in the person's own time zone. */
 export function todayDay(now = new Date()): string {
-  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);
-  return local.toISOString().slice(0, 10);
+  // The Swedish form of a date is `YYYY-MM-DD`.
+  return new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeZone: zone() }).format(now);
 }
 
 /** The status line: « Phase 1 of 3 · title · 2 of 6 specs done · milestone on 8 January ». */

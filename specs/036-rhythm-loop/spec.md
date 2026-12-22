@@ -40,7 +40,10 @@
 6. Le même résumé se demande au chat à n'importe quel moment (outil `summary`), avec les captures
    dans le résultat ; le demander ne décale pas le résumé envoyé.
 7. Une seule minuterie, celle de 035 et 037 ; à l'heure pile. Aucun sondage.
-8. Le résumé et les e-mails « À décider » sont deux réglages séparés : couper l'un garde l'autre.
+8. Toutes les heures de la console sont écrites dans le fuseau de la personne, dès le premier
+   affichage : le navigateur garde son fuseau dans un cookie, le serveur écrit avec (trouvé pendant
+   l'essai : le serveur écrivait dans le sien, puis React signalait l'écart).
+9. Le résumé et les e-mails « À décider » sont deux réglages séparés : couper l'un garde l'autre.
 
 ## Grille UX (accueil, sous « À décider »)
 

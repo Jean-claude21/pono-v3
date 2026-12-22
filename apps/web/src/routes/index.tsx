@@ -1,3 +1,4 @@
+import { zone } from '@/shell/zone.ts';
 import { useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
@@ -55,6 +56,7 @@ function Home() {
     month: 'long',
     hour: '2-digit',
     minute: '2-digit',
+    timeZone: zone(),
   });
   const items = waiting?.items ?? [];
   return (

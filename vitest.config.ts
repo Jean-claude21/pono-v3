@@ -3,6 +3,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     include: [
+      'apps/web/src/**/*.test.ts',
       'apps/server/**/*.test.ts',
       'features/**/*.test.ts',
       'packages/**/*.test.ts',

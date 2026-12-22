@@ -1,3 +1,4 @@
+import { zone } from '@/shell/zone.ts';
 import type { WorkResponse } from '@pono/contracts';
 import * as m from '@/paraglide/messages.js';
 import { getLocale } from '@/paraglide/runtime.js';
@@ -64,15 +65,18 @@ export const RULE_LABEL: Record<string, () => string> = {
 };
 
 export const dateTime = (iso: string) =>
-  new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(
-    new Date(iso),
-  );
+  new Intl.DateTimeFormat(getLocale(), {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: zone(),
+  }).format(new Date(iso));
 
 export const clock = (iso: string) =>
   new Intl.DateTimeFormat(getLocale(), {
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
+    timeZone: zone(),
   }).format(new Date(iso));
 
 /** « 3 min », « 45 s »: from launch to end (or now). */

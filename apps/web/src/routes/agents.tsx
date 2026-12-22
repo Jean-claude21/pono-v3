@@ -1,3 +1,4 @@
+import { zone } from '@/shell/zone.ts';
 import { useState, type FormEvent } from 'react';
 import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
@@ -120,7 +121,11 @@ function AgentCard({ status }: Readonly<{ status: AgentStatus }>) {
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const date = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' });
+  const date = new Intl.DateTimeFormat(getLocale(), {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: zone(),
+  });
   const fieldId = `secret-${status.agent}`;
 
   async function connect(event: FormEvent) {
@@ -264,7 +269,11 @@ function AgentCard({ status }: Readonly<{ status: AgentStatus }>) {
 }
 
 function Quotas({ status }: Readonly<{ status: AgentStatus }>) {
-  const time = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' });
+  const time = new Intl.DateTimeFormat(getLocale(), {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: zone(),
+  });
   if (status.quotas.length === 0) {
     return <p className="agent-quota-empty">{m.agents_quota_unmeasured()}</p>;
   }

@@ -161,6 +161,7 @@ export const legalFr: LegalPages = {
 <li><code>pono_oauth_state</code> : protège la connexion par GitHub, 10 minutes.</li>
 <li><code>pono_locale</code> : retient ta langue, 400 jours.</li>
 <li><code>pono_theme</code> : retient ton thème clair, sombre ou automatique, 1 an.</li>
+<li><code>pono_zone</code> : retient ton fuseau horaire, pour écrire les heures à la tienne, 1 an.</li>
 </ul>`,
       },
       {
