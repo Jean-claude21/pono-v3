@@ -167,7 +167,7 @@ phases:
         state: todo
       - id: '033'
         name: 'migrate-v2'
-        state: todo
+        state: done
       - id: '034'
         name: 'switchover'
         state: waiting
