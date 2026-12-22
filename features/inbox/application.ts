@@ -32,12 +32,13 @@ export async function waitingFor(
       name: string;
       last_state: string | null;
       last_ended: Date | null;
+      resets_at: Date | null;
       items: { verdict: string }[] | null;
     }>(
       `select s.id, s.number, s.title, s.state, s.updated_at, p.slug, p.name,
-              w.state as last_state, w.ended_at as last_ended, v.items
+              w.state as last_state, w.ended_at as last_ended, w.resets_at, v.items
        from specs s join projects p on p.id = s.project_id
-       left join lateral (select state, ended_at from works
+       left join lateral (select state, ended_at, resets_at from works
                           where spec_id = s.id order by created_at desc limit 1) w on true
        left join lateral (select items from verdicts
                           where spec_id = s.id and state = 'done' order by created_at desc limit 1) v on true
@@ -58,19 +59,22 @@ export async function waitingFor(
     );
     const items: Waiting[] = [];
     for (const s of specs.rows) {
-      // Stuck: the spec's last work (build or check) ended without a delivery. A work waiting for
-      // its agent's quota resumes by itself, so it waits for no one.
+      // Stuck: the spec's last work (build or check) ended without a delivery. At its usage limit,
+      // the agent did not fail, but nothing starts it again except the person (spec 027b).
       const ended = s.last_state !== null && STOPPED.includes(s.last_state);
       const kind: WaitingKind | null =
         s.state === 'proposed'
           ? 'validate'
           : s.state === 'to_review'
             ? 'review'
-            : s.state === 'in_progress' && ended
-              ? 'stuck'
-              : null;
+            : s.last_state === 'waiting_quota'
+              ? 'limit'
+              : ended
+                ? 'stuck'
+                : null;
       if (!kind) continue;
-      const since = kind === 'stuck' ? (s.last_ended ?? s.updated_at) : s.updated_at;
+      const since =
+        kind === 'stuck' || kind === 'limit' ? (s.last_ended ?? s.updated_at) : s.updated_at;
       const judged = kind === 'review' && Array.isArray(s.items) && s.items.length;
       items.push({
         kind,
@@ -80,6 +84,7 @@ export async function waitingFor(
           ? { pass: s.items!.filter((i) => i.verdict === 'pass').length, total: s.items!.length }
           : null,
         since,
+        resumesAt: kind === 'limit' ? s.resets_at : null,
         path: `/projects/${s.slug}/specs/${s.id}`,
         key: specKey(s.id, kind, since),
       });
@@ -91,6 +96,7 @@ export async function waitingFor(
         subject: r.name,
         verdict: null,
         since: r.created_at,
+        resumesAt: null,
         path: `/projects/${r.slug}`,
         key: secretKey(r.id),
       });

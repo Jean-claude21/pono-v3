@@ -33,6 +33,7 @@ describe('the « À décider » e-mail (027: C5)', () => {
       subject: '007 « Prise en charge »',
       verdict: { pass: 3, total: 5 },
       since: new Date('2026-12-21T01:00:00Z'),
+      resumesAt: null,
       path: '/projects/atelier/specs/abc',
       key: 'spec:abc:review:1',
     };
@@ -47,6 +48,14 @@ describe('the « À décider » e-mail (027: C5)', () => {
     expect(mail.text).toContain(`Ouvrir dans Pono : ${PUBLIC}/projects/atelier/specs/abc`);
     expect(mail.html).toContain('Atelier &lt;vélo&gt;');
     expect(mail.html).not.toContain('<vélo>');
+
+    const limit = mailOf(
+      { ...item, kind: 'limit', verdict: null, resumesAt: new Date('2026-12-21T05:34:00Z') },
+      PUBLIC,
+    ).text;
+    expect(limit).toContain('Relance-le avec « changer »');
+    expect(limit).toMatch(/à partir du 21 décembre à 05:34 UTC/);
+    expect(limit).toMatch(/from December 21 at 05:34 UTC/);
   });
 });
 
@@ -145,14 +154,20 @@ describe.skipIf(!adminUrl)('what waits for the person, on a real Postgres (027)'
        values ($1, $2, 'codex', 'x', 'failed', $3, 'build', now() - interval '5 minutes')`,
       [ana.projectId, ana.id, stuck],
     );
-    // Not stuck: a work waiting for its agent's quota resumes by itself, and a delivered build
-    // whose check still runs waits for the verdict, not for the person.
+    // At its usage limit: nothing restarts the agent but the person (027b). With and without a date.
     const quota = await spec(ana, '007', 'in_progress', 20);
     await db.query(
-      `insert into works (project_id, account_id, agent, request, state, spec_id, kind, ended_at)
-       values ($1, $2, 'codex', 'x', 'waiting_quota', $3, 'build', now() - interval '15 minutes')`,
+      `insert into works (project_id, account_id, agent, request, state, spec_id, kind, ended_at, resets_at)
+       values ($1, $2, 'codex', 'x', 'waiting_quota', $3, 'build', now() - interval '15 minutes', '2026-12-21T05:34:00Z')`,
       [ana.projectId, ana.id, quota],
     );
+    const undated = await spec(ana, '009', 'in_progress', 20);
+    await db.query(
+      `insert into works (project_id, account_id, agent, request, state, spec_id, kind, ended_at)
+       values ($1, $2, 'codex', 'x', 'waiting_quota', $3, 'build', now() - interval '12 minutes')`,
+      [ana.projectId, ana.id, undated],
+    );
+    // Not a wait: a delivered build whose check still runs.
     const checking = await spec(ana, '008', 'in_progress', 25);
     await db.query(
       `insert into works (project_id, account_id, agent, request, state, spec_id, kind, ended_at, created_at)
@@ -175,7 +190,23 @@ describe.skipIf(!adminUrl)('what waits for the person, on a real Postgres (027)'
       ['review', '003 « Spec 003 »'],
       ['secret', 'MAIL_API_KEY'],
       ['validate', '002 « Spec 002 »'],
+      ['limit', '007 « Spec 007 »'],
+      ['limit', '009 « Spec 009 »'],
       ['stuck', '004 « Spec 004 »'],
+    ]);
+    expect(seen.items.map((i) => i.resumesAt)).toEqual([
+      null,
+      null,
+      null,
+      '2026-12-21T05:34:00.000Z',
+      null,
+      null,
+    ]);
+    sent.length = 0;
+    expect(await notifyWaiting(deps, { accountId: ana.id, specId: quota })).toBe('sent');
+    expect(await notifyWaiting(deps, { accountId: ana.id, specId: quota })).toBe('skipped');
+    expect(sent.map((s) => s.subject)).toEqual([
+      'À décider · Shop of ana · agent à sa limite / agent at its limit',
     ]);
     expect(seen.items[0]).toMatchObject({
       verdict: { pass: 1, total: 2 },

@@ -42,6 +42,7 @@ const KIND: Record<Item['kind'], { label: () => string; tone: string }> = {
   validate: { label: m.inbox_kind_validate, tone: 'state' },
   review: { label: m.inbox_kind_review, tone: 'state' },
   stuck: { label: m.inbox_kind_stuck, tone: 'state bad' },
+  limit: { label: m.inbox_kind_limit, tone: 'state' },
   secret: { label: m.inbox_kind_secret, tone: 'state' },
 };
 
@@ -83,7 +84,9 @@ function Home() {
                           : null}
                       </span>
                       <span className="inbox-since">
-                        {m.inbox_since({ date: date.format(new Date(item.since)) })}
+                        {item.resumesAt
+                          ? m.inbox_resumes({ date: date.format(new Date(item.resumesAt)) })
+                          : m.inbox_since({ date: date.format(new Date(item.since)) })}
                       </span>
                     </a>
                   </li>
