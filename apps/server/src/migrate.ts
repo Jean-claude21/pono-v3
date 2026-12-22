@@ -7,6 +7,7 @@ import { ROADMAP_MIGRATIONS } from '@pono/roadmap';
 import { INBOX_MIGRATIONS } from '@pono/inbox';
 import { PRIVACY_MIGRATIONS } from '@pono/privacy';
 import { IMAGES_MIGRATIONS } from '@pono/images';
+import { AUTONOMY_MIGRATIONS } from '@pono/autonomy';
 import { SECRETS_MIGRATIONS } from '@pono/secrets';
 import { PROJECTS_MIGRATIONS } from '@pono/projects';
 import { WORK_MIGRATIONS } from '@pono/work';
@@ -44,6 +45,7 @@ try {
     INBOX_MIGRATIONS,
     IMAGES_MIGRATIONS,
     SECRETS_MIGRATIONS,
+    AUTONOMY_MIGRATIONS,
     CONNECTOR_MIGRATIONS,
     MONITORING_MIGRATIONS,
     BENCH_MIGRATIONS,

@@ -10,6 +10,22 @@ export interface SpecBrief {
 
 import type { AgentLimit } from './domain.ts';
 
+/** What the person allows Pono to do by itself on a project (spec 035). */
+export interface SpecsAutonomy {
+  rules(
+    projectId: string,
+    at: Date,
+  ): Promise<{
+    level: 'signal' | 'propose' | 'build';
+    /** Whether the other connected agent may take over at a usage limit. */
+    fallback: boolean;
+    /** `at` inside an autonomous work window, else the start of the next; null without any. */
+    startsAt: Date | null;
+    /** The week's budget is used up. */
+    spent: boolean;
+  }>;
+}
+
 /** What a spec needs from the works (implemented by the work feature, wired in main.ts). */
 export interface SpecsWork {
   /** The branch of a new spec: `NNN-slug`, the next number after the repository's and Pono's. */
@@ -60,7 +76,13 @@ export interface SpecsWork {
    */
   verify?(
     person: { id: string; login: string },
-    input: { slug: string; specId: string; criteria: readonly string[] },
+    input: {
+      slug: string;
+      specId: string;
+      criteria: readonly string[];
+      /** False: only the builder's agent, even at its limit (spec 035). */
+      fallback: boolean;
+    },
   ): Promise<{ workId: string } | null>;
   /**
    * The review of a spec once on staging (spec 019): a separate session reads the spec, its
@@ -75,6 +97,9 @@ export interface SpecsWork {
       verdict: string | null;
       /** What the person said when deciding on this spec, oldest first (spec 037). */
       words: string[];
+      fallback: boolean;
+      /** False: the person wants the review only (spec 035); the method may say so too. */
+      propose: boolean;
     },
   ): Promise<{ workId: string } | null>;
   /** The works of a spec, most recent first. */

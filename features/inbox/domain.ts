@@ -11,6 +11,8 @@ export interface Waiting {
   since: Date;
   /** For an agent at its usage limit: when it can be started again, if known (spec 027b). */
   resumesAt: Date | null;
+  /** A proposal Pono could not start by itself: why (spec 035). */
+  held: 'no_window' | 'budget' | null;
   /** Where the person decides, from the console's root. */
   path: string;
   /** One e-mail per wait: which spec at which gate, or which secret. */
@@ -61,6 +63,16 @@ const VERDICT = {
     `Vérificateur : ${v.pass} critère(s) sur ${v.total} réussi(s).`,
   en: (v: { pass: number; total: number }) => `Verifier: ${v.pass} of ${v.total} criteria passed.`,
 };
+const HELD = {
+  fr: {
+    no_window: 'Aucune plage de travail autonome n’est réglée : Pono ne l’a pas lancée.',
+    budget: 'Le budget de travail autonome de la semaine est utilisé : Pono ne l’a pas lancée.',
+  },
+  en: {
+    no_window: 'No autonomous work window is set: Pono did not start it.',
+    budget: 'This week’s autonomous work budget is used up: Pono did not start it.',
+  },
+} as const;
 const RESUMES = {
   fr: (at: string) => `Possible à partir du ${at} UTC.`,
   en: (at: string) => `Possible from ${at} UTC.`,
@@ -94,6 +106,7 @@ export function mailOf(
     [
       `${item.project.name} — ${item.subject}`,
       LEAD[lang][item.kind],
+      ...(item.held ? [HELD[lang][item.held]] : []),
       ...(item.resumesAt ? [RESUMES[lang](utc(item.resumesAt, lang))] : []),
       ...(item.verdict ? [VERDICT[lang](item.verdict)] : []),
     ].filter(Boolean);

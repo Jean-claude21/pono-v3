@@ -26,6 +26,7 @@ import {
   workersAiGenerator,
 } from '@pono/adapter-images';
 import { imagesRoutes, type ImagesDeps } from '@pono/images';
+import { autonomyRoutes, autonomyRules, type AutonomyDeps } from '@pono/autonomy';
 import { secretsRoutes, type SecretsDeps } from '@pono/secrets';
 import { inboxRoutes, notifyWaiting, type InboxDeps } from '@pono/inbox';
 import { dataLink, deleteAccount, privacyRoutes, type PrivacyDeps } from '@pono/privacy';
@@ -64,8 +65,9 @@ import {
   proposeSpec,
   reviewGiven,
   workEnded,
-  resumeLimited,
+  replanSpecs,
   resumeQueues,
+  wakeSpecs,
   type SpecsDeps,
 } from '@pono/specs';
 import { connectorRoutes } from '@pono/connector';
@@ -273,9 +275,9 @@ if (!work) log.warn('sandboxes cannot be opened: vault or sandbox host missing')
 if (projects && work) projects.beforeDelete = (input) => forgetProjectWork(work, input);
 
 // Specs drive works (spec 009); works tell specs when they end and when a pull request closes.
-// Specs stopped by a usage limit: one alarm on the next full hour one can go on (spec 037).
+// Specs stopped by a usage limit (037) or waiting for a window (035): one alarm, on the earliest.
 const resumes = alarm(
-  async () => (specs ? resumeLimited(specs) : null),
+  async () => (specs ? wakeSpecs(specs) : null),
   (error) => incident('spec', 'spec_resume_failed', error),
 );
 const specs: SpecsDeps | undefined =
@@ -284,6 +286,7 @@ const specs: SpecsDeps | undefined =
         db,
         onFailure: (code, error) => incident('spec', code, error),
         wakeAt: (at) => resumes.wakeAt(at),
+        autonomy: { rules: (projectId, at) => autonomyRules({ db }, projectId, at) },
         onWaiting: async (event) => (inbox ? notifyWaiting(inbox, event) : undefined),
         work: {
           nextBranch: (projectId, request, taken) =>
@@ -316,6 +319,12 @@ const specs: SpecsDeps | undefined =
         },
       }
     : undefined;
+const autonomy: AutonomyDeps | undefined = db
+  ? {
+      db,
+      onChanged: async (projectId) => (specs ? replanSpecs(specs, projectId) : undefined),
+    }
+  : undefined;
 // The quality bench (spec 024): reference applications rebuilt and judged blind when the skills change.
 const bench: BenchDeps | undefined =
   db && work && specs && projects
@@ -427,6 +436,9 @@ const app = createApp(
           specsRoutes({ db, deps: specs, publicUrl: config.PONO_PUBLIC_URL }),
           roadmapRoutes({ deps: { db, specs, work }, publicUrl: config.PONO_PUBLIC_URL }),
           ...(images ? [imagesRoutes({ deps: images, publicUrl: config.PONO_PUBLIC_URL })] : []),
+          ...(autonomy
+            ? [autonomyRoutes({ deps: autonomy, publicUrl: config.PONO_PUBLIC_URL })]
+            : []),
           ...(secrets ? [secretsRoutes({ deps: secrets, publicUrl: config.PONO_PUBLIC_URL })] : []),
           ...(inbox ? [inboxRoutes({ deps: inbox })] : []),
           ...(privacy
@@ -450,6 +462,7 @@ const app = createApp(
               work,
               images,
               secrets,
+              autonomy,
               ...(privacy
                 ? {
                     privacy: {

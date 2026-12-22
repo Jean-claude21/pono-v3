@@ -283,6 +283,56 @@ export const SpecReview = z.object({
 });
 export type SpecReview = z.infer<typeof SpecReview>;
 
+/** An autonomous work window (spec 035): days (1 Monday … 7 Sunday) and full hours, never named. */
+export const AutonomyWindow = z.object({
+  days: z
+    .array(z.number().int().min(1).max(7))
+    .min(1)
+    .max(7)
+    .transform((days) => [...new Set(days)].sort((a, b) => a - b)),
+  from: z.number().int().min(0).max(23),
+  /** Before `from`: it ends the day after; equal: a whole day. */
+  to: z.number().int().min(0).max(23),
+});
+export type AutonomyWindow = z.infer<typeof AutonomyWindow>;
+
+const isTimeZone = (value: string) => {
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/** How far Pono goes without the person on a project (spec 035). */
+export const AutonomySettings = z.object({
+  level: z.enum(['signal', 'propose', 'build']),
+  windows: z.array(AutonomyWindow).max(10),
+  timeZone: z.string().min(1).max(60).refine(isTimeZone),
+  /** Over seven days; null: no budget. */
+  weeklyMinutes: z.number().int().min(10).max(10080).nullable(),
+  /** Whether the other connected agent may take over at a usage limit. */
+  fallback: z.boolean(),
+});
+export type AutonomySettings = z.infer<typeof AutonomySettings>;
+
+/** `GET` and `PUT /v1/projects/:slug/autonomy`. */
+export const AutonomyResponse = z.object({
+  settings: AutonomySettings,
+  minutesUsed: z.number(),
+  /** The start of the window open now or of the next one. */
+  nextStart: z.string().nullable(),
+});
+export type AutonomyResponse = z.infer<typeof AutonomyResponse>;
+
+/** A proposed spec Pono will start by itself (`at`), or why it cannot (`held`) (spec 035). */
+export const SpecAutostart = z.object({
+  at: z.string().nullable(),
+  held: z.enum(['no_window', 'budget']).nullable(),
+});
+export type SpecAutostart = z.infer<typeof SpecAutostart>;
+
 /** The usage limit that stopped a spec's agent: when it lifts, and when Pono starts it again (037). */
 export const SpecQuota = z.object({
   until: z.string().nullable(),
@@ -309,6 +359,7 @@ export const SpecResponse = z.object({
   failure: z.string().nullable(),
   /** The agent's usage limit stopped the last work: when it lifts, if known (spec 017). */
   quota: SpecQuota.nullable().default(null),
+  autostart: SpecAutostart.nullable().default(null),
   /** The separate verifier's last verdict (spec 018). */
   verdict: SpecVerdict.nullable().default(null),
   /** The review once on staging (spec 019), and the next spec it proposed. */
@@ -448,6 +499,8 @@ export const WaitingResponse = z.object({
       since: z.string(),
       /** An agent at its usage limit: when it can be started again, if known (spec 027b). */
       resumesAt: z.string().nullable(),
+      /** A proposal Pono could not start by itself (spec 035). */
+      held: z.enum(['no_window', 'budget']).nullable().default(null),
       path: z.string(),
     }),
   ),
@@ -641,6 +694,7 @@ export const RoadmapSpec = z.object({
       prNumber: z.number().nullable(),
       prUrl: z.string().nullable(),
       quota: SpecQuota.nullable().default(null),
+      autostart: SpecAutostart.nullable().default(null),
     })
     .nullable(),
 });

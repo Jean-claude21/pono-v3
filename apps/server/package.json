@@ -13,6 +13,7 @@
   "dependencies": {
     "@hono/node-server": "^2.1.3",
     "@pono/accounts": "workspace:*",
+    "@pono/autonomy": "workspace:*",
     "@pono/adapter-agent37": "workspace:*",
     "@pono/adapter-anthropic": "workspace:*",
     "@pono/adapter-browser": "workspace:*",

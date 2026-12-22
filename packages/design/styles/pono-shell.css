@@ -2096,3 +2096,101 @@ a.rm-ev:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* The autonomy card (spec 035): one block per question, nothing nested in a card. */
+.auto-b {
+  display: grid;
+  gap: 20px;
+}
+.auto-f {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.auto-f legend,
+.auto-f h3,
+.auto-h {
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+.auto-f legend {
+  margin-bottom: 8px;
+}
+.auto-level {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+.auto-level input {
+  accent-color: var(--acc);
+}
+.auto-window {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-top: 1px solid var(--b1);
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+.auto-window:first-child {
+  border-top: 0;
+}
+.auto-add {
+  justify-self: start;
+}
+.auto-days {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
+  gap: 6px 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.auto-days legend {
+  margin-bottom: 6px;
+}
+.auto-hours {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.auto-hours label {
+  display: grid;
+  gap: 4px;
+}
+.auto-budget {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+}
+.auto-budget .in-t {
+  width: 96px;
+  min-width: 0;
+}
+.auto-f .st-note {
+  margin: 0;
+  padding: 0;
+}
+.auto-f .btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.auto-f [aria-invalid='true'] {
+  border-color: var(--red);
+}
+.auto-f .auto-wrong {
+  color: var(--red);
+}

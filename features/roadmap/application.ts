@@ -49,6 +49,9 @@ async function factsOf(deps: RoadmapDeps, person: Person, slug: string): Promise
           resumesAt: s.quota.resumesAt?.toISOString() ?? null,
         }
       : null,
+    autostart: s.autostart
+      ? { at: s.autostart.at?.toISOString() ?? null, held: s.autostart.held }
+      : null,
     updatedAt: s.updatedAt.toISOString(),
   }));
 }

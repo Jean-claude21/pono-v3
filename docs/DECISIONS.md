@@ -936,3 +936,29 @@ mais déjà poussé passait « à relire ».
 **Pourquoi** : relier deux agents, c'est accepter que Pono se serve des deux ; la bascule est écrite
 sur la page Agents et dans la confidentialité. L'heure pile coûte au plus une heure d'attente et
 regroupe les réveils de la base (REGLES §2). Remplace D-047 pour les limites dont la date est connue.
+
+## D-049 — L'autonomie se règle par projet, dans Pono (2026-12-22, spec 035)
+
+**Contexte** : D-004, B4 à B6 et le schéma 7 demandaient un niveau par boucle, des plages de travail
+autonome, un budget, et l'accord de la personne avant de passer à son autre agent. 037 basculait sans
+demander.
+
+**Décision** :
+
+1. Réglages par projet, gardés dans Pono et changés par la personne seule (console ou chat). L'agent
+   de code n'a pas cet outil et rien dans le dépôt ne peut élargir l'autonomie ; `review.next: signal`
+   dans la méthode peut la resserrer.
+2. Boucle Plan : faire le bilan, proposer la spec suivante (par défaut), ou la construire. Aucun
+   niveau ne fusionne : la spec construite attend toujours le « oui ».
+3. « Construire » demande une plage : jours, début et fin à l'heure pile, dans le fuseau de la
+   personne. Aucune plage n'est proposée ni nommée. Sans plage, rien ne part seul et l'écran le dit.
+4. Le budget compte les minutes de travail lancées par Pono sur sept jours glissants, jusqu'à la
+   première parole de la personne sur la spec. Atteint : la spec attend, avec la raison.
+5. Ce que la personne lance part aussitôt, hors plage et hors budget.
+6. Un travail commencé dans une plage va jusqu'au bout : le couper perdrait plus qu'il n'épargne.
+7. L'autre agent à la limite est autorisé par défaut (comme 037) et se refuse par projet. Précise
+   D-048, point 1.
+8. Les boucles qui n'existent pas encore (Production, routines) n'ont pas de réglage à l'écran.
+
+**Pourquoi** : l'autonomie est un choix de la personne, visible et réversible. La minuterie de 037
+suffit : aucune interrogation répétée.
