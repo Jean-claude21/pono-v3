@@ -32,4 +32,11 @@ describe('the routine of the person’s assistant (036)', () => {
       expect(text).not.toContain('PREPARE');
     }
   });
+
+  it('with specs to review, prepares only an independent one (038: C8)', () => {
+    const text = routineRun([project({ reading: ['002 « Menu »'] })]);
+    expect(text).toContain('ONLY IF INDEPENDENT of what is still to review: 002 « Menu »');
+    expect(text).toContain('independent: true');
+    expect(routineRun([project({ reading: [] })])).not.toContain('INDEPENDENT');
+  });
 });

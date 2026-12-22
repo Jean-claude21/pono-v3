@@ -366,6 +366,7 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
       'request_change',
       'propose_spec',
       'list_specs',
+      'queue',
       'decide',
       'wait_progress',
       'project_secrets',
@@ -429,10 +430,13 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
       endedAt: new Date(),
       delivery: { state: 'pushed', prNumber: 4, prUrl: 'https://code.test/pr/4' },
     });
-    await workEnded({ db, work: { works: async () => [w] } } as unknown as SpecsDeps, {
-      id: w.id,
-      specId: specRow.id,
-    });
+    await workEnded(
+      { db, work: { works: async () => [w], busy: async () => false } } as unknown as SpecsDeps,
+      {
+        id: w.id,
+        specId: specRow.id,
+      },
+    );
     expect(
       (await call(tokens.access_token, 'project_status', { project: 'cafe' })).content[0]!.text,
     ).toContain('ready to review');

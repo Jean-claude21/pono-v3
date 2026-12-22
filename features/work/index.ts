@@ -37,6 +37,7 @@ export {
   releaseBranch,
   specLooksClosed,
   nextSpecBranch,
+  previewSpec,
   projectBusy,
   projectFiles,
   refreshAppSecrets,

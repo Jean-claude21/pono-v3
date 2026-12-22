@@ -456,6 +456,29 @@ export const JOURNEY_SHOTS_MAX = 24;
 /** The journeys file of a spec, beside its spec.md. */
 export const journeysPath = (branch: string) => `specs/${branch}/journeys.yaml`;
 
+/**
+ * A journeys file as an agent often writes it: `- fill: Name with: Ana` on one line, or a text that
+ * holds « : ». Neither is YAML; both are plain to read, so they are quoted before the file is parsed.
+ */
+export function mendJourneys(text: string): string {
+  const quoted = (value: string) => {
+    const v = value.trim();
+    return /^(".*"|'.*')$/.test(v) ? v : JSON.stringify(v);
+  };
+  return text
+    .split(/\r?\n/)
+    .map((line) => {
+      const m = /^(\s*)((?:-\s+)?)(goto|fill|with|click|check|see|shot|name):\s+(\S.*)$/.exec(line);
+      if (!m) return line;
+      const [, indent, dash, key, value] = m as unknown as [string, string, string, string, string];
+      const pair = key === 'fill' ? /^(.*?),?\s+with:\s+(\S.*)$/.exec(value) : null;
+      if (!pair) return `${indent}${dash}${key}: ${quoted(value)}`;
+      const under = indent + ' '.repeat(dash.length);
+      return `${indent}${dash}fill: ${quoted(pair[1]!)}\n${under}with: ${quoted(pair[2]!)}`;
+    })
+    .join('\n');
+}
+
 /** The journeys file read (its parsed YAML): the journeys, or the problems in one line each. */
 export function checkJourneys(
   parsed: { ok: true; value: unknown } | { ok: false; message: string },
@@ -486,10 +509,11 @@ export function stepText(step: JourneyStep): string {
 /** What the agent is told about journeys (spec 024c). */
 export function journeysNote(branch: string): string {
   return [
-    `When a criterion needs a person's actions (a form sent, signing in, a refusal), write ${journeysPath(branch)}: Pono plays it in a browser on your preview for the separate verifier, who sees a capture after each click.`,
-    `Write one journey per criterion that needs actions, so each such criterion is shown on its own. Format: "journeys:" then up to ${JOURNEYS_MAX} items, each with "name", "criteria" (the numbers it shows) and "steps" (15 at most), each step one of: goto: /path · fill: <field label> with: <value> · click: <button or link text> · check: <checkbox label> · see: <text that must appear> · shot: <capture name>.`,
+    `When a criterion needs a person's actions (a form sent, signing in, a refusal) or a page that only a signed-in person sees, write ${journeysPath(branch)}: Pono plays it in a browser on your preview for the separate verifier, who sees a capture after each click.`,
+    `Write one journey per criterion that needs actions, so each such criterion is shown on its own. Format: "journeys:" then up to ${JOURNEYS_MAX} items, each with "name", "criteria" (the numbers it shows) and "steps" (15 at most), one step per line starting with "- ": goto: /path · click: <button or link text> · check: <checkbox label> · see: <text that must appear> · shot: <capture name>; a field takes two lines, "- fill: <field label>" then "with: <value>" indented under it (for a list, the choice as it reads). Put every text in double quotes. Example:`,
+    '```yaml\njourneys:\n  - name: "Sign up"\n    criteria: [1]\n    steps:\n      - goto: /sign-up\n      - fill: "E-mail"\n        with: "ana@example.test"\n      - click: "Create my account"\n      - see: "Welcome"\n```',
     'Find fields and buttons by the words a person reads on screen. Use made-up test data (a new e-mail each time, such as one with the date). Never put a secret in it.',
-  ].join(' ');
+  ].join('\n');
 }
 
 /** Counts the ticked tasks of a tasks.md checklist. */
@@ -620,6 +644,8 @@ export function reviewerPrompt(input: {
   verdict: string | null;
   /** The person's words when deciding on this spec, oldest first (spec 037). */
   words?: readonly string[];
+  /** The project's other specs not on staging yet, as « number title » (spec 038). */
+  open?: readonly string[];
   points: readonly string[];
   next: 'propose' | 'signal';
   files: Record<string, string | null>;
@@ -646,6 +672,12 @@ export function reviewerPrompt(input: {
       ? [
           'What the person said when deciding, oldest first. It settles the verdict: what they accepted or asked for is not a defect, and the next spec never undoes it.',
           ...input.words.map((w) => `- ${w}`),
+        ]
+      : []),
+    ...(input.open?.length
+      ? [
+          'Specs of this project already proposed, waiting or being built. The files on staging do not show them yet: never propose one of them again or what it already does. When what comes next is among them, "next" is null.',
+          ...input.open.map((o) => `- ${o}`),
         ]
       : []),
     '',

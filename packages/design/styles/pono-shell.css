@@ -1939,6 +1939,19 @@ a.rm-ev:hover {
   color: var(--acc);
   font-weight: 550;
 }
+/* Another spec is being built while this one is read (spec 038). */
+.now-also {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.now-also a {
+  color: var(--acc);
+  font-weight: 550;
+}
 
 /* New project: create or import (spec 022). */
 .start-mode {

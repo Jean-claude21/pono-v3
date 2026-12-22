@@ -51,6 +51,9 @@ export const WORK_PROBLEM: Record<string, () => string> = {
   git_failed: m.works_error_git,
   download_incomplete: m.works_error_git,
   host_failed: m.project_error_host_failed,
+  sandbox_not_running: m.sandbox_error_preview,
+  preview_unavailable: m.sandbox_error_preview,
+  preview_other_spec: m.preview_error_other_spec,
 };
 
 export const workProblem = (code: string | null | undefined) =>

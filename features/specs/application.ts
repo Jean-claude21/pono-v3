@@ -1,10 +1,12 @@
 import { findProject } from '@pono/projects';
 import { AppError, recordJournal, withAccount, withSystem, type Database } from '@pono/platform';
 import {
+  catchUpPrompt,
   Decision,
   effectOf,
   freeAgent,
   gateOf,
+  MAX_OPEN,
   MAX_RESUMES,
   NewSpec,
   interruptedAsk,
@@ -73,6 +75,12 @@ export interface Spec {
   /** The review once on staging (spec 019). */
   review: SpecReview | null;
   proposedBy: 'person' | 'review' | 'routine';
+  /** Needs nothing from the specs still open: it does not wait for them (spec 038). */
+  independent: boolean;
+  /** Something was asked while the agent was busy: it goes as soon as the agent is free (038). */
+  askWaiting: boolean;
+  /** The agent brings what reached staging meanwhile into the branch, then it is read again (038). */
+  catchingUp: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -122,6 +130,10 @@ interface SpecRow {
   autonomy: boolean;
   starts_at: Date | null;
   held: 'no_window' | 'budget' | null;
+  independent: boolean;
+  ask: string | null;
+  due: 'verify' | 'review' | null;
+  catching_up: boolean;
   /** The person decided on it at least once: from then on, it is not Pono's own work. */
   decided: boolean;
 }
@@ -129,6 +141,7 @@ interface SpecRow {
 const COLUMNS = `s.id, s.project_id, s.account_id, p.slug, s.number, s.branch, s.title, s.request,
   s.criteria, s.tasks, s.agent, s.state, s.position, s.pr_number, s.pr_url, s.failure, s.created_at, s.updated_at, s.version,
   s.ci_retries, s.ci_red, s.proposed_by, s.resume_at, s.resumes, s.autonomy, s.starts_at, s.held,
+  s.independent, s.ask, s.due, s.catching_up,
   exists (select 1 from decisions d where d.spec_id = s.id) as decided`;
 
 export interface SpecVerdict {
@@ -213,10 +226,10 @@ async function toSpec(deps: SpecsDeps, row: SpecRow): Promise<Spec> {
     prNumber: row.pr_number,
     prUrl: row.pr_url,
     failure: row.failure,
-    gate: gateOf(row.state, ended),
+    gate: gateOf(row.state, ended, row.ask !== null),
     lastWork,
     quota:
-      lastWork?.state === 'waiting_quota' && row.state === 'in_progress'
+      lastWork?.state === 'waiting_quota' && row.state === 'in_progress' && row.ask === null
         ? { until: lastWork.resetsAt ?? null, resumesAt: row.resume_at }
         : null,
     autostart:
@@ -226,6 +239,9 @@ async function toSpec(deps: SpecsDeps, row: SpecRow): Promise<Spec> {
     verdict,
     review: row.state === 'on_staging' ? await reviewOf(deps.db, row.id) : null,
     proposedBy: row.proposed_by,
+    independent: row.independent,
+    askWaiting: row.ask !== null,
+    catchingUp: row.catching_up && row.state === 'in_progress',
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -336,18 +352,23 @@ export async function proposeSpec(
   const id = await withAccount(deps.db, person.id, async (c) => {
     if (source === 'routine') {
       // One spec at a time (036): two runs at once wait for each other here, the second is refused.
+      // Specs still to review let only an independent one through, up to MAX_OPEN (038).
       await c.query('select 1 from projects where id = $1 for update', [project.id]);
-      const active = await c.query(
-        `select 1 from specs where project_id = $1
-           and state in ('proposed', 'validated', 'in_progress', 'to_review') limit 1`,
+      const active = await c.query<{ first: boolean; open: number }>(
+        `select count(*) filter (where state <> 'to_review') > 0 as first,
+           (count(*) filter (where state = 'to_review'))::int as open
+         from specs where project_id = $1
+           and state in ('proposed', 'validated', 'in_progress', 'to_review')`,
         [project.id],
       );
-      if (active.rowCount) throw new AppError('spec_active', 409);
+      const { first, open } = active.rows[0]!;
+      if (first || open >= MAX_OPEN || (open > 0 && !spec.independent))
+        throw new AppError('spec_active', 409);
     }
     const inserted = await c.query<{ id: string }>(
-      `insert into specs (project_id, account_id, number, branch, title, request, criteria, tasks, agent, state, position, proposed_by)
+      `insert into specs (project_id, account_id, number, branch, title, request, criteria, tasks, agent, state, position, proposed_by, independent)
        values ($1, $2, $3, $4, $5, $6, $7, $10, $8, $9,
-         coalesce((select max(position) from specs where project_id = $1), 0) + 1, $11)
+         coalesce((select max(position) from specs where project_id = $1), 0) + 1, $11, $12)
        returning id`,
       [
         project.id,
@@ -361,6 +382,7 @@ export async function proposeSpec(
         spec.launch ? 'validated' : 'proposed',
         JSON.stringify(spec.tasks),
         source === 'review' || source === 'routine' ? source : 'person',
+        spec.independent,
       ],
     );
     const specId = inserted.rows[0]!.id;
@@ -404,9 +426,6 @@ export async function decideSpec(
   const effect = effectOf(current.gate, answer as Answer);
   if (!effect || !current.gate) throw new AppError('decision_not_allowed', 409);
   if (effect === 'continue' && !current.lastWork) throw new AppError('decision_not_allowed', 409);
-  if (effect === 'continue' && (await deps.work.busy(row.project_id))) {
-    throw new AppError('work_busy', 409);
-  }
   // The state moves before any long step, and only if nobody moved it since it was read: two
   // decisions on the same spec (a double click, the assistant and the console) never both pass.
   const target: SpecState =
@@ -420,10 +439,11 @@ export async function decideSpec(
   const claimed = await withSystem(deps.db, async (c) => {
     const updated = await c.query(
       `update specs set state = $2, failure = null, resume_at = null, resumes = 0,
-         starts_at = null, held = null,
+         starts_at = null, held = null, ask = $5, due = null, catching_up = false,
          updated_at = now(), version = version + 1
        where id = $1 and state = $3 and version = $4`,
-      [id, target, row.state, row.version],
+      // A change is kept until the agent takes it: it is never refused because the agent is busy.
+      [id, target, row.state, row.version, effect === 'continue' ? comment! : null],
     );
     return updated.rowCount === 1;
   });
@@ -441,34 +461,9 @@ export async function decideSpec(
   } else if (effect === 'queue') {
     await journal(deps.db, row, person.login, 'spec.validated', { source });
   } else if (effect === 'continue') {
-    try {
-      // An agent still at its limit is not started again for nothing: a free one takes over (037).
-      const agent = current.quota
-        ? freeAgent(
-            allowedAgents(
-              await deps.work.limits(person.id),
-              await rulesOf(deps, row.project_id),
-              current.lastWork!.agent,
-            ),
-            current.lastWork!.agent,
-          )
-        : null;
-      await deps.work.continue(
-        person,
-        current.lastWork!.id,
-        comment!,
-        briefOf(row),
-        agent ?? undefined,
-      );
-      if (agent && agent !== row.agent) await setAgent(deps.db, id, agent);
-    } catch (error) {
-      await setState(deps.db, id, {
-        state: row.state,
-        failure: (error as { code?: string }).code ?? 'start_failed',
-      });
-      throw error;
-    }
     await journal(deps.db, row, person.login, 'spec.changes_requested', { source });
+    const failed = (await deps.work.busy(row.project_id)) ? null : await runAsk(deps, id);
+    if (failed) throw failed;
   } else if (effect === 'merge') {
     const merged = row.pr_number
       ? await deps.work
@@ -480,6 +475,17 @@ export async function decideSpec(
       // Before the next spec starts (pump): the staging database has few branches.
       await releaseBranch(deps, row, true);
       await reviewSpec(deps, row);
+    } else if (merged.reason === 'conflict' && current.lastWork) {
+      // Another spec reached staging first: the agent brings it in, then the person reads again,
+      // since the code changed (038).
+      await withSystem(deps.db, (c) =>
+        c.query(
+          `update specs set state = 'in_progress', ask = $2, catching_up = true, failure = null,
+             updated_at = now(), version = version + 1 where id = $1`,
+          [id, catchUpPrompt(row.title)],
+        ),
+      );
+      await journal(deps.db, row, 'pono', 'spec.catching_up', { source });
     } else {
       // Back to review, with the reason the code host gave.
       await setState(deps.db, id, { state: 'to_review', failure: merged.reason });
@@ -524,26 +530,160 @@ export async function moveFirst(deps: SpecsDeps, person: Person, id: string): Pr
   return toSpec(deps, (await rowOf(deps.db, id))!);
 }
 
+/** The person says a waiting spec needs nothing from those still open, or takes it back (038). */
+export async function setIndependent(
+  deps: SpecsDeps,
+  person: Person,
+  id: string,
+  independent: boolean,
+): Promise<Spec> {
+  const row = await ownRow(deps, person, id);
+  const updated = await withSystem(deps.db, (c) =>
+    c.query(
+      `update specs set independent = $2, updated_at = now(), version = version + 1
+       where id = $1 and state in ('proposed', 'validated')`,
+      [id, independent],
+    ),
+  );
+  if (!updated.rowCount) throw new AppError('decision_not_allowed', 409);
+  await journal(deps.db, row, person.login, 'spec.independent', { independent });
+  await pump(deps, row.project_id);
+  return toSpec(deps, (await rowOf(deps.db, id))!);
+}
+
+const codeOf = (error: unknown) => (error as { code?: string }).code ?? 'start_failed';
+
 /**
- * The queue: one spec at a time, from start to staging. When none is being built or reviewed, the
- * first validated one starts (so it starts from a staging that holds the previous one). Called on
- * events only (a launch, a validation, a decision, the end of a work), never on a timer.
+ * Gives the agent what was asked on a spec. Kept when another work began meanwhile (its end calls
+ * the queue back); returns the error when it could not start, the spec being back to the person.
  */
-export async function pump(deps: SpecsDeps, projectId: string): Promise<void> {
-  const blocking = await withSystem(deps.db, async (c) => {
-    const found = await c.query(
-      "select 1 from specs where project_id = $1 and state in ('in_progress', 'to_review')",
+async function runAsk(deps: SpecsDeps, id: string): Promise<Error | null> {
+  const row = await rowOf(deps.db, id);
+  const ask = row?.ask;
+  if (!row || !ask || row.state !== 'in_progress') return null;
+  const claimed = await withSystem(deps.db, async (c) => {
+    const updated = await c.query(
+      `update specs set ask = null, updated_at = now(), version = version + 1
+       where id = $1 and state = 'in_progress' and version = $2 and ask is not null`,
+      [id, row.version],
+    );
+    return updated.rowCount === 1;
+  });
+  if (!claimed) return null;
+  try {
+    const last = (await deps.work.works(id))[0];
+    if (!last) throw new AppError('start_failed', 409);
+    // An agent still at its limit is not started again for nothing: a free one takes over (037).
+    const agent =
+      last.state === 'waiting_quota'
+        ? freeAgent(
+            allowedAgents(
+              await deps.work.limits(row.account_id),
+              await rulesOf(deps, row.project_id),
+              last.agent,
+            ),
+            last.agent,
+          )
+        : null;
+    const login = (await loginOf(deps.db, row.account_id)) ?? 'pono';
+    await deps.work.continue(
+      { id: row.account_id, login },
+      last.id,
+      ask,
+      briefOf(row),
+      agent ?? undefined,
+    );
+    if (agent && agent !== row.agent) await setAgent(deps.db, id, agent);
+    return null;
+  } catch (error) {
+    if (codeOf(error) === 'work_busy') {
+      await withSystem(deps.db, (c) =>
+        c.query("update specs set ask = $2 where id = $1 and state = 'in_progress'", [id, ask]),
+      );
+      return null;
+    }
+    // Back where the person can say it again: to review, or stopped when it has no pull request.
+    await withSystem(deps.db, (c) =>
+      c.query('update specs set catching_up = false where id = $1', [id]),
+    );
+    await setState(deps.db, id, {
+      state: row.pr_number ? 'to_review' : 'in_progress',
+      failure: codeOf(error),
+    });
+    return error as Error;
+  }
+}
+
+/** Marks a separate session to run once the agent is free. */
+async function setDue(db: Database, id: string, due: 'verify' | 'review') {
+  await withSystem(db, (c) => c.query('update specs set due = $2 where id = $1', [id, due]));
+}
+
+/** Takes a waiting session; false when another call of the queue took it first. */
+async function takeDue(db: Database, id: string, due: 'verify' | 'review'): Promise<boolean> {
+  const taken = await withSystem(db, (c) =>
+    c.query('update specs set due = null where id = $1 and due = $2', [id, due]),
+  );
+  return taken.rowCount === 1;
+}
+
+/**
+ * What waited for the agent, before any new spec (038): the person's requests, then a red CI, then
+ * the verifier and the review. True when one of them started.
+ */
+async function pumpWaiting(deps: SpecsDeps, projectId: string): Promise<boolean> {
+  const rows = await withSystem(deps.db, async (c) => {
+    const found = await c.query<SpecRow>(
+      `select ${COLUMNS} from specs s join projects p on p.id = s.project_id
+       where s.project_id = $1 and ((s.state = 'in_progress' and s.ask is not null)
+         or (s.state = 'to_review' and (s.ci_red is not null or s.due = 'verify'))
+         or (s.state = 'on_staging' and s.due = 'review'))
+       order by case when s.ask is not null then 0 when s.state = 'to_review' and s.ci_red is not null
+         then 1 when s.due = 'verify' then 2 else 3 end, s.updated_at`,
       [projectId],
     );
-    return found.rowCount;
+    return found.rows;
   });
-  if (blocking || (await deps.work.busy(projectId))) return;
+  for (const row of rows) {
+    if (row.ask !== null) {
+      const failed = await runAsk(deps, row.id);
+      if (failed) {
+        deps.onFailure?.('spec_change_failed', failed);
+        await waiting(deps, row);
+      }
+    } else if (row.state === 'to_review' && row.ci_red) {
+      await ciRed(deps, row, row.ci_red);
+    } else if (row.due === 'verify') {
+      if ((await takeDue(deps.db, row.id, 'verify')) && !(await verifySpec(deps, row)))
+        await waiting(deps, row);
+    } else if (await takeDue(deps.db, row.id, 'review')) await reviewSpec(deps, row);
+    if (await deps.work.busy(projectId)) return true;
+  }
+  return false;
+}
+
+/**
+ * The queue: one agent at a time in a project. What waited for the agent goes first; then the first
+ * validated spec starts, from a staging that holds the previous one. A spec still to review holds
+ * the others back, except those that need nothing from it (038). Called on events only (a launch, a
+ * decision, the end of a work), never on a timer.
+ */
+export async function pump(deps: SpecsDeps, projectId: string): Promise<void> {
+  if (await deps.work.busy(projectId)) return;
+  if (await pumpWaiting(deps, projectId)) return;
   const next = await withSystem(deps.db, async (c) => {
     const found = await c.query<SpecRow & { login: string }>(
-      `select ${COLUMNS}, a.login from specs s join projects p on p.id = s.project_id
-       join accounts a on a.id = s.account_id
-       where s.project_id = $1 and s.state = 'validated' order by s.position limit 1`,
-      [projectId],
+      `with open as (
+         select count(*) filter (where state = 'in_progress') as building,
+           count(*) filter (where state = 'to_review') as reading
+         from specs where project_id = $1)
+       select ${COLUMNS}, a.login from specs s join projects p on p.id = s.project_id
+       join accounts a on a.id = s.account_id cross join open
+       where s.project_id = $1 and s.state = 'validated' and open.building = 0
+         and (open.reading = 0 or (s.independent and (open.reading < $2 or not s.autonomy
+           or exists (select 1 from decisions d where d.spec_id = s.id))))
+       order by s.position limit 1`,
+      [projectId, MAX_OPEN],
     );
     return found.rows[0];
   });
@@ -565,8 +705,17 @@ export async function pump(deps: SpecsDeps, projectId: string): Promise<void> {
       return pump(deps, projectId);
     }
   }
+  const claimed = await withSystem(deps.db, async (c) => {
+    const updated = await c.query(
+      `update specs set state = 'in_progress', failure = null, updated_at = now(), version = version + 1
+       where id = $1 and state = 'validated' and not exists (
+         select 1 from specs o where o.project_id = $2 and o.state = 'in_progress')`,
+      [next.id, projectId],
+    );
+    return updated.rowCount === 1;
+  });
+  if (!claimed) return;
   try {
-    await setState(deps.db, next.id, { state: 'in_progress' });
     await deps.work.start(
       { id: next.account_id, login: next.login },
       next.slug,
@@ -584,10 +733,11 @@ export async function pump(deps: SpecsDeps, projectId: string): Promise<void> {
     await journal(deps.db, next, 'pono', 'spec.started');
   } catch (error) {
     // Not started (another work began, the sandbox failed): it stays first in the queue.
-    deps.onFailure?.('spec_start_failed', error);
+    const busy = codeOf(error) === 'work_busy';
+    if (!busy) deps.onFailure?.('spec_start_failed', error);
     await setState(deps.db, next.id, {
       state: 'validated',
-      failure: (error as { code?: string }).code ?? 'start_failed',
+      failure: busy ? null : codeOf(error),
     });
   }
 }
@@ -599,7 +749,9 @@ export async function pump(deps: SpecsDeps, projectId: string): Promise<void> {
 export async function resumeQueues(deps: SpecsDeps): Promise<number> {
   const projects = await withSystem(deps.db, async (c) => {
     const found = await c.query<{ project_id: string }>(
-      "select distinct project_id from specs where state = 'validated'",
+      `select distinct project_id from specs where state = 'validated'
+         or (state = 'in_progress' and ask is not null)
+         or (state = 'to_review' and ci_red is not null) or due is not null`,
     );
     return found.rows.map((r) => r.project_id);
   });
@@ -800,7 +952,7 @@ async function relaunch(
     // Not started (another work runs, the sandbox failed): tried again on the next hour, counted.
     deps.onFailure?.('spec_resume_failed', error);
     await setState(deps.db, row.id, {
-      failure: (error as { code?: string }).code ?? 'start_failed',
+      failure: codeOf(error),
     });
     const after = await rowOf(deps.db, row.id);
     if (!after || after.state !== 'in_progress') return;
@@ -886,7 +1038,9 @@ export async function workEnded(
     await afterLimit(deps, row.id, ended);
   } else if (row.state === 'in_progress' && delivery?.state === 'pushed' && delivery.prNumber) {
     await withSystem(deps.db, (c) =>
-      c.query('update specs set resumes = 0, resume_at = null where id = $1', [row.id]),
+      c.query('update specs set resumes = 0, resume_at = null, catching_up = false where id = $1', [
+        row.id,
+      ]),
     );
     await setState(deps.db, row.id, {
       state: 'to_review',
@@ -904,6 +1058,9 @@ export async function workEnded(
   ) {
     // A follow-up that changed nothing (a check, a question): its pull request is still there to
     // review, so the person keeps « yes » (013b, E8: a verification left the spec stuck).
+    await withSystem(deps.db, (c) =>
+      c.query('update specs set catching_up = false where id = $1', [row.id]),
+    );
     await setState(deps.db, row.id, { state: 'to_review' });
     await journal(deps.db, row, 'pono', 'spec.to_review', { pr: row.pr_number, unchanged: true });
   }
@@ -921,7 +1078,10 @@ export async function workEnded(
   await pump(deps, row.project_id);
 }
 
-/** Starts the separate verifier on a delivered spec (spec 018); never blocks the review. */
+/**
+ * Starts the separate verifier on a delivered spec (spec 018); never blocks the review. True when
+ * its verdict will come, now or once the agent is free (038).
+ */
 async function verifySpec(deps: SpecsDeps, row: SpecRow): Promise<boolean> {
   if (!deps.work.verify || !row.criteria.length) return false;
   const login = await withSystem(deps.db, async (c) => {
@@ -942,7 +1102,12 @@ async function verifySpec(deps: SpecsDeps, row: SpecRow): Promise<boolean> {
       },
     )
     .catch(() => null);
-  if (!started) return false;
+  if (!started) {
+    // Another work began first: the verifier goes after it.
+    if (!(await deps.work.busy(row.project_id))) return false;
+    await setDue(deps.db, row.id, 'verify');
+    return true;
+  }
   await withSystem(deps.db, (c) =>
     c.query('insert into verdicts (spec_id, account_id, work_id) values ($1, $2, $3)', [
       row.id,
@@ -982,6 +1147,7 @@ export async function verdictGiven(
     readable: Boolean(verified.items),
   });
   if (row.state === 'to_review') await waiting(deps, row);
+  await pump(deps, row.project_id);
 }
 
 /** What the agent is told when the checks of its pull request ended red (spec 018). */
@@ -1065,10 +1231,16 @@ async function ciRed(
       of: red.retries,
     });
   } catch (error) {
-    await setState(deps.db, row.id, {
-      state: 'to_review',
-      failure: (error as { code?: string }).code ?? 'start_failed',
-    });
+    const busy = codeOf(error) === 'work_busy';
+    await setState(deps.db, row.id, { state: 'to_review', failure: busy ? null : codeOf(error) });
+    // Another work began first: the red CI is seen again at its end, this retry not counted.
+    if (busy)
+      await withSystem(deps.db, (c) =>
+        c.query('update specs set ci_red = $2, ci_retries = ci_retries - 1 where id = $1', [
+          row.id,
+          JSON.stringify(red),
+        ]),
+      );
   }
 }
 
@@ -1173,6 +1345,14 @@ async function reviewSpec(deps: SpecsDeps, row: SpecRow): Promise<void> {
   if (!login) return;
   const works = await deps.work.works(row.id);
   const verdict = await verdictOf(deps.db, row.id, works);
+  const open = await withSystem(deps.db, async (c) => {
+    const found = await c.query<{ number: string; title: string }>(
+      `select number, title from specs where project_id = $1 and id <> $2
+         and state in ('proposed', 'validated', 'in_progress', 'to_review') order by position limit 20`,
+      [row.project_id, row.id],
+    );
+    return found.rows.map((s) => `${s.number} ${s.title}`);
+  });
   // The person's words settle the verdict: without them, a review once proposed to undo a change
   // the person had asked for and accepted (037).
   const words = await withSystem(deps.db, async (c) => {
@@ -1198,6 +1378,7 @@ async function reviewSpec(deps: SpecsDeps, row: SpecRow): Promise<void> {
         },
         verdict: verdictWords(verdict, row.criteria),
         words,
+        open,
         fallback: rules.fallback,
         propose: rules.level !== 'signal',
       },
@@ -1206,7 +1387,11 @@ async function reviewSpec(deps: SpecsDeps, row: SpecRow): Promise<void> {
       deps.onFailure?.('review_start_failed', error);
       return null;
     });
-  if (!started) return;
+  if (!started) {
+    // An agent works on another spec: the review goes after it, instead of being lost (038).
+    if (await deps.work.busy(row.project_id)) await setDue(deps.db, row.id, 'review');
+    return;
+  }
   await withSystem(deps.db, (c) =>
     c.query('insert into reviews (spec_id, account_id, work_id) values ($1, $2, $3)', [
       row.id,

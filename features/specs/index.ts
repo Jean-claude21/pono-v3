@@ -12,6 +12,7 @@ export {
   replanSpecs,
   resumeLimited,
   resumeQueues,
+  setIndependent,
   specOf,
   checksFailed,
   ciPrompt,
