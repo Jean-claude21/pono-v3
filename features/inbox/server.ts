@@ -14,9 +14,10 @@ export function inboxRoutes({ deps }: { deps: InboxDeps }): Hono<AccountEnv> {
     const account = c.get('account');
     const items = await waitingFor(deps, account.id);
     return c.json<WaitingResponse>({
-      items: items.map(({ key: _key, since, ...item }) => ({
+      items: items.map(({ key: _key, since, resumesAt, ...item }) => ({
         ...item,
         since: since.toISOString(),
+        resumesAt: resumesAt?.toISOString() ?? null,
       })),
       mail: await mailSetting(deps, account.id),
     });

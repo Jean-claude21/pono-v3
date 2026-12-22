@@ -387,6 +387,8 @@
   "inbox_kind_validate": "To validate",
   "inbox_kind_review": "To review",
   "inbox_kind_stuck": "Stopped",
+  "inbox_kind_limit": "Limit reached",
+  "inbox_resumes": "start it again from {date}",
   "inbox_kind_secret": "Secret asked",
   "inbox_verdict": "{pass} of {total} passed",
   "inbox_since": "since {date}",

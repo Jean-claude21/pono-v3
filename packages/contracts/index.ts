@@ -434,11 +434,13 @@ export type MinutesResponse = z.infer<typeof MinutesResponse>;
 export const WaitingResponse = z.object({
   items: z.array(
     z.object({
-      kind: z.enum(['validate', 'review', 'stuck', 'secret']),
+      kind: z.enum(['validate', 'review', 'stuck', 'limit', 'secret']),
       project: z.object({ slug: z.string(), name: z.string() }),
       subject: z.string(),
       verdict: z.object({ pass: z.number(), total: z.number() }).nullable(),
       since: z.string(),
+      /** An agent at its usage limit: when it can be started again, if known (spec 027b). */
+      resumesAt: z.string().nullable(),
       path: z.string(),
     }),
   ),
