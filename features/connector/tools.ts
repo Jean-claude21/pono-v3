@@ -17,6 +17,7 @@ import {
 } from '@pono/specs';
 import { addPhoto, photosOfProject, type ImagesDeps } from '@pono/images';
 import { listSecrets, requestSecretFor, type SecretsDeps } from '@pono/secrets';
+import { listTools, projectTools, type ToolsDeps } from '@pono/tools';
 import {
   captureKeys,
   captureOf,
@@ -60,6 +61,8 @@ export interface ConnectorDeps {
   images?: ImagesDeps | undefined;
   /** The application's secrets (spec 021); absent, project_secrets is refused. */
   secrets?: SecretsDeps | undefined;
+  /** The person's own accounts at outside services (spec 038d). */
+  tools?: ToolsDeps | undefined;
   /** How far Pono goes without the person (spec 035). */
   autonomy?: AutonomyDeps | undefined;
   /** The summary of what waits and moved (spec 036). */
@@ -86,8 +89,10 @@ interface Person {
 import { readyFeatures } from '@pono/starters';
 import {
   autonomyText,
+  databaseChoices,
   doubtProofs,
   INSTRUCTIONS,
+  projectToolsText,
   proofText,
   specLine,
   TOOLS,
@@ -467,6 +472,7 @@ export async function callTool(
             ].join('\n'),
           );
         const { method } = known;
+        const ownDatabases = deps.tools ? databaseChoices(await listTools(deps.tools, person)) : [];
         return text(
           [
             `${method.label} (${method.id})${known.mine ? ", the person's own method" : ''}. ${method.when}`,
@@ -500,6 +506,7 @@ export async function callTool(
                   ...method.spec.rules.map((r) => `- ${r}`),
                 ]
               : []),
+            ...ownDatabases,
             '',
             ...FRAMING_STEPS,
           ].join('\n'),
@@ -527,6 +534,7 @@ export async function callTool(
                 repository: args.repository,
                 ...(typeof args.idea === 'string' ? { idea: args.idea } : {}),
                 ...(args.method !== undefined ? { method: args.method } : {}),
+                ...(args.database !== undefined ? { database: args.database } : {}),
               })
             : await createProject(projectsDeps, person, {
                 name: args.name,
@@ -535,6 +543,7 @@ export async function callTool(
                 ...(args.brief !== undefined ? { brief: args.brief } : {}),
                 ...(args.phases !== undefined ? { phases: args.phases } : {}),
                 ...(args.starter !== undefined ? { starter: args.starter } : {}),
+                ...(args.database !== undefined ? { database: args.database } : {}),
               });
         if (project.origin === 'imported' && project.state === 'ready')
           return text(
@@ -641,6 +650,14 @@ export async function callTool(
               `Secrets asked, waiting for the person: ${listed.requests.map((r) => r.name).join(', ')}. They give them in the console: ${base ? `${base}/projects/${project.slug}#secrets` : 'the project page'}.`,
             );
         }
+        if (name === 'project_status' && deps.tools)
+          lines.push(
+            projectToolsText(
+              await listTools(deps.tools, person),
+              await projectTools(deps.tools, person, project.slug),
+              base ? `${base}/projects/${project.slug}#tools` : 'the project page',
+            ),
+          );
         return name === 'project_status'
           ? {
               ...text(lines.join('\n')),

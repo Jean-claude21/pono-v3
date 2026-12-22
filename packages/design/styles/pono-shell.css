@@ -3016,3 +3016,88 @@ a.rm-ev:hover {
     width: 132px;
   }
 }
+
+/* Outside tools (038d): one line per account or category, its details under it. */
+.otl-b {
+  display: grid;
+  gap: 12px;
+}
+.otl {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  list-style: none;
+}
+.otl-b .otl {
+  padding: 0;
+}
+.otl-b .otl + .otl {
+  border-top: 1px solid var(--b1);
+}
+.otl-r {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 10px 0;
+}
+.otl-r + .otl-r {
+  border-top: 1px solid var(--b1);
+}
+.otl-t {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.otl-t b {
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  font-weight: 600;
+}
+.otl-t small {
+  overflow-wrap: anywhere;
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+.otl-m {
+  display: grid;
+  grid-column: 2 / -1;
+  gap: 8px;
+  min-width: 0;
+}
+.otl-m .st-note {
+  padding: 0;
+}
+.otl-m .acts {
+  gap: 4px 16px;
+  margin: 0;
+}
+.otl-m .acts .btn {
+  height: 32px;
+}
+.otl-w {
+  margin: 0;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.otl-f {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+.otl-form .agent-form {
+  max-width: 620px;
+}
+.otl-form h2:focus {
+  outline: none;
+}
+:is(.otl-m, .otl-form, .sec-ask) a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (max-width: 720px) {
+  .otl-m {
+    grid-column: 1 / -1;
+  }
+}

@@ -1,0 +1,71 @@
+import { z } from 'zod';
+
+export const CATEGORIES = ['hosting', 'database', 'email'] as const;
+export const Category = z.enum(CATEGORIES);
+export type Category = z.infer<typeof Category>;
+
+/** At most this many accounts for one person. */
+export const TOOL_LIMIT = 30;
+
+const text = (max: number) => z.string().trim().max(max);
+
+/** What the person gives to connect a tool; the key comes in the body only. */
+export const NewTool = z.object({
+  kind: text(40).min(1),
+  label: text(60).default(''),
+  address: text(300).default(''),
+  key: text(4000).min(1),
+});
+
+/** What the person chooses for a project in one category. */
+export const ToolChoice = z.object({
+  tool: z.uuid(),
+  place: text(200).nullish(),
+  /** E-mails: the address the application sends from. */
+  sender: text(254).nullish(),
+});
+export type ToolChoice = z.infer<typeof ToolChoice>;
+
+/** The vault context of a key: bound to its account and its tool. */
+export const sealContext = (accountId: string, toolId: string) => `tool:${accountId}:${toolId}`;
+
+/**
+ * The address of a self-hosted tool, without its path's end. Only `https`: over `http` the key would
+ * travel in clear. No sign-in in the address, no query.
+ */
+export function checkAddress(raw: string): string | null {
+  const typed = raw.trim();
+  const full = /^[a-z][a-z0-9+.-]*:\/\//i.test(typed) ? typed : `https://${typed}`;
+  if (!URL.canParse(full)) return null;
+  const url = new URL(full);
+  if (url.protocol !== 'https:' || url.username || url.password) return null;
+  if (!url.hostname.includes('.') && !url.hostname.startsWith('[')) return null;
+  return `${url.origin}${url.pathname}`.replace(/\/+$/, '');
+}
+
+export interface Place {
+  id: string;
+  name: string;
+}
+
+/** The place asked, or the only one there is; `undefined` when the person must choose. */
+export function placeFor(places: readonly Place[], asked: string | null | undefined) {
+  if (asked) return places.find((p) => p.id === asked);
+  return places.length === 1 ? places[0] : undefined;
+}
+
+/** The sender's domain among those the account may send from (a subdomain is its own domain). */
+export function senderPlace(places: readonly Place[], sender: string): Place | undefined {
+  if (!/^[^\s@<>"']+@[^\s@<>"']+$/.test(sender)) return undefined;
+  const domain = sender.split('@')[1]!.toLowerCase();
+  return places.find((p) => p.name.toLowerCase() === domain);
+}
+
+/** A label nobody has yet: the name of the tool, then « name 2 »… */
+export function freeLabel(wanted: string, taken: readonly string[]): string {
+  const used = new Set(taken.map((l) => l.toLowerCase()));
+  const base = wanted.slice(0, 55);
+  let label = base;
+  for (let n = 2; used.has(label.toLowerCase()); n += 1) label = `${base} ${n}`;
+  return label;
+}

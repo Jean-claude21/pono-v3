@@ -854,3 +854,56 @@ export const SecretsResponse = z.object({
   limit: z.number().int(),
 });
 export type SecretsResponse = z.infer<typeof SecretsResponse>;
+
+/** The categories of outside tools a project can use (spec 038d). */
+export const TOOL_CATEGORIES = ['hosting', 'database', 'email'] as const;
+const ToolCategory = z.enum(TOOL_CATEGORIES);
+export type ToolCategory = z.infer<typeof ToolCategory>;
+
+/** One of the person's own accounts at a tool: never its key. */
+export const ToolAccount = z.object({
+  id: z.string(),
+  kind: z.string(),
+  category: ToolCategory,
+  label: z.string(),
+  /** A self-hosted tool's address. */
+  address: z.string().nullable(),
+  /** Whose account the tool says it is. */
+  identity: z.string(),
+  /** Where it can put things: teams, servers, organisations, verified domains. */
+  places: z.array(z.object({ id: z.string(), name: z.string() })),
+  /** What went wrong at the last check, as a code. */
+  problem: z.string().nullable(),
+  checkedAt: z.string(),
+  projects: z.array(z.object({ slug: z.string(), name: z.string() })),
+});
+export type ToolAccount = z.infer<typeof ToolAccount>;
+
+/** `GET /v1/tools`: what can be connected, and what is. */
+export const ToolsResponse = z.object({
+  kinds: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      category: ToolCategory,
+      selfHosted: z.boolean(),
+      /** Where the key is made: an address, or a path on the person's own server. */
+      keyPage: z.string(),
+    }),
+  ),
+  accounts: z.array(ToolAccount),
+});
+export type ToolsResponse = z.infer<typeof ToolsResponse>;
+
+/** `GET /v1/projects/:slug/tools`: the account used in each category that has one. */
+export const ProjectToolsResponse = z.object({
+  choices: z.array(
+    z.object({
+      category: ToolCategory,
+      tool: z.string(),
+      place: z.string().nullable(),
+      sender: z.string().nullable(),
+    }),
+  ),
+});
+export type ProjectToolsResponse = z.infer<typeof ProjectToolsResponse>;

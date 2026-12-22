@@ -21,6 +21,7 @@
     "@pono/work": "workspace:*",
     "@pono/specs": "workspace:*",
     "@pono/secrets": "workspace:*",
+    "@pono/tools": "workspace:*",
     "@pono/inbox": "workspace:*",
     "@pono/keys": "workspace:*",
     "@pono/images": "workspace:*",

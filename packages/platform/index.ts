@@ -7,3 +7,4 @@ export { withAccount, withSystem, bypassesRowLevelSecurity, type Scoped } from '
 export { recordJournal, readJournal, type JournalEntry, type JournalRecord } from './journal.ts';
 export { createLogger, redact, type Logger, type LogLevel } from './logger.ts';
 export { createVault, type Vault } from './vault.ts';
+export { privateAddress, publicFetch } from './public-fetch.ts';

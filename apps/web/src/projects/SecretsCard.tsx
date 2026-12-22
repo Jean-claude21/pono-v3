@@ -179,6 +179,11 @@ function Asked({
         ) : null}
       </div>
       {request.reason ? <p className="sec-reason">{request.reason}</p> : null}
+      {request.name === 'MAIL_API_KEY' ? (
+        <p className="st-note">
+          {m.secrets_from_tool()} <a href="?tab=tools&view=tools">{m.secrets_from_tool_link()}</a>
+        </p>
+      ) : null}
       <div className="acts">
         <button type="button" className="btn pri" onClick={onGive}>
           {m.secrets_give()}

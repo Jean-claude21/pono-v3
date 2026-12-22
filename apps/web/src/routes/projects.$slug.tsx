@@ -28,6 +28,7 @@ import { usePageSearch } from '@/shell/usePageSearch.ts';
 import { needsPerson } from '@/specs/labels.ts';
 import type { RequestDraft } from '@/specs/RequestBox.tsx';
 import { SpecsPane } from '@/specs/SpecsPane.tsx';
+import { ProjectTools } from '@/tools/ProjectTools.tsx';
 
 const loadSheet = createServerFn({ method: 'GET' })
   .validator((slug: string) => slug)
@@ -103,6 +104,7 @@ export const Route = createFileRoute('/projects/$slug')({
 const ANCHOR: Record<string, { tab: string; view: string }> = {
   '#secrets': { tab: 'tools', view: 'secrets' },
   '#photos': { tab: 'tools', view: 'photos' },
+  '#tools': { tab: 'tools', view: 'tools' },
 };
 
 function ProjectSheet() {
@@ -113,6 +115,8 @@ function ProjectSheet() {
   const slug = project.slug;
   const read = useRoadmap(slug, ready);
   const [draft, setDraft] = useState<RequestDraft>({ text: '', agent: null, sent: [] });
+  // Choosing an e-mail account changes the application's keys: their list is read again.
+  const [keysRead, setKeysRead] = useState(0);
   useEffect(() => {
     const target = ANCHOR[window.location.hash];
     if (ready && target) at.go(target, true);
@@ -170,6 +174,7 @@ function ProjectSheet() {
   const tab = tabOf(at.tab, items);
   const setView = (view: string) => at.go({ tab, view }, true);
   const tools: PageTab[] = [
+    { key: 'tools', label: m.connections_tools() },
     { key: 'owns', label: m.tools_owns() },
     { key: 'photos', label: m.photos_title() },
     { key: 'secrets', label: m.tools_keys() },
@@ -211,6 +216,13 @@ function ProjectSheet() {
       </Pane>
       <Pane on={tab === 'tools'}>
         <Views label={m.tab_tools()} items={tools} current={tool} onSelect={setView} />
+        <Pane on={tool === 'tools'}>
+          <ProjectTools
+            slug={slug}
+            repository={repository}
+            onChanged={() => setKeysRead((n) => n + 1)}
+          />
+        </Pane>
         <Pane on={tool === 'owns'}>
           <div className="g-2">
             <OwnsCard project={project} steps={steps} />
@@ -221,7 +233,7 @@ function ProjectSheet() {
           <PhotosCard slug={slug} />
         </Pane>
         <Pane on={tool === 'secrets'}>
-          <SecretsCard slug={slug} />
+          <SecretsCard key={keysRead} slug={slug} />
         </Pane>
       </Pane>
       <Pane on={tab === 'settings'}>

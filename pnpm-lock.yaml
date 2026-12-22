@@ -50,6 +50,9 @@ importers:
       '@pono/adapter-browser':
         specifier: workspace:*
         version: link:../../packages/adapters/browser
+      '@pono/adapter-coolify':
+        specifier: workspace:*
+        version: link:../../packages/adapters/coolify
       '@pono/adapter-dev-identity':
         specifier: workspace:*
         version: link:../../packages/adapters/dev-identity
@@ -62,6 +65,9 @@ importers:
       '@pono/adapter-neon':
         specifier: workspace:*
         version: link:../../packages/adapters/neon
+      '@pono/adapter-netlify':
+        specifier: workspace:*
+        version: link:../../packages/adapters/netlify
       '@pono/adapter-openai':
         specifier: workspace:*
         version: link:../../packages/adapters/openai
@@ -116,6 +122,9 @@ importers:
       '@pono/specs':
         specifier: workspace:*
         version: link:../../features/specs
+      '@pono/tools':
+        specifier: workspace:*
+        version: link:../../features/tools
       '@pono/work':
         specifier: workspace:*
         version: link:../../features/work
@@ -292,6 +301,9 @@ importers:
       '@pono/starters':
         specifier: workspace:*
         version: link:../../packages/starters
+      '@pono/tools':
+        specifier: workspace:*
+        version: link:../tools
       '@pono/work':
         specifier: workspace:*
         version: link:../work
@@ -512,6 +524,9 @@ importers:
       '@pono/testing':
         specifier: workspace:*
         version: link:../../packages/testing
+      '@pono/tools':
+        specifier: workspace:*
+        version: link:../tools
       '@pono/work':
         specifier: workspace:*
         version: link:../work
@@ -634,6 +649,34 @@ importers:
         specifier: workspace:*
         version: link:../../packages/testing
 
+  features/tools:
+    dependencies:
+      '@pono/accounts':
+        specifier: workspace:*
+        version: link:../accounts
+      '@pono/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@pono/platform':
+        specifier: workspace:*
+        version: link:../../packages/platform
+      '@pono/projects':
+        specifier: workspace:*
+        version: link:../projects
+      '@pono/secrets':
+        specifier: workspace:*
+        version: link:../secrets
+      hono:
+        specifier: ^4.13.12
+        version: 4.13.27
+      zod:
+        specifier: ^4.6.6
+        version: 4.6.7
+    devDependencies:
+      '@pono/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
+
   features/work:
     dependencies:
       '@pono/accounts':
@@ -693,12 +736,17 @@ importers:
         specifier: 1.66.0
         version: 1.66.0
 
+  packages/adapters/coolify: {}
+
   packages/adapters/dev-identity: {}
 
   packages/adapters/github: {}
 
   packages/adapters/images:
     dependencies:
+      '@pono/platform':
+        specifier: workspace:*
+        version: link:../../platform
       sharp:
         specifier: 0.34.5
         version: 0.34.5
@@ -711,6 +759,8 @@ importers:
       pg:
         specifier: ^8.23.0
         version: 8.23.1
+
+  packages/adapters/netlify: {}
 
   packages/adapters/openai: {}
 

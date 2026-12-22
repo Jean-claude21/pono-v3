@@ -1,0 +1,356 @@
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { Icon } from '@pono/design';
+import { TOOL_CATEGORIES, type ToolAccount, type ToolsResponse } from '@pono/contracts';
+import { getLocale } from '@/paraglide/runtime.js';
+import * as m from '@/paraglide/messages.js';
+import { zone } from '@/shell/zone.ts';
+import { CATEGORY_LABEL, CATEGORY_NOTE, keyHelp, problemText } from './labels.ts';
+import { ToolLogo } from './ToolLogo.tsx';
+import { send, type useTools } from './useTools.ts';
+
+type Kind = ToolsResponse['kinds'][number];
+
+/** The person's own accounts at outside tools, by category (spec 038d). */
+export function ToolsPane({ read }: Readonly<{ read: ReturnType<typeof useTools> }>) {
+  const { tools, failed, load } = read;
+  const [linking, setLinking] = useState<Kind | null>(null);
+  if (!tools)
+    return (
+      <p className="box pg-empty" role="status">
+        {failed ? m.error_network() : m.tools_loading()}
+      </p>
+    );
+  return (
+    <>
+      <p className="msg">{m.tools_intro()}</p>
+      {linking ? (
+        <LinkForm
+          key={linking.id}
+          kind={linking}
+          onClose={() => setLinking(null)}
+          onLinked={() => {
+            setLinking(null);
+            void load();
+          }}
+        />
+      ) : null}
+      <div className="g-3">
+        {TOOL_CATEGORIES.map((category) => {
+          const accounts = tools.accounts.filter((a) => a.category === category);
+          return (
+            <section key={category} className="box" aria-labelledby={`tools-${category}`}>
+              <header className="box-h">
+                <h2 id={`tools-${category}`}>{CATEGORY_LABEL[category]()}</h2>
+              </header>
+              <div className="box-b otl-b">
+                <p className="st-note">{CATEGORY_NOTE[category]()}</p>
+                {accounts.length ? (
+                  <ul className="otl">
+                    {accounts.map((account) => (
+                      <Account
+                        key={account.id}
+                        account={account}
+                        kind={tools.kinds.find((k) => k.id === account.kind)}
+                        onChanged={load}
+                      />
+                    ))}
+                  </ul>
+                ) : null}
+                <ul className="otl">
+                  {tools.kinds
+                    .filter((kind) => kind.category === category)
+                    .map((kind) => (
+                      <li key={kind.id} className="otl-r">
+                        <ToolLogo kind={kind.id} />
+                        <span className="otl-t">
+                          <b>{kind.name}</b>
+                          <small>{kind.selfHosted ? m.tool_self_hosted() : m.tool_online()}</small>
+                        </span>
+                        <button
+                          type="button"
+                          className="btn"
+                          aria-label={m.tool_link_named({ name: kind.name })}
+                          onClick={() => setLinking(kind)}
+                        >
+                          {accounts.some((a) => a.kind === kind.id)
+                            ? m.tool_link_another()
+                            : m.agents_connect()}
+                        </button>
+                      </li>
+                    ))}
+                </ul>
+              </div>
+            </section>
+          );
+        })}
+      </div>
+      <p className="st-note">{m.tools_safety()}</p>
+    </>
+  );
+}
+
+function KeyField({
+  id,
+  value,
+  onChange,
+}: Readonly<{ id: string; value: string; onChange: (value: string) => void }>) {
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="field">
+      <label htmlFor={id}>{m.tool_key()}</label>
+      <div className="pw">
+        <input
+          id={id}
+          className="in-t mono"
+          type={shown ? 'text' : 'password'}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          spellCheck={false}
+          autoComplete="off"
+          required
+        />
+        <button
+          type="button"
+          className="pw-t"
+          aria-pressed={shown}
+          onClick={() => setShown(!shown)}
+        >
+          <Icon name={shown ? 'i-eye-off' : 'i-eye'} />
+          {shown ? m.secret_hide() : m.secret_show()}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Problem({ code }: Readonly<{ code: string | null }>) {
+  return code ? (
+    <p className="err" role="alert">
+      <Icon name="i-alert" />
+      <span>{problemText(code)}</span>
+    </p>
+  ) : null;
+}
+
+/** The page where the key is made; on the person's own server once its address is typed. */
+function keyPage(kind: Kind, address: string | null): string | null {
+  if (!kind.selfHosted) return kind.keyPage;
+  const typed = (address ?? '').trim().replace(/\/+$/, '');
+  const full = /^https:\/\//i.test(typed) ? typed : `https://${typed}`;
+  return typed.includes('.') && URL.canParse(full) ? `${full}${kind.keyPage}` : null;
+}
+
+function KeyHelp({ kind, address }: Readonly<{ kind: Kind; address: string | null }>) {
+  const page = keyPage(kind, address);
+  return (
+    <p className="st-note">
+      {keyHelp(kind.id)}{' '}
+      {page ? (
+        <a href={page} target="_blank" rel="noreferrer">
+          {m.tool_key_page({ name: kind.name })}
+        </a>
+      ) : null}
+    </p>
+  );
+}
+
+/** Links an account: the key is tried at the tool before it is kept. */
+function LinkForm({
+  kind,
+  onClose,
+  onLinked,
+}: Readonly<{ kind: Kind; onClose: () => void; onLinked: () => void }>) {
+  const id = useId();
+  const title = useRef<HTMLHeadingElement>(null);
+  const [address, setAddress] = useState('');
+  const [key, setKey] = useState('');
+  const [label, setLabel] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  // It opens above the list: brought into view, for the keyboard too.
+  useEffect(() => title.current?.focus(), []);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setProblem(null);
+    const code = await send('POST', '/v1/tools', { kind: kind.id, key, address, label });
+    setBusy(false);
+    if (code) return setProblem(code);
+    onLinked();
+  }
+
+  return (
+    <section className="box otl-form" aria-labelledby={`${id}-h`}>
+      <header className="box-h">
+        <ToolLogo kind={kind.id} />
+        <h2 id={`${id}-h`} ref={title} tabIndex={-1}>
+          {m.tool_link_named({ name: kind.name })}
+        </h2>
+      </header>
+      <form className="box-b agent-form" onSubmit={(e) => void submit(e)} autoComplete="off">
+        {kind.selfHosted ? (
+          <div className="field">
+            <label htmlFor={`${id}-address`}>{m.tool_address()}</label>
+            <input
+              id={`${id}-address`}
+              className="in-t mono"
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              placeholder={m.tool_address_placeholder()}
+              spellCheck={false}
+              inputMode="url"
+              required
+            />
+          </div>
+        ) : null}
+        <KeyHelp kind={kind} address={address} />
+        <KeyField id={`${id}-key`} value={key} onChange={setKey} />
+        <div className="field">
+          <label htmlFor={`${id}-label`}>{m.tool_label()}</label>
+          <input
+            id={`${id}-label`}
+            className="in-t"
+            value={label}
+            onChange={(e) => setLabel(e.target.value)}
+            placeholder={m.tool_label_placeholder({ name: kind.name })}
+            maxLength={50}
+          />
+        </div>
+        <Problem code={problem} />
+        <div className="acts">
+          <button type="submit" className="btn pri" disabled={busy || !key.trim()}>
+            {busy ? m.tool_trying() : m.tool_try_and_link()}
+          </button>
+          <button type="button" className="btn ghost" onClick={onClose}>
+            {m.agents_cancel()}
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+}
+
+/** One linked account: whose it is, whether its key works, the projects that use it. */
+function Account({
+  account,
+  kind,
+  onChanged,
+}: Readonly<{ account: ToolAccount; kind: Kind | undefined; onChanged: () => Promise<void> }>) {
+  const id = useId();
+  const [mode, setMode] = useState<'rest' | 'key' | 'remove'>('rest');
+  const [key, setKey] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const date = new Intl.DateTimeFormat(getLocale(), {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: zone(),
+  });
+  const path = `/v1/tools/${account.id}`;
+  // Some tools only say who it is by its places.
+  const places = account.places.map((p) => p.name).join(', ');
+  const about = [...new Set([account.identity, places])].filter(Boolean).join(' · ');
+
+  async function act(call: () => Promise<string | null>) {
+    setBusy(true);
+    setProblem(null);
+    const code = await call();
+    setBusy(false);
+    if (code) return setProblem(code);
+    setMode('rest');
+    setKey('');
+    await onChanged();
+  }
+
+  return (
+    <li className="otl-r">
+      <ToolLogo kind={account.kind} />
+      <span className="otl-t">
+        <b>{account.label}</b>
+        <small>{about}</small>
+        {account.address ? <small className="mono">{account.address}</small> : null}
+      </span>
+      <span className={account.problem ? 'state bad' : 'state ok'}>
+        <i aria-hidden="true" />
+        {account.problem ? m.tool_state_problem() : m.tool_state_linked()}
+      </span>
+      <div className="otl-m">
+        {account.problem ? <p className="otl-w">{problemText(account.problem)}</p> : null}
+        <p className="st-note">
+          {m.tool_checked({ date: date.format(new Date(account.checkedAt)) })}
+          {' · '}
+          {account.projects.length ? m.tool_used_by() : m.tool_unused()}{' '}
+          {account.projects.map((p, i) => (
+            <span key={p.slug}>
+              {i ? ', ' : ''}
+              <a href={`/projects/${p.slug}?tab=tools&view=tools`}>{p.name}</a>
+            </span>
+          ))}
+        </p>
+        {mode === 'key' && kind ? (
+          <form
+            className="agent-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void act(() => send('PUT', `${path}/key`, { key }));
+            }}
+          >
+            <KeyHelp kind={kind} address={account.address} />
+            <KeyField id={`${id}-key`} value={key} onChange={setKey} />
+            <Problem code={problem} />
+            <div className="acts">
+              <button type="submit" className="btn pri" disabled={busy || !key.trim()}>
+                {busy ? m.tool_trying() : m.tool_try_and_replace()}
+              </button>
+              <button type="button" className="btn ghost" onClick={() => setMode('rest')}>
+                {m.agents_cancel()}
+              </button>
+            </div>
+          </form>
+        ) : (
+          <>
+            <Problem code={problem} />
+            {mode === 'remove' ? <p className="otl-w">{m.tool_remove_note()}</p> : null}
+            <div className="acts">
+              {mode === 'remove' ? (
+                <>
+                  <button
+                    type="button"
+                    className="btn danger"
+                    disabled={busy}
+                    onClick={() => void act(() => send('DELETE', path))}
+                  >
+                    {m.secrets_remove_confirm()}
+                  </button>
+                  <button type="button" className="btn ghost" onClick={() => setMode('rest')}>
+                    {m.agents_cancel()}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="btn ghost"
+                    disabled={busy}
+                    onClick={() => void act(() => send('POST', `${path}/check`, {}))}
+                  >
+                    {busy ? m.tool_trying() : m.tool_check()}
+                  </button>
+                  <button type="button" className="btn ghost" onClick={() => setMode('key')}>
+                    {m.tool_replace_key()}
+                  </button>
+                  {account.projects.length ? null : (
+                    <button type="button" className="btn ghost" onClick={() => setMode('remove')}>
+                      {m.secrets_remove()}
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+    </li>
+  );
+}

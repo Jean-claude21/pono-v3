@@ -65,8 +65,14 @@ export interface RepositoryHost {
   ): Promise<'protected' | 'unavailable'>;
 }
 
-/** Where the project's databases live: Pono's own account at the host, not the person's. */
+/**
+ * Where the project's databases live: Pono's own account at the host, or the person's own when the
+ * project was created with it (spec 038d); `projectId` tells which.
+ */
 export interface DatabaseHost {
-  create(name: string): Promise<{ id: string; connectionUri: string; region: string }>;
+  create(
+    name: string,
+    projectId: string,
+  ): Promise<{ id: string; connectionUri: string; region: string }>;
   delete(id: string): Promise<void>;
 }

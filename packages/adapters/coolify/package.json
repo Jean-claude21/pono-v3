@@ -1,0 +1,12 @@
+{
+  "name": "@pono/adapter-coolify",
+  "private": true,
+  "type": "module",
+  "description": "A person's own Coolify server (spec 038d): address and key tried, its team, its servers.",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}

@@ -1,7 +1,8 @@
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { sharpCodec } from './codec.ts';
-import { privateAddress, publicFetch } from './fetch.ts';
+import { privateAddress } from '@pono/platform';
+import { publicFetch } from './fetch.ts';
 
 describe('the images adapters (018b)', () => {
   it('reduces a photo, turns it upright and drops its metadata, GPS included (C2)', async () => {
