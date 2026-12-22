@@ -46,6 +46,7 @@ export {
   worksOfSpec,
   captureKeys,
   captureOf,
+  proofOf,
   followWork,
   forgetSessions,
   listWorks,

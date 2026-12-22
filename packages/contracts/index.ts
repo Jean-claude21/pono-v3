@@ -267,16 +267,43 @@ const SpecWorkResponse = z.object({
 
 /** One criterion as the separate verifier judged it from the captures (spec 018). */
 export const VERDICTS = ['pass', 'fail', 'unclear'] as const;
+/** What a capture of the verifier shows (spec 038c): a page, or a step of a journey. */
+export const CaptureSource = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('page'),
+    path: z.string(),
+    device: z.enum(['desktop', 'phone']),
+    /** The page as it was on staging, before this spec. */
+    before: z.boolean(),
+  }),
+  z.object({
+    kind: z.literal('journey'),
+    name: z.string(),
+    step: z.number().int(),
+    failed: z.boolean(),
+  }),
+]);
+export type CaptureSource = z.infer<typeof CaptureSource>;
+/** A capture a verdict rests on: its number in the verification, and what it shows. */
+export const CriterionProof = z.object({ n: z.number().int().min(1), source: CaptureSource });
+export type CriterionProof = z.infer<typeof CriterionProof>;
+/** The proof to show first: the application as it is now, before the page as it was. */
+export const mainProof = (proofs: readonly CriterionProof[]): CriterionProof | undefined =>
+  proofs.find((p) => p.source.kind === 'journey' || !p.source.before) ?? proofs[0];
 export const CriterionVerdict = z.object({
   criterion: z.number().int().min(1),
   verdict: z.enum(VERDICTS),
   reason: z.string().max(400),
+  /** The captures it rests on (spec 038c); absent from a verdict given before. */
+  proofs: z.array(CriterionProof).optional(),
 });
 export type CriterionVerdict = z.infer<typeof CriterionVerdict>;
 /** The verifier's answer for a spec: running, done (one verdict per criterion), or unreadable. */
 export const SpecVerdict = z.object({
   state: z.enum(['running', 'done', 'unreadable']),
   items: z.array(CriterionVerdict),
+  /** The verification, whose captures are at `/v1/works/:id/proofs/:n` (spec 038c). */
+  workId: z.string().nullable().default(null),
   at: z.string(),
 });
 export type SpecVerdict = z.infer<typeof SpecVerdict>;

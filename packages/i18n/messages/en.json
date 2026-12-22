@@ -822,5 +822,14 @@
   "spec_note_abandoned": "You abandoned it.",
   "verdict_score": "{pass} of {total} passed",
   "verdict_failed": "failed: {count}",
-  "work_about": "This work"
+  "work_about": "This work",
+  "proof_none": "No capture shows it: look at this point yourself.",
+  "proof_list": "Captures of criterion {n}",
+  "proof_home": "Home",
+  "proof_phone": "phone",
+  "proof_desktop": "desktop",
+  "proof_before": "before",
+  "proof_journey": "Journey “{name}”, step {step}",
+  "proof_journey_failed": "Journey “{name}”, stuck at step {step}",
+  "screen_proof_alt": "Capture of criterion {n}"
 }

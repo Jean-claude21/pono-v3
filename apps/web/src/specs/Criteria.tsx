@@ -1,5 +1,6 @@
 import type { SpecResponse } from '@pono/contracts';
 import * as m from '@/paraglide/messages.js';
+import { Proofs } from '@/specs/Proofs.tsx';
 
 export const VERDICT_CLASS = {
   pass: 'state ok',
@@ -40,7 +41,7 @@ export function Score({ spec }: Readonly<{ spec: Pick<SpecResponse, 'verdict'> }
   );
 }
 
-/** Each criterion, with the verifier's verdict and its reason when there is one. */
+/** Each criterion, with the verifier's verdict, its reason and the captures it rests on. */
 export function Criteria({ spec }: Readonly<{ spec: SpecResponse }>) {
   const byCriterion = new Map(judgedOf(spec).map((item) => [item.criterion, item]));
   return (
@@ -59,6 +60,15 @@ export function Criteria({ spec }: Readonly<{ spec: SpecResponse }>) {
             )}
             <span>{criterion}</span>
             {judged?.reason ? <span className="chk-why">{judged.reason}</span> : null}
+            {judged?.proofs && spec.verdict?.workId ? (
+              <Proofs
+                key={spec.verdict.workId}
+                workId={spec.verdict.workId}
+                proofs={judged.proofs}
+                criterion={judged.criterion}
+                opened={judged.verdict === 'fail'}
+              />
+            ) : null}
           </li>
         );
       })}

@@ -116,6 +116,13 @@ export const COPIED: readonly CopiedTable[] = [
     sizes: ['bytes'],
   },
   {
+    table: 'proofs',
+    key: 'proofs',
+    order: 'created_at',
+    columns: ['work_id', 'spec_id', 'n', 'mime', 'created_at'],
+    sizes: ['bytes'],
+  },
+  {
     table: 'page_looks',
     key: 'page_looks',
     order: 'created_at',

@@ -1,6 +1,7 @@
 import { envCheckCommand, envFile, envMismatches } from '@pono/secrets';
 import { pageUrl, PREVIEW_PORT, stepText, type Journey } from './domain.ts';
 import type { Camera, CameraStep, SandboxHost } from './ports.ts';
+import type { Capture } from './works.ts';
 
 /** The application's secrets (spec 021), and the branch's database, as sh files in the sandbox. */
 export const APP_ENV_FILE = '~/pono/app.env';
@@ -121,12 +122,12 @@ export async function photograph(
 export async function playJourneys(
   deps: { host: SandboxHost; camera?: Camera | undefined },
   input: { externalId: string; dir: string; journeys: readonly Journey[]; max: number },
-): Promise<{ label: string; data: string; mimeType: string }[]> {
+): Promise<Capture[]> {
   const camera = deps.camera;
   if (!camera?.journey || !input.journeys.length) return [];
   const preview = await startPreview(deps, input);
   if (!preview) return [];
-  const captures: { label: string; data: string; mimeType: string }[] = [];
+  const captures: Capture[] = [];
   for (const journey of input.journeys) {
     const left = input.max - captures.length;
     if (left <= 0) break;
@@ -147,6 +148,12 @@ export async function playJourneys(
           : `journey « ${journey.name} », after step ${index + 1} (${stepText(step)}) on desktop`,
         data: shot.bytes.toString('base64'),
         mimeType: shot.mime,
+        source: {
+          kind: 'journey',
+          name: journey.name,
+          step: Math.max(0, index) + 1,
+          failed: Boolean(failed),
+        },
       });
     }
   }

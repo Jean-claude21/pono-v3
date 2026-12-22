@@ -28,7 +28,12 @@ import {
   type AgentScope,
   type Taken,
 } from '@pono/images';
-import { IMAGE_SOURCES, type ImageSource } from '@pono/contracts';
+import {
+  IMAGE_SOURCES,
+  type CaptureSource,
+  type CriterionVerdict,
+  type ImageSource,
+} from '@pono/contracts';
 import { findProject, type Project } from '@pono/projects';
 import { AppError, recordJournal, withAccount, withSystem, type Database } from '@pono/platform';
 import { issuePass, openSandbox, previewSandbox, sandboxOf, type WorkDeps } from './application.ts';
@@ -51,6 +56,7 @@ import {
   workDir,
   type FeedItem,
   type ModelRefusal,
+  type VerdictReading,
   type WorkState,
   specFilesNote,
   taskCount,
@@ -199,6 +205,8 @@ export interface Capture {
   label: string;
   data: string;
   mimeType: string;
+  /** What it shows, for the person (spec 038c); the label is for the verifier. */
+  source?: CaptureSource;
 }
 
 class Session {
@@ -507,13 +515,21 @@ class Session {
     this.pending.clear();
     active.delete(this.work.id);
     if (row && this.work.verify) {
-      const { specId, criteria } = this.work.verify;
+      const { specId, criteria, captures = [] } = this.work.verify;
+      const read =
+        state === 'done' && summary ? readVerdict(summary, criteria, captures.length) : null;
+      const items = await keepProofs(this.deps.db, { ...this.work, specId }, read, captures).catch(
+        (error) => {
+          this.deps.onFailure?.('proofs_failed', error);
+          return read?.map(({ captures: _, ...item }) => item) ?? null;
+        },
+      );
       await this.deps
         .onVerified?.({
           workId: this.work.id,
           specId,
-          items: state === 'done' && summary ? readVerdict(summary, criteria) : null,
-          captures: this.work.verify.captures ?? [],
+          items,
+          captures,
         })
         .catch((error) => this.deps.onFailure?.('verified_hook', error));
     } else if (row && this.work.judge) {
@@ -1473,11 +1489,13 @@ async function launchVerify(
           label: `${path} on ${device}, before this spec`,
           data: old.bytes.toString('base64'),
           mimeType: old.mime,
+          source: { kind: 'page', path, device, before: true },
         });
       captures.push({
         label: `${path} on ${device}`,
         data: shot.bytes.toString('base64'),
         mimeType: shot.mime,
+        source: { kind: 'page', path, device, before: false },
       });
       looks.push({ path, device, mime: shot.mime, bytes: shot.bytes });
     }
@@ -1566,8 +1584,8 @@ async function launchVerify(
           captures.map((shot) => shot.label),
         ),
       },
-      ...captures.flatMap((shot) => [
-        { type: 'text' as const, text: `Capture: ${shot.label}` },
+      ...captures.flatMap((shot, i) => [
+        { type: 'text' as const, text: `Capture ${i + 1}: ${shot.label}` },
         { type: 'image' as const, data: shot.data, mimeType: shot.mimeType },
       ]),
     ],
@@ -1634,6 +1652,59 @@ async function keepLooks(
 }
 
 /**
+ * The captures a verdict cites (spec 038c), kept for the person; those of the spec's earlier
+ * verifications go. Each criterion comes back with the proofs that were kept, and what they show.
+ */
+async function keepProofs(
+  db: Database,
+  verification: { id: string; accountId: string; specId: string },
+  read: VerdictReading[] | null,
+  captures: readonly Capture[],
+): Promise<CriterionVerdict[] | null> {
+  const kept = new Map<number, CaptureSource>();
+  await withSystem(db, async (c) => {
+    await c.query('delete from proofs where spec_id = $1', [verification.specId]);
+    for (const n of new Set((read ?? []).flatMap((item) => item.captures))) {
+      const capture = captures[n - 1];
+      const bytes = Buffer.from(capture?.data ?? '', 'base64');
+      if (!capture?.source || !bytes.length || bytes.length > 1_048_576) continue;
+      await c.query(
+        `insert into proofs (work_id, account_id, spec_id, n, mime, bytes)
+         values ($1, $2, $3, $4, $5, $6)`,
+        [verification.id, verification.accountId, verification.specId, n, capture.mimeType, bytes],
+      );
+      kept.set(n, capture.source);
+    }
+  });
+  return (
+    read?.map(({ captures: cited, ...item }) => ({
+      ...item,
+      proofs: cited.flatMap((n) => (kept.has(n) ? [{ n, source: kept.get(n)! }] : [])),
+    })) ?? null
+  );
+}
+
+/** One capture a verdict rests on; another account's is « not found » (spec 038c). */
+export async function proofOf(
+  db: Database,
+  person: Pick<Person, 'id'>,
+  workId: string,
+  n: number,
+): Promise<{ mime: string; bytes: Buffer }> {
+  if (!/^[0-9a-f-]{36}$/.test(workId) || !Number.isInteger(n) || n < 1 || n > 1000)
+    throw new AppError('not_found', 404);
+  const row = await withAccount(db, person.id, async (c) => {
+    const found = await c.query<{ mime: string; bytes: Buffer }>(
+      'select mime, bytes from proofs where work_id = $1 and n = $2 and account_id = $3',
+      [workId, n, person.id],
+    );
+    return found.rows[0];
+  });
+  if (!row) throw new AppError('not_found', 404);
+  return row;
+}
+
+/**
  * A spec reached staging or was abandoned (spec 024e): merged, its last looks become the pages as
  * they are on staging and replace the older ones of the same pages; abandoned, they go.
  */
@@ -1644,6 +1715,7 @@ export async function specLooksClosed(
 ): Promise<void> {
   await withSystem(deps.db, async (c) => {
     if (!merged) {
+      await c.query('delete from proofs where spec_id = $1', [specId]);
       await c.query('delete from page_looks where spec_id = $1 and merged_at is null', [specId]);
       return;
     }
