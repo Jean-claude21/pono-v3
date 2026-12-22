@@ -1449,6 +1449,15 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
           .status,
       ).toBe(401);
 
+      // The latest image of each project, for its card: the account's own only (038b, C13).
+      const latest = async (cookie: string) =>
+        app.request('/v1/me/shots', { headers: { cookie, origin: PUBLIC } });
+      expect(await (await latest(pia.cookie)).json()).toMatchObject({
+        shots: [{ workId: work.id, key: step.key }],
+      });
+      expect(await (await latest(ray.cookie)).json()).toEqual({ shots: [] });
+      expect((await latest('')).status).toBe(401);
+
       // Delivered with the facts Pono counted itself (C5).
       agents.finishPrompt('end_turn');
       await until(async () => (await workState(pia.cookie, work.id)).work.state === 'done', 'done');

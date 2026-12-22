@@ -762,8 +762,8 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
       const script = /<script>([\s\S]*)<\/script>/.exec(html)![1]!;
       expect(() => new Script(script)).not.toThrow();
       expect(script).toContain('replace(/\\*\\*|');
-      expect(html).toContain('Oui, sur staging');
-      expect(html).toContain('Yes, to staging');
+      expect(html).toContain('Oui, je garde');
+      expect(html).toContain('Yes, keep it');
       // Nothing from outside, no token.
       expect(html).not.toMatch(/<(script|link|img)[^>]+(src|href)="https?:/);
       expect(html).not.toMatch(/pono-at-|pono-pass-|pono-rt-/);

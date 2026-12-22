@@ -190,6 +190,18 @@ phases:
       - id: '038'
         name: 'parallel-specs'
         state: done
+      - id: '038b'
+        name: 'guided-flow'
+        state: done
+      - id: '038c'
+        name: 'decision-proofs'
+        state: todo
+      - id: '038d'
+        name: 'connected-tools'
+        state: todo
+      - id: '038e'
+        name: 'skills'
+        state: todo
       - id: '039'
         name: 'project-members'
         state: todo

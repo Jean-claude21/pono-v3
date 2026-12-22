@@ -38,7 +38,7 @@ export function Preferences() {
           </button>
         ))}
       </div>
-      <div className="seg" role="group" aria-label={m.theme_label()}>
+      <div className="seg theme-seg" role="group" aria-label={m.theme_label()}>
         {THEMES.map((option) => (
           <button
             key={option}

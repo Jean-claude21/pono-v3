@@ -1011,3 +1011,21 @@ demande plusieurs.
 useraient le même abonnement deux fois plus vite et demanderaient un second sandbox, un second pont et
 un second port par projet. À reprendre si un vrai usage montre que l'agent est devenu la limite. Précise
 D-009 (point 8) et D-050 (point 2).
+
+## D-052 — Un parcours guidé : une décision à la fois, tout sur la largeur (2026-12-22, spec 038b)
+
+**Contexte** : chaque page était une colonne de 620 px qui empilait ses cartes, jusqu'à 7983 px de haut.
+La personne cherchait quoi faire. Maquette validée le 22 décembre 2026.
+
+**Décision** :
+
+1. Toute page tient dans la largeur, avec ses onglets sous le titre. L'onglet et sa vue sont dans
+   l'adresse. Les anciennes adresses mènent au bon onglet.
+2. Une décision se prend sur la page de sa spec, à côté de l'application. Après une réponse prise,
+   Pono propose la suivante : le même projet, puis ce qui bloque, puis la plus ancienne.
+3. Un critère en échec met « Changer… » devant. « Oui » reste possible : Pono conseille.
+4. « Changer » sur une spec proposée vaut accord avec une remarque : la remarque rejoint la demande.
+5. La personne lit « En test ». Les branches, les PR et la CI sont dans « Détails ».
+
+**Conséquences** : un nouvel écran arrive comme un onglet, jamais comme une carte de plus. Un onglet
+n'apparaît que le jour où il sert.

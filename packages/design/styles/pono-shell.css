@@ -2218,3 +2218,694 @@ a.rm-ev:hover {
   margin: 0;
   padding-left: 0;
 }
+
+/* ------------------------------------------------------------------------------------------------
+   The guided flow (spec 038b): every page fills the panel, its tabs stay under the title, the
+   decision stays beside what it is about. Structure only: colours, type and controls are above.
+   ------------------------------------------------------------------------------------------------ */
+[hidden] {
+  display: none !important;
+}
+.crumb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 14px;
+}
+.crumb a {
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.crumb a:hover {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.crumb span {
+  color: var(--text-3);
+}
+.crumb h1 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vh .state,
+.vh .btn {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* The tabs of a page. */
+.pt {
+  flex: none;
+  display: flex;
+  gap: 26px;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--b1);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.pt a {
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+.pt a:hover {
+  color: var(--text);
+}
+.pt a[aria-current] {
+  color: var(--text);
+  box-shadow: inset 0 -2px 0 var(--text);
+}
+.pt a:focus-visible {
+  outline: 0;
+  box-shadow: inset 0 0 0 2px var(--focus);
+}
+.pt-n {
+  font: 500 11.5px var(--mono);
+  color: var(--text-3);
+}
+.pt-n.todo {
+  padding: 1px 6px;
+  background: var(--acc-fill);
+  color: var(--on-acc);
+}
+
+/* The page and its columns. */
+.pg {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 20px 24px 28px;
+}
+.pg > * + *,
+.pane > * + * {
+  margin-top: 16px;
+}
+.pg > .pane {
+  margin-top: 0;
+}
+.pg .msg,
+.pg .st-note {
+  max-width: 72ch;
+}
+.pg .st-note {
+  padding-left: 0;
+}
+.g-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(360px, 440px);
+  gap: 16px;
+  align-items: start;
+}
+.g-2,
+.g-3 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.g-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.agents.g-2 {
+  display: grid;
+}
+.g-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.g-col {
+  min-width: 0;
+}
+.g-col > * + * {
+  margin-top: 16px;
+}
+.g-col > .pane {
+  margin-top: 0;
+}
+.stack {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.g-main > .stack {
+  gap: 16px;
+}
+.stack > .acts {
+  margin: 0;
+}
+.stack > .lnk {
+  justify-self: start;
+}
+.pg .seg {
+  width: max-content;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.pg .seg button {
+  white-space: nowrap;
+}
+.seg.views button {
+  height: 30px;
+  padding: 0 12px;
+  font-size: 12.5px;
+}
+.pg-empty {
+  padding: 16px;
+  color: var(--text-2);
+  font-size: 13.5px;
+}
+.sub-h {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+/* From the idea to the application under test. */
+.steps-x {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 0;
+  border: 1px solid var(--b1);
+  background: var(--section);
+  list-style: none;
+}
+.steps-x li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  padding: 11px 16px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.steps-x li + li {
+  border-left: 1px solid var(--b1);
+}
+.steps-x li > span {
+  min-width: 0;
+}
+.steps-x b {
+  color: var(--text);
+  font-weight: 600;
+}
+.steps-x small {
+  display: block;
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.steps-x .ico {
+  flex: none;
+  color: var(--green);
+}
+.steps-x .todo .ico {
+  color: var(--text-3);
+}
+.steps-x .now {
+  background: var(--acc-soft);
+}
+.steps-x .now .ico {
+  color: var(--acc-ink);
+}
+.steps-x .now small {
+  color: var(--text-2);
+}
+
+/* The application in images. */
+.shot {
+  display: block;
+  overflow: hidden;
+  border: 1px solid var(--b1);
+  background: var(--card);
+}
+.shot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+.shot.no {
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  background: var(--sec);
+  color: var(--text-3);
+  font-size: 12.5px;
+  text-align: center;
+}
+.shots {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+}
+.shots figcaption {
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+.shots figcaption time {
+  margin-right: 4px;
+  font-family: var(--mono);
+}
+.app-big .shot {
+  height: calc(100vh - 400px);
+  min-height: 240px;
+}
+.app-big .shot img {
+  object-fit: contain;
+}
+.feed-mini .wf-cmd {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A project as a card. */
+.pc {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  border: 1px solid var(--b1);
+  background: var(--section);
+}
+.pc:hover {
+  border-color: var(--text-3);
+}
+.pc .shot {
+  aspect-ratio: 16 / 8.4;
+  border: 0;
+  border-bottom: 1px solid var(--b1);
+}
+.pc-b {
+  display: grid;
+  gap: 5px;
+  align-content: start;
+  padding: 13px 16px;
+}
+.pc-t {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+.pc-t .projects-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pc-t .state {
+  flex: none;
+}
+.pc-idea {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: 12.5px;
+  line-height: 1.45;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+/* Home: what waits, one block per project. */
+.part > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin-bottom: 12px;
+}
+.part > header h2 {
+  font-size: 15px;
+  font-weight: 650;
+}
+.part > header p {
+  color: var(--text-2);
+  font-size: 13px;
+}
+.pane > .part + .part {
+  margin-top: 28px;
+}
+.wt-g {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+  gap: 16px;
+}
+.wt {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  min-width: 0;
+  border: 1px solid var(--b1);
+  background: var(--section);
+}
+.wt > .shot {
+  min-height: 112px;
+  border: 0;
+  border-right: 1px solid var(--b1);
+}
+.wt > .shot img {
+  object-position: left top;
+}
+.wt h3 {
+  padding: 12px 16px 4px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.wt h3 a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.wt ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wt li + li {
+  border-top: 1px solid var(--b1);
+}
+.wt li a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  align-items: baseline;
+  padding: 8px 16px 10px;
+  font-size: 13px;
+}
+.wt li a:hover {
+  background: var(--sec);
+}
+.wt li b {
+  font-weight: 550;
+  line-height: 1.4;
+}
+.wt li small {
+  grid-column: 1 / -1;
+  color: var(--text-3);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.home-foot {
+  display: grid;
+  gap: 6px;
+}
+.home-summary .summary-h {
+  margin-top: 0;
+}
+
+/* The decision, beside what it is about. */
+.dec h3 {
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.dec .acts .btn {
+  height: 40px;
+}
+.dec .acts.yes .btn {
+  flex: 1;
+  justify-content: center;
+}
+.dec .acts.quiet .btn {
+  height: 32px;
+}
+.see {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.see li {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 9px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.see .ico {
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+  color: var(--orange);
+}
+.see .ko .ico {
+  color: var(--red);
+}
+.score {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 13px;
+}
+.score-m {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.score-m i {
+  width: 18px;
+  height: 7px;
+  background: var(--green);
+}
+.score-m .v-unclear {
+  background: var(--orange);
+}
+.score-m .v-fail {
+  background: var(--red);
+}
+.score b {
+  font-weight: 600;
+}
+.nx {
+  display: grid;
+  gap: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--b1);
+}
+.nx small {
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+.nx b {
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.nx .acts {
+  margin: 8px 0 4px;
+}
+.stick {
+  display: none;
+}
+
+/* Each criterion: the verdict, the criterion, why. */
+.chk {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--b1);
+  background: var(--section);
+  list-style: none;
+}
+.chk li {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 6px 18px;
+  align-items: start;
+  padding: 13px 16px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.chk li.is-plain {
+  grid-template-columns: 24px minmax(0, 72ch);
+}
+.chk li + li {
+  border-top: 1px solid var(--b1);
+}
+.chk .num,
+.chk-why {
+  color: var(--text-2);
+}
+.sec-plain {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* A new project: what the person gives, then what Pono will do, beside it. */
+.project-form .agent-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 440px);
+  gap: 16px 32px;
+  align-items: start;
+}
+.project-form .agent-form > * {
+  grid-column: 1;
+}
+.project-form .agent-form > .project-plan {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+}
+.project-form .field {
+  max-width: 720px;
+}
+
+/* The plan in the narrow column: its phases one under the other. */
+.g-main .rm-strip {
+  grid-auto-flow: row;
+}
+.g-main .rm-strip li + li {
+  border-top: 1px solid var(--b1);
+  border-left: 0;
+}
+
+@media (max-width: 1440px) {
+  .g-main {
+    grid-template-columns: minmax(0, 1fr) 340px;
+  }
+}
+@media (max-width: 1280px) {
+  .g-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .steps-x li {
+    padding: 10px 11px;
+  }
+  .chk li {
+    grid-template-columns: 110px minmax(0, 1fr);
+  }
+  .chk-why {
+    grid-column: 2;
+  }
+}
+@media (max-width: 1000px) {
+  .g-main,
+  .g-2,
+  .g-3,
+  .project-form .agent-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .project-form .agent-form > .project-plan {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .wt-g {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .vh {
+    padding: 6px 12px 6px 14px;
+  }
+  /* A long title takes two lines rather than being cut. */
+  .crumb h1 {
+    display: -webkit-box;
+    white-space: normal;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+  /* The theme is chosen once: on the account page there. The language stays on every page. */
+  .vh .theme-seg {
+    display: none;
+  }
+  .has-theme .vh .theme-seg {
+    display: flex;
+  }
+  .pg .rm-tabs {
+    width: 100%;
+  }
+  .pg .rm-tabs button {
+    flex: 1 0 auto;
+    padding: 0 6px;
+  }
+  .crumb a,
+  .crumb a + span {
+    display: none;
+  }
+  .pt {
+    gap: 20px;
+    padding: 0 14px;
+  }
+  .pg {
+    padding: 14px 14px 24px;
+  }
+  .steps-x {
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .steps-x li {
+    flex: none;
+    padding: 9px 12px;
+  }
+  .steps-x small {
+    display: none;
+  }
+  .app-big .shot {
+    height: auto;
+    min-height: 0;
+    max-height: 330px;
+  }
+  .app-big .shot img {
+    height: auto;
+    object-fit: cover;
+  }
+  .wt {
+    grid-template-columns: 84px minmax(0, 1fr);
+  }
+  .chk li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .chk li.is-plain {
+    grid-template-columns: 20px minmax(0, 1fr);
+  }
+  .chk-why {
+    grid-column: auto;
+  }
+  /* The answer stays at hand, above the bottom navigation. */
+  .has-stick .dec .acts.yes {
+    display: none;
+  }
+  .has-stick .stick {
+    position: fixed;
+    right: 0;
+    bottom: 60px;
+    left: 0;
+    z-index: 15;
+    display: flex;
+    gap: 8px;
+    padding: 10px 14px;
+    border-top: 1px solid var(--b1);
+    background: var(--panel);
+  }
+  .has-stick .stick .btn {
+    flex: 1;
+    justify-content: center;
+    height: 46px;
+    padding: 0 10px;
+  }
+  .has-stick .pg {
+    padding-bottom: 92px;
+  }
+  .pg section .poster {
+    overflow-x: auto;
+  }
+}

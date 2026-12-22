@@ -31,7 +31,7 @@ describe('the « À décider » e-mail (027: C5)', () => {
       kind: 'review',
       project: { slug: 'atelier', name: 'Atelier <vélo>' },
       subject: '007 « Prise en charge »',
-      verdict: { pass: 3, total: 5 },
+      verdict: { pass: 3, fail: 1, total: 5 },
       since: new Date('2026-12-21T01:00:00Z'),
       resumesAt: null,
       held: null,
@@ -223,7 +223,7 @@ describe.skipIf(!adminUrl)('what waits for the person, on a real Postgres (027)'
       'À décider · Shop of ana · agent à sa limite / agent at its limit',
     ]);
     expect(seen.items[0]).toMatchObject({
-      verdict: { pass: 1, total: 2 },
+      verdict: { pass: 1, fail: 0, total: 2 },
       path: `/projects/ana-shop/specs/${review}`,
       project: { slug: 'ana-shop', name: 'Shop of ana' },
     });

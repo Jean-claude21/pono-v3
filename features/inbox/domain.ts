@@ -7,7 +7,7 @@ export interface Waiting {
   /** The spec (number and title) or the secret's name. */
   subject: string;
   /** For a review: the verifier's count, when it has judged. */
-  verdict: { pass: number; total: number } | null;
+  verdict: { pass: number; fail: number; total: number } | null;
   since: Date;
   /** For an agent at its usage limit: when it can be started again, if known (spec 027b). */
   resumesAt: Date | null;

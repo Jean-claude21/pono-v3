@@ -47,7 +47,7 @@ describe('the path of a spec (C1)', () => {
     expect(gateOf('in_progress', true)).toBe('stuck');
     expect(gateOf('on_staging', true)).toBeNull();
     expect(effectOf('validate', 'yes')).toBe('queue');
-    expect(effectOf('validate', 'change')).toBeNull();
+    expect(effectOf('validate', 'change')).toBe('amend');
     expect(effectOf('review', 'yes')).toBe('merge');
     expect(effectOf('review', 'change')).toBe('continue');
     expect(effectOf('stuck', 'yes')).toBeNull();
@@ -328,6 +328,7 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
     });
   type S = {
     id: string;
+    request: string;
     state: string;
     gate: string | null;
     number: string;
@@ -416,6 +417,24 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
     expect(spec).toMatchObject({ state: 'in_progress', failure: null });
     expect(work.started.at(-1)!.branch).toBe(s.branch);
     await workEnded(deps, work.end(spec.lastWork!.id));
+  });
+
+  it('validate: « change » starts the spec with the remark in its request (038b)', async () => {
+    const eli = await person('eli', 'shop-eli');
+    const s = await json<S>(
+      call(eli.cookie, '/v1/projects/shop-eli/specs', { request: 'Order page', launch: false }),
+    );
+    expect(s.state).toBe('proposed');
+    expect((await call(eli.cookie, `/v1/specs/${s.id}/decide`, { answer: 'change' })).status).toBe(
+      400,
+    );
+    const amended = await json<S>(
+      call(eli.cookie, `/v1/specs/${s.id}/decide`, { answer: 'change', comment: 'With a filter' }),
+    );
+    expect(amended.state).toBe('in_progress');
+    expect(amended.request).toBe('Order page\n\nWith a filter');
+    expect(work.started.at(-1)!.prompt).toContain('With a filter');
+    await workEnded(deps, work.end(amended.lastWork!.id));
   });
 
   it('review: « change » continues on the branch, « yes » merges, a refused merge keeps its reason (C5)', async () => {
