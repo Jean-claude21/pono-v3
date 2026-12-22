@@ -63,10 +63,12 @@ import type { AgentRuntime, BridgeEntry, BridgeLink } from './ports.ts';
 import { BRANCH_PATTERN, nextBranch, prTitle, type Refusal } from './git.ts';
 import {
   STAGING,
+  dropUnfinished,
   filesAt,
   namesIn,
   pushChecked,
   refreshMirror,
+  saveUnfinished,
   sendCode,
   takeBack,
 } from './changes.ts';
@@ -460,9 +462,13 @@ class Session {
       !this.work.review &&
       (DELIVERED_STATES.includes(state) || detail.failure === 'agent_exited')
     ) {
-      await deliver(this.deps, this.work.id, summary, (work) => this.emit({ work })).catch(
-        (error) => this.deps.onFailure?.('delivery_failed', error),
-      );
+      await deliver(
+        this.deps,
+        this.work.id,
+        summary,
+        (work) => this.emit({ work }),
+        state === 'waiting_quota',
+      ).catch((error) => this.deps.onFailure?.('delivery_failed', error));
     }
     const row = await withSystem(this.deps.db, async (c) => {
       const updated = await c.query<{ request: string }>(
@@ -577,6 +583,8 @@ export async function deliver(
   workId: string,
   summary: string | null,
   emit: (work: Work) => void = () => undefined,
+  /** The agent was cut in the middle: its files not committed yet are saved too (spec 037). */
+  unfinished = false,
 ): Promise<Delivered | null> {
   if (!deps.changes) return null;
   const changes = { ...deps.changes, host: deps.host };
@@ -621,14 +629,22 @@ export async function deliver(
       // Every secret of the application, both scopes: none may leave in a commit (C8).
       ...(deps.secrets ? await secretValues(deps.secrets, row.account_id, row.project_id) : []),
     ];
-    const back = await takeBack(changes, {
+    const input = {
       externalId: row.external_id,
       mirror,
       dir: workDir(deps.host.base.home, row.slug),
       branch: row.branch,
       base: row.base_sha,
       knownSecrets,
-    });
+    };
+    const saved = unfinished && (await saveUnfinished(changes, input));
+    let back = await takeBack(changes, input);
+    if (saved && back.state === 'refused') {
+      // The unfinished files hold what may not leave (a secret, a CI file): the agent's own commits
+      // go without them.
+      await dropUnfinished(changes, input);
+      back = await takeBack(changes, input);
+    }
     if (back.state === 'nothing') outcome = { state: 'nothing' };
     else if (back.state === 'refused') outcome = { state: 'refused', refusals: back.refusals };
     else {
@@ -1227,6 +1243,8 @@ export async function continueWork(
     criteria: readonly string[];
     tasks?: readonly string[];
   },
+  /** Another agent takes over (spec 037); the ended work's by default. */
+  agent?: 'claude' | 'codex',
 ): Promise<Work> {
   const work = await workOf(deps, person, id);
   if (LIVE_STATES.includes(work.state)) throw new AppError('work_busy', 409);
@@ -1235,7 +1253,7 @@ export async function continueWork(
     deps,
     person,
     work.projectSlug,
-    { prompt, agent: work.agent },
+    { prompt, agent: agent ?? work.agent },
     {
       ...(work.branch ? { branch: work.branch } : {}),
       ...(work.specId ? { specId: work.specId } : {}),
@@ -1269,6 +1287,8 @@ export async function startVerify(
     return found.rows[0];
   });
   if (!last || last.busy) return null;
+  // The builder's agent, unless it is at its limit and another one is free (spec 037).
+  last.agent = await ableAgent(deps, person.id, last.agent);
   const runtime = deps.runtimes.find((r) => r.agent === last.agent);
   if (!runtime) return null;
   // An asleep sandbox is woken, as for a work: a separate session never gives up on it silently.
@@ -1590,6 +1610,7 @@ export async function startReview(
     specId: string;
     spec: { number: string; title: string; request: string; criteria: readonly string[] };
     verdict: string | null;
+    words?: readonly string[];
   },
 ): Promise<{ workId: string } | null> {
   const changes = deps.changes;
@@ -1605,6 +1626,8 @@ export async function startReview(
     return found.rows[0];
   });
   if (!last || last.busy) return null;
+  // The builder's agent, unless it is at its limit and another one is free (spec 037).
+  last.agent = await ableAgent(deps, person.id, last.agent);
   const runtime = deps.runtimes.find((r) => r.agent === last.agent);
   if (!runtime) return null;
   // An asleep sandbox is woken, as for a work: a separate session never gives up on it silently.
@@ -1676,6 +1699,7 @@ export async function startReview(
         text: reviewerPrompt({
           spec: input.spec,
           verdict: input.verdict,
+          words: input.words ?? [],
           points: method.points,
           next: method.next,
           files,
@@ -1967,17 +1991,18 @@ export async function nextSpecBranch(
   return nextBranch([...names, ...used, ...taken], request);
 }
 
-/** Agents this person can launch: connected, and run by this server. */
-export async function launchableAgents(
+/**
+ * Agents this person can launch (connected, and run by this server), each with the date its usage
+ * limit lifts when its last work waits for one not lifted yet (specs 024e and 037).
+ */
+export async function agentLimits(
   deps: Pick<WorkDeps, 'db' | 'runtimes'>,
   accountId: string,
-): Promise<('claude' | 'codex')[]> {
+): Promise<{ agent: 'claude' | 'codex'; until: Date | null }[]> {
   const run = new Set(deps.runtimes.map((r) => r.agent));
   const agents = (await agentStatuses(deps.db, accountId))
     .filter((s) => s.connectedAt !== null && run.has(s.agent))
     .map((s) => s.agent);
-  // An agent whose last work waits for a usage limit not lifted yet comes last (spec 024e): a spec
-  // without a named agent goes to one that can work now; named, it is still allowed.
   const limited = await withAccount(deps.db, accountId, async (c) => {
     const found = await c.query<{
       agent: 'claude' | 'codex';
@@ -1988,13 +2013,36 @@ export async function launchableAgents(
        where account_id = $1 order by agent, created_at desc`,
       [accountId],
     );
-    return new Set(
+    return new Map(
       found.rows
         .filter((w) => w.state === 'waiting_quota' && w.resets_at && w.resets_at > new Date())
-        .map((w) => w.agent),
+        .map((w) => [w.agent, w.resets_at]),
     );
   });
-  return [...agents.filter((a) => !limited.has(a)), ...agents.filter((a) => limited.has(a))];
+  return agents.map((agent) => ({ agent, until: limited.get(agent) ?? null }));
+}
+
+/** That agent, or another connected one when it is at its limit and the other is not (spec 037). */
+export async function ableAgent(
+  deps: Pick<WorkDeps, 'db' | 'runtimes'>,
+  accountId: string,
+  agent: 'claude' | 'codex',
+): Promise<'claude' | 'codex'> {
+  const limits = await agentLimits(deps, accountId);
+  if (!limits.find((l) => l.agent === agent)?.until) return agent;
+  return limits.find((l) => l.until === null)?.agent ?? agent;
+}
+
+/**
+ * The same agents, those at their usage limit last (spec 024e): a spec without a named agent goes
+ * to one that can work now; named, a limited one is still allowed.
+ */
+export async function launchableAgents(
+  deps: Pick<WorkDeps, 'db' | 'runtimes'>,
+  accountId: string,
+): Promise<('claude' | 'codex')[]> {
+  const agents = await agentLimits(deps, accountId);
+  return [...agents.filter((a) => !a.until), ...agents.filter((a) => a.until)].map((a) => a.agent);
 }
 
 /** Whether an agent works on the project right now. */

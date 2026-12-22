@@ -283,6 +283,13 @@ export const SpecReview = z.object({
 });
 export type SpecReview = z.infer<typeof SpecReview>;
 
+/** The usage limit that stopped a spec's agent: when it lifts, and when Pono starts it again (037). */
+export const SpecQuota = z.object({
+  until: z.string().nullable(),
+  /** Null: Pono cannot plan it, the person decides. */
+  resumesAt: z.string().nullable().default(null),
+});
+
 export const SpecResponse = z.object({
   id: z.string(),
   projectSlug: z.string(),
@@ -301,7 +308,7 @@ export const SpecResponse = z.object({
   prUrl: z.string().nullable(),
   failure: z.string().nullable(),
   /** The agent's usage limit stopped the last work: when it lifts, if known (spec 017). */
-  quota: z.object({ until: z.string().nullable() }).nullable().default(null),
+  quota: SpecQuota.nullable().default(null),
   /** The separate verifier's last verdict (spec 018). */
   verdict: SpecVerdict.nullable().default(null),
   /** The review once on staging (spec 019), and the next spec it proposed. */
@@ -633,7 +640,7 @@ export const RoadmapSpec = z.object({
       gate: SpecResponse.shape.gate,
       prNumber: z.number().nullable(),
       prUrl: z.string().nullable(),
-      quota: z.object({ until: z.string().nullable() }).nullable().default(null),
+      quota: SpecQuota.nullable().default(null),
     })
     .nullable(),
 });

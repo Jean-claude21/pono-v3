@@ -127,9 +127,10 @@ function reviewSec(r){
   s.append(el('p','note',r.next?t('screen_review_next',{number:r.next.number,title:r.next.title}):t('screen_review_no_next')));return s;
 }
 function listSec(title,items){const s=el('div','sec');s.append(el('h2',null,title));const ol=el('ol','items');for(const x of items)ol.append(el('li',null,plain(x)));s.append(ol);return s;}
+function quotaText(q){const at=(x)=>({day:new Date(x).toLocaleDateString(lang,{weekday:'long'}),hour:new Date(x).toLocaleTimeString(lang,{hour:'numeric',minute:'2-digit'})});return q.resumesAt?t('screen_quota_planned',at(q.resumesAt)):q.until?t('screen_quota',at(q.until)):t('screen_quota_unknown');}
 function render(d){
   const app=document.getElementById('app');app.replaceChildren(head(d));
-  if(d.spec&&d.spec.quota){app.append(el('p','sec note',t('screen_quota',{time:new Date(d.spec.quota.until).toLocaleString(lang,{weekday:'short',hour:'2-digit',minute:'2-digit'})})));}
+  if(d.spec&&d.spec.quota){app.append(el('p','sec note',quotaText(d.spec.quota)));}
   if(d.spec&&d.spec.gate==='review'&&d.spec.verdict){app.append(verdictSec(d.spec));}
   if(d.spec&&d.spec.review){app.append(reviewSec(d.spec.review));}
   if(d.spec&&d.spec.proposedBy==='review'&&d.spec.gate==='validate'){app.append(el('p','sec note',t('screen_proposed_by_review')));}

@@ -914,3 +914,25 @@ atteinte », avec la date à partir de laquelle la relancer, et envoie un e-mail
 rappel à la levée : pas de minuterie. 037 reverra ce point quand Pono relancera lui-même.
 
 **Pourquoi** : une attente cachée est pire qu'un e-mail de trop.
+
+## D-048 — À la limite d'un agent : bascule, sinon reprise à l'heure pile (2026-12-22, spec 037)
+
+**Contexte** : D-004 et B6 demandaient « file d'attente puis bascule d'assistant ». Rien ne le
+faisait (D-047). En plus, le travail non enregistré était perdu à la relance, et un travail coupé
+mais déjà poussé passait « à relire ».
+
+**Décision** :
+
+1. Un autre agent relié et libre continue aussitôt, sur la même branche, avec la spec entière.
+2. Sinon la spec garde son heure de reprise : l'heure pile qui suit la première limite levée.
+3. Une seule minuterie en mémoire, réglée sur la plus proche, relue une fois au démarrage. Aucune
+   interrogation répétée : sans spec limitée, la base dort.
+4. Cinq reprises automatiques au plus entre deux paroles de la personne ou deux livraisons ; ensuite,
+   ou sans date connue, la spec revient dans « À décider ».
+5. Les fichiers non enregistrés sont gardés dans un commit de Pono, retiré s'il est refusé.
+6. Un travail coupé n'est jamais « à relire ».
+7. Le bilan reçoit les commentaires de décision de la personne et ne propose jamais de les défaire.
+
+**Pourquoi** : relier deux agents, c'est accepter que Pono se serve des deux ; la bascule est écrite
+sur la page Agents et dans la confidentialité. L'heure pile coûte au plus une heure d'attente et
+regroupe les réveils de la base (REGLES §2). Remplace D-047 pour les limites dont la date est connue.

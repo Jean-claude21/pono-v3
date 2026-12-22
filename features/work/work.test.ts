@@ -44,6 +44,7 @@ import {
   startJudge,
   startReview,
 } from './index.ts';
+import { ableAgent } from './works.ts';
 
 const adminUrl = process.env.PONO_TEST_DATABASE_URL;
 const PUBLIC = 'https://console.test';
@@ -902,6 +903,12 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
       other,
       waiting,
     ]);
+    // The verifier and the review use the free one too (037); alone, the limited one is kept.
+    const able = (agent: 'claude' | 'codex', list = runtimes) =>
+      ableAgent({ db: deps.db, runtimes: list }, hal.account.id, agent);
+    expect(await able(waiting)).toBe(other);
+    expect(await able(other)).toBe(other);
+    expect(await able(waiting, [model.runtime])).toBe(waiting);
     await db.query('delete from agent_connections where account_id = $1 and agent = $2', [
       hal.account.id,
       other,

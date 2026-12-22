@@ -7,5 +7,5 @@
 - [x] Consigne du bilan : aucun texte provisoire
 - [x] Agent en attente de limite placé en dernier
 - [x] Tests (domaine, bilan, intégration verify, fusion et abandon, ordre des agents)
-- [ ] Essai réel : vérification de 015 sur essai-j2 avec captures « avant »
+- [x] Essai réel : vérification de 015 sur essai-j2 avec captures « avant »
 - [x] D-043, ROADMAP, plan, LEARNINGS, rapport

@@ -56,13 +56,18 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
         nextBranch: async (_p, request, taken) =>
           `${String(taken.length + 1).padStart(3, '0')}-${request.split(' ')[0]!.toLowerCase()}`,
         agents: async () => ['claude', 'codex'],
+        limits: async () => [
+          { agent: 'claude', until: null },
+          { agent: 'codex', until: null },
+        ],
         busy: async () => false,
-        start: async (_person, _slug, _input, spec) => {
+        start: async (_person, _slug, input, spec) => {
           n += 1;
           const id = `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
           works.set(id, {
             id,
             specId: spec.id,
+            agent: input.agent,
             state: 'running',
             summary: null,
             delivery: null,

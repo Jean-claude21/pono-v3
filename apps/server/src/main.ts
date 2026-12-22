@@ -33,6 +33,7 @@ import { resendMailer } from '@pono/adapter-resend';
 import {
   codeHostRoutes,
   continueWork,
+  agentLimits,
   launchableAgents,
   mergePullRequest,
   releaseBranch,
@@ -63,6 +64,7 @@ import {
   proposeSpec,
   reviewGiven,
   workEnded,
+  resumeLimited,
   resumeQueues,
   type SpecsDeps,
 } from '@pono/specs';
@@ -92,6 +94,7 @@ import {
   loadConfig,
   pingDatabase,
 } from '@pono/platform';
+import { alarm } from './alarm.ts';
 import { createApp } from './app.ts';
 
 const config = loadConfig(process.env);
@@ -270,21 +273,28 @@ if (!work) log.warn('sandboxes cannot be opened: vault or sandbox host missing')
 if (projects && work) projects.beforeDelete = (input) => forgetProjectWork(work, input);
 
 // Specs drive works (spec 009); works tell specs when they end and when a pull request closes.
+// Specs stopped by a usage limit: one alarm on the next full hour one can go on (spec 037).
+const resumes = alarm(
+  async () => (specs ? resumeLimited(specs) : null),
+  (error) => incident('spec', 'spec_resume_failed', error),
+);
 const specs: SpecsDeps | undefined =
   db && work
     ? {
         db,
         onFailure: (code, error) => incident('spec', code, error),
+        wakeAt: (at) => resumes.wakeAt(at),
         onWaiting: async (event) => (inbox ? notifyWaiting(inbox, event) : undefined),
         work: {
           nextBranch: (projectId, request, taken) =>
             nextSpecBranch(work, projectId, request, taken),
           agents: (accountId) => launchableAgents(work, accountId),
+          limits: (accountId) => agentLimits(work, accountId),
           busy: (projectId) => projectBusy(work, projectId),
           start: (person, slug, input, spec) =>
             startWork(work, person, slug, input, { branch: spec.branch, spec }),
-          continue: (person, workId, prompt, spec) =>
-            continueWork(work, person, workId, { prompt }, spec),
+          continue: (person, workId, prompt, spec, agent) =>
+            continueWork(work, person, workId, { prompt }, spec, agent),
           merge: (projectId, number) => mergePullRequest(work, projectId, number),
           release: (projectId, branch) => releaseBranch(work, projectId, branch),
           looks: (specId, merged) => specLooksClosed(work, specId, merged),
@@ -294,6 +304,7 @@ const specs: SpecsDeps | undefined =
           works: async (specId) =>
             (await worksOfSpec(db, specId)).map((w) => ({
               id: w.id,
+              agent: w.agent,
               state: w.state,
               resetsAt: w.resetsAt,
               summary: w.summary,
@@ -465,6 +476,8 @@ serve({ fetch: app.fetch, port: config.PORT, hostname: '0.0.0.0' }, ({ port }) =
         log.info('works resumed', resumed);
         // Then queues stopped by a failed start go on (spec 024d), once.
         if (specs) log.info('queues resumed', { projects: await resumeQueues(specs) });
+        // And the specs whose usage limit lifted meanwhile; the alarm is set for the others (037).
+        await resumes.ring();
       })
       .catch((error) =>
         log.warn('works not resumed', {

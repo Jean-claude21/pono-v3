@@ -107,6 +107,7 @@ critères réussis).
 - **Leçons** : les parcours trouvent ce que la CI laisse passer (005) ; une ressource libérée
   seulement par un webhook fuit quand le webhook manque (024d) ; quatre parcours ne suffisent pas à
   une spec à plusieurs rôles ; un bilan peut proposer des textes provisoires si on ne l'interdit pas.
+- **Repris le 22 décembre** : la régression est corrigée (015), J2-8 est réussi ; reste J2-9.
 - **Réajusté** : 024b, 024c, 024d ajoutées et livrées pendant l'essai ; 024e ajoutée avant P2.
 
 ## P2 · Production et bascule
@@ -129,14 +130,14 @@ Fin de P2 (J3) : la v3 en production, la v2 arrêtée.
 
 ## P3 · Autonomie
 
-| Spec                   | Contenu                                                                     | État |
-| ---------------------- | --------------------------------------------------------------------------- | ---- |
-| 035 autonomy-settings  | niveau par boucle, plages de travail autonome configurables, budget ; écran | ⏳   |
-| 036 rhythm-loop        | routines de l'assistant, déclenchement, résumé au moment choisi             | ⏳   |
-| 037 assistant-fallback | file jusqu'à la remise à zéro du quota, bascule vers un autre assistant     | ⏳   |
-| 038 parallel-specs     | specs indépendantes en parallèle                                            | ⏳   |
-| 039 project-members    | plusieurs personnes par projet, avec des rôles                              | ⏳   |
-| 040 operator-access    | accès de l'opérateur avec l'accord de la personne                           | ⏳   |
+| Spec                   | Contenu                                                                                        | État |
+| ---------------------- | ---------------------------------------------------------------------------------------------- | ---- |
+| 035 autonomy-settings  | niveau par boucle, plages de travail autonome configurables, budget ; écran                    | ⏳   |
+| 036 rhythm-loop        | routines de l'assistant, déclenchement, résumé au moment choisi                                | ⏳   |
+| 037 assistant-fallback | à la limite d'un agent : l'autre continue, sinon reprise à l'heure pile après la levée (D-048) | ✅   |
+| 038 parallel-specs     | specs indépendantes en parallèle                                                               | ⏳   |
+| 039 project-members    | plusieurs personnes par projet, avec des rôles                                                 | ⏳   |
+| 040 operator-access    | accès de l'opérateur avec l'accord de la personne                                              | ⏳   |
 
 Fin de P3 (J4) : une plage de travail autonome réelle livre des specs qui attendent le « oui ».
 
