@@ -1029,3 +1029,20 @@ La personne cherchait quoi faire. Maquette validée le 22 décembre 2026.
 
 **Conséquences** : un nouvel écran arrive comme un onglet, jamais comme une carte de plus. Un onglet
 n'apparaît que le jour où il sert.
+
+## D-053 — Un avis du vérificateur vient avec ses images (2026-12-22, spec 038c)
+
+**Contexte** : le vérificateur juge sur des images que Pono jetait ensuite. La personne lisait
+« Échoué » sans voir où.
+
+**Décision** :
+
+1. Le vérificateur cite, par leur numéro, les images qui montrent chaque verdict, quatre au plus.
+2. Pono garde seulement ces images, pour la dernière vérification de la spec, dans leur propre table.
+   Elles ne deviennent ni l'image du projet, ni une capture de l'agent.
+3. Un critère échoué ouvre son image. Un critère sans image le dit : la personne regarde elle-même.
+4. Ce que montre une image est une donnée (page, appareil, avant, parcours, étape), écrite dans la
+   langue de la personne.
+5. Le chat reçoit l'image de ce qui échoue, dans tous les assistants.
+
+**Conséquences** : le poids reste borné (quelques images par spec). Précise D-041 et D-043.

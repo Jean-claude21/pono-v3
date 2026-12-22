@@ -280,7 +280,7 @@ function fakeBridge() {
         sessionUpdate: 'agent_message_chunk',
         content: {
           type: 'text',
-          text: '[{"criterion":1,"verdict":"pass","reason":"La galerie est là."},{"criterion":2,"verdict":"fail","reason":"Pas de pied de page."}]',
+          text: '[{"criterion":1,"verdict":"pass","reason":"La galerie est là.","captures":[3,5,99]},{"criterion":2,"verdict":"fail","reason":"Pas de pied de page.","captures":[7]}]',
         },
       });
       finishPrompt('end_turn');
@@ -1524,8 +1524,24 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
         workId: started!.workId,
         specId,
         items: [
-          { criterion: 1, verdict: 'pass', reason: 'La galerie est là.' },
-          { criterion: 2, verdict: 'fail', reason: 'Pas de pied de page.' },
+          {
+            criterion: 1,
+            verdict: 'pass',
+            reason: 'La galerie est là.',
+            proofs: [
+              {
+                n: 3,
+                source: { kind: 'page', path: '/gallery.html', device: 'desktop', before: false },
+              },
+              { n: 5, source: { kind: 'journey', name: 'Gallery', step: 3, failed: false } },
+            ],
+          },
+          {
+            criterion: 2,
+            verdict: 'fail',
+            reason: 'Pas de pied de page.',
+            proofs: [{ n: 7, source: { kind: 'journey', name: 'Broken', step: 1, failed: true } }],
+          },
         ],
         captures: expect.any(Array),
       });
@@ -1566,6 +1582,31 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
         '/gallery.html?sig=x',
         '/gallery.html?sig=x @390',
       ]);
+      // Only the captures it cited are kept, for their own account (038c: C2, C4).
+      const proofs = () =>
+        db.query<{ work_id: string; n: number }>(
+          'select work_id, n from proofs where spec_id = $1 order by n',
+          [specId],
+        );
+      expect((await proofs()).rows).toEqual(
+        [3, 5, 7].map((n) => ({ work_id: started!.workId, n })),
+      );
+      const proof = (n: number | string, cookie?: string) =>
+        app.request(`/v1/works/${started!.workId}/proofs/${n}`, {
+          headers: { origin: PUBLIC, ...(cookie ? { cookie } : {}) },
+        });
+      const image = await proof(5, pia.cookie);
+      expect(image.headers.get('content-type')).toBe('image/jpeg');
+      expect(await image.text()).toBe('a');
+      expect((await proof(4, pia.cookie)).status).toBe(404);
+      expect((await proof('x', pia.cookie)).status).toBe(404);
+      expect((await proof(5)).status).toBe(401);
+      const stranger = await person('proof-stranger');
+      expect((await proof(5, stranger.cookie)).status).toBe(404);
+      // They never become the project's own image, nor the verification's captures (C10).
+      expect(
+        (await db.query('select 1 from captures where work_id = $1', [started!.workId])).rowCount,
+      ).toBe(0);
       // A verification is not a work of the person: it is not listed, and delivers nothing.
       const listed = (await (
         await app.request('/v1/projects/shop/works', {
@@ -1604,6 +1645,10 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
       );
       await until(async () => verdicts.length === 2, 'second verdict');
       expect(again?.workId).toBeTruthy();
+      // The new verification's proofs replace the former's (038c: C3).
+      expect(new Set((await proofs()).rows.map((r) => r.work_id))).toEqual(
+        new Set([again!.workId]),
+      );
       const twice = (verdicts[1] as { captures: { label: string }[] }).captures.map((c) => c.label);
       expect(twice.slice(0, 4)).toEqual([
         '/ on desktop, before this spec',
@@ -1632,6 +1677,9 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
       );
       await specLooksClosed(deps, dropped, false);
       expect((await looks()).rows.some((r) => r.spec_id === dropped)).toBe(false);
+      // Merged, the spec keeps its proofs; abandoned, they go (038c: C3).
+      await specLooksClosed(deps, specId, false);
+      expect((await proofs()).rows).toEqual([]);
       delete deps.onVerified;
 
       // The bench's blind judge (024): a separate session, in an empty folder, without tools, that

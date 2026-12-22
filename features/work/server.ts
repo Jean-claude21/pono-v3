@@ -33,6 +33,7 @@ import {
   branchClosed,
   captureKeys,
   captureOf,
+  proofOf,
   checksFailed,
   findImagesFor,
   generateImageFor,
@@ -160,6 +161,13 @@ export function workRoutes({ db, deps, publicUrl }: WorkRoutesOptions): Hono<Acc
   // A capture of a step (spec 010): only for the work's own account.
   app.get('/v1/works/:id/captures/:key', async (c) => {
     const shot = await captureOf(db, c.get('account'), c.req.param('id'), c.req.param('key'));
+    return new Response(new Uint8Array(shot.bytes), {
+      headers: { 'content-type': shot.mime, 'cache-control': 'private, max-age=86400' },
+    });
+  });
+  // A capture the verifier's verdict rests on (spec 038c): only for the spec's own account.
+  app.get('/v1/works/:id/proofs/:n', async (c) => {
+    const shot = await proofOf(db, c.get('account'), c.req.param('id'), Number(c.req.param('n')));
     return new Response(new Uint8Array(shot.bytes), {
       headers: { 'content-type': shot.mime, 'cache-control': 'private, max-age=86400' },
     });

@@ -2909,3 +2909,110 @@ a.rm-ev:hover {
     overflow-x: auto;
   }
 }
+
+/* The captures a verdict rests on, under its criterion (spec 038c). */
+.prf,
+.prf-none {
+  grid-column: 2 / -1;
+}
+.prf {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin-top: 4px;
+}
+.prf-none {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+.prf-l {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chk .prf-l li {
+  display: block;
+  padding: 0;
+  border: 0;
+}
+.prf-l button {
+  display: grid;
+  gap: 5px;
+  width: 148px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.prf-l button:hover,
+.prf-l button[aria-expanded='true'] {
+  color: var(--text);
+}
+.prf-l img {
+  display: block;
+  width: 100%;
+  height: 88px;
+  border: 1px solid var(--b1);
+  background: var(--card);
+  object-fit: cover;
+  object-position: top;
+}
+.prf-l button:hover img {
+  border-color: var(--text-3);
+}
+.prf-l button[aria-expanded='true'] img {
+  border-color: var(--acc-fill);
+  outline: 1px solid var(--acc-fill);
+}
+.prf-big {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.prf-big[hidden] {
+  display: none;
+}
+.prf-big figure {
+  display: grid;
+  flex: 1 1 260px;
+  gap: 6px;
+  align-content: start;
+  min-width: 0;
+  max-width: 860px;
+  margin: 0;
+}
+/* Real size, to read it down to the footer: a long page scrolls in its frame. */
+.prf-big .shot {
+  justify-self: start;
+  max-width: 100%;
+  max-height: 62vh;
+  overflow: auto;
+}
+.prf-big .shot img {
+  width: auto;
+  max-width: 100%;
+  height: auto;
+}
+.prf-big figcaption {
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+@media (max-width: 720px) {
+  .prf,
+  .prf-none {
+    grid-column: auto;
+  }
+  .prf-l button {
+    width: 132px;
+  }
+}

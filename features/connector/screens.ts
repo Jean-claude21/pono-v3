@@ -49,6 +49,7 @@ label{font-size:12px;color:var(--text-3)}
 .note{font-size:12.5px;color:var(--text-2);margin-top:8px}
 .items{margin:0;padding-left:20px;display:grid;gap:4px;font-size:13.5px;line-height:1.45}
 .vd{display:flex;flex-wrap:wrap;gap:2px 8px;font-size:12.5px;color:var(--text-2);margin-top:2px}
+.items .proof{display:block;max-width:100%;max-height:320px;margin:6px 0 4px;border:1px solid var(--b1)}
 .shot{margin:0}.shot img{display:block;width:100%;max-height:520px;object-fit:cover;object-position:top;border:1px solid var(--b1);background:var(--bg)}
 .shot figcaption{font-size:12.5px;color:var(--text-2);margin-top:6px}
 .band-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:8px}
@@ -115,7 +116,7 @@ function verdictSec(spec){
   const v=spec.verdict;const s=el('div','sec');s.append(el('h2',null,t('screen_verdict')));
   if(v.state!=='done'){s.append(el('p','mute',t(v.state==='running'?'screen_verdict_running':'screen_verdict_unreadable')));return s;}
   const by=new Map(v.items.map((i)=>[i.criterion,i]));const ol=el('ol','items');
-  (spec.criteria||[]).forEach((c,n)=>{const li=el('li',null,plain(c));const j=by.get(n+1);if(j){const p=el('span','vd');const tag=el('span','st '+(j.verdict==='pass'?'ok':j.verdict==='fail'?'bad':'idle'));tag.append(el('i'));tag.append(t('screen_verdict_'+j.verdict));p.append(tag);if(j.reason)p.append(el('span',null,plain(j.reason)));li.append(p);}ol.append(li);});
+  (spec.criteria||[]).forEach((c,n)=>{const li=el('li',null,plain(c));const j=by.get(n+1);if(j){const p=el('span','vd');const tag=el('span','st '+(j.verdict==='pass'?'ok':j.verdict==='fail'?'bad':'idle'));tag.append(el('i'));tag.append(t('screen_verdict_'+j.verdict));p.append(tag);if(j.reason)p.append(el('span',null,plain(j.reason)));li.append(p);if(j.image){const img=el('img','proof');img.onload=resize;img.src=j.image;img.alt=t('screen_proof_alt',{n:n+1});li.append(img);}}ol.append(li);});
   s.append(ol,el('p','note',t('screen_verdict_note')));return s;
 }
 function reviewSec(r){

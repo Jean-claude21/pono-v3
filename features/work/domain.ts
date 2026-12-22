@@ -562,6 +562,17 @@ export function skillsNote(names: readonly string[], home: string): string {
 export const LOOK_NOTE =
   'Pono gives you a look tool: it photographs your application at a path (desktop or phone) and shows you the image. Look at each page you changed, on desktop and phone, fix what you see, and look again before you finish.';
 
+/** The captures a verdict may cite for one criterion (spec 038c). */
+export const PROOFS_MAX = 4;
+
+/** One criterion as the verifier judged it, with the numbers of the captures that show it. */
+export interface VerdictReading {
+  criterion: number;
+  verdict: 'pass' | 'fail' | 'unclear';
+  reason: string;
+  captures: number[];
+}
+
 /**
  * What the separate verifier is told (spec 018, C5 of 17 December): it sees only the criteria and
  * the captures, and answers one verdict per criterion.
@@ -574,25 +585,24 @@ export function verifierPrompt(criteria: readonly string[], captures: readonly s
     'A capture labelled « before this spec » shows the same page as it is on staging, just before the capture of the change. Compare them: when a page got worse in a way no criterion asks for (spacing, alignment, overflow, a lost element, unreadable text), mark the criterion closest to that page "fail" with a reason starting with « Regression: » that says what got worse. A change a criterion asks for is never a regression.',
     'Judge only what the criterion says: never blame what the person asked for, never suggest extras. Do not run commands, read files or use tools.',
     'Write each reason in one short sentence, in the language of the criteria.',
+    `For each criterion, give in "captures" the numbers of the captures that show your verdict, the clearest first, ${PROOFS_MAX} at most: the person looks at them to decide. For a regression, give the capture before this spec and the one after. When no capture shows it, give an empty list.`,
     '',
     'Criteria:',
     ...criteria.map((c, i) => `${i + 1}. ${c}`),
     '',
-    `Captures: ${captures.length ? captures.join('; ') : 'none could be taken'}.`,
+    `Captures: ${captures.length ? captures.map((label, i) => `${i + 1}. ${label}`).join('; ') : 'none could be taken'}.`,
     '',
     'Answer with only a JSON array, nothing before or after it, one object per criterion:',
-    '[{"criterion": 1, "verdict": "pass", "reason": "…"}]',
+    '[{"criterion": 1, "verdict": "pass", "reason": "…", "captures": [1, 2]}]',
   ].join('\n');
 }
 
 /**
  * The verifier's answer read: one verdict per criterion, in order. A criterion it left out is
- * « unclear »; an answer with no readable array is `null`.
+ * « unclear »; an answer with no readable array is `null`. `shown` is how many captures it saw: a
+ * number it cites outside them is ignored (spec 038c).
  */
-export function readVerdict(
-  text: string,
-  count: number,
-): { criterion: number; verdict: 'pass' | 'fail' | 'unclear'; reason: string }[] | null {
+export function readVerdict(text: string, count: number, shown = 0): VerdictReading[] | null {
   const start = text.indexOf('[');
   const end = text.lastIndexOf(']');
   if (start < 0 || end <= start) return null;
@@ -603,9 +613,10 @@ export function readVerdict(
     return null;
   }
   if (!Array.isArray(parsed)) return null;
-  const found = new Map<number, { verdict: 'pass' | 'fail' | 'unclear'; reason: string }>();
+  const found = new Map<number, Omit<VerdictReading, 'criterion'>>();
   for (const entry of parsed) {
-    const e = entry as { criterion?: unknown; verdict?: unknown; reason?: unknown };
+    const e = entry as Partial<Record<keyof VerdictReading, unknown>> | null;
+    if (!e) continue;
     const n = Number(e.criterion);
     if (!Number.isInteger(n) || n < 1 || n > count || found.has(n)) continue;
     const verdict = e.verdict === 'pass' || e.verdict === 'fail' ? e.verdict : 'unclear';
@@ -614,12 +625,15 @@ export function readVerdict(
       reason: String(e.reason ?? '')
         .trim()
         .slice(0, 400),
+      captures: [...new Set((Array.isArray(e.captures) ? e.captures : []).map(Number))]
+        .filter((c) => Number.isInteger(c) && c >= 1 && c <= shown)
+        .slice(0, PROOFS_MAX),
     });
   }
   if (!found.size) return null;
   return Array.from({ length: count }, (_, i) => ({
     criterion: i + 1,
-    ...(found.get(i + 1) ?? { verdict: 'unclear' as const, reason: '' }),
+    ...(found.get(i + 1) ?? { verdict: 'unclear' as const, reason: '', captures: [] }),
   }));
 }
 

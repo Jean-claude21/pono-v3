@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { rm } from 'node:fs/promises';
+import type { CriterionVerdict } from '@pono/contracts';
 import { mirrorDir } from './changes.ts';
 import { openConnection } from '@pono/keys';
 import type { ImagesDeps } from '@pono/images';
@@ -67,7 +68,7 @@ export interface WorkDeps {
   onVerified?: (verified: {
     workId: string;
     specId: string;
-    items: { criterion: number; verdict: 'pass' | 'fail' | 'unclear'; reason: string }[] | null;
+    items: CriterionVerdict[] | null;
     /** The captures the verifier saw (the quality bench keeps them, spec 024). */
     captures: { label: string; data: string; mimeType: string }[];
   }) => Promise<void>;
