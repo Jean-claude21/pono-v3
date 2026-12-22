@@ -20,7 +20,9 @@
     "@pono/adapter-dev-identity": "workspace:*",
     "@pono/adapter-github": "workspace:*",
     "@pono/adapter-images": "workspace:*",
+    "@pono/adapter-coolify": "workspace:*",
     "@pono/adapter-neon": "workspace:*",
+    "@pono/adapter-netlify": "workspace:*",
     "@pono/adapter-openai": "workspace:*",
     "@pono/adapter-resend": "workspace:*",
     "@pono/bench": "workspace:*",
@@ -38,6 +40,7 @@
     "@pono/secrets": "workspace:*",
     "@pono/skills": "workspace:*",
     "@pono/specs": "workspace:*",
+    "@pono/tools": "workspace:*",
     "@pono/work": "workspace:*",
     "hono": "^4.13.12"
   },

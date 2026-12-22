@@ -8,4 +8,4 @@ export {
   themeFromCookie,
   type Theme,
 } from './theme.ts';
-export { BRANDS } from './icons/brands.ts';
+export { BRANDS, CODE_BRAND } from './icons/brands.ts';

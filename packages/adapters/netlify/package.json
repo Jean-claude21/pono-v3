@@ -1,0 +1,12 @@
+{
+  "name": "@pono/adapter-netlify",
+  "private": true,
+  "type": "module",
+  "description": "A person's Netlify account (spec 038d): the key tried, whose it is, its teams.",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}

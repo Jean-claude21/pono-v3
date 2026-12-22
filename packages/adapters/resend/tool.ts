@@ -1,0 +1,68 @@
+import type { Fetch } from './index.ts';
+
+const API = 'https://api.resend.com';
+
+const problem = (code: string, status: number) =>
+  Object.assign(new Error(`mail host: ${status}`), { code });
+
+/**
+ * The person's own Resend account, as an e-mail tool: implements the tools' ToolHost. The account's
+ * key stays with Pono; each project gets a key that only sends, from one domain.
+ */
+export function resendTool(options: { fetch?: Fetch } = {}) {
+  const http = options.fetch ?? ((input, init) => fetch(input, init));
+  async function call<T>(key: string, method: string, path: string, body?: unknown): Promise<T> {
+    const response = await http(`${API}${path}`, {
+      method,
+      headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+      signal: AbortSignal.timeout(15_000),
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+    const data = (await response.json().catch(() => ({}))) as T & {
+      name?: string;
+      message?: string;
+    };
+    if (response.ok) return data;
+    if (data.name === 'restricted_api_key') throw problem('tool_key_limited', response.status);
+    if ([401, 403].includes(response.status) || /api key is invalid/i.test(data.message ?? ''))
+      throw problem('tool_key_refused', response.status);
+    throw Object.assign(problem('tool_unreachable', response.status), { status: response.status });
+  }
+  return {
+    id: 'resend',
+    name: 'Resend',
+    category: 'email' as const,
+    selfHosted: false,
+    keyPage: 'https://resend.com/api-keys',
+    async probe({ key }: { key: string; address: string | null }) {
+      const { data = [] } = await call<{ data?: { id: string; name: string; status: string }[] }>(
+        key,
+        'GET',
+        '/domains',
+      );
+      const places = data
+        .filter((d) => d.status === 'verified')
+        .map((d) => ({ id: d.id, name: d.name }));
+      return { identity: places.map((p) => p.name).join(', ') || 'Resend', places };
+    },
+    mail: {
+      host: 'api.resend.com',
+      async issue(
+        { key }: { key: string; address: string | null },
+        input: { name: string; place: string },
+      ) {
+        const made = await call<{ id: string; token: string }>(key, 'POST', '/api-keys', {
+          name: input.name.slice(0, 50),
+          permission: 'sending_access',
+          domain_id: input.place,
+        });
+        return { id: made.id, key: made.token };
+      },
+      async revoke({ key }: { key: string; address: string | null }, id: string) {
+        await call(key, 'DELETE', `/api-keys/${encodeURIComponent(id)}`).catch((error) => {
+          if ((error as { status?: number }).status !== 404) throw error;
+        });
+      },
+    },
+  };
+}

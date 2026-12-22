@@ -5,4 +5,11 @@ export const BRANDS: Record<string, { name: string; icon: IconName }> = {
   github: { name: 'GitHub', icon: 'l-github' },
   claude: { name: 'Claude Code', icon: 'l-claude' },
   codex: { name: 'Codex', icon: 'l-openai' },
+  netlify: { name: 'Netlify', icon: 'l-netlify' },
+  coolify: { name: 'Coolify', icon: 'l-coolify' },
+  neon: { name: 'Neon', icon: 'l-neon' },
+  resend: { name: 'Resend', icon: 'l-resend' },
 };
+
+/** The brand of the host where the projects' code lives. */
+export const CODE_BRAND = 'github';

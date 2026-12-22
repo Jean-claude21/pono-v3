@@ -12,6 +12,8 @@ import { getLocale } from '@/paraglide/runtime.js';
 import { Shell } from '@/shell/Shell.tsx';
 import { Pane, pageSearch, tabOf, type PageTab } from '@/shell/Tabs.tsx';
 import { usePageSearch } from '@/shell/usePageSearch.ts';
+import { ToolsPane } from '@/tools/ToolsPane.tsx';
+import { useTools } from '@/tools/useTools.ts';
 import { AssistantsCard, type AssistantsList } from '@/account/AssistantsCard.tsx';
 
 /** The connector's address and the assistants connected (spec 011); `null` when unavailable. */
@@ -90,11 +92,12 @@ const WINDOW: Record<string, () => string> = {
   seven_day: m.agents_window_seven_day,
 };
 
-/** What the person links: the assistants they talk to, the agents that build (spec 038b). */
+/** What the person links: the assistants they talk to, the agents that build, their tools. */
 function Connections() {
   const { viewer } = Route.useRouteContext();
   const { agents, assistants } = Route.useLoaderData();
   const at = usePageSearch(Route.useSearch());
+  const read = useTools();
   const items: PageTab[] = [
     ...(assistants
       ? [
@@ -110,6 +113,7 @@ function Connections() {
       label: m.nav_agents(),
       count: agents.filter((a) => a.connectedAt).length,
     },
+    { key: 'tools', label: m.connections_tools(), count: read.tools?.accounts.length ?? 0 },
   ];
   const tab = tabOf(at.tab, items);
   return (
@@ -134,6 +138,9 @@ function Connections() {
         </div>
         <p className="st-note">{m.agents_safety()}</p>
         {agents.some((a) => a.connectedAt) ? <p className="st-note">{m.agents_limit()}</p> : null}
+      </Pane>
+      <Pane on={tab === 'tools'}>
+        <ToolsPane read={read} />
       </Pane>
     </Shell>
   );

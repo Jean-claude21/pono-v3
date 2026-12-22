@@ -1,0 +1,14 @@
+# @pono/tools
+
+The person's own accounts at outside services (spec 038d, D-054).
+
+- A **kind** of tool is an adapter (`ToolHost`): its category, where its key is made, and `probe`,
+  which tries a key and says whose account it is and where it can put things. Given by `main.ts`.
+- An **account** is a kind, a label, an address when self-hosted, and a key sealed by the vault. It is
+  kept only after `probe` answered. No route, journal line or data copy gives the key back.
+- A **project** uses one account per category (`project_tools`): hosting (kept for the release),
+  database (chosen at creation, fixed afterwards), email (a sending-only key made for the project,
+  given to its application as `MAIL_API_KEY` and `MAIL_FROM`).
+- An account in use is not removed; its key can be replaced by one that reaches the same places.
+- `databaseAccess` gives the key a project's databases were made with: null means Pono's own.
+- Checks run when the person asks, never on a timer.

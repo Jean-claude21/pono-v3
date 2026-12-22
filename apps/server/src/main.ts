@@ -6,7 +6,9 @@ import { devIdentity } from '@pono/adapter-dev-identity';
 import { githubIdentity } from '@pono/adapter-github';
 import { keysRoutes } from '@pono/keys';
 import { githubApp, githubRepositories } from '@pono/adapter-github';
-import { neonBranches, neonDatabases } from '@pono/adapter-neon';
+import { coolifyTool } from '@pono/adapter-coolify';
+import { neonTool, ownedBranches, ownedDatabases } from '@pono/adapter-neon';
+import { netlifyTool } from '@pono/adapter-netlify';
 import {
   createProject,
   deleteProject,
@@ -30,7 +32,14 @@ import { autonomyRoutes, autonomyRules, type AutonomyDeps } from '@pono/autonomy
 import { secretsRoutes, type SecretsDeps } from '@pono/secrets';
 import { inboxRoutes, notifyWaiting, sendSummaries, type InboxDeps } from '@pono/inbox';
 import { dataLink, deleteAccount, privacyRoutes, type PrivacyDeps } from '@pono/privacy';
-import { resendMailer } from '@pono/adapter-resend';
+import { resendMailer, resendTool } from '@pono/adapter-resend';
+import {
+  chooseDatabase,
+  databaseAccess,
+  forgetProjectTools,
+  toolsRoutes,
+  type ToolsDeps,
+} from '@pono/tools';
 import {
   codeHostRoutes,
   continueWork,
@@ -95,6 +104,7 @@ import {
   createVault,
   loadConfig,
   pingDatabase,
+  publicFetch,
 } from '@pono/platform';
 import { alarm } from './alarm.ts';
 import { createApp } from './app.ts';
@@ -131,18 +141,27 @@ if (config.PONO_DEV_SIGN_IN === '1' && config.NODE_ENV !== 'production') {
   providers.push(devIdentity());
 }
 
+// Pono's database host, or the person's own account for the projects created with it (spec 038d).
+const databaseHost =
+  db && vault && config.PONO_DATABASE_HOST_TOKEN && config.PONO_DATABASE_HOST_ORG
+    ? ownedDatabases(
+        {
+          apiKey: config.PONO_DATABASE_HOST_TOKEN,
+          orgId: config.PONO_DATABASE_HOST_ORG,
+          region: config.PONO_DATABASE_HOST_REGION,
+        },
+        (of) => databaseAccess({ db, vault }, of),
+      )
+    : undefined;
+
 // Projects need the vault, the person's GitHub grant and Pono's database host (D-015).
 const projects: ProjectsDeps | undefined =
-  db && vault && github && config.PONO_DATABASE_HOST_TOKEN && config.PONO_DATABASE_HOST_ORG
+  db && vault && github && databaseHost
     ? {
         db,
         vault,
         repositories: githubRepositories(),
-        databases: neonDatabases({
-          apiKey: config.PONO_DATABASE_HOST_TOKEN,
-          orgId: config.PONO_DATABASE_HOST_ORG,
-          region: config.PONO_DATABASE_HOST_REGION,
-        }),
+        databases: databaseHost,
         repositoryToken: (accountId) => providerAccessToken(db, vault, github, accountId),
       }
     : undefined;
@@ -169,14 +188,6 @@ const codeHost =
         appId: config.PONO_CODE_HOST_APP_ID,
         privateKey: Buffer.from(config.PONO_CODE_HOST_APP_KEY, 'base64').toString('utf8'),
         webhookSecret: config.PONO_CODE_HOST_WEBHOOK_SECRET,
-      })
-    : undefined;
-const databaseHost =
-  config.PONO_DATABASE_HOST_TOKEN && config.PONO_DATABASE_HOST_ORG
-    ? neonDatabases({
-        apiKey: config.PONO_DATABASE_HOST_TOKEN,
-        orgId: config.PONO_DATABASE_HOST_ORG,
-        region: config.PONO_DATABASE_HOST_REGION,
       })
     : undefined;
 
@@ -260,7 +271,11 @@ const work: WorkDeps | undefined =
                 mirrorsDir: config.PONO_MIRRORS_DIR,
                 code: codeHost,
                 ...(config.PONO_DATABASE_HOST_TOKEN
-                  ? { databases: neonBranches({ apiKey: config.PONO_DATABASE_HOST_TOKEN }) }
+                  ? {
+                      databases: ownedBranches({ apiKey: config.PONO_DATABASE_HOST_TOKEN }, (of) =>
+                        databaseAccess({ db, vault }, of),
+                      ),
+                    }
                   : {}),
               },
             }
@@ -272,8 +287,29 @@ const work: WorkDeps | undefined =
       }
     : undefined;
 if (!work) log.warn('sandboxes cannot be opened: vault or sandbox host missing');
-// Deleting a project first stops at a working agent, then removes its sandboxes and mirror (022b).
-if (projects && work) projects.beforeDelete = (input) => forgetProjectWork(work, input);
+
+// The person's own accounts at outside services (spec 038d), one adapter per kind of tool.
+const tools: ToolsDeps | undefined =
+  db && vault && secrets
+    ? {
+        db,
+        vault,
+        secrets,
+        hosts: [netlifyTool(), coolifyTool({ fetch: publicFetch }), neonTool(), resendTool()],
+        onFailure: (code, error) => incident('tools', code, error),
+      }
+    : undefined;
+if (projects && tools)
+  projects.ownDatabase = (person, project, choice) =>
+    chooseDatabase(tools, person, project, choice);
+
+// Deleting a project first stops at a working agent, then removes its sandboxes and mirror (022b),
+// and the keys made for it at the person's tools.
+if (projects)
+  projects.beforeDelete = async (input) => {
+    if (work) await forgetProjectWork(work, input);
+    if (tools) await forgetProjectTools(tools, input);
+  };
 
 // Specs drive works (spec 009); works tell specs when they end and when a pull request closes.
 // Specs stopped by a usage limit (037), waiting for a window (035), and the summaries (036): one
@@ -448,6 +484,7 @@ const app = createApp(
             ? [autonomyRoutes({ deps: autonomy, publicUrl: config.PONO_PUBLIC_URL })]
             : []),
           ...(secrets ? [secretsRoutes({ deps: secrets, publicUrl: config.PONO_PUBLIC_URL })] : []),
+          ...(tools ? [toolsRoutes({ deps: tools, publicUrl: config.PONO_PUBLIC_URL })] : []),
           ...(inbox ? [inboxRoutes({ deps: inbox })] : []),
           ...(privacy
             ? [
@@ -470,6 +507,7 @@ const app = createApp(
               work,
               images,
               secrets,
+              tools,
               inbox,
               autonomy,
               ...(privacy

@@ -43,3 +43,4 @@ export function resendMailer(options: { apiKey: string; from: string; fetch?: Fe
     },
   };
 }
+export { resendTool } from './tool.ts';
