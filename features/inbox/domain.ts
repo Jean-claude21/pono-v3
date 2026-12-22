@@ -1,5 +1,5 @@
 /** What waits for the person's word (spec 027). */
-export type WaitingKind = 'validate' | 'review' | 'stuck' | 'secret';
+export type WaitingKind = 'validate' | 'review' | 'stuck' | 'limit' | 'secret';
 
 export interface Waiting {
   kind: WaitingKind;
@@ -9,6 +9,8 @@ export interface Waiting {
   /** For a review: the verifier's count, when it has judged. */
   verdict: { pass: number; total: number } | null;
   since: Date;
+  /** For an agent at its usage limit: when it can be started again, if known (spec 027b). */
+  resumesAt: Date | null;
   /** Where the person decides, from the console's root. */
   path: string;
   /** One e-mail per wait: which spec at which gate, or which secret. */
@@ -25,12 +27,14 @@ const WHAT = {
     validate: 'une spec à valider',
     review: 'une spec à relire',
     stuck: 'une spec arrêtée',
+    limit: 'agent à sa limite',
     secret: 'un secret demandé',
   },
   en: {
     validate: 'a spec to validate',
     review: 'a spec to review',
     stuck: 'a stopped spec',
+    limit: 'agent at its limit',
     secret: 'a secret asked',
   },
 } as const;
@@ -40,12 +44,14 @@ const LEAD = {
     validate: 'Pono propose la spec suivante. Elle attend ton « oui » pour partir.',
     review: 'Ton agent a livré. La PR attend ta relecture.',
     stuck: 'Ton agent s’est arrêté sans livrer. Dis-lui quoi changer, ou abandonne la spec.',
+    limit: 'Ton agent a atteint sa limite d’usage avant de livrer. Relance-le avec « changer ».',
     secret: 'Ton agent a besoin d’un secret de ton application. Tu le donnes dans la console.',
   },
   en: {
     validate: 'Pono proposes the next spec. It waits for your « yes » to start.',
     review: 'Your agent delivered. The pull request waits for your review.',
     stuck: 'Your agent stopped without delivering. Tell it what to change, or abandon the spec.',
+    limit: 'Your agent reached its usage limit before delivering. Start it again with « change ».',
     secret: 'Your agent needs a secret of your application. You give it in the console.',
   },
 } as const;
@@ -55,6 +61,19 @@ const VERDICT = {
     `Vérificateur : ${v.pass} critère(s) sur ${v.total} réussi(s).`,
   en: (v: { pass: number; total: number }) => `Verifier: ${v.pass} of ${v.total} criteria passed.`,
 };
+const RESUMES = {
+  fr: (at: string) => `Possible à partir du ${at} UTC.`,
+  en: (at: string) => `Possible from ${at} UTC.`,
+};
+const utc = (at: Date, lang: 'fr' | 'en') =>
+  new Intl.DateTimeFormat(lang, {
+    day: 'numeric',
+    month: 'long',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: 'UTC',
+  }).format(at);
 const OPEN = { fr: 'Ouvrir dans Pono', en: 'Open in Pono' };
 const WHY = {
   fr: 'Tu reçois cet e-mail parce que les e-mails « À décider » sont activés sur ton accueil Pono.',
@@ -75,6 +94,7 @@ export function mailOf(
     [
       `${item.project.name} — ${item.subject}`,
       LEAD[lang][item.kind],
+      ...(item.resumesAt ? [RESUMES[lang](utc(item.resumesAt, lang))] : []),
       ...(item.verdict ? [VERDICT[lang](item.verdict)] : []),
     ].filter(Boolean);
   const text = [

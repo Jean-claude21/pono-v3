@@ -553,7 +553,7 @@ export async function workEnded(
     await journal(deps.db, row, 'pono', 'spec.to_review', { pr: row.pr_number, unchanged: true });
   }
   // The agent stopped without delivering (a failure, nothing to push): the spec waits for the
-  // person's « change » or « abandon » (spec 027). The inbox skips a work waiting for its quota.
+  // person's « change » or « abandon » (spec 027). A usage limit is one too (spec 027b).
   const after = await rowOf(deps.db, row.id);
   if (after?.state === 'in_progress' && ended && !['starting', 'running'].includes(ended.state)) {
     await waiting(deps, after);

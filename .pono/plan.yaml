@@ -150,6 +150,9 @@ phases:
       - id: '027'
         name: 'notifications'
         state: done
+      - id: '027b'
+        name: 'quota-wait'
+        state: done
       - id: '028'
         name: 'production-loop'
         state: todo

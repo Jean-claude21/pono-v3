@@ -858,8 +858,8 @@ demandée) n'étaient visibles qu'en ouvrant chaque projet ou en demandant à l'
    anglais. Rien pour ce que la personne vient de demander elle-même.
 3. Activé par défaut, coupé d'un clic sur l'accueil ; sans adresse e-mail ou sans service d'envoi,
    rien ne part et rien ne casse.
-4. Une attente de limite d'agent ou une vérification en cours n'est pas une attente : Pono reprend
-   seul.
+4. Une vérification en cours n'est pas une attente. (Corrigé par 027b, D-047 : la limite d'un agent
+   en est une, car rien ne le relance avant 037.)
 
 **Pourquoi** : l'assistant d'abord, mais la personne ne doit pas avoir à demander pour savoir
 qu'on l'attend ; un e-mail par attente, jamais de rappel répété.
@@ -903,3 +903,14 @@ d'essais ; agents, clés et variables y sont scellés avec la clé de la v2.
 
 **Pourquoi** : avec si peu de données, un gros script coûterait plus qu'il n'apporte ; l'import
 existant fait l'essentiel, et la v3 ne doit jamais lire la clé de la v2.
+
+## D-047 — Un agent à sa limite attend la personne (2026-12-22, spec 027b)
+
+**Contexte** : D-044 disait que Pono reprend seul après une limite. C'est faux : la reprise est la
+spec 037. Une spec d'essai-j2 est restée arrêtée vingt heures sans apparaître dans « À décider ».
+
+**Décision** : une spec en cours dont le dernier travail attend la limite est listée « Limite
+atteinte », avec la date à partir de laquelle la relancer, et envoie un e-mail à l'arrêt. Pas de
+rappel à la levée : pas de minuterie. 037 reverra ce point quand Pono relancera lui-même.
+
+**Pourquoi** : une attente cachée est pire qu'un e-mail de trop.
