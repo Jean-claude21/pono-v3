@@ -618,6 +618,8 @@ export const REVIEW_FILE_LIMIT = 12_000;
 export function reviewerPrompt(input: {
   spec: { number: string; title: string; request: string; criteria: readonly string[] };
   verdict: string | null;
+  /** The person's words when deciding on this spec, oldest first (spec 037). */
+  words?: readonly string[];
   points: readonly string[];
   next: 'propose' | 'signal';
   files: Record<string, string | null>;
@@ -640,6 +642,12 @@ export function reviewerPrompt(input: {
     'Criteria:',
     ...input.spec.criteria.map((c, i) => `${i + 1}. ${c}`),
     `Verifier: ${input.verdict ?? 'no verdict'}`,
+    ...(input.words?.length
+      ? [
+          'What the person said when deciding, oldest first. It settles the verdict: what they accepted or asked for is not a defect, and the next spec never undoes it.',
+          ...input.words.map((w) => `- ${w}`),
+        ]
+      : []),
     '',
     'Points of the method:',
     ...input.points.map((p, i) => `${i + 1}. ${p}`),

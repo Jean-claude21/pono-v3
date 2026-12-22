@@ -3,7 +3,16 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { namesIn, pushChecked, refreshMirror, sendCode, takeBack } from './changes.ts';
+import {
+  dropUnfinished,
+  namesIn,
+  pushChecked,
+  refreshMirror,
+  saveUnfinished,
+  sendCode,
+  takeBack,
+  UNFINISHED,
+} from './changes.ts';
 import { nextBranch } from './git.ts';
 import type { CodeHost, SandboxHost } from './ports.ts';
 
@@ -135,5 +144,39 @@ describe('mirror, bundles, checks and push with real git (C4)', () => {
     expect((await inSandbox('ls')).stdout).toContain('photo.jpg');
     const all = await takeBack(deps, { externalId: 'box', mirror, dir, branch, base: kept });
     expect(all).toMatchObject({ state: 'ready', paths: ['photo.jpg'], commits: 1 });
+  }, 60_000);
+
+  it('saves what an agent cut by its limit had not committed, without a secret (037: C6)', async () => {
+    const mirror = await refreshMirror(deps, 'me/shop', 't');
+    const dir = `${deps.host.base.home}/work/shop`;
+    const branch = '037-cut';
+    const base = await sendCode(deps, { externalId: 'box', mirror, dir, branch });
+    const input = { externalId: 'box', mirror, dir, branch, base };
+    expect(await saveUnfinished(deps, input)).toBe(false);
+
+    await inSandbox('echo done > done.html && git add . && git commit -qm done');
+    await inSandbox('echo half > half.html');
+    expect(await saveUnfinished(deps, input)).toBe(true);
+    expect(await takeBack(deps, input)).toMatchObject({
+      state: 'ready',
+      paths: ['done.html', 'half.html'],
+      commits: 2,
+    });
+    expect((await inSandbox('git log -1 --format=%s')).stdout.trim()).toBe(UNFINISHED);
+
+    // What may not leave takes only the unfinished commit away, never the agent's own.
+    await inSandbox('git reset -q --hard HEAD~1');
+    await inSandbox(`echo "pono-pass-${'a'.repeat(43)}" > leak.txt`);
+    expect(await saveUnfinished(deps, input)).toBe(true);
+    expect((await takeBack(deps, input)).state).toBe('refused');
+    await dropUnfinished(deps, input);
+    expect(await takeBack(deps, input)).toMatchObject({
+      state: 'ready',
+      paths: ['done.html'],
+      commits: 1,
+    });
+    // Without an unfinished commit on top, nothing is taken off.
+    await dropUnfinished(deps, input);
+    expect((await inSandbox('git log -1 --format=%s')).stdout.trim()).toBe('done');
   }, 60_000);
 });

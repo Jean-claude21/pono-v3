@@ -186,7 +186,7 @@ phases:
         state: todo
       - id: '037'
         name: 'assistant-fallback'
-        state: todo
+        state: done
       - id: '038'
         name: 'parallel-specs'
         state: todo

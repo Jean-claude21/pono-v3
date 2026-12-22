@@ -8,12 +8,16 @@ export interface SpecBrief {
   tasks: readonly string[];
 }
 
+import type { AgentLimit } from './domain.ts';
+
 /** What a spec needs from the works (implemented by the work feature, wired in main.ts). */
 export interface SpecsWork {
   /** The branch of a new spec: `NNN-slug`, the next number after the repository's and Pono's. */
   nextBranch(projectId: string, request: string, taken: readonly string[]): Promise<string>;
   /** Agents this person can launch (connected and run by the server). */
   agents(accountId: string): Promise<('claude' | 'codex')[]>;
+  /** The same agents, each with the date its usage limit lifts when it is at it (spec 037). */
+  limits(accountId: string): Promise<AgentLimit[]>;
   /** Whether an agent is working on the project right now. */
   busy(projectId: string): Promise<boolean>;
   start(
@@ -28,6 +32,8 @@ export interface SpecsWork {
     workId: string,
     prompt: string,
     spec: SpecBrief,
+    /** Another agent than the ended work's (spec 037). */
+    agent?: 'claude' | 'codex',
   ): Promise<{ id: string }>;
   merge(
     projectId: string,
@@ -67,6 +73,8 @@ export interface SpecsWork {
       specId: string;
       spec: { number: string; title: string; request: string; criteria: readonly string[] };
       verdict: string | null;
+      /** What the person said when deciding on this spec, oldest first (spec 037). */
+      words: string[];
     },
   ): Promise<{ workId: string } | null>;
   /** The works of a spec, most recent first. */
@@ -75,6 +83,9 @@ export interface SpecsWork {
 
 export interface SpecWork {
   id: string;
+  /** What the agent was asked: the spec's request, a « change », a red CI or a relaunch (037). */
+  prompt: string;
+  agent: 'claude' | 'codex';
   state: string;
   /** When the agent's usage limit lifts, for a work it stopped (spec 017). */
   resetsAt?: Date | null;

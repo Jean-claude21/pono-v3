@@ -47,7 +47,12 @@ export const specView = (spec: Spec): SpecResponse => ({
   prNumber: spec.prNumber,
   prUrl: spec.prUrl,
   failure: spec.failure,
-  quota: spec.quota ? { until: spec.quota.until?.toISOString() ?? null } : null,
+  quota: spec.quota
+    ? {
+        until: spec.quota.until?.toISOString() ?? null,
+        resumesAt: spec.quota.resumesAt?.toISOString() ?? null,
+      }
+    : null,
   verdict: spec.verdict
     ? { state: spec.verdict.state, items: spec.verdict.items, at: spec.verdict.at.toISOString() }
     : null,

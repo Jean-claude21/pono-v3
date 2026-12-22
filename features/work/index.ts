@@ -31,6 +31,7 @@ export {
   cancelWork,
   continueWork,
   deliver,
+  agentLimits,
   launchableAgents,
   mergePullRequest,
   releaseBranch,

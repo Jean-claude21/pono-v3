@@ -60,6 +60,55 @@ export const Decision = z
     message: 'a change needs a comment',
   });
 
+/** Automatic relaunches between two words of the person, or two deliveries (spec 037). */
+export const MAX_RESUMES = 5;
+
+/** An agent the person can launch, and when its usage limit lifts (null: it can work now). */
+export interface AgentLimit {
+  agent: 'claude' | 'codex';
+  until: Date | null;
+}
+
+/** The full hour after a limit lifts: every planned task of Pono runs on the hour, none in between. */
+export function resumeHour(until: Date, now: Date): Date {
+  const hour = 3_600_000;
+  // A minute of margin: the agent's clock and Pono's may differ.
+  return new Date(Math.ceil((Math.max(+until, +now) + 60_000) / hour) * hour);
+}
+
+/** The agent that can work now: the preferred one when it is free, else another; null when none. */
+export function freeAgent(
+  limits: readonly AgentLimit[],
+  preferred: AgentLimit['agent'],
+): AgentLimit['agent'] | null {
+  const free = limits.filter((l) => l.until === null).map((l) => l.agent);
+  return free.includes(preferred) ? preferred : (free[0] ?? null);
+}
+
+const CUT = 'The agent that worked on this spec was stopped by its usage limit before the end.';
+
+/**
+ * What the interrupted agent had been asked beyond the spec (a « change », a red CI): the last prompt
+ * that is not itself a relaunch. Null when it was building the spec from its request.
+ */
+export function interruptedAsk(
+  prompts: readonly string[],
+  spec: { request: string },
+): string | null {
+  const ask = prompts.find((p) => !p.includes(CUT))?.trim();
+  return ask && ask !== spec.request.trim() ? ask : null;
+}
+
+/** What the agent that takes over is told, after the spec itself. The title names the pull request. */
+export const resumePrompt = (title: string, ask: string | null = null) =>
+  [
+    title,
+    '',
+    `${CUT} Continue on this branch: read its commits, the tasks already ticked and the files in place first, keep what is right and finish the rest. The last commit may hold unfinished work that Pono saved: check it before you build on it.`,
+    // A prompt is 8000 characters at most.
+    ...(ask ? ['', 'It was working on this request, still to be done:', ask.slice(0, 7000)] : []),
+  ].join('\n');
+
 /** A spec's title: the request's first sentence, 72 characters at most. */
 export function titleOf(request: string): string {
   const first = request

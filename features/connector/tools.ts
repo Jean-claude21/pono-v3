@@ -162,7 +162,12 @@ function phasesBand(
     gate: s.gate,
     prNumber: s.prNumber,
     prUrl: s.prUrl,
-    quota: s.quota ? { until: s.quota.until?.toISOString() ?? null } : null,
+    quota: s.quota
+      ? {
+          until: s.quota.until?.toISOString() ?? null,
+          resumesAt: s.quota.resumesAt?.toISOString() ?? null,
+        }
+      : null,
     updatedAt: s.updatedAt.toISOString(),
   }));
   const map = roadmap(plan, facts, new Date().toISOString().slice(0, 10));
@@ -238,7 +243,12 @@ async function screenData(
           prUrl: spec.prUrl,
           criteria: spec.criteria,
           tasks: spec.tasks,
-          quota: spec.quota ? { until: spec.quota.until?.toISOString() ?? null } : null,
+          quota: spec.quota
+            ? {
+                until: spec.quota.until?.toISOString() ?? null,
+                resumesAt: spec.quota.resumesAt?.toISOString() ?? null,
+              }
+            : null,
           verdict: spec.verdict ? { state: spec.verdict.state, items: spec.verdict.items } : null,
           review: spec.review
             ? {
@@ -331,7 +341,10 @@ export async function callTool(
           const specs =
             deps.specs && p.state === 'ready' ? await listSpecs(deps.specs, person, p.slug) : [];
           const waiting = specs.filter(
-            (s) => s.gate === 'validate' || s.gate === 'review' || s.gate === 'stuck',
+            (s) =>
+              s.gate === 'validate' ||
+              s.gate === 'review' ||
+              (s.gate === 'stuck' && !s.quota?.resumesAt),
           );
           lines.push(
             `${p.name} (${p.slug}): ${p.state}${waiting.length ? ` — waiting for the person: ${waiting.map((s) => s.number).join(', ')}` : ''}`,

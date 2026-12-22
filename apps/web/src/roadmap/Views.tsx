@@ -77,7 +77,7 @@ export function DecisionBanner({ slug, map }: Readonly<{ slug: string; map: Map 
           <span className="num">{spec.pono.number}</span> {spec.pono.title}
         </b>{' '}
         {m.roadmap_decide_text({
-          note: spec.pono.quota ? quotaNote(spec.pono.quota.until) : GATE_NOTE[spec.pono.gate](),
+          note: spec.pono.quota ? quotaNote(spec.pono.quota) : GATE_NOTE[spec.pono.gate](),
         })}
       </p>
       <a className="btn pri" href={href}>
