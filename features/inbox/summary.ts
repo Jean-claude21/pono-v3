@@ -128,7 +128,12 @@ export async function summaryOf(
       });
     }
     const images: Summary['images'] = [];
-    for (const line of lines.filter((l) => l.kind === 'review').slice(0, MAX_IMAGES)) {
+    // What is new first: the e-mail holds a few captures only.
+    const toReview = lines
+      .filter((l) => l.kind === 'review')
+      .sort((a, b) => Number(b.fresh) - Number(a.fresh))
+      .slice(0, MAX_IMAGES);
+    for (const line of toReview) {
       const found = await c.query<{ mime: string; bytes: Buffer }>(
         `select k.mime, k.bytes from captures k join works w on w.id = k.work_id
          where w.spec_id = $1 order by k.created_at desc limit 1`,
