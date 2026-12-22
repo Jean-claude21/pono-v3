@@ -33,9 +33,10 @@ export async function waitingFor(
       last_state: string | null;
       last_ended: Date | null;
       resets_at: Date | null;
+      resume_at: Date | null;
       items: { verdict: string }[] | null;
     }>(
-      `select s.id, s.number, s.title, s.state, s.updated_at, p.slug, p.name,
+      `select s.id, s.number, s.title, s.state, s.updated_at, s.resume_at, p.slug, p.name,
               w.state as last_state, w.ended_at as last_ended, w.resets_at, v.items
        from specs s join projects p on p.id = s.project_id
        left join lateral (select state, ended_at, resets_at from works
@@ -60,7 +61,7 @@ export async function waitingFor(
     const items: Waiting[] = [];
     for (const s of specs.rows) {
       // Stuck: the spec's last work (build or check) ended without a delivery. At its usage limit,
-      // the agent did not fail, but nothing starts it again except the person (spec 027b).
+      // the agent did not fail; it waits for the person only when Pono planned no relaunch (037).
       const ended = s.last_state !== null && STOPPED.includes(s.last_state);
       const kind: WaitingKind | null =
         s.state === 'proposed'
@@ -68,7 +69,9 @@ export async function waitingFor(
           : s.state === 'to_review'
             ? 'review'
             : s.last_state === 'waiting_quota'
-              ? 'limit'
+              ? s.resume_at
+                ? null
+                : 'limit'
               : ended
                 ? 'stuck'
                 : null;

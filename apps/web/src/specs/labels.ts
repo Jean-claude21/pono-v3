@@ -1,5 +1,6 @@
 import type { SpecResponse } from '@pono/contracts';
 import * as m from '@/paraglide/messages.js';
+import { getLocale } from '@/paraglide/runtime.js';
 
 export type SpecState = SpecResponse['state'];
 export type Gate = NonNullable<SpecResponse['gate']>;
@@ -35,26 +36,31 @@ export const SPEC_FAILURE: Record<string, () => string> = {
 };
 export const specFailure = (code: string) => (SPEC_FAILURE[code] ?? m.spec_failure_start)();
 
-/** The gates that wait for the person (shown under « To decide »). */
+/**
+ * The gates that wait for the person (shown under « To decide »); not a spec Pono starts again by
+ * itself once the usage limit lifts (spec 037).
+ */
 export const needsPerson = (spec: SpecResponse) =>
-  spec.gate === 'validate' || spec.gate === 'review' || spec.gate === 'stuck';
+  spec.gate === 'validate' ||
+  spec.gate === 'review' ||
+  (spec.gate === 'stuck' && !spec.quota?.resumesAt);
 
-/** When the agent's usage limit was reached, with the time it resumes (spec 017). */
-export function quotaNote(until: string | null): string {
-  if (!until) return m.spec_gate_quota_unknown();
-  const time = new Date(until).toLocaleString(undefined, {
-    weekday: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-  return m.spec_gate_quota({ time });
+const dayAndHour = (at: string) => ({
+  day: new Date(at).toLocaleDateString(getLocale(), { weekday: 'long' }),
+  hour: new Date(at).toLocaleTimeString(getLocale(), { hour: 'numeric', minute: '2-digit' }),
+});
+
+/** The agent's usage limit was reached: when Pono starts it again (037), else when it lifts (017). */
+export function quotaNote({ until, resumesAt }: NonNullable<SpecResponse['quota']>): string {
+  if (resumesAt) return m.spec_gate_quota_planned(dayAndHour(resumesAt));
+  return until ? m.spec_gate_quota(dayAndHour(until)) : m.spec_gate_quota_unknown();
 }
 
 /** What the person reads about a spec's gate: the usage limit first, when it is the reason. */
 export function gateNote(
   spec: Pick<SpecResponse, 'gate' | 'quota'> & Partial<Pick<SpecResponse, 'proposedBy'>>,
 ): string | null {
-  if (spec.quota) return quotaNote(spec.quota.until);
+  if (spec.quota) return quotaNote(spec.quota);
   if (spec.gate === 'validate' && spec.proposedBy === 'review')
     return m.spec_gate_validate_review();
   return spec.gate ? GATE_NOTE[spec.gate]() : null;

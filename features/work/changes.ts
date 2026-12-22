@@ -179,6 +179,35 @@ export type Delivery =
       stats: { files: number; insertions: number; deletions: number };
     };
 
+/** The commit of the files an agent cut by its usage limit had not committed (spec 037). */
+export const UNFINISHED = 'Unfinished work, saved by Pono at the usage limit';
+
+/** Commits what the agent left uncommitted on its branch; false when there was nothing to save. */
+export async function saveUnfinished(
+  deps: ChangesDeps,
+  input: { externalId: string; dir: string; branch: string },
+): Promise<boolean> {
+  const { externalId, dir, branch } = input;
+  const saved = await deps.host.run(
+    externalId,
+    `cd ${dir} && [ "$(git branch --show-current)" = "${branch}" ] && git add -A && ! git diff --cached --quiet && git commit -q --no-verify -m "${UNFINISHED}" && echo unfinished-saved || true`,
+    60_000,
+  );
+  return saved.stdout.includes('unfinished-saved');
+}
+
+/** Takes that commit off the branch again (its content was refused). */
+export async function dropUnfinished(
+  deps: ChangesDeps,
+  input: { externalId: string; dir: string },
+): Promise<void> {
+  await deps.host.run(
+    input.externalId,
+    `cd ${input.dir} && [ "$(git log -1 --format=%s)" = "${UNFINISHED}" ] && git reset -q HEAD~1 || true`,
+    60_000,
+  );
+}
+
 /** Takes the agent's new commits back and checks them on Pono's own copy. Nothing is pushed here. */
 export async function takeBack(
   deps: ChangesDeps,

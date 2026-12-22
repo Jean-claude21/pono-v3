@@ -36,18 +36,20 @@ export interface SpecFact {
   /** When it last changed, ISO. */
   updatedAt: string;
   /** The agent's usage limit stopped its last work (spec 017). */
-  quota?: { until: string | null } | null;
+  quota?: { until: string | null; resumesAt: string | null } | null;
 }
 
 /** « 016 », « 16 » and 16 name the same spec. */
 const key = (id: string) => (/^\d+$/.test(id) ? String(Number(id)) : id.toLowerCase());
 const day = (value: string | undefined) => (value && isDay(value) ? value : null);
 const WAITING = new Set(['validate', 'review', 'stuck']);
+/** Not a decision: Pono starts the spec again by itself once the usage limit lifts (spec 037). */
+const planned = (fact: { quota?: SpecFact['quota'] } | null) => Boolean(fact?.quota?.resumesAt);
 
 /** Where a spec stands on the board: Pono's live state first, else what the plan says. */
 function columnOf(state: string, fact: SpecFact | undefined): RoadmapSpec['column'] {
   if (fact) {
-    if (fact.gate && WAITING.has(fact.gate)) return 'decide';
+    if (fact.gate && WAITING.has(fact.gate) && !planned(fact)) return 'decide';
     if (fact.state === 'on_staging') return 'done';
     if (fact.state === 'abandoned') return 'abandoned';
     if (fact.state === 'in_progress' || fact.state === 'validated') return 'doing';
@@ -156,7 +158,7 @@ export function roadmap(plan: PlanFile, facts: SpecFact[], today: string): Roadm
   // The person's word is awaited: a finished pull request first, then a stuck spec, then a proposal.
   const decision =
     (['review', 'stuck', 'validate'] as const)
-      .map((gate) => all.find((s) => s.pono?.gate === gate))
+      .map((gate) => all.find((s) => s.pono?.gate === gate && !planned(s.pono)))
       .find(Boolean) ?? null;
   const current = currentIndex >= 0 ? phases[currentIndex]! : null;
   const ahead = phases.find((p) => p.milestone && p.milestone >= today && !p.finished);

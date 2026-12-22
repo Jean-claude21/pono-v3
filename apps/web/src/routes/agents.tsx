@@ -100,6 +100,7 @@ function Agents() {
             ))}
           </div>
           <p className="st-note">{m.agents_safety()}</p>
+          {agents.some((a) => a.connectedAt) ? <p className="st-note">{m.agents_limit()}</p> : null}
           {assistants ? <AssistantsCard list={assistants} /> : null}
         </div>
       </div>

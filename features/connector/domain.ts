@@ -10,7 +10,7 @@ export interface SpecView {
   /** The coding agent that builds it (024b). */
   agent?: string;
   /** The agent's usage limit stopped the last work (spec 017). */
-  quota?: { until: Date | null } | null;
+  quota?: { until: Date | null; resumesAt: Date | null } | null;
   /** The separate verifier's verdict (spec 018). */
   verdict?: {
     state: 'running' | 'done' | 'unreadable';
@@ -141,7 +141,7 @@ export const specLine = (spec: SpecView) =>
     `Spec ${spec.number} « ${spec.title} »${spec.agent ? ` (${spec.agent})` : ''}: ${STATE[spec.state] ?? spec.state}${spec.proposedBy === 'review' ? ' (proposed by the review of the spec before)' : ''}`,
     spec.prUrl ? `PR #${spec.prNumber}: ${spec.prUrl}` : null,
     spec.quota
-      ? `the agent reached its usage limit${spec.quota.until ? `; it can resume after ${spec.quota.until.toISOString()}` : ''}: the person says « change » to relaunch it then`
+      ? `the agent reached its usage limit${spec.quota.resumesAt ? `: Pono starts it again by itself at ${spec.quota.resumesAt.toISOString()}, nothing to do` : `${spec.quota.until ? `; it can resume after ${spec.quota.until.toISOString()}` : ''}: the person says « change » to relaunch it then`}`
       : spec.gate === 'stuck'
         ? (refusalText(spec.lastWork?.delivery ?? null) ??
           'the last work pushed nothing: the person says what to do, or abandons')

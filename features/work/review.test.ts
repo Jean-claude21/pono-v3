@@ -28,12 +28,24 @@ describe('the review of a spec (019: C2, C3)', () => {
     expect(prompt).toContain('--- .pono/plan.yaml\nphases: []');
     expect(prompt).toContain('--- LEARNINGS.md (cut)');
     expect(prompt).not.toContain('DECISIONS.md');
+    expect(prompt).not.toContain('What the person said');
     expect(prompt).toContain('Do not run commands');
     expect(prompt).toContain('Never validate');
     expect(prompt).toContain('an empty list when there is none');
     expect(prompt).toContain('write the next spec');
     // J2: a review proposed legal pages « à renseigner » (024e, C4).
     expect(prompt).toContain('never a placeholder such as « à compléter », « à renseigner »');
+    // The person's words settle the verdict (037): the review never proposes to undo them.
+    const told = reviewerPrompt({
+      spec,
+      verdict: 'criterion 1 fail',
+      words: ['change: move the form down', 'yes: measured, good'],
+      points: [],
+      next: 'propose',
+      files: {},
+    });
+    expect(told).toContain('the next spec never undoes it');
+    expect(told.indexOf('- change: move')).toBeLessThan(told.indexOf('- yes: measured'));
     const signal = reviewerPrompt({ spec, verdict: null, points: [], next: 'signal', files: {} });
     expect(signal).toContain('"next" is null');
     expect(signal).toContain('Verifier: no verdict');

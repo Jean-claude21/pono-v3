@@ -154,7 +154,7 @@ describe.skipIf(!adminUrl)('what waits for the person, on a real Postgres (027)'
        values ($1, $2, 'codex', 'x', 'failed', $3, 'build', now() - interval '5 minutes')`,
       [ana.projectId, ana.id, stuck],
     );
-    // At its usage limit: nothing restarts the agent but the person (027b). With and without a date.
+    // At its usage limit without a planned relaunch: the person decides (027b). With and without a date.
     const quota = await spec(ana, '007', 'in_progress', 20);
     await db.query(
       `insert into works (project_id, account_id, agent, request, state, spec_id, kind, ended_at, resets_at)
@@ -166,6 +166,14 @@ describe.skipIf(!adminUrl)('what waits for the person, on a real Postgres (027)'
       `insert into works (project_id, account_id, agent, request, state, spec_id, kind, ended_at)
        values ($1, $2, 'codex', 'x', 'waiting_quota', $3, 'build', now() - interval '12 minutes')`,
       [ana.projectId, ana.id, undated],
+    );
+    // Not a wait: Pono planned the relaunch itself (037).
+    const planned = await spec(ana, '010', 'in_progress', 20);
+    await db.query("update specs set resume_at = '2026-12-21T06:00:00Z' where id = $1", [planned]);
+    await db.query(
+      `insert into works (project_id, account_id, agent, request, state, spec_id, kind, ended_at, resets_at)
+       values ($1, $2, 'codex', 'x', 'waiting_quota', $3, 'build', now() - interval '11 minutes', '2026-12-21T05:34:00Z')`,
+      [ana.projectId, ana.id, planned],
     );
     // Not a wait: a delivered build whose check still runs.
     const checking = await spec(ana, '008', 'in_progress', 25);
