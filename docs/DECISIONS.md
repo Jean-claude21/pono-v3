@@ -885,3 +885,21 @@ ne le permettait dans le produit. Le journal n'avait aucune durée.
 
 **Pourquoi** : un droit qu'on ne peut exercer qu'en écrivant n'est pas tenu ; un journal sans fin
 garde des données sans raison.
+
+## D-046 — Migration de la v2 : un plan lu, un import par la route (2026-12-21, spec 033)
+
+**Contexte** : la v2 de production compte une personne (l'auteur) et huit projets, dont la moitié
+d'essais ; agents, clés et variables y sont scellés avec la clé de la v2.
+
+**Décision** :
+
+1. `migrate-v2` lit la v2 dans une transaction en lecture seule et écrit le plan : compte présent
+   ou à créer par une première connexion ; projet déjà dans la v3, à importer, ou en attente du
+   compte ; hébergement de la v2 à reprendre après 025.
+2. `--apply --only=` importe les dépôts choisis par la route d'import de la v3 (022), avec une
+   session de 10 minutes effacée après. Lancé seulement à la bascule (034), sur l'OK de l'auteur.
+3. Rien de scellé ne passe d'une version à l'autre : la personne redonne ses agents et ses clés.
+   Le journal et les mesures de la v2 restent avec elle.
+
+**Pourquoi** : avec si peu de données, un gros script coûterait plus qu'il n'apporte ; l'import
+existant fait l'essentiel, et la v3 ne doit jamais lire la clé de la v2.

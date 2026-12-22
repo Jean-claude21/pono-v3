@@ -121,7 +121,7 @@ critères réussis).
 | 030 handover           | reprendre son projet et partir (code, base, domaine)                          | ⏳   |
 | 031 data-protection    | sauvegardes, conservation du journal, export et suppression d'un compte       | ✅   |
 | 032 billing            | offres, paiement, accès à Pono                                                | ⏳   |
-| 033 migrate-v2         | script unique de migration des données de la v2, essayé à blanc               | ⏳   |
+| 033 migrate-v2         | script unique de migration des données de la v2, essayé à blanc               | ✅   |
 | 034 switchover         | bascule de pono.kete.digital sur l'OK de l'auteur, puis arrêt de la v2        | ⏸    |
 
 Fin de P2 (J3) : la v3 en production, la v2 arrêtée.
