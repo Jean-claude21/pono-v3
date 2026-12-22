@@ -44,7 +44,7 @@ export function routineRun(projects: RoutineProject[]): string {
     ...(todo
       ? [
           '',
-          'For each project to PREPARE: read its files (project_files), then write one spec for that plan entry only, in the language of the brief: a short title, acceptance criteria and tasks that follow its method, with facts found in those files and never a placeholder. Send it with propose_spec and routine: true. If a fact only the person has is missing, do not propose: tell them which one.',
+          'For each project to PREPARE: read its files (project_files), then write one spec for that plan entry only, in the language of the brief: a short title, acceptance criteria and tasks that follow its method, with facts found in those files and never a placeholder. It can be finished without asking the person anything midway: one that needs an approval or a fact only they have stops at that point, and says so in its title and criteria. Send it with propose_spec and routine: true. If a fact only the person has is missing, do not propose: tell them which one.',
           'Never call decide, request_change or autonomy during a routine.',
         ]
       : []),
