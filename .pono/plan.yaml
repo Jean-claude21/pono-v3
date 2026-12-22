@@ -189,7 +189,7 @@ phases:
         state: done
       - id: '038'
         name: 'parallel-specs'
-        state: todo
+        state: done
       - id: '039'
         name: 'project-members'
         state: todo

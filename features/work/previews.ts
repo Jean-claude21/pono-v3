@@ -154,7 +154,7 @@ export async function playJourneys(
 }
 
 /** Starts the application again from the work folder; its link, or null when it does not answer. */
-async function startPreview(
+export async function startPreview(
   deps: { host: SandboxHost },
   input: { externalId: string; dir: string },
 ): Promise<{ url: string; status: number } | null> {

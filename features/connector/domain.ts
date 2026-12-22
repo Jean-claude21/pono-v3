@@ -30,6 +30,10 @@ export interface SpecView {
   } | null;
   /** Who proposed the spec: the person, or the review of the spec before it (spec 019). */
   proposedBy?: 'person' | 'review' | 'routine';
+  /** How it waits, with other specs open (spec 038). */
+  independent?: boolean;
+  askWaiting?: boolean;
+  catchingUp?: boolean;
   /** The last work: what became of its commits (a refused push says why, 023b). */
   lastWork?: {
     delivery: {
@@ -88,6 +92,11 @@ const SPEC_FIELDS = {
     description:
       'The coding agent that builds it, only when the person names one; otherwise the first agent they connected.',
   },
+  independent: {
+    type: 'boolean',
+    description:
+      'True when it needs nothing from the specs still open and changes other pages and other data: it is then built without waiting for them. Leave it out when unsure: it waits.',
+  },
 };
 
 export const INSTRUCTIONS = [
@@ -99,6 +108,7 @@ export const INSTRUCTIONS = [
   'Once a spec is on staging, a separate review writes what held, what the plan should change and the lesson, and may propose the next spec: tell the person, show that spec with its criteria, and wait for their « yes ». The review never validates anything.',
   'How far Pono goes without the person is their choice, per project (autonomy): review only, propose the next spec, or build it in their autonomous work windows. Change it only with what they said; ask them the days and hours, never suggest or name any. Whatever the level, only their « yes » moves a spec to staging.',
   'When the person comes back or asks what happened, call summary and tell them first what waits for their word. When they want their plan to move forward by itself, offer a routine (routine) and the autonomy setting.',
+  'Several specs can be open at once: one agent builds them one after the other. A spec waits for those before it unless it is independent (say it in propose_spec or request_change, or later with queue). A change asked while the agent is busy is kept and goes next. When a spec conflicts with what reached staging, the agent brings it in and the person reads that spec again. show_preview takes a spec: with several to review, name the one the person looks at.',
   'The spec number is shown but never required: the person may name a spec by its title.',
   "Images: the agent uses the person's photos first, then free photos (credited), then generated images. When the person gives a photo, add it with add_photo; when you cannot pass it, give them the link to the project's photos in the console (project_status says it).",
   'Secrets: when the application needs a key (e-mail, payment…), ask for it with project_secrets and give the person the console link it returns. Never ask them to paste a key in the chat; if they do, tell them to give it in the console and to replace it at the service, since the chat keeps it.',
@@ -152,6 +162,17 @@ export const specLine = (spec: SpecView) =>
         ? (refusalText(spec.lastWork?.delivery ?? null) ??
           'the last work pushed nothing: the person says what to do, or abandons')
         : null,
+    spec.askWaiting
+      ? 'what was asked is kept: the agent takes it as soon as it finishes its current work'
+      : null,
+    spec.catchingUp
+      ? 'it conflicted with staging: the agent brings the changes of staging into it, then the person reads it again'
+      : null,
+    spec.state === 'validated'
+      ? spec.independent
+        ? 'independent: it starts as soon as the agent is free'
+        : 'it starts once the specs before it are on staging or abandoned (queue changes that when it needs nothing from them)'
+      : null,
     spec.autostart?.at
       ? `Pono starts it by itself at ${spec.autostart.at.toISOString()}, in the person's autonomous work window; their « yes » starts it now`
       : spec.autostart?.held === 'budget'
@@ -440,6 +461,21 @@ export const TOOLS = [
     },
   },
   {
+    name: 'queue',
+    description:
+      'Changes how a spec not started yet waits: first (before the others), or independent (it needs nothing from the specs still open, so it does not wait for them; false takes it back). Only when the person asked for it or agreed.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project: { type: 'string' },
+        spec: { type: 'string', description: 'The spec number (such as 003) or its title.' },
+        first: { type: 'boolean' },
+        independent: { type: 'boolean' },
+      },
+      required: ['project', 'spec'],
+    },
+  },
+  {
     name: 'decide',
     description:
       "The person's word on a spec: « yes » (validate a proposed spec, or move a spec to review onto staging), « change » with what to change, or « abandon ». Only with what the person said.",
@@ -609,10 +645,13 @@ export const TOOLS = [
   {
     name: 'show_preview',
     description:
-      'A link to the application as it runs in the sandbox (one hour), and its latest capture.',
+      'A link to the application as it runs in the sandbox (one hour), and its latest capture. With a spec: the application as that spec left it.',
     inputSchema: {
       type: 'object',
-      properties: { project: { type: 'string' } },
+      properties: {
+        project: { type: 'string' },
+        spec: { type: 'string', description: 'The spec number (such as 003) or its title.' },
+      },
       required: ['project'],
     },
     _meta: { ui: { resourceUri: 'ui://pono/preview' } },

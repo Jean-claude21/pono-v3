@@ -252,7 +252,7 @@
   "specs_request_label": "What you want to change",
   "specs_request_hint": "A request becomes a spec: one branch, one PR to staging. Your agent builds it, you decide at the end.",
   "specs_launch": "Launch",
-  "specs_launch_note": "One spec at a time: if another is in progress or to review, this one waits its turn.",
+  "specs_launch_note": "One agent at a time: if a spec is in progress or to review, this one waits its turn. If it does not depend on them, you can let it start without waiting.",
   "specs_to_decide": "To decide",
   "specs_queue": "Queue and history",
   "specs_empty": "No spec yet. Your first request will appear here.",
@@ -265,7 +265,7 @@
   "spec_gate_validate": "Your assistant proposes this spec: validate it so it starts.",
   "spec_gate_review": "The PR is ready: review it, then say yes or what to change.",
   "spec_gate_stuck": "The last work pushed nothing: tell the agent what to do, or abandon.",
-  "spec_gate_queued": "It starts when the spec in progress is on staging or abandoned.",
+  "spec_gate_queued": "It starts once the specs before it are on staging or abandoned. If it needs nothing they change, it can start without waiting.",
   "spec_back": "Project",
   "spec_request": "Request",
   "spec_criteria": "Criteria",
@@ -741,5 +741,12 @@
   "summary_hour": "Hour it goes",
   "summary_save": "Save",
   "summary_error": "The summary was not saved. Try again.",
-  "agents_routine": "To let your plan move without you, ask your assistant: « Create my Pono routine ». At each run it prepares the next spec; your autonomy settings decide what follows."
+  "agents_routine": "To let your plan move without you, ask your assistant: « Create my Pono routine ». At each run it prepares the next spec; your autonomy settings decide what follows.",
+  "spec_gate_queued_independent": "It does not wait for the specs to review: it starts as soon as the agent is free.",
+  "spec_gate_asked": "Your request is kept: the agent takes it as soon as it finishes its current work.",
+  "spec_catching_up": "Staging changed in the same places. The agent brings those changes in, then you read this spec one last time.",
+  "spec_independent": "Build without waiting",
+  "spec_dependent": "Wait for the others",
+  "now_also_working": "Meanwhile, the agent is building",
+  "preview_error_other_spec": "The agent is working on another spec in the sandbox. This one’s preview opens when it is done; its captures stay visible."
 }

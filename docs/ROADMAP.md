@@ -135,7 +135,7 @@ Fin de P2 (J3) : la v3 en production, la v2 arrêtée.
 | 035 autonomy-settings  | niveau de la boucle Plan, plages de travail autonome configurables, budget, autre agent ; console et chat (D-049) | ✅   |
 | 036 rhythm-loop        | routine de l'assistant qui prépare la spec suivante, résumé par e-mail et dans le chat au moment choisi (D-050)   | ✅   |
 | 037 assistant-fallback | à la limite d'un agent : l'autre continue, sinon reprise à l'heure pile après la levée (D-048)                    | ✅   |
-| 038 parallel-specs     | specs indépendantes en parallèle                                                                                  | ⏳   |
+| 038 parallel-specs     | plusieurs specs ouvertes, un agent à la fois ; demandes gardées, conflits intégrés, aperçu par spec (D-051)       | ✅   |
 | 039 project-members    | plusieurs personnes par projet, avec des rôles                                                                    | ⏳   |
 | 040 operator-access    | accès de l'opérateur avec l'accord de la personne                                                                 | ⏳   |
 

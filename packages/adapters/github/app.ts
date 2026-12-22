@@ -159,8 +159,19 @@ export function githubApp(options: {
         return { merged: true };
       } catch (error) {
         const status = (error as { status?: number }).status;
-        // 405: the host's rules refuse it (required checks not green, reviews); 409: conflict.
-        if (status === 405) return { merged: false, reason: 'not_mergeable' };
+        // 405: the host's rules refuse it (required checks not green, reviews), or the branch
+        // conflicts with its base: the pull request says which. 409: conflict.
+        if (status === 405) {
+          const pull = (await call(
+            'GET',
+            `/repos/${fullName}/pulls/${number}`,
+            `Bearer ${token}`,
+          ).catch(() => null)) as { mergeable_state?: string } | null;
+          return {
+            merged: false,
+            reason: pull?.mergeable_state === 'dirty' ? 'conflict' : 'not_mergeable',
+          };
+        }
         if (status === 409) return { merged: false, reason: 'conflict' };
         throw error;
       }

@@ -7,6 +7,7 @@ import {
   listSpecs,
   moveFirst,
   proposeSpec,
+  setIndependent,
   specOf,
   type Spec,
   type SpecsDeps,
@@ -61,6 +62,9 @@ export const specView = (spec: Spec): SpecResponse => ({
     : null,
   review: spec.review ? { ...spec.review, at: spec.review.at.toISOString() } : null,
   proposedBy: spec.proposedBy,
+  independent: spec.independent,
+  askWaiting: spec.askWaiting,
+  catchingUp: spec.catchingUp,
   lastWork: spec.lastWork ? workView(spec.lastWork) : null,
   createdAt: spec.createdAt.toISOString(),
   updatedAt: spec.updatedAt.toISOString(),
@@ -112,5 +116,15 @@ export function specsRoutes({ db, deps, publicUrl }: SpecsRoutesOptions): Hono<A
   app.post('/v1/specs/:id/first', async (c) =>
     c.json<SpecResponse>(specView(await moveFirst(ready(), c.get('account'), c.req.param('id')))),
   );
+  app.post('/v1/specs/:id/independent', async (c) => {
+    const input = (await c.req.json().catch(() => null)) as { independent?: unknown } | null;
+    const spec = await setIndependent(
+      ready(),
+      c.get('account'),
+      c.req.param('id'),
+      input?.independent !== false,
+    );
+    return c.json<SpecResponse>(specView(spec));
+  });
   return app;
 }

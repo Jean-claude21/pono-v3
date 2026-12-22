@@ -43,6 +43,7 @@ import {
   continueWork,
   followWork,
   listWorks,
+  previewSpec,
   refuseWorks,
   startWork,
   workItems,
@@ -114,7 +115,12 @@ export function workRoutes({ db, deps, publicUrl }: WorkRoutesOptions): Hono<Acc
     ),
   );
   app.post('/v1/projects/:slug/sandbox/preview', async (c) => {
-    const link = await previewSandbox(ready(), c.get('account'), c.req.param('slug'));
+    const input = (await c.req.json().catch(() => null)) as { spec?: unknown } | null;
+    const [person, slug] = [c.get('account'), c.req.param('slug')];
+    const link =
+      typeof input?.spec === 'string'
+        ? await previewSpec(ready(), person, slug, input.spec)
+        : await previewSandbox(ready(), person, slug);
     return c.json<PreviewResponse>({ url: link.url, expiresAt: link.expiresAt.toISOString() });
   });
 

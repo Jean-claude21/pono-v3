@@ -20,8 +20,10 @@ export interface RoutineProject {
   name: string;
   slug: string;
   level: 'signal' | 'propose' | 'build';
-  /** The spec already waiting, queued, being built or to review, if any. */
+  /** The spec already waiting, queued or being built, if any, or enough of them to review. */
   active: string | null;
+  /** The specs still to review: only an independent one may be prepared meanwhile (spec 038). */
+  reading?: string[];
   /** The plan could not be read now. */
   unread: boolean;
   next: { id: string; name: string; phase: string } | null;
@@ -32,7 +34,10 @@ function situation(p: RoutineProject): string {
   if (p.active) return `nothing to do: spec ${p.active} comes first.`;
   if (p.unread) return 'nothing to do now: the plan could not be read.';
   if (!p.next) return 'nothing to do: no spec of the plan is ready.';
-  return `PREPARE plan entry ${p.next.id} « ${p.next.name} » (phase « ${p.next.phase} »).`;
+  const entry = `PREPARE plan entry ${p.next.id} « ${p.next.name} » (phase « ${p.next.phase} »)`;
+  return p.reading?.length
+    ? `${entry}, ONLY IF INDEPENDENT of what is still to review: ${p.reading.join(', ')}.`
+    : `${entry}.`;
 }
 
 /** What one run may do, project by project (C1, C4). */
@@ -45,7 +50,12 @@ export function routineRun(projects: RoutineProject[]): string {
       ? [
           '',
           'For each project to PREPARE: read its files (project_files), then write one spec for that plan entry only, in the language of the brief: a short title, acceptance criteria and tasks that follow its method, with facts found in those files and never a placeholder. It can be finished without asking the person anything midway: one that needs an approval or a fact only they have stops at that point, and says so in its title and criteria. Send it with propose_spec and routine: true. If a fact only the person has is missing, do not propose: tell them which one.',
-          'Never call decide, request_change or autonomy during a routine.',
+          ...(projects.some((p) => p.reading?.length && situation(p).startsWith('PREPARE'))
+            ? [
+                'Where it says « only if independent »: read those specs (list_specs) first. When the entry needs nothing they bring and changes other pages and other data, send it with independent: true. When you are not sure, prepare nothing for that project and say which spec comes first.',
+              ]
+            : []),
+          'Never call decide, request_change, queue or autonomy during a routine.',
         ]
       : []),
   ].join('\n');

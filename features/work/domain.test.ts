@@ -1,7 +1,9 @@
+import { readYaml } from '@pono/plan';
 import { describe, expect, it } from 'vitest';
 import {
   checkJourneys,
   journeysNote,
+  mendJourneys,
   stepText,
   isPagePath,
   pageUrl,
@@ -338,12 +340,49 @@ describe('journeys the verifier sees played (024c: C1, C2)', () => {
     );
   });
 
+  it('reads the short forms agents write, which are not YAML (038)', () => {
+    const file = [
+      'journeys:',
+      '  - name: Jules filtre : par état',
+      '    criteria: [1, 2]',
+      '    steps:',
+      '      - goto: /__009/manager',
+      '      - fill: État with: Prise en charge',
+      '      - fill: "Nom"',
+      '        with: Ana',
+      '      - see: Total : 2 vélos',
+      "      - shot: 'Deux vélos'",
+    ].join('\n');
+    expect(readYaml(file).ok).toBe(false);
+    expect(checkJourneys(readYaml(mendJourneys(file)))).toEqual({
+      problems: [],
+      journeys: [
+        {
+          name: 'Jules filtre : par état',
+          criteria: [1, 2],
+          steps: [
+            { goto: '/__009/manager' },
+            { fill: 'État', with: 'Prise en charge' },
+            { fill: 'Nom', with: 'Ana' },
+            { see: 'Total : 2 vélos' },
+            { shot: 'Deux vélos' },
+          ],
+        },
+      ],
+    });
+  });
+
   it('tells the agent where and how to write them, without secrets', () => {
     const note = journeysNote('003-sign-up');
     expect(note).toContain('specs/003-sign-up/journeys.yaml');
     expect(note).toContain('one journey per criterion');
     expect(note).toContain('up to 8 items');
-    expect(note).toContain('fill: <field label> with: <value>');
+    // The example it gives is read as it is (038: agents copy the format word for word).
+    const example = /```yaml\n([\s\S]*?)```/.exec(note)![1]!;
+    expect(checkJourneys(readYaml(example))).toMatchObject({
+      problems: [],
+      journeys: [{ steps: [{}, { fill: 'E-mail', with: 'ana@example.test' }, {}, {}] }],
+    });
     expect(note).toContain('Never put a secret in it');
   });
 });

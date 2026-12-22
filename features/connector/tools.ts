@@ -6,7 +6,15 @@ import {
   listProjects,
   type ProjectsDeps,
 } from '@pono/projects';
-import { decideSpec, listSpecs, proposeSpec, type SpecsDeps } from '@pono/specs';
+import {
+  decideSpec,
+  listSpecs,
+  MAX_OPEN,
+  moveFirst,
+  proposeSpec,
+  setIndependent,
+  type SpecsDeps,
+} from '@pono/specs';
 import { addPhoto, photosOfProject, type ImagesDeps } from '@pono/images';
 import { listSecrets, requestSecretFor, type SecretsDeps } from '@pono/secrets';
 import {
@@ -15,6 +23,7 @@ import {
   followWork,
   listWorks,
   previewSandbox,
+  previewSpec,
   projectFiles,
   workItems,
   type Work,
@@ -321,9 +330,22 @@ async function latestCapture(
   return [{ type: 'image', data: Buffer.from(shot.bytes).toString('base64'), mimeType: shot.mime }];
 }
 
+/** The spec the person names, by its number or a part of its title. */
+async function specNamed(deps: ConnectorDeps, person: Person, slug: string, name: unknown) {
+  const specs = await listSpecs(need(deps.specs, 'specs_unconfigured'), person, slug);
+  const wanted = String(name ?? '')
+    .trim()
+    .toLowerCase();
+  const spec =
+    specs.find((s) => s.number === wanted.padStart(3, '0')) ??
+    specs.find((s) => s.title.toLowerCase().includes(wanted) && wanted.length >= 3);
+  if (!spec) throw new AppError('spec_not_found', 404);
+  return spec;
+}
+
 /** A routine looks at this many projects at most. */
 const MAX_ROUTINE_PROJECTS = 20;
-const ACTIVE = ['proposed', 'validated', 'in_progress', 'to_review'];
+const ACTIVE = ['proposed', 'validated', 'in_progress'];
 
 const clip = (value: string, max: number) =>
   value.length > max ? `${value.slice(0, max - 1)}…` : value;
@@ -616,7 +638,11 @@ export async function callTool(
         for (const p of ready.slice(0, MAX_ROUTINE_PROJECTS)) {
           const { level } = (await readAutonomy(autonomy, person, p.slug)).settings;
           const specs = await listSpecs(need(deps.specs, 'specs_unconfigured'), person, p.slug);
-          const active = specs.find((s) => ACTIVE.includes(s.state));
+          const reading = specs.filter((s) => s.state === 'to_review');
+          // Specs to review let an independent one through, up to the same number as in Pono (038).
+          const active =
+            specs.find((s) => ACTIVE.includes(s.state)) ??
+            (reading.length >= MAX_OPEN ? reading[0] : undefined);
           // The plan is read from the code host only when it can be of use.
           const files = level === 'signal' || active ? null : await filesOf(deps, p.id);
           const map = roadmapNow(files, specs);
@@ -625,6 +651,7 @@ export async function callTool(
             slug: p.slug,
             level,
             active: active ? `${active.number} « ${active.title} »` : null,
+            reading: reading.map((s) => `${s.number} « ${s.title} »`),
             unread: !files,
             next: map ? nextReady(map, today) : null,
           });
@@ -793,6 +820,7 @@ export async function callTool(
             ...(Array.isArray(args.criteria) ? { criteria: args.criteria } : {}),
             ...(Array.isArray(args.tasks) ? { tasks: args.tasks } : {}),
             ...(args.agent === 'claude' || args.agent === 'codex' ? { agent: args.agent } : {}),
+            ...(args.independent === true ? { independent: true } : {}),
             launch: name === 'request_change',
           },
           args.routine === true && name === 'propose_spec' ? 'routine' : 'assistant',
@@ -817,7 +845,9 @@ export async function callTool(
           name === 'request_change'
             ? spec.state === 'in_progress'
               ? 'The agent started. Use wait_progress to follow it.'
-              : 'It waits for the spec in progress to reach staging.'
+              : spec.independent
+                ? 'It starts as soon as the agent is free.'
+                : 'It waits for the specs before it to reach staging.'
             : args.routine === true
               ? spec.state === 'proposed'
                 ? 'Prepared. Nothing more to do for this project: never answer « yes » here.'
@@ -838,16 +868,18 @@ export async function callTool(
             }
           : text(lines.join('\n'));
       }
+      case 'queue': {
+        const specsDeps = need(deps.specs, 'specs_unconfigured');
+        const project = await projectOf(deps, person, args.project);
+        let spec = await specNamed(deps, person, project.slug, args.spec);
+        if (args.first === true) spec = await moveFirst(specsDeps, person, spec.id);
+        if (typeof args.independent === 'boolean')
+          spec = await setIndependent(specsDeps, person, spec.id, args.independent);
+        return text(`${specLine(spec)}.`);
+      }
       case 'decide': {
         const project = await projectOf(deps, person, args.project);
-        const specs = await listSpecs(need(deps.specs, 'specs_unconfigured'), person, project.slug);
-        const wanted = String(args.spec ?? '')
-          .trim()
-          .toLowerCase();
-        const spec =
-          specs.find((s) => s.number === wanted.padStart(3, '0')) ??
-          specs.find((s) => s.title.toLowerCase().includes(wanted) && wanted.length >= 3);
-        if (!spec) throw new AppError('spec_not_found', 404);
+        const spec = await specNamed(deps, person, project.slug, args.spec);
         const decided = await decideSpec(
           need(deps.specs, 'specs_unconfigured'),
           person,
@@ -924,16 +956,26 @@ export async function callTool(
             { type: 'text', text: lines.join('\n') },
             ...(await latestCapture(deps, person, now)),
           ],
-          structuredContent: await screenData(deps, person, project, 'progress'),
+          structuredContent: await screenData(
+            deps,
+            person,
+            project,
+            'progress',
+            {},
+            live?.specId ?? undefined,
+          ),
         };
       }
       case 'show_preview': {
         const project = await projectOf(deps, person, args.project);
         const work = need(deps.work, 'sandbox_unconfigured');
         const works = await listWorks({ db: deps.db }, person, project.slug);
-        const link = await previewSandbox(work, person, project.slug).catch(
-          (error: AppError) => error,
-        );
+        const spec = args.spec ? await specNamed(deps, person, project.slug, args.spec) : undefined;
+        const link = await (
+          spec
+            ? previewSpec(work, person, project.slug, spec.id)
+            : previewSandbox(work, person, project.slug)
+        ).catch((error: AppError) => error);
         const lines =
           link instanceof Error
             ? [
@@ -945,11 +987,20 @@ export async function callTool(
         return {
           content: [
             { type: 'text', text: lines.join('\n') },
-            ...(await latestCapture(deps, person, works[0])),
+            ...(await latestCapture(
+              deps,
+              person,
+              spec ? works.find((w) => w.specId === spec.id) : works[0],
+            )),
           ],
-          structuredContent: await screenData(deps, person, project, 'preview', {
-            preview: link instanceof Error ? null : link.url,
-          }),
+          structuredContent: await screenData(
+            deps,
+            person,
+            project,
+            'preview',
+            { preview: link instanceof Error ? null : link.url },
+            spec?.id,
+          ),
         };
       }
       default:

@@ -10,6 +10,9 @@ import { workProblem } from '@/works/labels.ts';
 type Agent = SpecListResponse['agents'][number];
 
 function SpecRow({ slug, spec }: { slug: string; spec: SpecResponse }) {
+  const note = gateNote(spec);
+  // Its place in the list already says that it waits its turn.
+  const ordinary = spec.gate === 'queued' && !spec.independent && !spec.askWaiting;
   return (
     <li>
       <a href={`/projects/${slug}/specs/${spec.id}`}>
@@ -20,9 +23,7 @@ function SpecRow({ slug, spec }: { slug: string; spec: SpecResponse }) {
           <i aria-hidden="true" />
           {SPEC_STATE_LABEL[spec.state]()}
         </span>
-        {spec.quota || (spec.gate && spec.gate !== 'queued') ? (
-          <span className="projects-idea">{gateNote(spec)}</span>
-        ) : null}
+        {note && !ordinary ? <span className="projects-idea">{note}</span> : null}
       </a>
     </li>
   );

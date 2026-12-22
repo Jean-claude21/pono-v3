@@ -366,6 +366,12 @@ export const SpecResponse = z.object({
   review: SpecReview.nullable().default(null),
   /** Who proposed the spec: the person (through the assistant or the console) or a review. */
   proposedBy: z.enum(['person', 'review', 'routine']).default('person'),
+  /** Needs nothing from the specs still open: it does not wait for them (spec 038). */
+  independent: z.boolean().default(false),
+  /** Something was asked while the agent was busy: it goes as soon as the agent is free (038). */
+  askWaiting: z.boolean().default(false),
+  /** The agent brings what reached staging meanwhile into the branch (038). */
+  catchingUp: z.boolean().default(false),
   lastWork: SpecWorkResponse.nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),

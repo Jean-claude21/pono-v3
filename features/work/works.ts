@@ -31,7 +31,7 @@ import {
 import { IMAGE_SOURCES, type ImageSource } from '@pono/contracts';
 import { findProject, type Project } from '@pono/projects';
 import { AppError, recordJournal, withAccount, withSystem, type Database } from '@pono/platform';
-import { issuePass, openSandbox, sandboxOf, type WorkDeps } from './application.ts';
+import { issuePass, openSandbox, previewSandbox, sandboxOf, type WorkDeps } from './application.ts';
 import {
   afterRefusal,
   agentEnvironment,
@@ -55,6 +55,7 @@ import {
   specFilesNote,
   taskCount,
   checkJourneys,
+  mendJourneys,
   journeysNote,
   journeysPath,
   JOURNEY_SHOTS_MAX,
@@ -78,6 +79,7 @@ import {
   BRANCH_ENV_FILE,
   photograph,
   playJourneys,
+  startPreview,
   writeEnvFile,
 } from './previews.ts';
 import {
@@ -663,6 +665,10 @@ export async function deliver(
       const tasksPath = `specs/${row.branch}/tasks.md`;
       const tasksText = (await filesAt(mirror, back.sha, [tasksPath]))[tasksPath];
       const tasks = tasksText ? taskCount(tasksText) : null;
+      // Journeys that do not read are never played: said in the pull request, not only kept (038).
+      const journeysFile = journeysPath(row.branch);
+      const journeysText = (await filesAt(mirror, back.sha, [journeysFile]))[journeysFile];
+      const journeyProblems = journeysText ? readJourneys(journeysText).problems : [];
       const facts = { ...back.stats, preview, ...(tasks?.total ? { tasks } : {}) };
       const names = await namesIn(mirror);
       const base = names.includes('staging') ? 'staging' : 'main';
@@ -697,6 +703,12 @@ export async function deliver(
           '- no CI file, no secret, size under the limit',
           ...(tasks && tasks.total
             ? [`- tasks ticked: ${tasks.done} of ${tasks.total} (${tasksPath})`]
+            : []),
+          ...(journeyProblems.length
+            ? [
+                `- ${journeysFile}: not played, ${journeyProblems.length} problem(s) to fix`,
+                ...journeyProblems.slice(0, 5).map((p) => `  - ${p}`),
+              ]
             : []),
           ...(planCheck
             ? planCheck.problems.length
@@ -845,6 +857,22 @@ export async function releaseBranch(
 }
 const MAX_CONTINUATIONS = 3;
 
+/**
+ * One start at a time in a project (038): a work, a verifier, a review and a preview all use the
+ * same folder, and a start takes long before its work is written. Whoever comes second sees it.
+ */
+const starting = new Map<string, Promise<unknown>>();
+async function oneAtATime<T>(projectId: string, start: () => Promise<T>): Promise<T> {
+  const before = starting.get(projectId) ?? Promise.resolve();
+  const mine = before.catch(() => undefined).then(start);
+  starting.set(projectId, mine);
+  try {
+    return await mine;
+  } finally {
+    if (starting.get(projectId) === mine) starting.delete(projectId);
+  }
+}
+
 // ── Use cases ───────────────────────────────────────────────────────────────────────────────────
 
 async function readWork(db: Database, id: string): Promise<Work> {
@@ -908,59 +936,17 @@ async function ensureBridge(
   return { url, key };
 }
 
-/** Starts a work: the sandbox is opened if needed, the agent gets a pass and the request. */
-export async function startWork(
+/**
+ * The work folder on a branch, with that branch's database, the application's secrets and the
+ * network they need: for a work, and to show or verify a spec other than the last one built (038).
+ */
+async function prepareFolder(
   deps: WorkDeps,
   person: Person,
-  slug: string,
-  input: unknown,
-  options: {
-    branch?: string;
-    /** The spec this work builds (spec 009): its branch, and what the agent is told. */
-    spec?: {
-      id: string;
-      number: string;
-      title: string;
-      request?: string;
-      criteria: readonly string[];
-      /** The spec's tasks (spec 017): the agent writes them down and ticks them. */
-      tasks?: readonly string[];
-    };
-    /** A follow-up work keeps the spec of the work it continues. */
-    specId?: string;
-  } = {},
-): Promise<Work> {
-  if (options.branch && !BRANCH_PATTERN.test(options.branch))
-    throw new AppError('invalid_work', 400);
-  const parsed = NewWork.safeParse(input);
-  if (!parsed.success) throw new AppError('invalid_work', 400);
-  const { prompt, agent } = parsed.data;
-  const runtime = deps.runtimes.find((r) => r.agent === agent);
-  if (!runtime) throw new AppError('agent_unavailable', 409);
-  const project = await findProject(deps.db, person.id, slug);
-  if (!(await openConnection(deps.db, deps.vault, person.id, agent).catch(() => null))) {
-    throw new AppError('agent_not_connected', 409);
-  }
-  const busy = await withAccount(deps.db, person.id, (c) =>
-    c.query("select 1 from works where project_id = $1 and state in ('starting', 'running')", [
-      project.id,
-    ]),
-  );
-  if (busy.rowCount) throw new AppError('work_busy', 409);
-
-  let sandbox = await sandboxOf(deps, person, slug);
-  if (sandbox.state !== 'running') sandbox = await openSandbox(deps, person, slug);
-  if (sandbox.state !== 'running' || !sandbox.externalId) {
-    throw new AppError(sandbox.failure ?? 'sandbox_not_running', 409);
-  }
-  const bridge = await ensureBridge(deps, project, sandbox.externalId);
-  // An agent added after the sandbox was built is installed now.
-  const installed = await deps.host.run(
-    sandbox.externalId,
-    `cd ~/pono && ([ -x node_modules/.bin/${runtime.adapter} ] || npm install --no-audit --no-fund --silent --save-exact ${runtime.packages.join(' ')}) && echo agent-ready`,
-    300_000,
-  );
-  if (!installed.stdout.includes('agent-ready')) throw new AppError('environment_failed', 502);
+  project: Project,
+  sandbox: { externalId: string; network: readonly string[] },
+  wanted: { branch: string } | { prompt: string },
+) {
   const dir = workDir(deps.host.base.home, project.slug);
   // The project's code on the work's branch, and that branch's own database (spec 008).
   let branch: string | null = null;
@@ -981,7 +967,10 @@ export async function startWork(
         );
         return found.rows.map((row) => row.branch);
       });
-      branch = options.branch ?? nextBranch([...(await namesIn(mirror)), ...used], prompt);
+      branch =
+        'branch' in wanted
+          ? wanted.branch
+          : nextBranch([...(await namesIn(mirror)), ...used], wanted.prompt);
       // The branch's last delivery failed: its commits wait in the sandbox, kept for this work.
       const last = await withSystem(deps.db, async (c) => {
         const found = await c.query<{ state: string | null }>(
@@ -1020,17 +1009,17 @@ export async function startWork(
     : { variables: {}, hosts: [] };
   // The network list: the relay (its address can change), the package registry, only this
   // branch's database, and the services of the secrets the person gave.
-  const wanted = networkAllowList(deps.relayUrl, [
+  const network = networkAllowList(deps.relayUrl, [
     ...PACKAGE_REGISTRIES,
     ...(database ? [database.host] : []),
     ...app.hosts,
   ]);
-  if (wanted.join(',') !== sandbox.network.join(',')) {
-    await deps.host.setNetwork(sandbox.externalId, wanted);
+  if (network.join(',') !== sandbox.network.join(',')) {
+    await deps.host.setNetwork(sandbox.externalId, network);
     await withSystem(deps.db, (c) =>
       c.query('update sandboxes set network = $2, updated_at = now() where project_id = $1', [
         project.id,
-        wanted,
+        network,
       ]),
     );
   }
@@ -1046,6 +1035,146 @@ export async function startWork(
         new Error(`not whole: ${written.mismatches.join(', ')}`),
       );
   }
+  return { dir, branch, baseSha, database, quality, app };
+}
+
+/** The branch the work folder is on, empty when it holds no code yet. */
+async function folderBranch(deps: WorkDeps, externalId: string, slug: string): Promise<string> {
+  const dir = workDir(deps.host.base.home, slug);
+  const read = await deps.host.run(
+    externalId,
+    `cd ${dir} 2>/dev/null && git branch --show-current || true`,
+    20_000,
+  );
+  return read.stdout.trim();
+}
+
+/** Puts a spec's branch in the work folder when another one is there; true when it was changed. */
+async function folderOn(
+  deps: WorkDeps,
+  person: Person,
+  project: Project,
+  sandbox: { externalId: string; network: readonly string[] },
+  branch: string,
+): Promise<boolean> {
+  if (!deps.changes || (await folderBranch(deps, sandbox.externalId, project.slug)) === branch)
+    return false;
+  await prepareFolder(deps, person, project, sandbox, { branch });
+  return true;
+}
+
+/**
+ * The application as one spec left it (038): its branch is put back in the work folder and the
+ * application started again. While an agent works on another branch, its folder is not touched.
+ */
+export async function previewSpec(
+  deps: WorkDeps,
+  person: Person,
+  slug: string,
+  specId: string,
+): Promise<{ url: string; expiresAt: Date }> {
+  if (!/^[0-9a-f-]{36}$/.test(specId)) throw new AppError('not_found', 404);
+  const project = await findProject(deps.db, person.id, slug);
+  return oneAtATime(project.id, async () => {
+    const found = await withAccount(deps.db, person.id, (c) =>
+      c.query<{ branch: string }>(
+        `select branch from works where project_id = $1 and spec_id = $2 and account_id = $3
+           and kind = 'build' and branch is not null order by created_at desc limit 1`,
+        [project.id, specId, person.id],
+      ),
+    );
+    const branch = found.rows[0]?.branch;
+    if (!branch) throw new AppError('not_found', 404);
+    // Asleep since the agent stopped: woken, as for a verification.
+    let sandbox = await sandboxOf(deps, person, slug);
+    if (sandbox.state !== 'running') sandbox = await openSandbox(deps, person, slug);
+    if (sandbox.state !== 'running' || !sandbox.externalId)
+      throw new AppError('sandbox_not_running', 409);
+    const { externalId, network } = sandbox;
+    if ((await folderBranch(deps, externalId, slug)) !== branch) {
+      if (await projectBusy(deps, project.id)) throw new AppError('preview_other_spec', 409);
+      await folderOn(deps, person, project, { externalId, network }, branch);
+    } else {
+      const link = await previewSandbox(deps, person, slug).catch(() => null);
+      if (link) return link;
+    }
+    const dir = workDir(deps.host.base.home, slug);
+    if (!(await startPreview(deps, { externalId, dir })))
+      throw new AppError('preview_unavailable', 409);
+    return previewSandbox(deps, person, slug);
+  });
+}
+
+interface StartOptions {
+  branch?: string;
+  /** The spec this work builds (spec 009): its branch, and what the agent is told. */
+  spec?: {
+    id: string;
+    number: string;
+    title: string;
+    request?: string;
+    criteria: readonly string[];
+    /** The spec's tasks (spec 017): the agent writes them down and ticks them. */
+    tasks?: readonly string[];
+  };
+  /** A follow-up work keeps the spec of the work it continues. */
+  specId?: string;
+}
+
+/** Starts a work: the sandbox is opened if needed, the agent gets a pass and the request. */
+export async function startWork(
+  deps: WorkDeps,
+  person: Person,
+  slug: string,
+  input: unknown,
+  options: StartOptions = {},
+): Promise<Work> {
+  if (options.branch && !BRANCH_PATTERN.test(options.branch))
+    throw new AppError('invalid_work', 400);
+  const parsed = NewWork.safeParse(input);
+  if (!parsed.success) throw new AppError('invalid_work', 400);
+  const { prompt, agent } = parsed.data;
+  const runtime = deps.runtimes.find((r) => r.agent === agent);
+  if (!runtime) throw new AppError('agent_unavailable', 409);
+  const project = await findProject(deps.db, person.id, slug);
+  if (!(await openConnection(deps.db, deps.vault, person.id, agent).catch(() => null))) {
+    throw new AppError('agent_not_connected', 409);
+  }
+  return oneAtATime(project.id, () => launchWork(deps, person, project, runtime, prompt, options));
+}
+
+async function launchWork(
+  deps: WorkDeps,
+  person: Person,
+  project: Project,
+  runtime: AgentRuntime,
+  prompt: string,
+  options: StartOptions,
+): Promise<Work> {
+  const slug = project.slug;
+  const agent = runtime.agent;
+  if (await projectBusy(deps, project.id)) throw new AppError('work_busy', 409);
+
+  let sandbox = await sandboxOf(deps, person, slug);
+  if (sandbox.state !== 'running') sandbox = await openSandbox(deps, person, slug);
+  if (sandbox.state !== 'running' || !sandbox.externalId) {
+    throw new AppError(sandbox.failure ?? 'sandbox_not_running', 409);
+  }
+  const bridge = await ensureBridge(deps, project, sandbox.externalId);
+  // An agent added after the sandbox was built is installed now.
+  const installed = await deps.host.run(
+    sandbox.externalId,
+    `cd ~/pono && ([ -x node_modules/.bin/${runtime.adapter} ] || npm install --no-audit --no-fund --silent --save-exact ${runtime.packages.join(' ')}) && echo agent-ready`,
+    300_000,
+  );
+  if (!installed.stdout.includes('agent-ready')) throw new AppError('environment_failed', 502);
+  const { dir, branch, baseSha, database, quality, app } = await prepareFolder(
+    deps,
+    person,
+    project,
+    { externalId: sandbox.externalId, network: sandbox.network },
+    options.branch ? { branch: options.branch } : { prompt },
+  );
   const { pass, environment } = await issuePass(deps, person, slug, agent);
   const health = await deps.bridge.health(bridge.url);
   const since = health?.seq ?? 0;
@@ -1276,9 +1405,23 @@ export async function startVerify(
 ): Promise<{ workId: string } | null> {
   if (!input.criteria.length) return null;
   const project = await findProject(deps.db, person.id, input.slug);
+  return oneAtATime(project.id, () => launchVerify(deps, person, project, input));
+}
+
+async function launchVerify(
+  deps: WorkDeps,
+  person: Person,
+  project: Project,
+  input: { slug: string; specId: string; criteria: readonly string[]; fallback?: boolean },
+): Promise<{ workId: string } | null> {
   const last = await withAccount(deps.db, person.id, async (c) => {
-    const found = await c.query<{ agent: 'claude' | 'codex'; busy: boolean; pages: string[] }>(
-      `select w.agent,
+    const found = await c.query<{
+      agent: 'claude' | 'codex';
+      busy: boolean;
+      pages: string[];
+      branch: string | null;
+    }>(
+      `select w.agent, w.branch,
          (select coalesce(array_agg(distinct p), '{}') from works b, unnest(b.pages) p
           where b.spec_id = $2 and b.kind = 'build') as pages,
          exists (select 1 from works b where b.project_id = $1 and b.state in ('starting', 'running')) as busy
@@ -1300,6 +1443,9 @@ export async function startVerify(
   if (sandbox.state !== 'running' || !sandbox.externalId) return null;
   const externalId = sandbox.externalId;
   const dir = workDir(deps.host.base.home, project.slug);
+  // Another spec was built or shown since: this one's code comes back first (038).
+  if (last.branch)
+    await folderOn(deps, person, project, { externalId, network: sandbox.network }, last.branch);
   // The method of the branch as the agent left it: its pages, and whether to verify at all.
   const methodFile = await deps.host
     .run(externalId, `cat ${dir}/${PLAN_FILES.method} 2>/dev/null || true`, 20_000)
@@ -1351,7 +1497,7 @@ export async function startVerify(
     )
     .catch(() => ({ stdout: '' }));
   const journeys = journeysFile.stdout.trim()
-    ? checkJourneys(readYaml(journeysFile.stdout))
+    ? readJourneys(journeysFile.stdout)
     : { journeys: [], problems: [] };
   if (journeys.journeys.length) {
     captures.push(
@@ -1430,6 +1576,12 @@ export async function startVerify(
     await session.finish('failed', { failure: 'agent_error' });
   });
   return { workId: id };
+}
+
+/** The journeys of a file, read as it is, else once mended (038). */
+function readJourneys(text: string) {
+  const asIs = readYaml(text);
+  return checkJourneys(asIs.ok ? asIs : readYaml(mendJourneys(text)));
 }
 
 /** The pages as they are on staging (spec 024e): the last merged look of each page and device. */
@@ -1603,23 +1755,35 @@ export async function startJudge(
  * empty folder and without tools, reads the spec, the verifier's words and the project's files on
  * staging, then answers the method's review points. Null when it cannot run now (never blocks).
  */
+interface ReviewInput {
+  slug: string;
+  specId: string;
+  spec: { number: string; title: string; request: string; criteria: readonly string[] };
+  verdict: string | null;
+  words?: readonly string[];
+  fallback?: boolean;
+  /** False: the review only, nothing proposed (spec 035). */
+  propose?: boolean;
+}
+
 export async function startReview(
   deps: WorkDeps,
   person: Person,
-  input: {
-    slug: string;
-    specId: string;
-    spec: { number: string; title: string; request: string; criteria: readonly string[] };
-    verdict: string | null;
-    words?: readonly string[];
-    fallback?: boolean;
-    /** False: the review only, nothing proposed (spec 035). */
-    propose?: boolean;
-  },
+  input: ReviewInput,
 ): Promise<{ workId: string } | null> {
   const changes = deps.changes;
   if (!changes) return null;
   const project = await findProject(deps.db, person.id, input.slug);
+  return oneAtATime(project.id, () => launchReview(deps, changes, person, project, input));
+}
+
+async function launchReview(
+  deps: WorkDeps,
+  changes: NonNullable<WorkDeps['changes']>,
+  person: Person,
+  project: Project,
+  input: ReviewInput,
+): Promise<{ workId: string } | null> {
   const last = await withAccount(deps.db, person.id, async (c) => {
     const found = await c.query<{ agent: 'claude' | 'codex'; busy: boolean }>(
       `select w.agent,

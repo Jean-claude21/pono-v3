@@ -987,3 +987,27 @@ proposait rien, personne ne choisissait la spec suivante.
 
 **Pourquoi** : écrire une bonne spec demande un assistant qui lit le projet ; la personne en a déjà
 un, avec son abonnement. Le résumé, lui, doit arriver même quand aucun chat n'est ouvert.
+
+## D-051 — Plusieurs specs ouvertes, un seul agent à la fois (2026-12-22, spec 038)
+
+**Contexte** : C8 gardait pour P3 « un dossier de travail ou un sandbox par spec ». La file s'arrêtait
+dès qu'une spec était à relire : une plage de travail autonome n'en livrait qu'une, alors que J4 en
+demande plusieurs.
+
+**Décision** :
+
+1. Une spec indépendante se construit pendant que d'autres attendent d'être relues. L'agent les prend
+   l'une après l'autre ; deux agents au même instant ne sont pas faits.
+2. L'indépendance se déclare (assistant, routine ou personne). Sans rien, une spec attend les autres.
+3. Quand l'agent se libère : demandes de la personne, CI rouge, vérification, bilan, puis prochaine
+   spec. Aucune parole de la personne n'est refusée parce que l'agent est occupé.
+4. Un conflit au « oui » est donné à l'agent, qui intègre staging dans la branche. Le code change, donc
+   la personne relit et dit « oui » de nouveau.
+5. Pono et la routine s'arrêtent à trois specs à relire ; la personne n'a pas de limite.
+6. L'aperçu et la vérification remettent la branche de la spec demandée dans le dossier de travail.
+7. Dans un projet, un seul départ à la fois (travail, vérification, bilan, aperçu).
+
+**Pourquoi** : ce qui bloquait était l'attente de la relecture, pas la vitesse de l'agent. Deux agents
+useraient le même abonnement deux fois plus vite et demanderaient un second sandbox, un second pont et
+un second port par projet. À reprendre si un vrai usage montre que l'agent est devenu la limite. Précise
+D-009 (point 8) et D-050 (point 2).

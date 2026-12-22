@@ -252,7 +252,7 @@
   "specs_request_label": "Ce que tu veux changer",
   "specs_request_hint": "Une demande devient une spec : une branche, une PR vers staging. Ton agent la construit, tu décides à la fin.",
   "specs_launch": "Lancer",
-  "specs_launch_note": "Une spec à la fois : si une autre est en cours ou à relire, celle-ci attend son tour.",
+  "specs_launch_note": "Un seul agent à la fois : si une spec est en cours ou à relire, celle-ci attend son tour. Si elle n’en dépend pas, tu pourras la faire partir sans attendre.",
   "specs_to_decide": "À décider",
   "specs_queue": "File et historique",
   "specs_empty": "Aucune spec pour l’instant. Ta première demande apparaîtra ici.",
@@ -265,7 +265,7 @@
   "spec_gate_validate": "Ton assistant propose cette spec : valide-la pour qu’elle parte.",
   "spec_gate_review": "La PR est prête : relis-la, puis dis oui ou ce qu’il faut changer.",
   "spec_gate_stuck": "Le dernier travail n’a rien poussé : dis à l’agent quoi faire, ou abandonne.",
-  "spec_gate_queued": "Elle partira quand la spec en cours sera sur staging ou abandonnée.",
+  "spec_gate_queued": "Elle partira quand les specs avant elle seront sur staging ou abandonnées. Si elle n’a besoin de rien de ce qu’elles changent, elle peut partir sans attendre.",
   "spec_back": "Projet",
   "spec_request": "Demande",
   "spec_criteria": "Critères",
@@ -741,5 +741,12 @@
   "summary_hour": "Heure d’envoi",
   "summary_save": "Enregistrer",
   "summary_error": "Le résumé n’est pas enregistré. Réessaie.",
-  "agents_routine": "Pour que ton plan avance sans toi, demande à ton assistant : « Crée ma routine Pono ». À chaque passage, elle prépare la spec suivante ; tes réglages d’autonomie décident de la suite."
+  "agents_routine": "Pour que ton plan avance sans toi, demande à ton assistant : « Crée ma routine Pono ». À chaque passage, elle prépare la spec suivante ; tes réglages d’autonomie décident de la suite.",
+  "spec_gate_queued_independent": "Elle n’attend pas les specs à relire : elle part dès que l’agent est libre.",
+  "spec_gate_asked": "Ta demande est gardée : l’agent la prend dès qu’il a fini son travail en cours.",
+  "spec_catching_up": "Staging a changé aux mêmes endroits. L’agent intègre ces changements, puis tu relis cette spec une dernière fois.",
+  "spec_independent": "Construire sans attendre",
+  "spec_dependent": "Attendre les autres",
+  "now_also_working": "Pendant ce temps, l’agent construit",
+  "preview_error_other_spec": "L’agent travaille sur une autre spec dans le sandbox. L’aperçu de celle-ci s’ouvrira quand il aura fini ; ses captures restent visibles."
 }

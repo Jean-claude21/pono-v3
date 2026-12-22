@@ -151,7 +151,8 @@ describe('GitHub App code host (C3)', () => {
   });
 
   it('merges a pull request, and says why the host refused', async () => {
-    const statuses = [200, 405, 409];
+    // The refusal is followed by a read of the pull request, which says why.
+    const statuses = [200, 405, 200, 409];
     const app = githubApp({
       appId: '1',
       privateKey: pem,
@@ -160,6 +161,19 @@ describe('GitHub App code host (C3)', () => {
     });
     expect(await app.merge('t', 'me/shop', 3)).toEqual({ merged: true });
     expect(await app.merge('t', 'me/shop', 3)).toEqual({ merged: false, reason: 'not_mergeable' });
+    expect(await app.merge('t', 'me/shop', 3)).toEqual({ merged: false, reason: 'conflict' });
+  });
+
+  it('tells a conflict with the base from a rule of the host (038: C5)', async () => {
+    const app = githubApp({
+      appId: '1',
+      privateKey: pem,
+      webhookSecret: 'w',
+      fetch: async (_url, init) =>
+        init?.method === 'PUT'
+          ? Response.json({ message: 'Pull Request is not mergeable' }, { status: 405 })
+          : Response.json({ mergeable: false, mergeable_state: 'dirty' }),
+    });
     expect(await app.merge('t', 'me/shop', 3)).toEqual({ merged: false, reason: 'conflict' });
   });
 
