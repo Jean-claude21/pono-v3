@@ -64,9 +64,17 @@ export function quotaNote({ until, resumesAt }: NonNullable<SpecResponse['quota'
 /** What the person reads about a spec's gate: the usage limit first, when it is the reason. */
 export function gateNote(
   spec: Pick<SpecResponse, 'gate' | 'quota'> &
-    Partial<Pick<SpecResponse, 'proposedBy' | 'autostart'>>,
+    Partial<
+      Pick<
+        SpecResponse,
+        'proposedBy' | 'autostart' | 'state' | 'independent' | 'askWaiting' | 'catchingUp'
+      >
+    >,
 ): string | null {
+  if (spec.catchingUp) return m.spec_catching_up();
+  if (spec.askWaiting) return m.spec_gate_asked();
   if (spec.quota) return quotaNote(spec.quota);
+  if (spec.gate === 'queued' && spec.independent) return m.spec_gate_queued_independent();
   if (spec.gate === 'validate' && spec.autostart?.at)
     return m.spec_autostart_at(dayAndHour(spec.autostart.at));
   if (spec.gate === 'validate' && spec.autostart?.held)

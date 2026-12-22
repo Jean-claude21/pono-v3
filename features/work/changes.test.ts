@@ -179,4 +179,28 @@ describe('mirror, bundles, checks and push with real git (C4)', () => {
     await dropUnfinished(deps, input);
     expect((await inSandbox('git log -1 --format=%s')).stdout.trim()).toBe('done');
   }, 60_000);
+
+  it('a branch that merged staging is judged on its own changes (038: C5)', async () => {
+    const dir = `${deps.host.base.home}/work/shop`;
+    const branch = '038-late';
+    let mirror = await refreshMirror(deps, 'me/shop', 't');
+    const base = await sendCode(deps, { externalId: 'box', mirror, dir, branch });
+    await inSandbox('echo late > s.txt && git commit -qam late');
+    // Meanwhile the person changes a CI file on staging, and the same line.
+    const seed = join(root, 'seed').replace(/\\/g, '/');
+    await sh(
+      `cd "${seed}" && git checkout -q staging && mkdir -p .gitea/workflows && echo ci > .gitea/workflows/ci.yml && echo theirs > s.txt && git add . && git commit -qm theirs && git push -q "${remote}" staging`,
+    );
+    mirror = await refreshMirror(deps, 'me/shop', 't');
+    const first = await takeBack(deps, { externalId: 'box', mirror, dir, branch, base });
+    if (first.state !== 'ready') throw new Error('not ready');
+    await pushChecked(deps, { mirror, fullName: 'me/shop', token: 't', branch, sha: first.sha });
+    // The agent brings staging in, as Pono asks after a conflict.
+    const again = await sendCode(deps, { externalId: 'box', mirror, dir, branch });
+    await inSandbox(
+      '(git merge -q origin/staging || true) && printf "theirs\\nlate\\n" > s.txt && git add . && git commit -qm merge',
+    );
+    const back = await takeBack(deps, { externalId: 'box', mirror, dir, branch, base: again });
+    expect(back).toMatchObject({ state: 'ready', paths: ['s.txt'] });
+  }, 60_000);
 });

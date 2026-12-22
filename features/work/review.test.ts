@@ -46,6 +46,18 @@ describe('the review of a spec (019: C2, C3)', () => {
     });
     expect(told).toContain('the next spec never undoes it');
     expect(told.indexOf('- change: move')).toBeLessThan(told.indexOf('- yes: measured'));
+    // What is already open is never proposed again (038, seen in the real run).
+    const busy = reviewerPrompt({
+      spec,
+      verdict: null,
+      open: ['020 CSV export'],
+      points: [],
+      next: 'propose',
+      files: {},
+    });
+    expect(busy).toContain('never propose one of them again');
+    expect(busy).toContain('- 020 CSV export');
+    expect(told).not.toContain('never propose one of them again');
     const signal = reviewerPrompt({ spec, verdict: null, points: [], next: 'signal', files: {} });
     expect(signal).toContain('"next" is null');
     expect(signal).toContain('Verifier: no verdict');

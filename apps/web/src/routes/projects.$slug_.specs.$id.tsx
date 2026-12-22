@@ -79,11 +79,17 @@ function SpecPage() {
   async function act(path: string, body: unknown, what: string) {
     setBusy(what);
     setProblem(null);
+    // Opened before the request, so the browser lets the preview tab through.
+    const tab = what === 'preview' ? window.open('', '_blank') : null;
     const response = await sendJson('POST', path, body).catch(() => null);
     setBusy(null);
     setConfirmAbandon(false);
-    if (!response) return setProblem(m.error_network());
+    if (!response) {
+      tab?.close();
+      return setProblem(m.error_network());
+    }
     if (!response.ok) {
+      tab?.close();
       const error = (await response.json().catch(() => null)) as {
         error?: { code?: string };
       } | null;
@@ -92,6 +98,12 @@ function SpecPage() {
           ? m.specs_error_not_allowed()
           : workProblem(error?.error?.code),
       );
+    }
+    if (what === 'preview') {
+      const { url } = (await response.json()) as { url: string };
+      if (tab) tab.location.href = url;
+      else window.location.href = url;
+      return;
     }
     setChange('');
     await router.invalidate();
@@ -246,7 +258,36 @@ function SpecPage() {
                     {m.spec_yes_staging()}
                   </button>
                 ) : null}
-                {spec.gate === 'queued' ? (
+                {spec.gate === 'review' ? (
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={busy !== null}
+                    onClick={() =>
+                      act(`/v1/projects/${slug}/sandbox/preview`, { spec: spec.id }, 'preview')
+                    }
+                  >
+                    <Icon name="i-eye" />
+                    {m.now_preview()}
+                  </button>
+                ) : null}
+                {spec.state === 'validated' ? (
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={busy !== null}
+                    onClick={() =>
+                      act(
+                        `/v1/specs/${spec.id}/independent`,
+                        { independent: !spec.independent },
+                        'independent',
+                      )
+                    }
+                  >
+                    {spec.independent ? m.spec_dependent() : m.spec_independent()}
+                  </button>
+                ) : null}
+                {spec.state === 'validated' ? (
                   <button
                     type="button"
                     className="btn"

@@ -17,8 +17,9 @@ export type Gate = 'validate' | 'review' | 'stuck' | 'queued';
 
 export type Effect = 'queue' | 'continue' | 'merge' | 'abandon';
 
-/** The gate a spec waits at, if any. */
-export function gateOf(state: SpecState, lastWorkEnded: boolean): Gate | null {
+/** The gate a spec waits at, if any. `asked`: a request on it waits for the agent (038). */
+export function gateOf(state: SpecState, lastWorkEnded: boolean, asked = false): Gate | null {
+  if (state === 'in_progress' && asked) return 'queued';
   if (state === 'proposed') return 'validate';
   if (state === 'to_review') return 'review';
   if (state === 'in_progress' && lastWorkEnded) return 'stuck';
@@ -46,6 +47,8 @@ export const NewSpec = z.object({
   /** The steps it is built in (spec 017). */
   tasks: z.array(z.string().trim().min(3).max(300)).max(20).default([]),
   agent: z.enum(['claude', 'codex']).optional(),
+  /** It needs nothing from the specs still open: it does not wait for them (spec 038). */
+  independent: z.boolean().default(false),
   /** The person launches it now (her word validates it); else it waits for her « yes ». */
   launch: z.boolean().default(false),
 });
@@ -59,6 +62,20 @@ export const Decision = z
   .refine((d) => d.answer !== 'change' || (d.comment?.length ?? 0) >= 3, {
     message: 'a change needs a comment',
   });
+
+/** Specs left to review at which Pono and a routine stop building more (spec 038). */
+export const MAX_OPEN = 3;
+
+/**
+ * What the agent is told when the pull request conflicts with staging (spec 038). The title comes
+ * first: it names the pull request.
+ */
+export const catchUpPrompt = (title: string) =>
+  [
+    title,
+    '',
+    'The code on staging changed since this branch was made, and both changed the same places. Merge it into this branch: `git merge origin/staging` (it is already fetched). Solve each conflict so that what both sides wanted still works; never drop what is on staging. When two files took the same number (a migration, a decision, a plan entry), keep the one of staging and renumber the one of this branch. Then run the checks of the project, commit the merge, and add nothing else.',
+  ].join('\n');
 
 /** Automatic relaunches between two words of the person, or two deliveries (spec 037). */
 export const MAX_RESUMES = 5;

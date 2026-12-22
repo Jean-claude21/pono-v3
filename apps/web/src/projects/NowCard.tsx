@@ -20,6 +20,8 @@ type Spec = SpecListResponse['specs'][number];
 export function specNow(specs: readonly Spec[]): Spec | null {
   return (
     specs.find((s) => s.gate === 'review' || s.gate === 'stuck' || s.gate === 'validate') ??
+    // The one being built, before one whose request waits for the agent (038).
+    specs.find((s) => s.state === 'in_progress' && !s.gate) ??
     specs.find((s) => s.state === 'in_progress') ??
     null
   );
@@ -131,6 +133,8 @@ export function NowCard({ slug, specs }: Readonly<{ slug: string; specs: readonl
   if (!spec) return null;
   const main = shots.find((s) => s.key === shown) ?? shots[shots.length - 1] ?? null;
   const workId = detail?.work.id ?? null;
+  // With several specs open, the one being built is not always the one to read (038).
+  const building = specs.find((s) => s.id !== spec.id && s.state === 'in_progress' && !s.gate);
   const canChange = spec.gate === 'review' || spec.gate === 'stuck';
 
   async function act(path: string, body: unknown, what: string) {
@@ -189,6 +193,17 @@ export function NowCard({ slug, specs }: Readonly<{ slug: string; specs: readonl
           </span>
         </div>
         {gateNote(spec) ? <p className="msg">{gateNote(spec)}</p> : null}
+        {building ? (
+          <p className="now-also" role="status">
+            <span className="live" aria-hidden="true" />
+            <span>
+              {m.now_also_working()}{' '}
+              <a href={`/projects/${slug}/specs/${building.id}`}>
+                <span className="mono spec-no">{building.number}</span> {building.title}
+              </a>
+            </span>
+          </p>
+        ) : null}
         {asked.length ? (
           <p className="now-asked" role="status">
             <Icon name="i-shield" />
@@ -299,7 +314,9 @@ export function NowCard({ slug, specs }: Readonly<{ slug: string; specs: readonl
               type="button"
               className="btn"
               disabled={busy !== null}
-              onClick={() => act(`/v1/projects/${slug}/sandbox/preview`, {}, 'preview')}
+              onClick={() =>
+                act(`/v1/projects/${slug}/sandbox/preview`, { spec: spec.id }, 'preview')
+              }
             >
               <Icon name="i-eye" />
               {m.now_preview()}

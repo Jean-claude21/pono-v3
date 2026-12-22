@@ -21,7 +21,11 @@ async function play(page: Page, step: Step): Promise<void> {
   } else if ('fill' in step) {
     const byLabel = page.getByLabel(step.fill, { exact: false }).first();
     const field = (await byLabel.count()) ? byLabel : page.getByPlaceholder(step.fill).first();
-    await field.fill(step.with, { timeout: STEP_MS });
+    // A list is chosen from by what the person reads in it.
+    if ((await field.count()) && (await field.evaluate((e) => e.tagName)) === 'SELECT') {
+      await field.selectOption({ label: step.with }, { timeout: STEP_MS });
+      await page.waitForLoadState('networkidle', { timeout: STEP_MS }).catch(() => undefined);
+    } else await field.fill(step.with, { timeout: STEP_MS });
   } else if ('click' in step) {
     const byRole = page
       .getByRole('button', { name: step.click })
@@ -32,7 +36,16 @@ async function play(page: Page, step: Step): Promise<void> {
   } else if ('check' in step) {
     await page.getByLabel(step.check, { exact: false }).first().check({ timeout: STEP_MS });
   } else if ('see' in step) {
-    await page.getByText(step.see, { exact: false }).first().waitFor({ timeout: STEP_MS });
+    // Text on screen, or the choice a closed list shows (its options are not visible elements).
+    const chosen = page
+      .locator('select')
+      .filter({ has: page.locator('option:checked', { hasText: step.see }) });
+    await page
+      .getByText(step.see, { exact: false })
+      .filter({ visible: true })
+      .or(chosen)
+      .first()
+      .waitFor({ timeout: STEP_MS });
   }
 }
 

@@ -1846,5 +1846,45 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
         delete deps.secrets;
       }
     }, 60_000);
+
+    it('two starts at once: one agent only, and a preview shows the spec asked for (038: C2, C6)', async () => {
+      agents.state.hang = true;
+      const duo = await project('duo');
+      const both = await Promise.all([
+        launch(duo.cookie, { prompt: 'Alpha page', agent: 'claude' }),
+        launch(duo.cookie, { prompt: 'Beta page', agent: 'claude' }),
+      ]);
+      expect(both.map((r) => r.status).sort()).toEqual([202, 409]);
+      const first = (await both.find((r) => r.status === 202)!.json()) as WorkAnswer;
+      const one = await finishWith(
+        duo,
+        first.id,
+        'echo one > one.html && git add . && git commit -qm one',
+      );
+      const res = await launch(duo.cookie, { prompt: 'Gamma page', agent: 'claude' });
+      const second = (await res.json()) as WorkAnswer & { branch: string };
+      const specs = [randomUUID(), randomUUID()];
+      await db.query('update works set spec_id = $2 where id = $1', [first.id, specs[0]]);
+      await db.query('update works set spec_id = $2 where id = $1', [second.id, specs[1]]);
+      hosts.listen(true);
+      const preview = (spec: string) =>
+        send2(duo.cookie, '/v1/projects/shop/sandbox/preview', { spec });
+      const on = async () => (await inBox('git branch --show-current')).stdout.trim();
+      // An agent works on the other one: its folder is not touched.
+      const refused = await preview(specs[0]!);
+      expect(refused.status).toBe(409);
+      expect(((await refused.json()) as { error: { code: string } }).error.code).toBe(
+        'preview_other_spec',
+      );
+      expect(await on()).toBe(second.branch);
+      await finishWith(duo, second.id, 'echo two > two.html && git add . && git commit -qm two');
+      expect((await preview(specs[0]!)).status).toBe(200);
+      expect(await on()).toBe(one.branch);
+      expect((await inBox('ls')).stdout).toContain('one.html');
+      expect((await inBox('ls')).stdout).not.toContain('two.html');
+      // Another account's spec, or one never built.
+      expect((await preview(randomUUID())).status).toBe(404);
+      hosts.listen(false);
+    }, 60_000);
   });
 });

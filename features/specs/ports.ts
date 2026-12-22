@@ -97,6 +97,8 @@ export interface SpecsWork {
       verdict: string | null;
       /** What the person said when deciding on this spec, oldest first (spec 037). */
       words: string[];
+      /** The project's other specs not on staging yet: none is proposed twice (spec 038). */
+      open: string[];
       fallback: boolean;
       /** False: the person wants the review only (spec 035); the method may say so too. */
       propose: boolean;

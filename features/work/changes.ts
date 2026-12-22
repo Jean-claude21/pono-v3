@@ -259,10 +259,20 @@ export async function takeBack(
   }
   // Checked on Pono's copy, against where the work started.
   const sha = (await git(input.mirror, ['rev-parse', waiting])).trim();
-  const paths = (await git(input.mirror, ['diff', '--name-only', `${base}..${sha}`]))
+  // The agent merged staging into its branch (038): what it brought was checked before it reached
+  // staging, so the branch is compared with staging instead of blamed for it.
+  const met = await git(input.mirror, ['merge-base', STAGING, sha]).catch(() => '');
+  const merged =
+    met.trim() !== '' &&
+    (await git(input.mirror, ['merge-base', '--is-ancestor', met.trim(), base]).then(
+      () => false,
+      () => true,
+    ));
+  const from = merged ? met.trim() : base;
+  const paths = (await git(input.mirror, ['diff', '--name-only', `${from}..${sha}`]))
     .split('\n')
     .filter(Boolean);
-  const diff = await git(input.mirror, ['diff', '-U0', '--no-color', `${base}..${sha}`]);
+  const diff = await git(input.mirror, ['diff', '-U0', '--no-color', `${from}..${sha}`]);
   const refusals = checkChanges({
     paths,
     diff,
@@ -270,7 +280,7 @@ export async function takeBack(
     ...(input.knownSecrets ? { knownSecrets: input.knownSecrets } : {}),
   });
   if (refusals.length) return { state: 'refused', refusals, sha };
-  const short = await git(input.mirror, ['diff', '--shortstat', `${base}..${sha}`]);
+  const short = await git(input.mirror, ['diff', '--shortstat', `${from}..${sha}`]);
   const count = (word: RegExp) => Number(word.exec(short)?.[1] ?? 0);
   return {
     state: 'ready',

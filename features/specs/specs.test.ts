@@ -15,6 +15,7 @@ import {
   effectOf,
   gateOf,
   pullRequestClosed,
+  pump,
   SPECS_MIGRATIONS,
   specsRoutes,
   titleOf,
@@ -135,6 +136,7 @@ function fakeWork() {
     specId: string;
     verdict: string | null;
     words: string[];
+    open: string[];
     workId: string;
   }[] = [];
   const released: string[] = [];
@@ -214,13 +216,20 @@ function fakeWork() {
       },
       review: async (
         _person: unknown,
-        input: { slug: string; specId: string; verdict: string | null; words: string[] },
+        input: {
+          slug: string;
+          specId: string;
+          verdict: string | null;
+          words: string[];
+          open: string[];
+        },
       ) => {
         const workId = `00000000-0000-4000-a000-${String(reviews.length + 1).padStart(12, '0')}`;
         reviews.push({
           specId: input.specId,
           verdict: input.verdict,
           words: input.words,
+          open: input.open,
           workId,
         });
         return { workId };
@@ -1139,6 +1148,172 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
     expect(work.continued.at(-1)).toMatchObject({ agent: 'claude' });
     setLimits({ agent: 'claude', until: null });
     delete deps.autonomy;
+  });
+
+  type P = S & { independent: boolean; askWaiting: boolean; catchingUp: boolean };
+  const read = async (cookie: string, id: string) =>
+    (await json<{ spec: P }>(call(cookie, `/v1/specs/${id}`))).spec;
+  const launch = (cookie: string, slug: string, request: string, extra = {}) =>
+    json<P>(call(cookie, `/v1/projects/${slug}/specs`, { request, launch: true, ...extra }));
+
+  it('an independent spec is built while another is read; an ordinary one waits (038: C1)', async () => {
+    const p = await person('par', 'duo');
+    const a = await launch(p.cookie, 'duo', 'Alpha page');
+    const b = await launch(p.cookie, 'duo', 'Beta page');
+    const c = await launch(p.cookie, 'duo', 'Gamma page', { independent: true });
+    expect([b.state, c.state]).toEqual(['validated', 'validated']);
+    await workEnded(deps, work.end(a.lastWork!.id, 1));
+    expect((await read(p.cookie, a.id)).state).toBe('to_review');
+    expect((await read(p.cookie, b.id)).state).toBe('validated');
+    expect((await read(p.cookie, c.id)).state).toBe('in_progress');
+    // The person says the other one need not wait either: it goes when the agent is free.
+    const freed = await json<P>(
+      call(p.cookie, `/v1/specs/${b.id}/independent`, { independent: true }),
+    );
+    expect(freed).toMatchObject({ state: 'validated', independent: true });
+    await workEnded(deps, work.end((await read(p.cookie, c.id)).lastWork!.id, 2));
+    expect((await read(p.cookie, b.id)).state).toBe('in_progress');
+    expect((await call(p.cookie, `/v1/specs/${a.id}/independent`, {})).status).toBe(409);
+  });
+
+  it('« change » while the agent is busy is kept, and goes before the next spec (038: C3)', async () => {
+    const p = await person('chg', 'keep');
+    const a = await launch(p.cookie, 'keep', 'Alpha page');
+    const b = await launch(p.cookie, 'keep', 'Beta page', { independent: true });
+    await launch(p.cookie, 'keep', 'Gamma page', { independent: true });
+    await workEnded(deps, work.end(a.lastWork!.id, 1));
+    const asked = await json<P>(
+      call(p.cookie, `/v1/specs/${a.id}/decide`, { answer: 'change', comment: 'Bigger title' }),
+    );
+    expect(asked).toMatchObject({ state: 'in_progress', gate: 'queued', askWaiting: true });
+    await workEnded(deps, work.end((await read(p.cookie, b.id)).lastWork!.id, 2));
+    expect(work.started.at(-1)).toMatchObject({ specId: a.id, prompt: 'Bigger title' });
+    expect(await read(p.cookie, a.id)).toMatchObject({ askWaiting: false, gate: null });
+    expect((await read(p.cookie, b.id)).state).toBe('to_review');
+  });
+
+  it('a kept « change » that cannot start comes back to the person; abandoned, it is dropped (038: C3)', async () => {
+    const p = await person('fai', 'back');
+    const a = await launch(p.cookie, 'back', 'Alpha page');
+    const b = await launch(p.cookie, 'back', 'Beta page', { independent: true });
+    await workEnded(deps, work.end(a.lastWork!.id, 1));
+    const change = { answer: 'change', comment: 'Bigger title' };
+    await call(p.cookie, `/v1/specs/${a.id}/decide`, change);
+    work.failStarts.push({ code: 'sandbox_not_running' });
+    await workEnded(deps, work.end((await read(p.cookie, b.id)).lastWork!.id, 2));
+    expect(await read(p.cookie, a.id)).toMatchObject({
+      state: 'to_review',
+      failure: 'sandbox_not_running',
+      askWaiting: false,
+    });
+    // Another work began first: kept, not failed.
+    // (Tried twice: at the answer, then by the queue.)
+    work.failStarts.push({ code: 'work_busy' }, { code: 'work_busy' });
+    expect(await json<P>(call(p.cookie, `/v1/specs/${a.id}/decide`, change))).toMatchObject({
+      askWaiting: true,
+      failure: null,
+    });
+    expect(
+      await json<P>(call(p.cookie, `/v1/specs/${a.id}/decide`, { answer: 'abandon' })),
+    ).toMatchObject({ state: 'abandoned', askWaiting: false });
+  });
+
+  it('a red CI, a verifier and a review that come during a work are done after it (038: C4)', async () => {
+    const p = await person('due', 'later');
+    const a = await launch(p.cookie, 'later', 'Alpha page', { criteria: ['It shows'] });
+    const b = await launch(p.cookie, 'later', 'Beta page', { independent: true });
+    const c = await launch(p.cookie, 'later', 'Gamma page', { independent: true });
+    // Another work begins just before the verifier: it cannot run, and is not lost.
+    const { verify, review } = work.port;
+    const taken = async () => {
+      work.busy.add(p.projectId);
+      return null as unknown as { workId: string };
+    };
+    work.port.verify = taken;
+    await workEnded(deps, work.end(a.lastWork!.id, 1));
+    work.port.verify = verify;
+    const verifies = work.verifies.length;
+    expect((await read(p.cookie, b.id)).state).toBe('validated');
+    work.busy.delete(p.projectId);
+    await resumeQueues(deps);
+    expect(work.verifies.slice(verifies).map((v) => v.specId)).toEqual([a.id]);
+    // The queue went on to the next spec; its red CI and its merge come while the agent works.
+    expect((await read(p.cookie, b.id)).state).toBe('in_progress');
+    await workEnded(deps, work.end((await read(p.cookie, b.id)).lastWork!.id, 2));
+    expect((await read(p.cookie, c.id)).state).toBe('in_progress');
+    await checksFailed(deps, {
+      fullName: 'me/later',
+      branch: b.branch,
+      failed: ['lint'],
+      retries: 2,
+    });
+    expect((await read(p.cookie, b.id)).state).toBe('to_review');
+    work.port.review = taken;
+    await call(p.cookie, `/v1/specs/${a.id}/decide`, { answer: 'yes' });
+    work.port.review = review;
+    const reviews = work.reviews.length;
+    await workEnded(deps, work.end((await read(p.cookie, c.id)).lastWork!.id, 3));
+    // The red CI first, then the review.
+    expect(work.started.at(-1)).toMatchObject({ specId: b.id, prompt: ciPrompt(['lint']) });
+    expect(work.reviews).toHaveLength(reviews);
+    await workEnded(deps, work.end((await read(p.cookie, b.id)).lastWork!.id, 2));
+    expect(work.reviews.slice(reviews).map((r) => r.specId)).toEqual([a.id]);
+    // It knows the specs still open, so it proposes none of them again.
+    expect(work.reviews.at(-1)!.open).toEqual(['002 Beta page', '003 Gamma page']);
+  });
+
+  it('a conflict with staging goes to the agent, then back to review for a new « yes » (038: C5)', async () => {
+    const p = await person('con', 'cross');
+    const a = await launch(p.cookie, 'cross', 'Alpha page');
+    await workEnded(deps, work.end(a.lastWork!.id, 1));
+    work.answerMerge({ merged: false, reason: 'conflict' });
+    const crossed = await json<P>(call(p.cookie, `/v1/specs/${a.id}/decide`, { answer: 'yes' }));
+    work.answerMerge({ merged: true });
+    expect(crossed).toMatchObject({ state: 'in_progress', catchingUp: true, failure: null });
+    expect(work.started.at(-1)!.prompt).toContain('git merge origin/staging');
+    await workEnded(deps, work.end(crossed.lastWork!.id, 1));
+    expect(await read(p.cookie, a.id)).toMatchObject({ state: 'to_review', catchingUp: false });
+    expect(
+      await json<P>(call(p.cookie, `/v1/specs/${a.id}/decide`, { answer: 'yes' })),
+    ).toMatchObject({ state: 'on_staging' });
+  });
+
+  it('two pumps at once start one spec only (038: C2)', async () => {
+    const p = await person('two', 'once');
+    const a = await launch(p.cookie, 'once', 'Alpha page');
+    const b = await launch(p.cookie, 'once', 'Beta page', { independent: true });
+    const c = await launch(p.cookie, 'once', 'Gamma page', { independent: true });
+    const ended = work.end(a.lastWork!.id, 1);
+    await Promise.all([workEnded(deps, ended), pump(deps, p.projectId), pump(deps, p.projectId)]);
+    const states = [(await read(p.cookie, b.id)).state, (await read(p.cookie, c.id)).state];
+    expect(states.sort()).toEqual(['in_progress', 'validated']);
+  });
+
+  it('a routine adds an independent spec only, up to three to review (038: C7, C8)', async () => {
+    const p = await person('rou', 'many');
+    const me = { id: p.account.id, login: 'rou' };
+    const from = (request: string, extra = {}) =>
+      proposeSpec(deps, me, 'many', { request, ...extra }, 'routine');
+    for (const [n, name] of ['Alpha', 'Beta', 'Gamma'].entries()) {
+      const s = await launch(p.cookie, 'many', `${name} page`, { independent: true });
+      await workEnded(deps, work.end(s.lastWork!.id, n + 1));
+      if (n === 0) await expect(from('Delta page')).rejects.toMatchObject({ code: 'spec_active' });
+    }
+    await expect(from('Delta page', { independent: true })).rejects.toMatchObject({
+      code: 'spec_active',
+    });
+    // The person has no such limit.
+    const own = await launch(p.cookie, 'many', 'Delta page', { independent: true });
+    expect(own.state).toBe('in_progress');
+    await workEnded(deps, work.end(own.lastWork!.id, 4));
+    const list = await json<{ specs: P[] }>(call(p.cookie, '/v1/projects/many/specs'));
+    for (const s of list.specs.slice(0, 2))
+      await call(p.cookie, `/v1/specs/${s.id}/decide`, { answer: 'abandon' });
+    await expect(from('Epsilon page')).rejects.toMatchObject({ code: 'spec_active' });
+    expect(await from('Epsilon page', { independent: true })).toMatchObject({
+      state: 'proposed',
+      independent: true,
+    });
   });
 
   it('follows the code host: merged → on staging, closed → abandoned (C6)', async () => {
