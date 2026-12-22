@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { WaitingResponse } from '@pono/contracts';
+import type { SummaryResponse, WaitingResponse } from '@pono/contracts';
 import { ACCOUNTS_MIGRATIONS, signIn } from '@pono/accounts';
 import {
   createDatabase,
@@ -153,7 +153,7 @@ describe.skipIf(!adminUrl)('the summary on a real Postgres', () => {
     const bob = await person('bob');
     expect((await ana.read()).summary).toEqual({ settings: null, nextAt: null });
     const moment = { days: [5, 1, 1], hour: 18, timeZone: 'Europe/Paris' };
-    const saved = await (await ana.put(moment)).json();
+    const saved = (await (await ana.put(moment)).json()) as SummaryResponse;
     expect(saved.settings).toEqual({ ...moment, days: [1, 5] });
     expect(wakes.at(-1)!.toISOString()).toBe(saved.nextAt);
     expect((await ana.read()).summary).toEqual(saved);
