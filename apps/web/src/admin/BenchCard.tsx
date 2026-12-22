@@ -1,3 +1,4 @@
+import { zone } from '@/shell/zone.ts';
 import { useState } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import type { AdminBenchResponse } from '@pono/contracts';
@@ -32,7 +33,11 @@ export function BenchCard({ bench }: { bench: AdminBenchResponse }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const locale = getLocale();
-  const moment = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
+  const moment = new Intl.DateTimeFormat(locale, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: zone(),
+  });
   const one = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const signed = new Intl.NumberFormat(locale, {
     minimumFractionDigits: 1,

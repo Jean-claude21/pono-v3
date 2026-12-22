@@ -5,6 +5,7 @@ import ponoCss from '@pono/design/pono.css?url';
 import shellCss from '@pono/design/pono-shell.css?url';
 import * as m from '@/paraglide/messages.js';
 import { getLocale } from '@/paraglide/runtime.js';
+import { zone, ZONE_BOOT_SCRIPT } from '@/shell/zone.ts';
 import { getViewer } from '@/account/viewer.ts';
 
 export const Route = createRootRoute({
@@ -39,9 +40,10 @@ export const Route = createRootRoute({
 function Document({ children }: Readonly<{ children: ReactNode }>) {
   return (
     // The theme is set before paint by the boot script, so the server markup cannot know it.
-    <html lang={getLocale()} suppressHydrationWarning>
+    <html lang={getLocale()} data-zone={zone()} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: ZONE_BOOT_SCRIPT }} />
         <HeadContent />
       </head>
       <body>

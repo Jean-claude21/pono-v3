@@ -9,6 +9,8 @@ export {
   type InboxDeps,
   type Mailer,
 } from './application.ts';
+export { readSummary, sendSummaries, setSummary, summaryOf } from './summary.ts';
+export { summaryWords, type Summary } from './domain-summary.ts';
 export { inboxRoutes } from './server.ts';
 export const INBOX_MIGRATIONS: MigrationSource = {
   scope: 'inbox',

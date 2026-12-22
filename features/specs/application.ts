@@ -42,7 +42,7 @@ interface Person {
 
 export type Source = 'console' | 'assistant';
 /** Who proposes: the person through a door, or the review of the spec before (spec 019). */
-type ProposedFrom = Source | 'review';
+type ProposedFrom = Source | 'review' | 'routine';
 
 export interface Spec {
   id: string;
@@ -72,7 +72,7 @@ export interface Spec {
   verdict: SpecVerdict | null;
   /** The review once on staging (spec 019). */
   review: SpecReview | null;
-  proposedBy: 'person' | 'review';
+  proposedBy: 'person' | 'review' | 'routine';
   createdAt: Date;
   updatedAt: Date;
 }
@@ -116,7 +116,7 @@ interface SpecRow {
   version: number;
   ci_retries: number;
   ci_red: { failed: string[]; retries: number } | null;
-  proposed_by: 'person' | 'review';
+  proposed_by: 'person' | 'review' | 'routine';
   resume_at: Date | null;
   resumes: number;
   autonomy: boolean;
@@ -316,9 +316,12 @@ export async function proposeSpec(
 ): Promise<Spec> {
   const parsed = NewSpec.safeParse(input);
   if (!parsed.success) throw new AppError('invalid_spec', 400);
-  // A review never validates (B3): what it proposes waits for the person's « yes ».
-  const spec = source === 'review' ? { ...parsed.data, launch: false } : parsed.data;
+  // Neither a review nor a routine validates (B3): what they propose waits for the « yes ».
+  const own = source === 'review' || source === 'routine';
+  const spec = own ? { ...parsed.data, launch: false } : parsed.data;
   const project = await findProject(deps.db, person.id, slug);
+  if (source === 'routine' && (await rulesOf(deps, project.id)).level === 'signal')
+    throw new AppError('autonomy_signal', 409);
   const agents = await deps.work.agents(person.id);
   const agent = spec.agent ?? agents[0];
   if (!agent || !agents.includes(agent)) throw new AppError('agent_not_connected', 409);
@@ -331,6 +334,16 @@ export async function proposeSpec(
   });
   const branch = await deps.work.nextBranch(project.id, spec.request, taken);
   const id = await withAccount(deps.db, person.id, async (c) => {
+    if (source === 'routine') {
+      // One spec at a time (036): two runs at once wait for each other here, the second is refused.
+      await c.query('select 1 from projects where id = $1 for update', [project.id]);
+      const active = await c.query(
+        `select 1 from specs where project_id = $1
+           and state in ('proposed', 'validated', 'in_progress', 'to_review') limit 1`,
+        [project.id],
+      );
+      if (active.rowCount) throw new AppError('spec_active', 409);
+    }
     const inserted = await c.query<{ id: string }>(
       `insert into specs (project_id, account_id, number, branch, title, request, criteria, tasks, agent, state, position, proposed_by)
        values ($1, $2, $3, $4, $5, $6, $7, $10, $8, $9,
@@ -347,7 +360,7 @@ export async function proposeSpec(
         agent,
         spec.launch ? 'validated' : 'proposed',
         JSON.stringify(spec.tasks),
-        source === 'review' ? 'review' : 'person',
+        source === 'review' || source === 'routine' ? source : 'person',
       ],
     );
     const specId = inserted.rows[0]!.id;
@@ -364,14 +377,14 @@ export async function proposeSpec(
   await journal(
     deps.db,
     row,
-    source === 'review' ? 'pono' : person.login,
+    own ? 'pono' : person.login,
     spec.launch ? 'spec.validated' : 'spec.proposed',
     { source },
   );
   if (spec.launch) await pump(deps, project.id);
   // Only what Pono proposes wakes the person: what she proposed herself, she already knows.
   // With the level « build », Pono starts it itself in a window instead (spec 035).
-  if (source === 'review' && !(await autoStart(deps, id))) await waiting(deps, row);
+  if (own && !(await autoStart(deps, id))) await waiting(deps, row);
   return toSpec(deps, (await rowOf(deps.db, id))!);
 }
 
@@ -658,13 +671,13 @@ async function mayGoOn(deps: SpecsDeps, row: SpecRow, at: Date): Promise<Date | 
 }
 
 /**
- * A spec the review proposed, with the level « build » (spec 035): started now inside a window,
+ * A spec the review or a routine proposed, with the level « build » (spec 035): started now inside a window,
  * planned for the next one, or held with the reason. True when the person has nothing to do. It
  * stops at « to review » like any other: only the person's « yes » reaches staging.
  */
 async function autoStart(deps: SpecsDeps, specId: string, now = new Date()): Promise<boolean> {
   const row = await rowOf(deps.db, specId);
-  if (!row || row.state !== 'proposed' || row.proposed_by !== 'review' || row.decided) return false;
+  if (!row || row.state !== 'proposed' || row.proposed_by === 'person' || row.decided) return false;
   const rules = await rulesOf(deps, row.project_id, now);
   const build = rules.level === 'build';
   const held = !build ? null : rules.spent ? 'budget' : rules.startsAt ? null : 'no_window';
@@ -695,11 +708,11 @@ async function autoStart(deps: SpecsDeps, specId: string, now = new Date()): Pro
   return true;
 }
 
-/** The person changed the settings: what the review proposed is seen again with the new ones. */
+/** The person changed the settings: what Pono or a routine proposed is seen again with the new ones. */
 export async function replanSpecs(deps: SpecsDeps, projectId: string): Promise<void> {
   const planned = await withSystem(deps.db, async (c) => {
     const found = await c.query<{ id: string }>(
-      `select id from specs where project_id = $1 and state = 'proposed' and proposed_by = 'review'
+      `select id from specs where project_id = $1 and state = 'proposed' and proposed_by <> 'person'
        order by position`,
       [projectId],
     );

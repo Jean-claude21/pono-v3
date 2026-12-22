@@ -28,7 +28,7 @@ import {
 import { imagesRoutes, type ImagesDeps } from '@pono/images';
 import { autonomyRoutes, autonomyRules, type AutonomyDeps } from '@pono/autonomy';
 import { secretsRoutes, type SecretsDeps } from '@pono/secrets';
-import { inboxRoutes, notifyWaiting, type InboxDeps } from '@pono/inbox';
+import { inboxRoutes, notifyWaiting, sendSummaries, type InboxDeps } from '@pono/inbox';
 import { dataLink, deleteAccount, privacyRoutes, type PrivacyDeps } from '@pono/privacy';
 import { resendMailer } from '@pono/adapter-resend';
 import {
@@ -209,6 +209,7 @@ const inbox: InboxDeps | undefined = db
           : null,
       publicUrl: config.PONO_PUBLIC_URL,
       onFailure: (code, error) => incident('inbox', code, error),
+      wakeAt: (at) => alarmClock.wakeAt(at),
     }
   : undefined;
 
@@ -275,17 +276,24 @@ if (!work) log.warn('sandboxes cannot be opened: vault or sandbox host missing')
 if (projects && work) projects.beforeDelete = (input) => forgetProjectWork(work, input);
 
 // Specs drive works (spec 009); works tell specs when they end and when a pull request closes.
-// Specs stopped by a usage limit (037) or waiting for a window (035): one alarm, on the earliest.
-const resumes = alarm(
-  async () => (specs ? wakeSpecs(specs) : null),
-  (error) => incident('spec', 'spec_resume_failed', error),
+// Specs stopped by a usage limit (037), waiting for a window (035), and the summaries (036): one
+// alarm, on the earliest.
+const alarmClock = alarm(
+  async () => {
+    const next = [
+      specs ? await wakeSpecs(specs) : null,
+      inbox ? await sendSummaries(inbox) : null,
+    ].flatMap((at) => (at ? [+at] : []));
+    return next.length ? new Date(Math.min(...next)) : null;
+  },
+  (error) => incident('spec', 'alarm_failed', error),
 );
 const specs: SpecsDeps | undefined =
   db && work
     ? {
         db,
         onFailure: (code, error) => incident('spec', code, error),
-        wakeAt: (at) => resumes.wakeAt(at),
+        wakeAt: (at) => alarmClock.wakeAt(at),
         autonomy: { rules: (projectId, at) => autonomyRules({ db }, projectId, at) },
         onWaiting: async (event) => (inbox ? notifyWaiting(inbox, event) : undefined),
         work: {
@@ -462,6 +470,7 @@ const app = createApp(
               work,
               images,
               secrets,
+              inbox,
               autonomy,
               ...(privacy
                 ? {
@@ -491,7 +500,7 @@ serve({ fetch: app.fetch, port: config.PORT, hostname: '0.0.0.0' }, ({ port }) =
         // Then queues stopped by a failed start go on (spec 024d), once.
         if (specs) log.info('queues resumed', { projects: await resumeQueues(specs) });
         // And the specs whose usage limit lifted meanwhile; the alarm is set for the others (037).
-        await resumes.ring();
+        await alarmClock.ring();
       })
       .catch((error) =>
         log.warn('works not resumed', {

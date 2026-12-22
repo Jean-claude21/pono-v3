@@ -1,3 +1,4 @@
+import { zone } from '@/shell/zone.ts';
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { Icon } from '@pono/design';
 import type { AppSecret, SecretRequest, SecretsResponse } from '@pono/contracts';
@@ -50,7 +51,7 @@ export function SecretsCard({ slug }: Readonly<{ slug: string }>) {
   const secrets = read?.secrets ?? [];
   const requests = read?.requests ?? [];
   const full = read ? secrets.length >= read.limit : false;
-  const date = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium' });
+  const date = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeZone: zone() });
 
   return (
     <section id="secrets" className="box secrets" aria-labelledby="secrets-h">

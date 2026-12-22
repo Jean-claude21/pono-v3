@@ -1,3 +1,4 @@
+import { zone } from '@/shell/zone.ts';
 import { useState } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { sendJson } from '@/account/viewer.ts';
@@ -14,7 +15,11 @@ export function AssistantsCard({ list }: { list: AssistantsList }) {
   const router = useRouter();
   const [copied, setCopied] = useState(false);
   const [confirming, setConfirming] = useState<string | null>(null);
-  const date = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' });
+  const date = new Intl.DateTimeFormat(getLocale(), {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: zone(),
+  });
 
   async function disconnect(id: string) {
     await sendJson('POST', `/v1/assistants/${id}/revoke`).catch(() => null);

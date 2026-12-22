@@ -1,3 +1,4 @@
+import { zone } from '@/shell/zone.ts';
 import { createFileRoute } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequestHeader } from '@tanstack/react-start/server';
@@ -54,8 +55,12 @@ function Admin() {
   const { viewer } = Route.useRouteContext();
   const { accounts, monitoring, bench } = Route.useLoaderData();
   const locale = getLocale();
-  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' });
-  const moment = new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' });
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: zone() });
+  const moment = new Intl.DateTimeFormat(locale, {
+    dateStyle: 'short',
+    timeStyle: 'short',
+    timeZone: zone(),
+  });
   const usd = new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD' });
   const cents = new Intl.NumberFormat(locale, {
     style: 'currency',

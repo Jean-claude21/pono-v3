@@ -962,3 +962,28 @@ demander.
 
 **Pourquoi** : l'autonomie est un choix de la personne, visible et réversible. La minuterie de 037
 suffit : aucune interrogation répétée.
+
+## D-050 — La routine est à l'assistant, le résumé à Pono (2026-12-22, spec 036)
+
+**Contexte** : B5 et le schéma 0 demandent que le plan avance dans les plages, « déclenché par les
+routines de son assistant », et un résumé au moment choisi avec les captures. Quand un bilan ne
+proposait rien, personne ne choisissait la spec suivante.
+
+**Décision** :
+
+1. La routine est une tâche programmée de l'assistant de la personne. Pono donne le texte à coller
+   et, à chaque passage, ce qui est possible projet par projet (outil `routine`). Il ne conseille
+   aucune heure et ne crée pas la tâche à sa place.
+2. Elle prépare une seule spec à la fois : la première à faire du plan, après son jour `not_before`.
+   Pono refuse une deuxième tant qu'une spec attend ou se construit.
+3. Cette spec suit les règles de D-049. Elle est notée « préparée par la routine », jamais comme une
+   parole de la personne.
+4. Pono ne peut pas reconnaître une tâche programmée d'un chat : les deux ont le même accès.
+   L'interdiction de dire « oui » pendant une routine est une consigne, pas un verrou. Ce qui limite
+   vraiment : une spec à la fois, le niveau, les plages et le budget.
+5. Le résumé est par compte, éteint tant que la personne n'a pas choisi ses jours et son heure pile.
+   Un e-mail au plus par moment ; rien de nouveau, rien d'envoyé. Le chat le donne à la demande.
+6. Une seule minuterie pour les limites, les plages et les résumés.
+
+**Pourquoi** : écrire une bonne spec demande un assistant qui lit le projet ; la personne en a déjà
+un, avec son abonnement. Le résumé, lui, doit arriver même quand aucun chat n'est ouvert.

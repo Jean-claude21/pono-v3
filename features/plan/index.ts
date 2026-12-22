@@ -15,6 +15,7 @@ export {
   calendarFile,
   dateProblems,
   isDay,
+  nextReady,
   roadmap,
   type CalendarWords,
   type SpecFact,

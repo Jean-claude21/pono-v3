@@ -1071,6 +1071,37 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
     expect(work.started).toHaveLength(started);
   });
 
+  it('a routine prepares one spec at a time, by the same rules, never as a « yes » (036: C3, C4)', async () => {
+    const p = await autonomous('rob', { level: 'signal', opensAt: past });
+    const prepare = (request: string) =>
+      proposeSpec(
+        deps,
+        { id: p.account.id, login: 'rob' },
+        p.slug,
+        { request, launch: true },
+        'routine',
+      );
+    await expect(prepare('Not wanted')).rejects.toMatchObject({ code: 'autonomy_signal' });
+    p.rules.level = 'propose';
+    const told = waitingCalls.length;
+    const started = work.started.length;
+    const both = await Promise.allSettled([prepare('Prices'), prepare('Prices again')]);
+    expect(both.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(both.find((r) => r.status === 'rejected')).toMatchObject({
+      reason: { code: 'spec_active' },
+    });
+    const id = both.flatMap((r) => (r.status === 'fulfilled' ? [r.value.id] : []))[0]!;
+    // « launch » is ignored: it waits for the person, told once.
+    expect(await p.read(id)).toMatchObject({ gate: 'validate', proposedBy: 'routine' });
+    expect(work.started).toHaveLength(started);
+    expect(waitingCalls.slice(told)).toEqual([id]);
+    p.rules.level = 'build';
+    await replanSpecs(deps, p.projectId);
+    expect(await p.read(id)).toMatchObject({ state: 'in_progress' });
+    const decided = await db.query('select 1 from decisions where spec_id = $1', [id]);
+    expect(decided.rowCount).toBe(0);
+  });
+
   it('kept behind another spec past its window, waits for the next one (035: C4)', async () => {
     const p = await autonomous('yan', { level: 'build', opensAt: past });
     const first = await json<S>(

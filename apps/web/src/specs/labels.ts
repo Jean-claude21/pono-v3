@@ -1,3 +1,4 @@
+import { zone } from '@/shell/zone.ts';
 import type { SpecResponse } from '@pono/contracts';
 import * as m from '@/paraglide/messages.js';
 import { getLocale } from '@/paraglide/runtime.js';
@@ -46,8 +47,12 @@ export const needsPerson = (spec: SpecResponse) =>
   (spec.gate === 'stuck' && !spec.quota?.resumesAt);
 
 export const dayAndHour = (at: string) => ({
-  day: new Date(at).toLocaleDateString(getLocale(), { weekday: 'long' }),
-  hour: new Date(at).toLocaleTimeString(getLocale(), { hour: 'numeric', minute: '2-digit' }),
+  day: new Date(at).toLocaleDateString(getLocale(), { weekday: 'long', timeZone: zone() }),
+  hour: new Date(at).toLocaleTimeString(getLocale(), {
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: zone(),
+  }),
 });
 
 /** The agent's usage limit was reached: when Pono starts it again (037), else when it lifts (017). */
@@ -66,6 +71,8 @@ export function gateNote(
     return m.spec_autostart_at(dayAndHour(spec.autostart.at));
   if (spec.gate === 'validate' && spec.autostart?.held)
     return spec.autostart.held === 'budget' ? m.spec_held_budget() : m.spec_held_no_window();
+  if (spec.gate === 'validate' && spec.proposedBy === 'routine')
+    return m.spec_gate_validate_routine();
   if (spec.gate === 'validate' && spec.proposedBy === 'review')
     return m.spec_gate_validate_review();
   return spec.gate ? GATE_NOTE[spec.gate]() : null;

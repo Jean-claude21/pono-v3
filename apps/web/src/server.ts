@@ -1,5 +1,10 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import handler from '@tanstack/react-start/server-entry';
 import { paraglideMiddleware } from './paraglide/server.js';
+import { serveZone, zoneOf } from './shell/zone.ts';
+
+const zones = new AsyncLocalStorage<string | undefined>();
+serveZone(() => zones.getStore());
 
 /** Where the API listens; the console is its only public door (same origin, same cookies). */
 const API = process.env.PONO_API_URL ?? 'http://127.0.0.1:8787';
@@ -26,7 +31,9 @@ async function relay(request: Request): Promise<Response> {
 export default {
   fetch(request: Request): Promise<Response> {
     if (RELAYED.test(new URL(request.url).pathname)) return relay(request);
-    // The language is resolved before rendering, so server-rendered text matches it.
-    return paraglideMiddleware(request, () => handler.fetch(request));
+    // The language and the time zone are resolved before rendering, so server-rendered text matches them.
+    return zones.run(zoneOf(request.headers.get('cookie')), () =>
+      paraglideMiddleware(request, () => handler.fetch(request)),
+    );
   },
 };

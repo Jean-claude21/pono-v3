@@ -729,5 +729,17 @@
   "inbox_held_budget": "budget autonome utilisé",
   "screen_autostart": "Pono la lance de lui-même {day} à {hour}, dans ta plage de travail autonome. « Oui » la lance maintenant.",
   "screen_held_no_window": "Pono ne l’a pas lancée : aucune plage de travail autonome n’est réglée.",
-  "screen_held_budget": "Pono ne l’a pas lancée : le budget de travail autonome est utilisé."
+  "screen_held_budget": "Pono ne l’a pas lancée : le budget de travail autonome est utilisé.",
+  "spec_gate_validate_routine": "Préparée par la routine de ton assistant : relis-la, puis dis oui ou ce qu’il faut changer.",
+  "screen_proposed_by_routine": "Préparée par la routine de ton assistant.",
+  "summary_title": "Résumé par e-mail",
+  "summary_off": "Au moment que tu choisis : ce qui t’attend, ce qui a avancé et les captures à relire. Rien de nouveau, pas d’e-mail.",
+  "summary_choose": "Choisir le moment",
+  "summary_on": "{days}, à {hour} ({zone}). Prochain résumé : {next}.",
+  "summary_change": "Changer",
+  "summary_stop": "Arrêter",
+  "summary_hour": "Heure d’envoi",
+  "summary_save": "Enregistrer",
+  "summary_error": "Le résumé n’est pas enregistré. Réessaie.",
+  "agents_routine": "Pour que ton plan avance sans toi, demande à ton assistant : « Crée ma routine Pono ». À chaque passage, elle prépare la spec suivante ; tes réglages d’autonomie décident de la suite."
 }

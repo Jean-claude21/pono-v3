@@ -2,8 +2,15 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Icon } from '@pono/design';
 import type { AutonomyResponse, AutonomySettings, AutonomyWindow } from '@pono/contracts';
 import { sendJson } from '@/account/viewer.ts';
-import { getLocale } from '@/paraglide/runtime.js';
 import * as m from '@/paraglide/messages.js';
+import {
+  DaysField,
+  daysText,
+  HourField,
+  hourName,
+  myTimeZone,
+  zoneName,
+} from '@/projects/moments.tsx';
 import { dayAndHour } from '@/specs/labels.ts';
 
 const LEVELS: { id: AutonomySettings['level']; label: () => string; note: () => string }[] = [
@@ -11,21 +18,9 @@ const LEVELS: { id: AutonomySettings['level']; label: () => string; note: () => 
   { id: 'propose', label: m.autonomy_propose, note: m.autonomy_propose_note },
   { id: 'build', label: m.autonomy_build, note: m.autonomy_build_note },
 ];
-const DAYS = [1, 2, 3, 4, 5, 6, 7];
-const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
-/** 5 January 2026 is a Monday: the names of days and hours come from the locale, never from here. */
-const dayName = (day: number, weekday: 'short' | 'long') =>
-  new Date(2026, 0, 4 + day).toLocaleDateString(getLocale(), { weekday });
-const hourName = (hour: number) =>
-  new Date(2026, 0, 5, hour).toLocaleTimeString(getLocale(), {
-    hour: 'numeric',
-    minute: '2-digit',
-  });
-
 function windowText({ days, from, to }: AutonomyWindow): string {
   const text = {
-    days:
-      days.length === 7 ? m.autonomy_every_day() : days.map((d) => dayName(d, 'short')).join(' '),
+    days: daysText(days),
     from: hourName(from),
     to: hourName(to),
   };
@@ -140,15 +135,15 @@ export function AutonomyCard({ slug }: Readonly<{ slug: string }>) {
             <p className="st-note">{m.autonomy_windows_empty()}</p>
           )}
           {windows.length ? (
-            <p className="st-note">{m.autonomy_zone({ zone: timeZone.replaceAll('_', ' ') })}</p>
+            <p className="st-note">{m.autonomy_zone({ zone: zoneName(timeZone) })}</p>
           ) : null}
           {adding ? (
             <WindowForm
               busy={saving}
               onCancel={() => setAdding(false)}
               onAdd={async (window) => {
-                const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-                if (await save({ windows: [...windows, window], timeZone: zone })) setAdding(false);
+                if (await save({ windows: [...windows, window], timeZone: myTimeZone() }))
+                  setAdding(false);
               }}
             />
           ) : windows.length < 10 ? (
@@ -228,18 +223,6 @@ function WindowForm({
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const ready = days.length > 0 && from !== '' && to !== '';
-  const hours = (
-    <>
-      <option value="" disabled>
-        {m.autonomy_hour()}
-      </option>
-      {HOURS.map((hour) => (
-        <option key={hour} value={hour}>
-          {hourName(hour)}
-        </option>
-      ))}
-    </>
-  );
   return (
     <form
       className="sec-form"
@@ -248,34 +231,10 @@ function WindowForm({
         if (ready) void onAdd({ days, from: Number(from), to: Number(to) });
       }}
     >
-      <fieldset className="auto-days" disabled={busy}>
-        <legend className="field-l">{m.autonomy_days()}</legend>
-        {DAYS.map((day) => (
-          <label key={day} className="terms">
-            <input
-              type="checkbox"
-              checked={days.includes(day)}
-              onChange={(event) =>
-                setDays(event.target.checked ? [...days, day] : days.filter((d) => d !== day))
-              }
-            />
-            <span>{dayName(day, 'long')}</span>
-          </label>
-        ))}
-      </fieldset>
+      <DaysField value={days} disabled={busy} onChange={setDays} />
       <div className="auto-hours">
-        <label>
-          <span className="field-l">{m.autonomy_from()}</span>
-          <select className="in-t" value={from} onChange={(event) => setFrom(event.target.value)}>
-            {hours}
-          </select>
-        </label>
-        <label>
-          <span className="field-l">{m.autonomy_to()}</span>
-          <select className="in-t" value={to} onChange={(event) => setTo(event.target.value)}>
-            {hours}
-          </select>
-        </label>
+        <HourField label={m.autonomy_from()} value={from} onChange={setFrom} />
+        <HourField label={m.autonomy_to()} value={to} onChange={setTo} />
       </div>
       <p className="st-note">{m.autonomy_window_hint()}</p>
       <div className="acts">

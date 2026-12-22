@@ -15,6 +15,7 @@
     "@pono/contracts": "workspace:*",
     "@pono/i18n": "workspace:*",
     "@pono/images": "workspace:*",
+    "@pono/inbox": "workspace:*",
     "@pono/methods": "workspace:*",
     "@pono/plan": "workspace:*",
     "@pono/platform": "workspace:*",
