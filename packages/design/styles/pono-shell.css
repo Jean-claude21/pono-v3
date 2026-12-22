@@ -2991,10 +2991,17 @@ a.rm-ev:hover {
   max-width: 860px;
   margin: 0;
 }
-.prf-big .shot img {
-  height: auto;
+/* Real size, to read it down to the footer: a long page scrolls in its frame. */
+.prf-big .shot {
+  justify-self: start;
+  max-width: 100%;
   max-height: 62vh;
-  object-fit: contain;
+  overflow: auto;
+}
+.prf-big .shot img {
+  width: auto;
+  max-width: 100%;
+  height: auto;
 }
 .prf-big figcaption {
   color: var(--text-2);
