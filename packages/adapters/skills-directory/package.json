@@ -1,0 +1,12 @@
+{
+  "name": "@pono/adapter-skills-directory",
+  "private": true,
+  "type": "module",
+  "description": "The public directory of skills, skills.sh (spec 038e).",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}

@@ -23,6 +23,7 @@
     "@pono/secrets": "workspace:*",
     "@pono/specs": "workspace:*",
     "@pono/starters": "workspace:*",
+    "@pono/library": "workspace:*",
     "@pono/tools": "workspace:*",
     "@pono/work": "workspace:*",
     "hono": "^4.13.12",

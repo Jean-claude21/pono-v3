@@ -1,0 +1,11 @@
+{
+  "family": "design",
+  "label": {
+    "fr": "Direction de design",
+    "en": "Design direction"
+  },
+  "about": {
+    "fr": "Écrire la direction du projet avant de construire les pages.",
+    "en": "Write the project’s direction before building its pages."
+  }
+}

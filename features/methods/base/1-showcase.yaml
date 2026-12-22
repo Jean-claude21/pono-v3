@@ -28,7 +28,7 @@ spec:
     - Each criterion says what a visitor sees or does, on a phone.
     - Each task is one change a person can check.
 quality:
-  skills: [impeccable]
+  skills: [impeccable, honest-copy, legal-pages, contact-form, seo]
   pages: ['/']
   verify: true
   ci_retries: 2

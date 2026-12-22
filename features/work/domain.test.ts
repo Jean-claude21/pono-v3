@@ -9,6 +9,7 @@ import {
   pageUrl,
   readVerdict,
   skillsNote,
+  clearSkillsCommand,
   verifierPrompt,
   specFilesNote,
   taskCount,
@@ -255,8 +256,18 @@ describe('quality of a work (018)', () => {
   });
 
   it('tells the agent where the skills are, for any agent', () => {
-    expect(skillsNote(['impeccable'], '/home/node')).toContain(
-      '/home/node/.pono/skills/impeccable/SKILL.md',
+    const skill = (name: string, design: boolean) => ({
+      name,
+      design,
+      description: `About ${name}.`,
+      files: [{ path: 'SKILL.md', content: 'x' }],
+    });
+    const note = skillsNote([skill('impeccable', true), skill('seo', false)], '/home/node');
+    expect(note).toMatch(/visible change.*\/home\/node\/\.pono\/skills\/impeccable\/SKILL\.md/);
+    expect(note).toContain('/home/node/.pono/skills/seo/SKILL.md (About seo)');
+    expect(skillsNote([skill('seo', false)], '/h')).not.toContain('visible change');
+    expect(clearSkillsCommand('.agent/skills')).toContain(
+      'rm -rf ".agent/skills/$(basename "$d")"',
     );
   });
 

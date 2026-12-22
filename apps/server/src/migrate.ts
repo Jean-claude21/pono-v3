@@ -10,6 +10,7 @@ import { IMAGES_MIGRATIONS } from '@pono/images';
 import { AUTONOMY_MIGRATIONS } from '@pono/autonomy';
 import { SECRETS_MIGRATIONS } from '@pono/secrets';
 import { TOOLS_MIGRATIONS } from '@pono/tools';
+import { LIBRARY_MIGRATIONS } from '@pono/library';
 import { PROJECTS_MIGRATIONS } from '@pono/projects';
 import { WORK_MIGRATIONS } from '@pono/work';
 import { SPECS_MIGRATIONS } from '@pono/specs';
@@ -47,6 +48,7 @@ try {
     IMAGES_MIGRATIONS,
     SECRETS_MIGRATIONS,
     TOOLS_MIGRATIONS,
+    LIBRARY_MIGRATIONS,
     AUTONOMY_MIGRATIONS,
     CONNECTOR_MIGRATIONS,
     MONITORING_MIGRATIONS,

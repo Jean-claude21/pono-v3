@@ -3,7 +3,10 @@
 import { serve } from '@hono/node-server';
 import { accountsRoutes, providerAccessToken, type IdentityProvider } from '@pono/accounts';
 import { devIdentity } from '@pono/adapter-dev-identity';
-import { githubIdentity } from '@pono/adapter-github';
+import { githubIdentity, publicArchives } from '@pono/adapter-github';
+import { publicSkillDirectory } from '@pono/adapter-skills-directory';
+import { libraryRoutes, projectSkillSet, type LibraryDeps } from '@pono/library';
+import { effectiveMethod } from '@pono/methods';
 import { keysRoutes } from '@pono/keys';
 import { githubApp, githubRepositories } from '@pono/adapter-github';
 import { coolifyTool } from '@pono/adapter-coolify';
@@ -64,6 +67,7 @@ import {
   worksOfSpec,
   type WorkDeps,
   refreshAppSecrets,
+  projectFiles,
 } from '@pono/work';
 import {
   checksFailed as specChecksFailed,
@@ -281,12 +285,28 @@ const work: WorkDeps | undefined =
             }
           : {}),
         runtimes: [claudeCodeRuntime(), codexRuntime()],
+        skills: (accountId, projectId, proposed) =>
+          projectSkillSet({ db }, accountId, projectId, proposed),
         onFailure: (code, error) => incident('work', code, error),
         relayUrl:
           config.PONO_RELAY_URL ?? `${config.PONO_PUBLIC_URL.replace(/\/$/, '')}/relay/model`,
       }
     : undefined;
 if (!work) log.warn('sandboxes cannot be opened: vault or sandbox host missing');
+
+// The skills of the person and of their projects (spec 038e).
+const library: LibraryDeps | undefined = db
+  ? {
+      db,
+      source: publicArchives(),
+      directory: publicSkillDirectory(),
+      // The method lives in the project's repository; unreadable now, Pono's base method speaks.
+      proposed: async (_person, project) => {
+        const files = work ? await projectFiles(work, project.id).catch(() => null) : null;
+        return effectiveMethod(files?.texts.method).quality.skills;
+      },
+    }
+  : undefined;
 
 // The person's own accounts at outside services (spec 038d), one adapter per kind of tool.
 const tools: ToolsDeps | undefined =
@@ -484,6 +504,7 @@ const app = createApp(
             ? [autonomyRoutes({ deps: autonomy, publicUrl: config.PONO_PUBLIC_URL })]
             : []),
           ...(secrets ? [secretsRoutes({ deps: secrets, publicUrl: config.PONO_PUBLIC_URL })] : []),
+          ...(library ? [libraryRoutes({ deps: library, publicUrl: config.PONO_PUBLIC_URL })] : []),
           ...(tools ? [toolsRoutes({ deps: tools, publicUrl: config.PONO_PUBLIC_URL })] : []),
           ...(inbox ? [inboxRoutes({ deps: inbox })] : []),
           ...(privacy
@@ -508,6 +529,7 @@ const app = createApp(
               images,
               secrets,
               tools,
+              library,
               inbox,
               autonomy,
               ...(privacy

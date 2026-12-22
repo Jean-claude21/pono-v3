@@ -23,7 +23,7 @@ spec:
     - Each criterion can be checked by a person, yes or no.
     - Each task is one change a person can check.
 quality:
-  skills: [impeccable]
+  skills: [impeccable, honest-copy]
   pages: ['/']
   verify: true
   ci_retries: 2

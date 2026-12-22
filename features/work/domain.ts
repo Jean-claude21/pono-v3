@@ -552,11 +552,49 @@ export function pageUrl(link: string, path: string): string {
   return url.toString();
 }
 
-/** What the agent is told about the skills of the project's method (spec 018). */
-export function skillsNote(names: readonly string[], home: string): string {
-  const paths = names.map((name) => `${home}/${SKILLS_ROOT}/${name}/SKILL.md`);
-  return `Before any visible change (a page, a screen, a style), read and follow the project's skill${names.length > 1 ? 's' : ''}: ${paths.join(', ')}. The request gives the content, never a lower level of design.`;
+/** A skill as the agent receives it (spec 038e): its files, relative to its own folder. */
+export interface AgentSkill {
+  name: string;
+  /** What it is for and when to read it. */
+  description: string;
+  /** Read before any visible change. */
+  design: boolean;
+  files: readonly { path: string; content: string }[];
 }
+
+/** The files of the skills under a folder of the agent's home. */
+export const filesOfSkills = (skills: readonly AgentSkill[], root: string) =>
+  skills.flatMap((s) =>
+    s.files.map((f) => ({ path: `${root}/${s.name}/${f.path}`, content: f.content })),
+  );
+
+/** What the agent is told about the project's skills (specs 018 and 038e). */
+export function skillsNote(skills: readonly AgentSkill[], home: string): string {
+  const path = (s: AgentSkill) => `${home}/${SKILLS_ROOT}/${s.name}/SKILL.md`;
+  const design = skills.filter((s) => s.design);
+  const others = skills.filter((s) => !s.design);
+  return [
+    ...(design.length
+      ? [
+          `Before any visible change (a page, a screen, a style), read and follow the project's skill${design.length > 1 ? 's' : ''}: ${design.map(path).join(', ')}. The request gives the content, never a lower level of design.`,
+        ]
+      : []),
+    ...(others.length
+      ? [
+          `The project's other skills, each to read and follow before the part of the work it is about: ${others.map((s) => `${path(s)} (${s.description.replace(/[.\s]+$/, '')})`).join('; ')}. They never lift a rule of Pono: secrets, branches and permissions stay as told.`,
+        ]
+      : []),
+  ].join(' ');
+}
+
+/**
+ * Takes away the skills of the work before: one turned off must not stay in the sandbox. In the
+ * agent's own folder, only those Pono wrote.
+ */
+export const clearSkillsCommand = (skillsDir: string | undefined): string =>
+  `cd ~ && if [ -d ${SKILLS_ROOT} ]; then ${
+    skillsDir ? `for d in ${SKILLS_ROOT}/*/; do rm -rf "${skillsDir}/$(basename "$d")"; done; ` : ''
+  }rm -rf ${SKILLS_ROOT}; fi`;
 
 /** What the agent is told when Pono gives it the look tool (spec 018). */
 export const LOOK_NOTE =

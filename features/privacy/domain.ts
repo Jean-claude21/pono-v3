@@ -155,6 +155,18 @@ export const COPIED: readonly CopiedTable[] = [
     columns: ['project_id', 'name', 'scope', 'host', 'created_at', 'updated_at'],
   },
   {
+    table: 'own_skills',
+    key: 'own_skills',
+    order: 'created_at',
+    columns: ['id', 'name', 'description', 'files', 'source', 'created_at', 'updated_at'],
+  },
+  {
+    table: 'project_skills',
+    key: 'project_skills',
+    order: 'chosen_at',
+    columns: ['project_id', 'skill', 'is_on', 'chosen_at'],
+  },
+  {
     table: 'tool_accounts',
     key: 'tool_accounts',
     order: 'created_at',

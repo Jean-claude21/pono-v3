@@ -101,6 +101,9 @@ import {
   verifierPrompt,
   SKILLS_ROOT,
   skillsNote,
+  clearSkillsCommand,
+  filesOfSkills,
+  type AgentSkill,
 } from './domain.ts';
 
 interface Person {
@@ -1191,6 +1194,10 @@ async function launchWork(
     { externalId: sandbox.externalId, network: sandbox.network },
     options.branch ? { branch: options.branch } : { prompt },
   );
+  const skills = deps.skills
+    ? await deps.skills(person.id, project.id, quality.skills)
+    : proposedSkills(quality.skills);
+  await deps.host.run(sandbox.externalId, clearSkillsCommand(runtime.skillsDir), 30_000);
   const { pass, environment } = await issuePass(deps, person, slug, agent);
   const health = await deps.bridge.health(bridge.url);
   const since = health?.seq ?? 0;
@@ -1242,10 +1249,10 @@ async function launchWork(
     }),
     files: [
       ...runtime.files(deps.relayUrl),
-      // The skills of the method, readable by path by any agent, and where the agent finds its own.
-      ...skillFiles(quality.skills, SKILLS_ROOT).files,
+      // The project's skills, readable by path by any agent, and where the agent finds its own.
+      ...filesOfSkills(skills, SKILLS_ROOT),
       ...readyFeatureFiles(),
-      ...(runtime.skillsDir ? skillFiles(quality.skills, runtime.skillsDir).files : []),
+      ...(runtime.skillsDir ? filesOfSkills(skills, runtime.skillsDir) : []),
     ],
     dir,
     prompt,
@@ -1280,7 +1287,7 @@ async function launchWork(
         : []),
       ...(database && deps.changes?.databases ? [deps.changes.databases.agentHint] : []),
       ...(deps.secrets ? [secretsNote(Object.keys(app.variables), APP_ENV_FILE)] : []),
-      ...(quality.skills.length ? [skillsNote(quality.skills, deps.host.base.home)] : []),
+      ...(skills.length ? [skillsNote(skills, deps.host.base.home)] : []),
       // The ready features (spec 023): copied by the agent instead of written again.
       readyFeaturesNote(`${deps.host.base.home}/.pono/features`),
     ],
@@ -1293,6 +1300,22 @@ async function launchWork(
   });
   return readWork(deps.db, id);
 }
+
+/** Pono's skills named by the method, when no person chooses (the bench, a server without library). */
+const proposedSkills = (names: readonly string[]): AgentSkill[] =>
+  names.flatMap((name) => {
+    const files = skillFiles([name], '').files;
+    return files.length
+      ? [
+          {
+            name,
+            description: '',
+            design: true,
+            files: files.map((f) => ({ path: f.path.slice(name.length + 2), content: f.content })),
+          },
+        ]
+      : [];
+  });
 
 async function drive(
   session: Session,

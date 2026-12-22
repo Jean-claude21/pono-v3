@@ -1,0 +1,12 @@
+{
+  "family": "safety",
+  "label": {
+    "fr": "Migrations sûres",
+    "en": "Safe migrations"
+  },
+  "about": {
+    "fr": "Changer la base sans casser ce qui tourne.",
+    "en": "Change the database without breaking what runs."
+  },
+  "always": true
+}

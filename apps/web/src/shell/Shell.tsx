@@ -9,6 +9,8 @@ import { PageTabs, type PageTabsProps } from './Tabs.tsx';
 interface NavItem {
   to: string;
   label: () => string;
+  /** On the phone's bar, where six entries share the width. */
+  short?: () => string;
   icon: IconName;
   admin?: boolean;
 }
@@ -17,7 +19,8 @@ const NAV: NavItem[] = [
   { to: '/', label: m.nav_home, icon: 'i-list' },
   { to: '/projects', label: m.nav_projects, icon: 'i-box' },
   { to: '/connections', label: m.nav_connections, icon: 'i-plug' },
-  { to: '/admin', label: m.nav_admin, icon: 'i-shield', admin: true },
+  { to: '/skills', label: m.nav_skills, icon: 'i-spark' },
+  { to: '/admin', label: m.nav_admin, short: m.nav_admin_short, icon: 'i-shield', admin: true },
 ];
 
 /** Nettio's window: the side navigation (a bottom bar on a phone), then the page as one inset panel (D-010). */
@@ -119,15 +122,16 @@ export function Shell({
               key={item.to}
               className={item.to === current ? 'on' : undefined}
               href={item.to}
+              aria-label={item.short ? item.label() : undefined}
               aria-current={item.to === current ? 'page' : undefined}
             >
               <Icon name={item.icon} />
-              {item.label()}
+              {(item.short ?? item.label)()}
             </a>
           ))}
-          <button type="button" onClick={signOut}>
+          <button type="button" onClick={signOut} aria-label={m.sign_out()}>
             <Icon name="i-arrow" />
-            {m.sign_out()}
+            {m.sign_out_short()}
           </button>
         </nav>
         <div className="cards">

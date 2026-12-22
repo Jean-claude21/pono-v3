@@ -1,0 +1,11 @@
+{
+  "family": "features",
+  "label": {
+    "fr": "E-mails",
+    "en": "E-mails"
+  },
+  "about": {
+    "fr": "Des e-mails qui arrivent, sans double envoi.",
+    "en": "E-mails that arrive, never sent twice."
+  }
+}

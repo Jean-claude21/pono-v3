@@ -1,0 +1,12 @@
+{
+  "family": "safety",
+  "label": {
+    "fr": "Pas de secrets dans le code",
+    "en": "No secrets in the code"
+  },
+  "about": {
+    "fr": "Garder les clés hors du code.",
+    "en": "Keep keys out of the code."
+  },
+  "always": true
+}

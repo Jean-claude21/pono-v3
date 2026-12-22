@@ -74,6 +74,9 @@ importers:
       '@pono/adapter-resend':
         specifier: workspace:*
         version: link:../../packages/adapters/resend
+      '@pono/adapter-skills-directory':
+        specifier: workspace:*
+        version: link:../../packages/adapters/skills-directory
       '@pono/autonomy':
         specifier: workspace:*
         version: link:../../features/autonomy
@@ -95,6 +98,9 @@ importers:
       '@pono/keys':
         specifier: workspace:*
         version: link:../../features/keys
+      '@pono/library':
+        specifier: workspace:*
+        version: link:../../features/library
       '@pono/methods':
         specifier: workspace:*
         version: link:../../features/methods
@@ -280,6 +286,9 @@ importers:
       '@pono/inbox':
         specifier: workspace:*
         version: link:../inbox
+      '@pono/library':
+        specifier: workspace:*
+        version: link:../library
       '@pono/methods':
         specifier: workspace:*
         version: link:../methods
@@ -405,6 +414,40 @@ importers:
         specifier: workspace:*
         version: link:../../packages/testing
 
+  features/library:
+    dependencies:
+      '@pono/accounts':
+        specifier: workspace:*
+        version: link:../accounts
+      '@pono/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@pono/platform':
+        specifier: workspace:*
+        version: link:../../packages/platform
+      '@pono/projects':
+        specifier: workspace:*
+        version: link:../projects
+      '@pono/skills':
+        specifier: workspace:*
+        version: link:../../packages/skills
+      hono:
+        specifier: ^4.13.12
+        version: 4.13.27
+      yaml:
+        specifier: ^2.9.1
+        version: 2.9.1
+      zod:
+        specifier: ^4.6.6
+        version: 4.6.7
+    devDependencies:
+      '@pono/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
+      fflate:
+        specifier: 0.8.4
+        version: 0.8.4
+
   features/methods:
     dependencies:
       '@pono/contracts':
@@ -503,6 +546,9 @@ importers:
       '@pono/keys':
         specifier: workspace:*
         version: link:../keys
+      '@pono/library':
+        specifier: workspace:*
+        version: link:../library
       '@pono/methods':
         specifier: workspace:*
         version: link:../methods
@@ -766,6 +812,8 @@ importers:
 
   packages/adapters/resend: {}
 
+  packages/adapters/skills-directory: {}
+
   packages/contracts:
     dependencies:
       zod:
@@ -785,6 +833,9 @@ importers:
 
   packages/platform:
     dependencies:
+      fflate:
+        specifier: 0.8.4
+        version: 0.8.4
       pg:
         specifier: ^8.23.0
         version: 8.23.1
@@ -799,7 +850,11 @@ importers:
         specifier: ^8.23.1
         version: 8.23.1
 
-  packages/skills: {}
+  packages/skills:
+    devDependencies:
+      yaml:
+        specifier: ^2.9.1
+        version: 2.9.1
 
   packages/starters: {}
 

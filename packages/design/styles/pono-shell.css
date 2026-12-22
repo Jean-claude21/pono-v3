@@ -3101,3 +3101,103 @@ a.rm-ev:hover {
     grid-column: 1 / -1;
   }
 }
+
+/* Skills (038e): the lines of the outside tools without a logo, a text read whole. */
+.otl-r.is-plain {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.otl-r.is-plain .otl-m {
+  grid-column: 1 / -1;
+}
+.otl-t b a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.sk-on {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+}
+label.sk-on {
+  cursor: pointer;
+}
+.sk-on small {
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+@media (max-width: 720px) {
+  .sk-on {
+    flex-direction: column-reverse;
+    align-items: flex-end;
+    gap: 4px;
+  }
+  .sk-on small {
+    max-width: 92px;
+    line-height: 1.35;
+    text-align: right;
+  }
+}
+.sk-on input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--text);
+}
+.skf {
+  display: grid;
+}
+.skf details + details {
+  border-top: 1px solid var(--b1);
+}
+.skf summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  font-size: 13px;
+  cursor: pointer;
+}
+.skf summary b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.skf summary small {
+  flex: none;
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+.skf pre {
+  max-height: 60vh;
+  margin: 0 0 12px;
+  padding: 12px;
+  border: 1px solid var(--b1);
+  overflow: auto;
+  background: var(--bg);
+  font-family: var(--mono, monospace);
+  font-size: 12.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.skr h2:focus {
+  outline: none;
+}
+.sk-ed .in-ta {
+  min-height: 55vh;
+}
+.sk-pj {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sk-pj a {
+  display: block;
+  padding: 7px 0;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
