@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readReview, REVIEW_FILE_LIMIT, reviewerPrompt } from './domain.ts';
+import { readReview, REVIEW_FILE_LIMIT, reviewerPrompt, reviewNext } from './domain.ts';
 
 const spec = {
   number: '004',
@@ -97,5 +97,15 @@ describe('the pages a delivery touched (020)', () => {
       ]),
     ).toEqual(['/', '/contact.html', '/blog/']);
     expect(changedPages(Array.from({ length: 9 }, (_, i) => `p${i}.html`))).toHaveLength(6);
+  });
+});
+
+describe('what the review may propose (035: C3)', () => {
+  it('needs both the method and the person: each can only tighten', () => {
+    expect(reviewNext('propose')).toBe('propose');
+    expect(reviewNext('propose', true)).toBe('propose');
+    expect(reviewNext('propose', false)).toBe('signal');
+    expect(reviewNext('signal', true)).toBe('signal');
+    expect(reviewNext('signal', false)).toBe('signal');
   });
 });

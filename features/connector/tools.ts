@@ -49,6 +49,8 @@ export interface ConnectorDeps {
   images?: ImagesDeps | undefined;
   /** The application's secrets (spec 021); absent, project_secrets is refused. */
   secrets?: SecretsDeps | undefined;
+  /** How far Pono goes without the person (spec 035). */
+  autonomy?: AutonomyDeps | undefined;
   /** The person's rights (spec 031), given by main.ts; absent, my_data and delete_account are refused. */
   privacy?: PrivacyTools | undefined;
 }
@@ -69,7 +71,8 @@ interface Person {
 }
 
 import { readyFeatures } from '@pono/starters';
-import { INSTRUCTIONS, specLine, TOOLS } from './domain.ts';
+import { autonomyText, INSTRUCTIONS, specLine, TOOLS } from './domain.ts';
+import { readAutonomy, setAutonomy, type AutonomyDeps } from '@pono/autonomy';
 
 export { INSTRUCTIONS, TOOLS };
 
@@ -168,6 +171,9 @@ function phasesBand(
           resumesAt: s.quota.resumesAt?.toISOString() ?? null,
         }
       : null,
+    autostart: s.autostart
+      ? { at: s.autostart.at?.toISOString() ?? null, held: s.autostart.held }
+      : null,
     updatedAt: s.updatedAt.toISOString(),
   }));
   const map = roadmap(plan, facts, new Date().toISOString().slice(0, 10));
@@ -248,6 +254,9 @@ async function screenData(
                 until: spec.quota.until?.toISOString() ?? null,
                 resumesAt: spec.quota.resumesAt?.toISOString() ?? null,
               }
+            : null,
+          autostart: spec.autostart
+            ? { at: spec.autostart.at?.toISOString() ?? null, held: spec.autostart.held }
             : null,
           verdict: spec.verdict ? { state: spec.verdict.state, items: spec.verdict.items } : null,
           review: spec.review
@@ -342,7 +351,7 @@ export async function callTool(
             deps.specs && p.state === 'ready' ? await listSpecs(deps.specs, person, p.slug) : [];
           const waiting = specs.filter(
             (s) =>
-              s.gate === 'validate' ||
+              (s.gate === 'validate' && !s.autostart?.at) ||
               s.gate === 'review' ||
               (s.gate === 'stuck' && !s.quota?.resumesAt),
           );
@@ -553,6 +562,35 @@ export async function callTool(
               }),
             }
           : text(lines.join('\n'));
+      }
+      case 'autonomy': {
+        const project = await projectOf(deps, person, args.project);
+        const autonomy = need(deps.autonomy, 'not_found');
+        const change = {
+          ...(args.level === undefined ? {} : { level: args.level }),
+          ...(args.windows === undefined ? {} : { windows: args.windows }),
+          ...(args.time_zone === undefined ? {} : { timeZone: args.time_zone }),
+          ...(args.weekly_minutes === undefined
+            ? {}
+            : { weeklyMinutes: args.weekly_minutes === 0 ? null : args.weekly_minutes }),
+          ...(args.fallback === undefined ? {} : { fallback: args.fallback }),
+        };
+        const changed = Object.keys(change).length > 0;
+        try {
+          const read = changed
+            ? await setAutonomy(autonomy, person, project.slug, change)
+            : await readAutonomy(autonomy, person, project.slug);
+          return text(`${changed ? 'Changed. ' : ''}${autonomyText(project.name, read)}`);
+        } catch (error) {
+          if (error instanceof AppError && error.code === 'invalid_autonomy')
+            return {
+              ...text(
+                'Not changed: days go from 1 to 7, hours from 0 to 23, ten windows at most, a known time zone, and 10 to 10080 minutes.',
+              ),
+              isError: true,
+            };
+          throw error;
+        }
       }
       case 'project_secrets': {
         const project = await projectOf(deps, person, args.project);

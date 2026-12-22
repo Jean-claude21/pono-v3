@@ -180,7 +180,7 @@ phases:
     specs:
       - id: '035'
         name: 'autonomy-settings'
-        state: todo
+        state: done
       - id: '036'
         name: 'rhythm-loop'
         state: todo

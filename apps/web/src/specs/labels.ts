@@ -41,11 +41,11 @@ export const specFailure = (code: string) => (SPEC_FAILURE[code] ?? m.spec_failu
  * itself once the usage limit lifts (spec 037).
  */
 export const needsPerson = (spec: SpecResponse) =>
-  spec.gate === 'validate' ||
+  (spec.gate === 'validate' && !spec.autostart?.at) ||
   spec.gate === 'review' ||
   (spec.gate === 'stuck' && !spec.quota?.resumesAt);
 
-const dayAndHour = (at: string) => ({
+export const dayAndHour = (at: string) => ({
   day: new Date(at).toLocaleDateString(getLocale(), { weekday: 'long' }),
   hour: new Date(at).toLocaleTimeString(getLocale(), { hour: 'numeric', minute: '2-digit' }),
 });
@@ -58,9 +58,14 @@ export function quotaNote({ until, resumesAt }: NonNullable<SpecResponse['quota'
 
 /** What the person reads about a spec's gate: the usage limit first, when it is the reason. */
 export function gateNote(
-  spec: Pick<SpecResponse, 'gate' | 'quota'> & Partial<Pick<SpecResponse, 'proposedBy'>>,
+  spec: Pick<SpecResponse, 'gate' | 'quota'> &
+    Partial<Pick<SpecResponse, 'proposedBy' | 'autostart'>>,
 ): string | null {
   if (spec.quota) return quotaNote(spec.quota);
+  if (spec.gate === 'validate' && spec.autostart?.at)
+    return m.spec_autostart_at(dayAndHour(spec.autostart.at));
+  if (spec.gate === 'validate' && spec.autostart?.held)
+    return spec.autostart.held === 'budget' ? m.spec_held_budget() : m.spec_held_no_window();
   if (spec.gate === 'validate' && spec.proposedBy === 'review')
     return m.spec_gate_validate_review();
   return spec.gate ? GATE_NOTE[spec.gate]() : null;

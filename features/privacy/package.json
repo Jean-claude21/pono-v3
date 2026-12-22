@@ -26,6 +26,7 @@
     "@pono/images": "workspace:*",
     "@pono/methods": "workspace:*",
     "@pono/roadmap": "workspace:*",
+    "@pono/autonomy": "workspace:*",
     "@pono/bench": "workspace:*",
     "@pono/connector": "workspace:*",
     "@pono/monitoring": "workspace:*"

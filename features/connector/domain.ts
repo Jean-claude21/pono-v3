@@ -1,3 +1,5 @@
+import type { AutonomyResponse } from '@pono/contracts';
+
 /** What a tool says about a spec (the fields it reads, from the specs feature). */
 export interface SpecView {
   number: string;
@@ -11,6 +13,8 @@ export interface SpecView {
   agent?: string;
   /** The agent's usage limit stopped the last work (spec 017). */
   quota?: { until: Date | null; resumesAt: Date | null } | null;
+  /** A proposed spec Pono starts by itself, or why it waits for the person (spec 035). */
+  autostart?: { at: Date | null; held: 'no_window' | 'budget' | null } | null;
   /** The separate verifier's verdict (spec 018). */
   verdict?: {
     state: 'running' | 'done' | 'unreadable';
@@ -93,6 +97,7 @@ export const INSTRUCTIONS = [
   'Never answer « yes » for the person: call decide only with what they said. Show what the agent did: use wait_progress and show_preview, and describe the captures you receive.',
   'When a spec is ready to review, a separate verifier judges each criterion from captures: tell the person its verdict (a failed criterion first) before asking for « yes ». It is an opinion: the person decides. When the CI is red, Pono makes the agent resume by itself.',
   'Once a spec is on staging, a separate review writes what held, what the plan should change and the lesson, and may propose the next spec: tell the person, show that spec with its criteria, and wait for their « yes ». The review never validates anything.',
+  'How far Pono goes without the person is their choice, per project (autonomy): review only, propose the next spec, or build it in their autonomous work windows. Change it only with what they said; ask them the days and hours, never suggest or name any. Whatever the level, only their « yes » moves a spec to staging.',
   'The spec number is shown but never required: the person may name a spec by its title.',
   "Images: the agent uses the person's photos first, then free photos (credited), then generated images. When the person gives a photo, add it with add_photo; when you cannot pass it, give them the link to the project's photos in the console (project_status says it).",
   'Secrets: when the application needs a key (e-mail, payment…), ask for it with project_secrets and give the person the console link it returns. Never ask them to paste a key in the chat; if they do, tell them to give it in the console and to replace it at the service, since the chat keeps it.',
@@ -138,7 +143,7 @@ export function reviewText(review: NonNullable<SpecView['review']>): string {
 
 export const specLine = (spec: SpecView) =>
   [
-    `Spec ${spec.number} « ${spec.title} »${spec.agent ? ` (${spec.agent})` : ''}: ${STATE[spec.state] ?? spec.state}${spec.proposedBy === 'review' ? ' (proposed by the review of the spec before)' : ''}`,
+    `Spec ${spec.number} « ${spec.title} »${spec.agent ? ` (${spec.agent})` : ''}: ${spec.autostart?.at ? 'proposed' : (STATE[spec.state] ?? spec.state)}${spec.proposedBy === 'review' ? ' (proposed by the review of the spec before)' : ''}`,
     spec.prUrl ? `PR #${spec.prNumber}: ${spec.prUrl}` : null,
     spec.quota
       ? `the agent reached its usage limit${spec.quota.resumesAt ? `: Pono starts it again by itself at ${spec.quota.resumesAt.toISOString()}, nothing to do` : `${spec.quota.until ? `; it can resume after ${spec.quota.until.toISOString()}` : ''}: the person says « change » to relaunch it then`}`
@@ -146,6 +151,13 @@ export const specLine = (spec: SpecView) =>
         ? (refusalText(spec.lastWork?.delivery ?? null) ??
           'the last work pushed nothing: the person says what to do, or abandons')
         : null,
+    spec.autostart?.at
+      ? `Pono starts it by itself at ${spec.autostart.at.toISOString()}, in the person's autonomous work window; their « yes » starts it now`
+      : spec.autostart?.held === 'budget'
+        ? "not started by Pono: this week's autonomous budget is used up"
+        : spec.autostart?.held === 'no_window'
+          ? 'not started by Pono: no autonomous work window is set'
+          : null,
     spec.verdict && spec.state !== 'on_staging' ? verdictText(spec.verdict) : null,
     spec.review ? reviewText(spec.review) : null,
     spec.failure === 'ci_red'
@@ -156,6 +168,29 @@ export const specLine = (spec: SpecView) =>
   ]
     .filter(Boolean)
     .join(' — ');
+
+const DAY = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const hour = (value: number) => `${String(value).padStart(2, '0')}:00`;
+
+/** The autonomy of a project, in plain words (spec 035). */
+export function autonomyText(name: string, read: AutonomyResponse): string {
+  const { level, windows, timeZone, weeklyMinutes, fallback } = read.settings;
+  const LEVEL = {
+    signal: 'Pono only writes the review of each spec',
+    propose: 'Pono proposes the next spec and waits for the yes to build it',
+    build: 'Pono builds the next spec in an autonomous work window, then waits for the yes',
+  };
+  return [
+    `${name}: ${LEVEL[level]}. Only the person's « yes » reaches staging.`,
+    windows.length
+      ? `Windows (${timeZone}): ${windows.map((w) => `${w.days.map((d) => DAY[d - 1]).join(' ')} ${hour(w.from)} to ${hour(w.to)}${w.to <= w.from ? ' the day after' : ''}`).join('; ')}.`
+      : `No autonomous work window${level === 'build' ? ': nothing starts by itself until the person sets one' : ''}.`,
+    `Worked by itself over seven days: ${read.minutesUsed} minutes${weeklyMinutes === null ? ', no budget' : ` of ${weeklyMinutes}`}.`,
+    fallback
+      ? 'At a usage limit, the other connected agent may go on.'
+      : 'At a usage limit, Pono waits for the same agent.',
+  ].join('\n');
+}
 
 /** The tools, as listed to the assistant. */
 export const TOOLS = [
@@ -456,6 +491,49 @@ export const TOOLS = [
           type: 'boolean',
           description:
             'True for the production value (kept for the release, never in the sandbox).',
+        },
+      },
+      required: ['project'],
+    },
+  },
+  {
+    name: 'autonomy',
+    description:
+      "How far Pono goes without the person on a project: reads the settings, or changes the ones given, only on the person's word. Whatever the level, only their « yes » reaches staging.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project: { type: 'string' },
+        level: {
+          type: 'string',
+          enum: ['signal', 'propose', 'build'],
+          description:
+            'signal: the review of each spec only. propose: the next spec waits for their yes. build: Pono also builds it in an autonomous work window, then waits for their yes.',
+        },
+        windows: {
+          type: 'array',
+          description:
+            'All the autonomous work windows (replaces the list): days 1 Monday to 7 Sunday, full hours; an end before the start is the day after. Ask the person for the hours; never suggest or name a time of day.',
+          items: {
+            type: 'object',
+            properties: {
+              days: { type: 'array', items: { type: 'integer', minimum: 1, maximum: 7 } },
+              from: { type: 'integer', minimum: 0, maximum: 23 },
+              to: { type: 'integer', minimum: 0, maximum: 23 },
+            },
+            required: ['days', 'from', 'to'],
+          },
+        },
+        time_zone: { type: 'string', description: "The person's, such as Europe/Paris." },
+        weekly_minutes: {
+          type: 'integer',
+          description:
+            'What Pono may work by itself over seven days, 10 to 10080; 0 for no budget.',
+        },
+        fallback: {
+          type: 'boolean',
+          description:
+            'Whether their other connected agent may go on when one reaches its usage limit.',
         },
       },
       required: ['project'],

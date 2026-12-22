@@ -82,6 +82,9 @@ function Home() {
                               total: String(item.verdict.total),
                             })}`
                           : null}
+                        {item.held
+                          ? ` · ${item.held === 'budget' ? m.inbox_held_budget() : m.inbox_held_no_window()}`
+                          : null}
                       </span>
                       <span className="inbox-since">
                         {item.resumesAt

@@ -34,6 +34,7 @@ describe('the « À décider » e-mail (027: C5)', () => {
       verdict: { pass: 3, total: 5 },
       since: new Date('2026-12-21T01:00:00Z'),
       resumesAt: null,
+      held: null,
       path: '/projects/atelier/specs/abc',
       key: 'spec:abc:review:1',
     };
@@ -175,6 +176,10 @@ describe.skipIf(!adminUrl)('what waits for the person, on a real Postgres (027)'
        values ($1, $2, 'codex', 'x', 'waiting_quota', $3, 'build', now() - interval '11 minutes', '2026-12-21T05:34:00Z')`,
       [ana.projectId, ana.id, planned],
     );
+    // Not a wait: Pono starts it itself in a window (035).
+    const own = await spec(ana, '011', 'proposed', 70);
+    await db.query("update specs set starts_at = now() + interval '3 hours' where id = $1", [own]);
+    await db.query("update specs set held = 'budget' where id = $1", [validate]);
     // Not a wait: a delivered build whose check still runs.
     const checking = await spec(ana, '008', 'in_progress', 25);
     await db.query(
@@ -202,6 +207,7 @@ describe.skipIf(!adminUrl)('what waits for the person, on a real Postgres (027)'
       ['limit', '009 « Spec 009 »'],
       ['stuck', '004 « Spec 004 »'],
     ]);
+    expect(seen.items.map((i) => i.held)).toEqual([null, null, 'budget', null, null, null]);
     expect(seen.items.map((i) => i.resumesAt)).toEqual([
       null,
       null,

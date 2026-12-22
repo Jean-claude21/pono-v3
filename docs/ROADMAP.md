@@ -130,14 +130,14 @@ Fin de P2 (J3) : la v3 en production, la v2 arrêtée.
 
 ## P3 · Autonomie
 
-| Spec                   | Contenu                                                                                        | État |
-| ---------------------- | ---------------------------------------------------------------------------------------------- | ---- |
-| 035 autonomy-settings  | niveau par boucle, plages de travail autonome configurables, budget ; écran                    | ⏳   |
-| 036 rhythm-loop        | routines de l'assistant, déclenchement, résumé au moment choisi                                | ⏳   |
-| 037 assistant-fallback | à la limite d'un agent : l'autre continue, sinon reprise à l'heure pile après la levée (D-048) | ✅   |
-| 038 parallel-specs     | specs indépendantes en parallèle                                                               | ⏳   |
-| 039 project-members    | plusieurs personnes par projet, avec des rôles                                                 | ⏳   |
-| 040 operator-access    | accès de l'opérateur avec l'accord de la personne                                              | ⏳   |
+| Spec                   | Contenu                                                                                                           | État |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------- | ---- |
+| 035 autonomy-settings  | niveau de la boucle Plan, plages de travail autonome configurables, budget, autre agent ; console et chat (D-049) | ✅   |
+| 036 rhythm-loop        | routines de l'assistant, déclenchement, résumé au moment choisi                                                   | ⏳   |
+| 037 assistant-fallback | à la limite d'un agent : l'autre continue, sinon reprise à l'heure pile après la levée (D-048)                    | ✅   |
+| 038 parallel-specs     | specs indépendantes en parallèle                                                                                  | ⏳   |
+| 039 project-members    | plusieurs personnes par projet, avec des rôles                                                                    | ⏳   |
+| 040 operator-access    | accès de l'opérateur avec l'accord de la personne                                                                 | ⏳   |
 
 Fin de P3 (J4) : une plage de travail autonome réelle livre des specs qui attendent le « oui ».
 

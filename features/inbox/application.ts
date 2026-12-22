@@ -34,9 +34,11 @@ export async function waitingFor(
       last_ended: Date | null;
       resets_at: Date | null;
       resume_at: Date | null;
+      starts_at: Date | null;
+      held: 'no_window' | 'budget' | null;
       items: { verdict: string }[] | null;
     }>(
-      `select s.id, s.number, s.title, s.state, s.updated_at, s.resume_at, p.slug, p.name,
+      `select s.id, s.number, s.title, s.state, s.updated_at, s.resume_at, s.starts_at, s.held, p.slug, p.name,
               w.state as last_state, w.ended_at as last_ended, w.resets_at, v.items
        from specs s join projects p on p.id = s.project_id
        left join lateral (select state, ended_at, resets_at from works
@@ -65,7 +67,9 @@ export async function waitingFor(
       const ended = s.last_state !== null && STOPPED.includes(s.last_state);
       const kind: WaitingKind | null =
         s.state === 'proposed'
-          ? 'validate'
+          ? s.starts_at
+            ? null
+            : 'validate'
           : s.state === 'to_review'
             ? 'review'
             : s.last_state === 'waiting_quota'
@@ -88,6 +92,7 @@ export async function waitingFor(
           : null,
         since,
         resumesAt: kind === 'limit' ? s.resets_at : null,
+        held: kind === 'validate' ? s.held : null,
         path: `/projects/${s.slug}/specs/${s.id}`,
         key: specKey(s.id, kind, since),
       });
@@ -100,6 +105,7 @@ export async function waitingFor(
         verdict: null,
         since: r.created_at,
         resumesAt: null,
+        held: null,
         path: `/projects/${r.slug}`,
         key: secretKey(r.id),
       });

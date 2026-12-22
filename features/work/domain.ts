@@ -718,3 +718,10 @@ export function changedPages(paths: readonly string[]): string[] {
     .filter(isPagePath);
   return [...new Set(pages)].slice(0, 6);
 }
+
+/**
+ * Whether the review may propose the next spec (spec 035): only when both the project's method and
+ * the person's setting allow it. The repository can tighten her setting, never widen it.
+ */
+export const reviewNext = (method: 'propose' | 'signal', allowed = true): 'propose' | 'signal' =>
+  allowed ? method : 'signal';

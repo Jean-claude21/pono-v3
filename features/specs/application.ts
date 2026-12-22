@@ -11,19 +11,22 @@ import {
   resumeHour,
   resumePrompt,
   titleOf,
+  type AgentLimit,
   type Answer,
   type Gate,
   type SpecState,
 } from './domain.ts';
-import type { SpecBrief, SpecsWork, SpecWork } from './ports.ts';
+import type { SpecBrief, SpecsAutonomy, SpecsWork, SpecWork } from './ports.ts';
 
 export interface SpecsDeps {
   db: Database;
   work: SpecsWork;
+  /** The person's settings (spec 035); without them, Pono proposes and starts nothing itself. */
+  autonomy?: SpecsAutonomy;
   onFailure?: (code: string, error: unknown) => void;
   /** Pono just made the spec wait for the person (spec 027): one e-mail may go. Never awaited long. */
   onWaiting?: (event: { accountId: string; specId: string }) => Promise<unknown>;
-  /** Asks for `resumeLimited` at that hour (spec 037): one alarm in memory, no polling. */
+  /** Asks for `wakeSpecs` at that hour (spec 037): one alarm in memory, no polling. */
   wakeAt?: (at: Date) => void;
 }
 
@@ -63,6 +66,8 @@ export interface Spec {
    * starts it again by itself (spec 037; null: the person decides).
    */
   quota: { until: Date | null; resumesAt: Date | null } | null;
+  /** A proposed spec Pono starts by itself, or why it waits for the person instead (spec 035). */
+  autostart: { at: Date | null; held: 'no_window' | 'budget' | null } | null;
   /** The separate verifier's verdict on the last delivery (spec 018). */
   verdict: SpecVerdict | null;
   /** The review once on staging (spec 019). */
@@ -114,11 +119,17 @@ interface SpecRow {
   proposed_by: 'person' | 'review';
   resume_at: Date | null;
   resumes: number;
+  autonomy: boolean;
+  starts_at: Date | null;
+  held: 'no_window' | 'budget' | null;
+  /** The person decided on it at least once: from then on, it is not Pono's own work. */
+  decided: boolean;
 }
 
 const COLUMNS = `s.id, s.project_id, s.account_id, p.slug, s.number, s.branch, s.title, s.request,
   s.criteria, s.tasks, s.agent, s.state, s.position, s.pr_number, s.pr_url, s.failure, s.created_at, s.updated_at, s.version,
-  s.ci_retries, s.ci_red, s.proposed_by, s.resume_at, s.resumes`;
+  s.ci_retries, s.ci_red, s.proposed_by, s.resume_at, s.resumes, s.autonomy, s.starts_at, s.held,
+  exists (select 1 from decisions d where d.spec_id = s.id) as decided`;
 
 export interface SpecVerdict {
   state: 'running' | 'done' | 'unreadable';
@@ -207,6 +218,10 @@ async function toSpec(deps: SpecsDeps, row: SpecRow): Promise<Spec> {
     quota:
       lastWork?.state === 'waiting_quota' && row.state === 'in_progress'
         ? { until: lastWork.resetsAt ?? null, resumesAt: row.resume_at }
+        : null,
+    autostart:
+      row.state === 'proposed' && (row.starts_at || row.held)
+        ? { at: row.starts_at, held: row.held }
         : null,
     verdict,
     review: row.state === 'on_staging' ? await reviewOf(deps.db, row.id) : null,
@@ -355,7 +370,8 @@ export async function proposeSpec(
   );
   if (spec.launch) await pump(deps, project.id);
   // Only what Pono proposes wakes the person: what she proposed herself, she already knows.
-  if (source === 'review') await waiting(deps, row);
+  // With the level « build », Pono starts it itself in a window instead (spec 035).
+  if (source === 'review' && !(await autoStart(deps, id))) await waiting(deps, row);
   return toSpec(deps, (await rowOf(deps.db, id))!);
 }
 
@@ -391,6 +407,7 @@ export async function decideSpec(
   const claimed = await withSystem(deps.db, async (c) => {
     const updated = await c.query(
       `update specs set state = $2, failure = null, resume_at = null, resumes = 0,
+         starts_at = null, held = null,
          updated_at = now(), version = version + 1
        where id = $1 and state = $3 and version = $4`,
       [id, target, row.state, row.version],
@@ -414,7 +431,14 @@ export async function decideSpec(
     try {
       // An agent still at its limit is not started again for nothing: a free one takes over (037).
       const agent = current.quota
-        ? freeAgent(await deps.work.limits(person.id), current.lastWork!.agent)
+        ? freeAgent(
+            allowedAgents(
+              await deps.work.limits(person.id),
+              await rulesOf(deps, row.project_id),
+              current.lastWork!.agent,
+            ),
+            current.lastWork!.agent,
+          )
         : null;
       await deps.work.continue(
         person,
@@ -511,6 +535,23 @@ export async function pump(deps: SpecsDeps, projectId: string): Promise<void> {
     return found.rows[0];
   });
   if (!next) return;
+  // Launched by Pono, then kept waiting behind another spec past its window: it goes back to wait
+  // for the next one (spec 035). What the person launched starts at once, whatever the hour.
+  if (next.autonomy && !next.decided) {
+    const now = new Date();
+    const rules = await rulesOf(deps, projectId, now);
+    if (rules.level !== 'build' || rules.spent || !rules.startsAt || rules.startsAt > now) {
+      await withSystem(deps.db, (c) =>
+        c.query(
+          `update specs set state = 'proposed', autonomy = false, updated_at = now(), version = version + 1
+           where id = $1 and state = 'validated'`,
+          [next.id],
+        ),
+      );
+      if (!(await autoStart(deps, next.id))) await waiting(deps, next);
+      return pump(deps, projectId);
+    }
+  }
   try {
     await setState(deps.db, next.id, { state: 'in_progress' });
     await deps.work.start(
@@ -563,18 +604,140 @@ async function afterLimit(deps: SpecsDeps, specId: string, ended: SpecWork): Pro
   if (!row || row.state !== 'in_progress') return;
   const now = new Date();
   // The agent that just stopped is at its limit, even when it did not say until when.
-  const others = (await deps.work.limits(row.account_id)).filter((l) => l.agent !== ended.agent);
+  const rules = await rulesOf(deps, row.project_id, now);
+  const others = allowedAgents(await deps.work.limits(row.account_id), rules, ended.agent).filter(
+    (l) => l.agent !== ended.agent,
+  );
   if (row.resumes >= MAX_RESUMES) {
     await journal(deps.db, row, 'pono', 'spec.resume_stopped', { resumes: row.resumes });
     return waiting(deps, row);
   }
   const free = freeAgent(others, row.agent);
-  if (free) return relaunch(deps, row, ended, free);
+  if (free) {
+    const at = await mayGoOn(deps, row, now);
+    if (!at) return waiting(deps, row);
+    return at > now ? planResume(deps, row, at) : relaunch(deps, row, ended, free);
+  }
   const dates = [ended.resetsAt ?? null, ...others.map((l) => l.until)].filter(
     (d): d is Date => d !== null,
   );
   if (!dates.length) return waiting(deps, row);
-  await planResume(deps, row, resumeHour(new Date(Math.min(...dates.map(Number))), now));
+  const at = await mayGoOn(deps, row, resumeHour(new Date(Math.min(...dates.map(Number))), now));
+  if (!at) return waiting(deps, row);
+  await planResume(deps, row, at);
+}
+
+type Rules = Awaited<ReturnType<SpecsAutonomy['rules']>>;
+
+async function rulesOf(deps: SpecsDeps, projectId: string, at = new Date()): Promise<Rules> {
+  return (
+    (await deps.autonomy?.rules(projectId, at)) ?? {
+      level: 'propose',
+      fallback: true,
+      startsAt: null,
+      spent: false,
+    }
+  );
+}
+
+/** Without the person's word for a backup agent, only the spec's own agent goes on (spec 035). */
+const allowedAgents = (
+  limits: readonly AgentLimit[],
+  rules: Rules,
+  agent: AgentLimit['agent'],
+): AgentLimit[] => limits.filter((l) => rules.fallback || l.agent === agent);
+
+/**
+ * When a stopped spec may go on, from `at`: at once for one the person launched or decided on; in a
+ * window and within the budget for one Pono launched by itself; null when it must ask her.
+ */
+async function mayGoOn(deps: SpecsDeps, row: SpecRow, at: Date): Promise<Date | null> {
+  if (!row.autonomy || row.decided) return at;
+  const rules = await rulesOf(deps, row.project_id, at);
+  return rules.level === 'build' && !rules.spent ? rules.startsAt : null;
+}
+
+/**
+ * A spec the review proposed, with the level « build » (spec 035): started now inside a window,
+ * planned for the next one, or held with the reason. True when the person has nothing to do. It
+ * stops at « to review » like any other: only the person's « yes » reaches staging.
+ */
+async function autoStart(deps: SpecsDeps, specId: string, now = new Date()): Promise<boolean> {
+  const row = await rowOf(deps.db, specId);
+  if (!row || row.state !== 'proposed' || row.proposed_by !== 'review' || row.decided) return false;
+  const rules = await rulesOf(deps, row.project_id, now);
+  const build = rules.level === 'build';
+  const held = !build ? null : rules.spent ? 'budget' : rules.startsAt ? null : 'no_window';
+  const at = build && !held ? rules.startsAt : null;
+  const launch = at !== null && at <= now;
+  const claimed = await withSystem(deps.db, async (c) => {
+    const updated = await c.query(
+      `update specs set state = $3, autonomy = $4, starts_at = $5, held = $6,
+         updated_at = now(), version = version + 1
+       where id = $1 and state = 'proposed' and version = $2`,
+      [specId, row.version, launch ? 'validated' : 'proposed', launch, launch ? null : at, held],
+    );
+    return updated.rowCount === 1;
+  });
+  // Someone decided meanwhile: nothing more to say to the person.
+  if (!claimed) return true;
+  if (!at) {
+    if (held) await journal(deps.db, row, 'pono', 'spec.autostart_held', { reason: held });
+    return false;
+  }
+  if (launch) {
+    await journal(deps.db, row, 'pono', 'spec.autostarted');
+    await pump(deps, row.project_id);
+  } else {
+    await journal(deps.db, row, 'pono', 'spec.autostart_planned', { at: at.toISOString() });
+    deps.wakeAt?.(at);
+  }
+  return true;
+}
+
+/** The person changed the settings: what the review proposed is seen again with the new ones. */
+export async function replanSpecs(deps: SpecsDeps, projectId: string): Promise<void> {
+  const planned = await withSystem(deps.db, async (c) => {
+    const found = await c.query<{ id: string }>(
+      `select id from specs where project_id = $1 and state = 'proposed' and proposed_by = 'review'
+       order by position`,
+      [projectId],
+    );
+    return found.rows.map((r) => r.id);
+  });
+  for (const id of planned) await autoStart(deps, id);
+}
+
+/**
+ * What the one alarm does (specs 035 and 037): starts the specs whose window opens, starts again
+ * those whose limit lifted, and returns the next moment to wake at, if any.
+ */
+export async function wakeSpecs(deps: SpecsDeps, now = new Date()): Promise<Date | null> {
+  const due = await withSystem(deps.db, async (c) => {
+    const found = await c.query<{ id: string; account_id: string }>(
+      `select id, account_id from specs where state = 'proposed' and starts_at <= $1
+       order by starts_at, position`,
+      [now],
+    );
+    return found.rows;
+  });
+  for (const row of due) {
+    try {
+      if (!(await autoStart(deps, row.id, now))) await waiting(deps, row);
+    } catch (error) {
+      deps.onFailure?.('spec_autostart_failed', error);
+    }
+  }
+  const resumes = await resumeLimited(deps, now);
+  const starts = await withSystem(deps.db, async (c) => {
+    const found = await c.query<{ at: Date | null }>(
+      "select min(starts_at) as at from specs where state = 'proposed' and starts_at > $1",
+      [now],
+    );
+    return found.rows[0]?.at ?? null;
+  });
+  if (!resumes || !starts) return resumes ?? starts;
+  return resumes < starts ? resumes : starts;
 }
 
 /** The spec is tried again at that hour, unless the person decides before. */
@@ -651,15 +814,25 @@ export async function resumeLimited(deps: SpecsDeps, now = new Date()): Promise<
       const row = await rowOf(deps.db, id);
       const last = (await deps.work.works(id))[0];
       if (!row || !last || row.state !== 'in_progress' || !row.resume_at) continue;
-      const limits = await deps.work.limits(row.account_id);
+      const limits = allowedAgents(
+        await deps.work.limits(row.account_id),
+        await rulesOf(deps, row.project_id, now),
+        row.agent,
+      );
       const agent = freeAgent(limits, row.agent);
-      if (agent) {
+      const at = await mayGoOn(deps, row, now);
+      if (at && at > now) {
+        await planResume(deps, row, at);
+        continue;
+      }
+      if (agent && at) {
         await relaunch(deps, row, last, agent);
         continue;
       }
       // Still limited (another work used the subscription since), or no agent connected any more.
       const dates = limits.flatMap((l) => (l.until ? [+l.until] : []));
-      if (dates.length) await planResume(deps, row, resumeHour(new Date(Math.min(...dates)), now));
+      if (at && dates.length)
+        await planResume(deps, row, resumeHour(new Date(Math.min(...dates)), now));
       else {
         await withSystem(deps.db, (c) =>
           c.query('update specs set resume_at = null, updated_at = now() where id = $1', [id]),
@@ -748,7 +921,12 @@ async function verifySpec(deps: SpecsDeps, row: SpecRow): Promise<boolean> {
   const started = await deps.work
     .verify(
       { id: row.account_id, login },
-      { slug: row.slug, specId: row.id, criteria: row.criteria },
+      {
+        slug: row.slug,
+        specId: row.id,
+        criteria: row.criteria,
+        fallback: (await rulesOf(deps, row.project_id)).fallback,
+      },
     )
     .catch(() => null);
   if (!started) return false;
@@ -992,6 +1170,7 @@ async function reviewSpec(deps: SpecsDeps, row: SpecRow): Promise<void> {
     );
     return found.rows.reverse().map((d) => `${d.answer}: ${d.comment.slice(0, 1000)}`);
   });
+  const rules = await rulesOf(deps, row.project_id);
   const started = await deps.work
     .review(
       { id: row.account_id, login },
@@ -1006,6 +1185,8 @@ async function reviewSpec(deps: SpecsDeps, row: SpecRow): Promise<void> {
         },
         verdict: verdictWords(verdict, row.criteria),
         words,
+        fallback: rules.fallback,
+        propose: rules.level !== 'signal',
       },
     )
     .catch((error: unknown) => {
