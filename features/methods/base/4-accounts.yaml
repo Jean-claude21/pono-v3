@@ -29,7 +29,7 @@ spec:
     - One criterion says who can see the data this spec adds.
     - Each task is one change a person can check.
 quality:
-  skills: [impeccable]
+  skills: [impeccable, accounts, emails, legal-pages]
   pages: ['/']
   verify: true
   ci_retries: 2

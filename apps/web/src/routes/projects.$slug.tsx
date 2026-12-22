@@ -28,6 +28,7 @@ import { usePageSearch } from '@/shell/usePageSearch.ts';
 import { needsPerson } from '@/specs/labels.ts';
 import type { RequestDraft } from '@/specs/RequestBox.tsx';
 import { SpecsPane } from '@/specs/SpecsPane.tsx';
+import { ProjectSkills } from '@/skills/ProjectSkills.tsx';
 import { ProjectTools } from '@/tools/ProjectTools.tsx';
 
 const loadSheet = createServerFn({ method: 'GET' })
@@ -104,6 +105,7 @@ export const Route = createFileRoute('/projects/$slug')({
 const ANCHOR: Record<string, { tab: string; view: string }> = {
   '#secrets': { tab: 'tools', view: 'secrets' },
   '#photos': { tab: 'tools', view: 'photos' },
+  '#skills': { tab: 'tools', view: 'skills' },
   '#tools': { tab: 'tools', view: 'tools' },
 };
 
@@ -175,6 +177,7 @@ function ProjectSheet() {
   const setView = (view: string) => at.go({ tab, view }, true);
   const tools: PageTab[] = [
     { key: 'tools', label: m.connections_tools() },
+    { key: 'skills', label: m.nav_skills() },
     { key: 'owns', label: m.tools_owns() },
     { key: 'photos', label: m.photos_title() },
     { key: 'secrets', label: m.tools_keys() },
@@ -222,6 +225,9 @@ function ProjectSheet() {
             repository={repository}
             onChanged={() => setKeysRead((n) => n + 1)}
           />
+        </Pane>
+        <Pane on={tool === 'skills'}>
+          <ProjectSkills slug={slug} />
         </Pane>
         <Pane on={tool === 'owns'}>
           <div className="g-2">

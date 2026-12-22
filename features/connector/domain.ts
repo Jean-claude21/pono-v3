@@ -558,6 +558,20 @@ export const TOOLS = [
     _meta: { ui: { resourceUri: 'ui://pono/progress' } },
   },
   {
+    name: 'project_skills',
+    description:
+      'The skills of a project: what its coding agent reads and follows. Without a skill, lists those on and off; with one, turns it on or off when the person asks. Safety skills stay on. New skills are read, then added, in the console.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project: { type: 'string', description: "The project's name or slug." },
+        skill: { type: 'string', description: 'The name of the skill to turn on or off.' },
+        on: { type: 'boolean', description: 'False turns it off; true by default.' },
+      },
+      required: ['project'],
+    },
+  },
+  {
     name: 'project_secrets',
     description:
       "The secrets of a project's application (API keys of an e-mail or payment service…): without a name, lists the names given and those asked; with a name, asks the person for it. The person pastes the value in Pono's console (link given), never in the chat. No value is ever shown.",

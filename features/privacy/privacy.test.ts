@@ -22,6 +22,7 @@ import { ROADMAP_MIGRATIONS } from '@pono/roadmap';
 import { SECRETS_MIGRATIONS } from '@pono/secrets';
 import { SPECS_MIGRATIONS } from '@pono/specs';
 import { TOOLS_MIGRATIONS } from '@pono/tools';
+import { LIBRARY_MIGRATIONS } from '@pono/library';
 import { createTestDatabase, type TestDatabase } from '@pono/testing';
 import { WORK_MIGRATIONS } from '@pono/work';
 import {
@@ -83,6 +84,7 @@ describe.skipIf(!adminUrl)('the person’s rights on a real Postgres (031)', () 
       IMAGES_MIGRATIONS,
       SECRETS_MIGRATIONS,
       TOOLS_MIGRATIONS,
+      LIBRARY_MIGRATIONS,
       CONNECTOR_MIGRATIONS,
       MONITORING_MIGRATIONS,
       BENCH_MIGRATIONS,

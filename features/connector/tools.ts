@@ -17,6 +17,7 @@ import {
 } from '@pono/specs';
 import { addPhoto, photosOfProject, type ImagesDeps } from '@pono/images';
 import { listSecrets, requestSecretFor, type SecretsDeps } from '@pono/secrets';
+import { listSkills, projectSkills, turnSkill, type LibraryDeps } from '@pono/library';
 import { listTools, projectTools, type ToolsDeps } from '@pono/tools';
 import {
   captureKeys,
@@ -61,6 +62,8 @@ export interface ConnectorDeps {
   images?: ImagesDeps | undefined;
   /** The application's secrets (spec 021); absent, project_secrets is refused. */
   secrets?: SecretsDeps | undefined;
+  /** The skills of the person and of their projects (spec 038e). */
+  library?: LibraryDeps | undefined;
   /** The person's own accounts at outside services (spec 038d). */
   tools?: ToolsDeps | undefined;
   /** How far Pono goes without the person (spec 035). */
@@ -774,6 +777,50 @@ export async function callTool(
             ]),
           ],
         };
+      }
+      case 'project_skills': {
+        const project = await projectOf(deps, person, args.project);
+        const library = need(deps.library, 'skills_unconfigured');
+        const all = await listSkills(library, person);
+        const known = [
+          ...all.pono.map((s) => ({ key: s.key, name: s.name, about: s.about.en })),
+          ...all.mine.map((s) => ({ key: s.key, name: s.name, about: s.description })),
+        ];
+        const base = (deps.publicUrl ?? '').replace(/\/$/, '');
+        const where = base ? `${base}/projects/${project.slug}#skills` : 'the project page';
+        if (typeof args.skill === 'string' && args.skill.trim()) {
+          const wanted = args.skill.trim().toLowerCase();
+          const skill = known.find((s) => s.name === wanted);
+          if (!skill)
+            return text(
+              `No skill named « ${wanted} ». Known: ${known.map((s) => s.name).join(', ')}.`,
+            );
+          try {
+            await turnSkill(library, person, project.slug, skill.key, args.on !== false);
+          } catch (error) {
+            if (error instanceof AppError && error.code === 'skill_always')
+              return text(`« ${skill.name} » is a safety skill: it stays on in every project.`);
+            throw error;
+          }
+          return text(
+            `« ${skill.name} » is now ${args.on !== false ? 'on' : 'off'} in « ${project.name} »; the agent's next work follows it.`,
+          );
+        }
+        const state = await projectSkills(library, person, project.slug);
+        const line = (on: boolean) =>
+          state.skills
+            .filter((s) => s.on === on)
+            .map((s) => {
+              const skill = known.find((k) => k.key === s.key)!;
+              const why =
+                s.why === 'always' ? ', always on' : s.why === 'method' ? ', from the method' : '';
+              return `- ${skill.name}: ${skill.about}${why ? ` (${why.slice(2)})` : ''}`;
+            });
+        return text(
+          ['On:', ...line(true), 'Off:', ...line(false), `To read or add one: ${where}.`].join(
+            '\n',
+          ),
+        );
       }
       case 'project_secrets': {
         const project = await projectOf(deps, person, args.project);

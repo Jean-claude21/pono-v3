@@ -28,7 +28,7 @@ spec:
     - One criterion says who did each change and when, if data changes.
     - Each task is one change a person can check.
 quality:
-  skills: [impeccable]
+  skills: [impeccable, accounts, exports]
   pages: ['/']
   verify: true
   ci_retries: 2

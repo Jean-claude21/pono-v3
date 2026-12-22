@@ -10,11 +10,12 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "fflate": "0.8.4",
     "pg": "^8.23.0",
     "zod": "^4.6.6"
   },
   "devDependencies": {
-    "@types/pg": "^8.23.1",
-    "@pono/testing": "workspace:*"
+    "@pono/testing": "workspace:*",
+    "@types/pg": "^8.23.1"
   }
 }

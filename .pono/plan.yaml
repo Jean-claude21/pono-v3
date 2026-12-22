@@ -201,7 +201,7 @@ phases:
         state: done
       - id: '038e'
         name: 'skills'
-        state: todo
+        state: done
       - id: '038f'
         name: 'mcp-tools'
         state: todo

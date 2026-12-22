@@ -1,6 +1,6 @@
 ---
 name: impeccable
-description: 'Design a site or screen that looks made for its subject, not generated: a visual world from the audience, real fonts and palette, honest content, then a look with Pono's look tool and fixes. Use before any visible change. Based on Impeccable 4.10.0 by Paul Bakaus (Apache-2.0).'
+description: "Design a site or screen that looks made for its subject, not generated: a visual world from the audience, real fonts and palette, honest content, then a look with Pono's look tool and fixes. Use before any visible change. Based on Impeccable 4.10.0 by Paul Bakaus (Apache-2.0)."
 license: Apache-2.0 (references from Impeccable 4.10.0 by Paul Bakaus; see LICENSE)
 metadata:
   family: design

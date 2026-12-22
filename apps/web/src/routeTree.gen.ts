@@ -22,6 +22,8 @@ import { Route as LegalPageRouteImport } from './routes/legal.$page'
 import { Route as ProjectsIndexRouteImport } from './routes/projects.index'
 import { Route as ProjectsSlugRouteImport } from './routes/projects.$slug'
 import { Route as ProjectsNewRouteImport } from './routes/projects.new'
+import { Route as SkillsIndexRouteImport } from './routes/skills.index'
+import { Route as SkillsKeyRouteImport } from './routes/skills.$key'
 import { Route as ProjectsSlugRoadmapRouteImport } from './routes/projects.$slug_.roadmap'
 import { Route as ProjectsSlugSpecsIdRouteImport } from './routes/projects.$slug_.specs.$id'
 import { Route as ProjectsSlugWorksIdRouteImport } from './routes/projects.$slug_.works.$id'
@@ -91,6 +93,16 @@ const ProjectsNewRoute = ProjectsNewRouteImport.update({
   path: '/projects/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SkillsIndexRoute = SkillsIndexRouteImport.update({
+  id: '/skills/',
+  path: '/skills/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SkillsKeyRoute = SkillsKeyRouteImport.update({
+  id: '/skills/$key',
+  path: '/skills/$key',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProjectsSlugRoadmapRoute = ProjectsSlugRoadmapRouteImport.update({
   id: '/projects/$slug_/roadmap',
   path: '/projects/$slug/roadmap',
@@ -120,7 +132,9 @@ export interface FileRoutesByFullPath {
   '/legal/$page': typeof LegalPageRoute
   '/projects/$slug': typeof ProjectsSlugRoute
   '/projects/new': typeof ProjectsNewRoute
+  '/skills/$key': typeof SkillsKeyRoute
   '/projects/': typeof ProjectsIndexRoute
+  '/skills/': typeof SkillsIndexRoute
   '/projects/$slug/roadmap': typeof ProjectsSlugRoadmapRoute
   '/projects/$slug/specs/$id': typeof ProjectsSlugSpecsIdRoute
   '/projects/$slug/works/$id': typeof ProjectsSlugWorksIdRoute
@@ -138,7 +152,9 @@ export interface FileRoutesByTo {
   '/legal/$page': typeof LegalPageRoute
   '/projects/$slug': typeof ProjectsSlugRoute
   '/projects/new': typeof ProjectsNewRoute
+  '/skills/$key': typeof SkillsKeyRoute
   '/projects': typeof ProjectsIndexRoute
+  '/skills': typeof SkillsIndexRoute
   '/projects/$slug/roadmap': typeof ProjectsSlugRoadmapRoute
   '/projects/$slug/specs/$id': typeof ProjectsSlugSpecsIdRoute
   '/projects/$slug/works/$id': typeof ProjectsSlugWorksIdRoute
@@ -157,7 +173,9 @@ export interface FileRoutesById {
   '/legal/$page': typeof LegalPageRoute
   '/projects/$slug': typeof ProjectsSlugRoute
   '/projects/new': typeof ProjectsNewRoute
+  '/skills/$key': typeof SkillsKeyRoute
   '/projects/': typeof ProjectsIndexRoute
+  '/skills/': typeof SkillsIndexRoute
   '/projects/$slug_/roadmap': typeof ProjectsSlugRoadmapRoute
   '/projects/$slug_/specs/$id': typeof ProjectsSlugSpecsIdRoute
   '/projects/$slug_/works/$id': typeof ProjectsSlugWorksIdRoute
@@ -177,7 +195,9 @@ export interface FileRouteTypes {
     | '/legal/$page'
     | '/projects/$slug'
     | '/projects/new'
+    | '/skills/$key'
     | '/projects/'
+    | '/skills/'
     | '/projects/$slug/roadmap'
     | '/projects/$slug/specs/$id'
     | '/projects/$slug/works/$id'
@@ -195,7 +215,9 @@ export interface FileRouteTypes {
     | '/legal/$page'
     | '/projects/$slug'
     | '/projects/new'
+    | '/skills/$key'
     | '/projects'
+    | '/skills'
     | '/projects/$slug/roadmap'
     | '/projects/$slug/specs/$id'
     | '/projects/$slug/works/$id'
@@ -213,7 +235,9 @@ export interface FileRouteTypes {
     | '/legal/$page'
     | '/projects/$slug'
     | '/projects/new'
+    | '/skills/$key'
     | '/projects/'
+    | '/skills/'
     | '/projects/$slug_/roadmap'
     | '/projects/$slug_/specs/$id'
     | '/projects/$slug_/works/$id'
@@ -232,7 +256,9 @@ export interface RootRouteChildren {
   LegalPageRoute: typeof LegalPageRoute
   ProjectsSlugRoute: typeof ProjectsSlugRoute
   ProjectsNewRoute: typeof ProjectsNewRoute
+  SkillsKeyRoute: typeof SkillsKeyRoute
   ProjectsIndexRoute: typeof ProjectsIndexRoute
+  SkillsIndexRoute: typeof SkillsIndexRoute
   ProjectsSlugRoadmapRoute: typeof ProjectsSlugRoadmapRoute
   ProjectsSlugSpecsIdRoute: typeof ProjectsSlugSpecsIdRoute
   ProjectsSlugWorksIdRoute: typeof ProjectsSlugWorksIdRoute
@@ -331,6 +357,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProjectsNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/skills/': {
+      id: '/skills/'
+      path: '/skills'
+      fullPath: '/skills/'
+      preLoaderRoute: typeof SkillsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/skills/$key': {
+      id: '/skills/$key'
+      path: '/skills/$key'
+      fullPath: '/skills/$key'
+      preLoaderRoute: typeof SkillsKeyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/projects/$slug_/roadmap': {
       id: '/projects/$slug_/roadmap'
       path: '/projects/$slug/roadmap'
@@ -368,7 +408,9 @@ const rootRouteChildren: RootRouteChildren = {
   LegalPageRoute: LegalPageRoute,
   ProjectsSlugRoute: ProjectsSlugRoute,
   ProjectsNewRoute: ProjectsNewRoute,
+  SkillsKeyRoute: SkillsKeyRoute,
   ProjectsIndexRoute: ProjectsIndexRoute,
+  SkillsIndexRoute: SkillsIndexRoute,
   ProjectsSlugRoadmapRoute: ProjectsSlugRoadmapRoute,
   ProjectsSlugSpecsIdRoute: ProjectsSlugSpecsIdRoute,
   ProjectsSlugWorksIdRoute: ProjectsSlugWorksIdRoute,
