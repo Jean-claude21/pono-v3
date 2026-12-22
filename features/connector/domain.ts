@@ -727,6 +727,15 @@ const TOOL_CATEGORY = {
   email: 'e-mails',
 } as const satisfies Record<ToolCategory, string>;
 
+/** What an agent reads at a tool, in the chat's words (spec 038f). */
+const READS: Record<string, string> = {
+  tables: 'the staging tables',
+  health: 'its sizes, indexes and running queries',
+  docs: 'the documentation',
+  domain: 'the state of the sending domain',
+  guide: "the host's coding guides",
+};
+
 /** The outside tools a project uses, in one line; a problem said, never a key (spec 038d). */
 export function projectToolsText(
   tools: ToolsResponse,
@@ -740,7 +749,8 @@ export function projectToolsText(
       return `${TOOL_CATEGORY[category]}: ${category === 'database' ? "on Pono's account" : 'none chosen'}`;
     const place = account.places.find((p) => p.id === choice.place)?.name;
     const detail = choice.sender ?? place;
-    return `${TOOL_CATEGORY[category]}: ${account.label}${detail ? ` (${detail})` : ''}${account.problem ? `, key to check (${account.problem})` : ''}`;
+    const reads = tools.kinds.find((k) => k.id === account.kind)?.reads ?? [];
+    return `${TOOL_CATEGORY[category]}: ${account.label}${detail ? ` (${detail})` : ''}${account.problem ? `, key to check (${account.problem})` : ''}${reads.length ? `, ${choice.agentReads ? 'the agent may read' : 'closed to the agent'}: ${reads.map((r) => READS[r] ?? r).join(', ')}` : ''}`;
   });
   return `Outside tools: ${parts.join('; ')}. The person changes them in the console: ${link}.`;
 }

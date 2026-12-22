@@ -3142,7 +3142,7 @@ label.sk-on {
   width: 18px;
   height: 18px;
   margin: 0;
-  accent-color: var(--text);
+  accent-color: var(--acc-fill);
 }
 .skf {
   display: grid;

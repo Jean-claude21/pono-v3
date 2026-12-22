@@ -9,8 +9,9 @@ export {
   type DatabaseAccess,
   type ToolsDeps,
 } from './application.ts';
+export { agentTools, callAgentTool, setAgentReads } from './agent.ts';
 export { checkAddress, type Category, type Place } from './domain.ts';
-export type { ToolAccess, ToolHost, ToolProblem } from './ports.ts';
+export type { AgentScope, AgentTool, ToolAccess, ToolHost, ToolProblem } from './ports.ts';
 export { toolsRoutes, type ToolsRoutesOptions } from './server.ts';
 export const TOOLS_MIGRATIONS: MigrationSource = {
   scope: 'tools',

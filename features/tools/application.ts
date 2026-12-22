@@ -113,12 +113,13 @@ export async function listTools(
       [person.id],
     );
     return {
-      kinds: deps.hosts.map(({ id, name, category, selfHosted, keyPage }) => ({
+      kinds: deps.hosts.map(({ id, name, category, selfHosted, keyPage, agent }) => ({
         id,
         name,
         category,
         selfHosted,
         keyPage,
+        reads: [...new Set((agent?.tools ?? []).map((t) => t.reads))],
       })),
       accounts: rows.rows.map((r): ToolAccount => ({
         id: r.id,
@@ -274,12 +275,13 @@ interface ChoiceRow {
   place: string | null;
   sender: string | null;
   issued_id: string | null;
+  agent_reads: boolean;
 }
 
 async function choicesOf(db: Database, accountId: string, projectId: string): Promise<ChoiceRow[]> {
   return withAccount(db, accountId, async (c) => {
     const found = await c.query<ChoiceRow>(
-      'select category, tool_id, place, sender, issued_id from project_tools where project_id = $1',
+      'select category, tool_id, place, sender, issued_id, agent_reads from project_tools where project_id = $1',
       [projectId],
     );
     return found.rows;
@@ -297,7 +299,17 @@ export async function projectTools(
   return {
     choices: CATEGORIES.flatMap((category) => {
       const row = rows.find((r) => r.category === category);
-      return row ? [{ category, tool: row.tool_id, place: row.place, sender: row.sender }] : [];
+      return row
+        ? [
+            {
+              category,
+              tool: row.tool_id,
+              place: row.place,
+              sender: row.sender,
+              agentReads: row.agent_reads,
+            },
+          ]
+        : [];
     }),
   };
 }

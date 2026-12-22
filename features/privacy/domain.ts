@@ -176,7 +176,7 @@ export const COPIED: readonly CopiedTable[] = [
     table: 'project_tools',
     key: 'project_tools',
     order: 'chosen_at',
-    columns: ['project_id', 'category', 'tool_id', 'place', 'sender', 'chosen_at'],
+    columns: ['project_id', 'category', 'tool_id', 'place', 'sender', 'agent_reads', 'chosen_at'],
   },
   {
     table: 'secret_requests',

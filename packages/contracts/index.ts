@@ -889,6 +889,8 @@ export const ToolsResponse = z.object({
       selfHosted: z.boolean(),
       /** Where the key is made: an address, or a path on the person's own server. */
       keyPage: z.string(),
+      /** What a project's agent can read there, through Pono (spec 038f); empty when nothing. */
+      reads: z.array(z.string()),
     }),
   ),
   accounts: z.array(ToolAccount),
@@ -903,6 +905,8 @@ export const ProjectToolsResponse = z.object({
       tool: z.string(),
       place: z.string().nullable(),
       sender: z.string().nullable(),
+      /** The project's agent may read it, through Pono. */
+      agentReads: z.boolean(),
     }),
   ),
 });

@@ -33,6 +33,24 @@ export function resendTool(options: { fetch?: Fetch } = {}) {
     name: 'Resend',
     category: 'email' as const,
     selfHosted: false,
+    /** What an agent may read, through Pono (spec 038f): the state of the project's own domain. */
+    agent: {
+      address: 'https://mcp.resend.com/mcp',
+      tools: [
+        {
+          name: 'email_domain',
+          reads: 'domain',
+          needs: 'place' as const,
+          description:
+            "The state of the domain this project's e-mails are sent from, with its DNS records. Read only.",
+          inputSchema: { type: 'object', properties: {} },
+          remote: (_args: Record<string, unknown>, { place }: { place: string | null }) => ({
+            name: 'get-domain',
+            arguments: { id: place },
+          }),
+        },
+      ],
+    },
     keyPage: 'https://resend.com/api-keys',
     async probe({ key }: { key: string; address: string | null }) {
       const { data = [] } = await call<{ data?: { id: string; name: string; status: string }[] }>(

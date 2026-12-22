@@ -6,8 +6,10 @@ import {
   type ProjectToolsResponse,
   type ToolAccount,
   type ToolCategory,
+  type ToolsResponse,
 } from '@pono/contracts';
 import * as m from '@/paraglide/messages.js';
+import { AgentReads } from './AgentReads.tsx';
 import { CATEGORY_LABEL, PLACE_LABEL, problemText } from './labels.ts';
 import { ToolLogo } from './ToolLogo.tsx';
 import { send, useTools } from './useTools.ts';
@@ -72,6 +74,7 @@ export function ProjectTools({
             base={base}
             accounts={tools.accounts.filter((a) => a.category === category)}
             choice={chosen.choices.find((c) => c.category === category)}
+            kinds={tools.kinds}
             onChanged={async () => {
               await load();
               onChanged();
@@ -79,6 +82,15 @@ export function ProjectTools({
           />
         ))}
       </ul>
+      {chosen.choices.some((c) =>
+        tools.accounts.some(
+          (a) => a.id === c.tool && tools.kinds.find((k) => k.id === a.kind)?.reads.length,
+        ),
+      ) ? (
+        <div className="box-b">
+          <p className="st-note">{m.tool_agent_note()}</p>
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -88,12 +100,14 @@ function Line({
   base,
   accounts,
   choice,
+  kinds,
   onChanged,
 }: Readonly<{
   category: ToolCategory;
   base: string;
   accounts: ToolAccount[];
   choice: Choice | undefined;
+  kinds: ToolsResponse['kinds'];
   onChanged: () => Promise<void>;
 }>) {
   const [mode, setMode] = useState<'rest' | 'choose' | 'leave'>('rest');
@@ -162,6 +176,14 @@ function Line({
               {problemText(account.problem)}{' '}
               <a href="/connections?tab=tools">{m.tool_see_account()}</a>
             </p>
+          ) : null}
+          {account && choice && mode === 'rest' ? (
+            <AgentReads
+              path={`${base}/${category}/agent`}
+              reads={kinds.find((k) => k.id === account.kind)?.reads ?? []}
+              on={choice.agentReads}
+              onChanged={onChanged}
+            />
           ) : null}
           {category === 'database' ? (
             <p className="st-note">{m.tool_database_fixed()}</p>

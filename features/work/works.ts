@@ -101,6 +101,7 @@ import {
   verifierPrompt,
   SKILLS_ROOT,
   skillsNote,
+  outsideNote,
   clearSkillsCommand,
   filesOfSkills,
   type AgentSkill,
@@ -1194,6 +1195,7 @@ async function launchWork(
     { externalId: sandbox.externalId, network: sandbox.network },
     options.branch ? { branch: options.branch } : { prompt },
   );
+  const outside = (await deps.outside?.list(project.id)) ?? [];
   const skills = deps.skills
     ? await deps.skills(person.id, project.id, quality.skills)
     : proposedSkills(quality.skills);
@@ -1291,7 +1293,10 @@ async function launchWork(
       // The ready features (spec 023): copied by the agent instead of written again.
       readyFeaturesNote(`${deps.host.base.home}/.pono/features`),
     ],
-    toolNotes: deps.images ? [imagesNote(quality.images)] : [],
+    toolNotes: [
+      ...(deps.images ? [imagesNote(quality.images)] : []),
+      ...(outside.length ? [outsideNote(outside.map((t) => t.name))] : []),
+    ],
   }).catch(async (error) => {
     deps.onFailure?.('work_failed', error);
     await session.finish('failed', {

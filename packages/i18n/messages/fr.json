@@ -991,5 +991,12 @@
   "skill_directory_name": "skills.sh",
   "nav_admin_short": "Admin",
   "sign_out_short": "Sortir",
-  "skill_line": "1 ligne"
+  "skill_line": "1 ligne",
+  "tool_agent_reads": "Ton agent peut lire ici : {list}.",
+  "tool_agent_note": "Ce que ton agent lit passe par Pono et ne change rien chez l'outil. Il ne voit ni tes clés, ni tes autres projets.",
+  "tool_read_tables": "les tables de la base de staging",
+  "tool_read_health": "l'état de cette base",
+  "tool_read_docs": "la documentation",
+  "tool_read_domain": "l'état du domaine d'envoi",
+  "tool_read_guide": "les guides de code officiels"
 }

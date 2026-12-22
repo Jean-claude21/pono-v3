@@ -32,7 +32,7 @@ d'autres clients, « tout redéployer ». « Lecture seule » ne protège pas : 
 | Outil   | Geste                             | Limité à                      |
 | ------- | --------------------------------- | ----------------------------- |
 | Neon    | tables, structure d'une table     | base de staging du projet     |
-| Neon    | requêtes lentes, diagnostic       | base de staging du projet     |
+| Neon    | taille, index, requêtes en cours  | base de staging du projet     |
 | Neon    | chercher et lire la documentation | texte public                  |
 | Resend  | état du domaine d'envoi           | domaine choisi pour le projet |
 | Netlify | guide de code officiel            | texte public                  |

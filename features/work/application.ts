@@ -51,6 +51,17 @@ export interface WorkDeps {
     projectId: string,
     proposed: readonly string[],
   ) => Promise<AgentSkill[]>;
+  /** What the agent may read at the tools the person linked (spec 038f); absent, nothing. */
+  outside?: {
+    list(
+      projectId: string,
+    ): Promise<{ name: string; description: string; inputSchema: Record<string, unknown> }[]>;
+    call(
+      projectId: string,
+      name: string,
+      args: Record<string, unknown>,
+    ): Promise<{ text: string; failed: boolean }>;
+  };
   /** The application's secrets (spec 021); absent, the agent gets none and cannot ask. */
   secrets?: SecretsDeps;
   /** Photographs the application of a work (spec 010); absent, steps have no image. */
