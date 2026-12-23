@@ -133,6 +133,14 @@ export interface ToolHost {
     /** Already gone counts as done. */
     revoke(access: ToolAccess, id: string): Promise<void>;
   };
+  /** Errors (spec 028b): where a project's live application sends its errors. */
+  errors?: {
+    /** Made at the first call, found again afterwards: nothing is ever removed there. */
+    open(
+      access: ToolAccess,
+      input: { name: string; place: string },
+    ): Promise<{ dsn: string; page: string }>;
+  };
   /** Hosting: the sites Pono makes there for a project (spec 025). */
   sites?: SiteHost;
   /** What an agent may read through the tool's own MCP server (spec 038f). */

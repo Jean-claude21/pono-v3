@@ -64,7 +64,16 @@ interface ToolRow {
 /** What the application of a project receives for its e-mails (the starter's names, spec 023). */
 const MAIL_KEY = 'MAIL_API_KEY';
 const MAIL_FROM = 'MAIL_FROM';
+/** Where the application sends its errors, live only (the ready feature « errors », spec 028b). */
+const ERRORS_DSN = 'ERRORS_DSN';
 const SCOPES = ['development', 'production'] as const;
+/** The application's keys that come and go with a choice. */
+const GIVEN: Partial<
+  Record<Category, readonly { name: string; scope: (typeof SCOPES)[number] }[]>
+> = {
+  email: SCOPES.flatMap((scope) => [MAIL_KEY, MAIL_FROM].map((name) => ({ name, scope }))),
+  errors: [{ name: ERRORS_DSN, scope: 'production' }],
+};
 
 function problemOf(error: unknown): ToolProblem {
   const code = (error as { code?: unknown } | null)?.code;
@@ -287,13 +296,14 @@ interface ChoiceRow {
   place: string | null;
   sender: string | null;
   issued_id: string | null;
+  page: string | null;
   agent_reads: boolean;
 }
 
 async function choicesOf(db: Database, accountId: string, projectId: string): Promise<ChoiceRow[]> {
   return withAccount(db, accountId, async (c) => {
     const found = await c.query<ChoiceRow>(
-      'select category, tool_id, place, sender, issued_id, agent_reads from project_tools where project_id = $1',
+      'select category, tool_id, place, sender, issued_id, page, agent_reads from project_tools where project_id = $1',
       [projectId],
     );
     return found.rows;
@@ -318,6 +328,7 @@ export async function projectTools(
               tool: row.tool_id,
               place: row.place,
               sender: row.sender,
+              page: row.page,
               agentReads: row.agent_reads,
             },
           ]
@@ -331,15 +342,15 @@ async function saveChoice(
   person: Person,
   project: { id: string; slug: string },
   tool: ToolRow,
-  choice: { place: string | null; sender?: string; issuedId?: string },
+  choice: { place: string | null; sender?: string; issuedId?: string; page?: string },
 ) {
   await withAccount(deps.db, person.id, async (c) => {
     await c.query(
-      `insert into project_tools (project_id, account_id, category, tool_id, place, sender, issued_id)
-       values ($1, $2, $3, $4, $5, $6, $7)
+      `insert into project_tools (project_id, account_id, category, tool_id, place, sender, issued_id, page)
+       values ($1, $2, $3, $4, $5, $6, $7, $8)
        on conflict (project_id, category) do update set tool_id = excluded.tool_id,
          place = excluded.place, sender = excluded.sender, issued_id = excluded.issued_id,
-         chosen_at = now()`,
+         page = excluded.page,         chosen_at = now()`,
       [
         project.id,
         person.id,
@@ -348,6 +359,7 @@ async function saveChoice(
         choice.place,
         choice.sender ?? null,
         choice.issuedId ?? null,
+        choice.page ?? null,
       ],
     );
     await recordJournal(c, {
@@ -391,6 +403,21 @@ export async function chooseTool(
     const place = placeFor(tool.places, parsed.data.place);
     if (!place) throw new AppError('tool_place_missing', 422);
     return saveChoice(deps, person, project, tool, { place: place.id });
+  }
+  if (category === 'errors') {
+    const place = placeFor(tool.places, parsed.data.place);
+    if (!place) throw new AppError('tool_place_missing', 422);
+    const { errors } = hostOf(deps, tool.kind);
+    if (!errors) throw new AppError('tool_invalid', 422);
+    const { dsn, page } = await errors
+      .open(accessOf(deps, tool), { name: `pono-${project.slug}`, place: place.id })
+      .catch(refuse);
+    await setSecret(deps.secrets, person, slug, {
+      name: ERRORS_DSN,
+      scope: 'production',
+      value: dsn,
+    });
+    return saveChoice(deps, person, project, tool, { place: place.id, page });
   }
   const sender = (parsed.data.sender ?? '').trim();
   const place = senderPlace(tool.places, sender);
@@ -442,13 +469,11 @@ export async function leaveTool(
   );
   if (!choice) throw new AppError('not_found', 404);
   await revokeIssued(deps, person.id, choice);
-  if (category === 'email')
-    for (const scope of SCOPES)
-      for (const name of [MAIL_KEY, MAIL_FROM])
-        await removeSecret(deps.secrets, person, slug, { name, scope }).catch((error) => {
-          // The person may have removed it already.
-          if (!(error instanceof AppError && error.code === 'not_found')) throw error;
-        });
+  for (const { name, scope } of GIVEN[category] ?? [])
+    await removeSecret(deps.secrets, person, slug, { name, scope }).catch((error) => {
+      // The person may have removed it already.
+      if (!(error instanceof AppError && error.code === 'not_found')) throw error;
+    });
   await withAccount(deps.db, person.id, async (c) => {
     await c.query('delete from project_tools where project_id = $1 and category = $2', [
       project.id,
@@ -560,4 +585,20 @@ export async function projectHosting(
     access: accessOf(deps, row),
     sites: host.sites,
   };
+}
+
+/** Where the person sees the errors of a project at their own tracker; null when none (spec 028b). */
+export async function projectTracker(
+  deps: Pick<ToolsDeps, 'db' | 'hosts'>,
+  projectId: string,
+): Promise<{ name: string; page: string } | null> {
+  const row = await withSystem(deps.db, async (c) => {
+    const found = await c.query<{ kind: string; page: string | null }>(
+      `select t.kind, u.page from project_tools u join tool_accounts t on t.id = u.tool_id
+       where u.project_id = $1 and u.category = 'errors'`,
+      [projectId],
+    );
+    return found.rows[0];
+  });
+  return row?.page ? { name: hostOf(deps, row.kind).name, page: row.page } : null;
 }

@@ -5,6 +5,7 @@ export const CATEGORY_LABEL: Record<ToolCategory, () => string> = {
   hosting: m.tool_hosting,
   database: m.tool_database,
   email: m.tool_email,
+  errors: m.tool_errors,
 };
 
 /** What an account of this category does for a project. */
@@ -12,6 +13,7 @@ export const CATEGORY_NOTE: Record<ToolCategory, () => string> = {
   hosting: m.tool_hosting_note,
   database: m.tool_database_note,
   email: m.tool_email_note,
+  errors: m.tool_errors_note,
 };
 
 /** Where a tool puts things, in its own words. */
@@ -19,6 +21,7 @@ export const PLACE_LABEL: Record<ToolCategory, () => string> = {
   hosting: m.tool_place_hosting,
   database: m.tool_place_database,
   email: m.tool_place_email,
+  errors: m.tool_place_errors,
 };
 
 /** Error codes the API answers with, in the person's words. */

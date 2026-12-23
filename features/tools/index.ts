@@ -7,6 +7,7 @@ export {
   listTools,
   projectHosting,
   projectTools,
+  projectTracker,
   type DatabaseAccess,
   type ProjectHosting,
   type ToolsDeps,

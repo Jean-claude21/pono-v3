@@ -860,7 +860,7 @@ export const SecretsResponse = z.object({
 export type SecretsResponse = z.infer<typeof SecretsResponse>;
 
 /** The categories of outside tools a project can use (spec 038d). */
-export const TOOL_CATEGORIES = ['hosting', 'database', 'email'] as const;
+export const TOOL_CATEGORIES = ['hosting', 'database', 'email', 'errors'] as const;
 const ToolCategory = z.enum(TOOL_CATEGORIES);
 export type ToolCategory = z.infer<typeof ToolCategory>;
 
@@ -909,6 +909,8 @@ export const ProjectToolsResponse = z.object({
       tool: z.string(),
       place: z.string().nullable(),
       sender: z.string().nullable(),
+      /** Where the person sees this project at the tool. */
+      page: z.string().nullable(),
       /** The project's agent may read it, through Pono. */
       agentReads: z.boolean(),
     }),
@@ -988,6 +990,8 @@ export const LiveChecksResponse = z.object({
   commit: z.string(),
   /** The commits people do not see yet, those made outside a spec included. */
   changes: z.number(),
+  /** The production keys given, changed or removed since the version people see. */
+  keys: z.array(z.string()),
   checks: z.array(
     z.object({
       id: z.enum(LIVE_CHECKS),
@@ -1008,6 +1012,8 @@ export const SignalsResponse = z.object({
   lookedAt: z.string().nullable(),
   /** The application tells its errors; false for one made before it could. */
   reports: z.boolean(),
+  /** The person's own error tracker (spec 028b); `ready` when the application can speak to it. */
+  tracker: z.object({ name: z.string(), page: z.string(), ready: z.boolean() }).nullable(),
   /** The spec under way that teaches it. */
   setupSpec: z.string().nullable(),
   signals: z.array(

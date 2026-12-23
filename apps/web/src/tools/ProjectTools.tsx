@@ -203,11 +203,19 @@ function Line({
             <>
               {category === 'email' ? <p className="st-note">{m.tool_email_given()}</p> : null}
               {category === 'hosting' ? <p className="st-note">{m.tool_hosting_kept()}</p> : null}
-              {mode === 'leave' ? (
-                <p className="otl-w">
-                  {category === 'email' ? m.tool_leave_email() : m.tool_leave_hosting()}
+              {category === 'errors' ? (
+                <p className="st-note">
+                  {m.tool_errors_sent()}{' '}
+                  {choice?.page ? (
+                    <a className="lnk" href={choice.page} target="_blank" rel="noreferrer">
+                      {m.tool_errors_see({
+                        name: kinds.find((k) => k.id === account?.kind)?.name ?? '',
+                      })}
+                    </a>
+                  ) : null}
                 </p>
               ) : null}
+              {mode === 'leave' ? <p className="otl-w">{LEAVE[category]()}</p> : null}
               {problem ? (
                 <p className="err" role="alert">
                   <Icon name="i-alert" />
@@ -248,11 +256,24 @@ function Line({
   );
 }
 
-const ICON = { hosting: 'i-store', database: 'i-box', email: 'i-msg' } as const;
+const ICON = { hosting: 'i-store', database: 'i-box', email: 'i-msg', errors: 'i-alert' } as const;
 const EMPTY: Record<ToolCategory, () => string> = {
   hosting: m.tool_none_hosting,
   database: m.tool_none_database,
   email: m.tool_none_email,
+  errors: m.tool_none_errors,
+};
+/** What happens when the project stops using its account. */
+const LEAVE = {
+  hosting: m.tool_leave_hosting,
+  email: m.tool_leave_email,
+  errors: m.tool_leave_errors,
+};
+
+const NO_PLACE = {
+  hosting: m.tool_no_place,
+  email: m.tool_no_domain,
+  errors: m.tool_no_team,
 };
 
 function ChooseForm({
@@ -263,7 +284,7 @@ function ChooseForm({
   onClose,
   onSaved,
 }: Readonly<{
-  category: 'hosting' | 'email';
+  category: Exclude<ToolCategory, 'database'>;
   base: string;
   accounts: ToolAccount[];
   choice: Choice | undefined;
@@ -348,10 +369,9 @@ function ChooseForm({
           </div>
         ) : null}
       </div>
-      {account.places.length ? null : (
-        <p className="otl-w">{category === 'email' ? m.tool_no_domain() : m.tool_no_place()}</p>
-      )}
+      {account.places.length ? null : <p className="otl-w">{NO_PLACE[category]()}</p>}
       {category === 'email' ? <p className="st-note">{m.tool_email_plan()}</p> : null}
+      {category === 'errors' ? <p className="st-note">{m.tool_errors_plan()}</p> : null}
       {problem ? (
         <p className="err" role="alert">
           <Icon name="i-alert" />

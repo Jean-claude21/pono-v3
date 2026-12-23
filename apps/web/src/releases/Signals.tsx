@@ -76,9 +76,13 @@ export function Signals({
               {m.release_see_spec()}
             </a>
           </p>
-        ) : read.reports ? null : (
+        ) : read.reports && read.tracker?.ready !== false ? null : (
           <>
-            <p className="otl-w">{m.signals_setup_missing()}</p>
+            <p className="otl-w">
+              {read.reports
+                ? m.signals_tracker_missing({ name: read.tracker!.name })
+                : m.signals_setup_missing()}
+            </p>
             <div className="acts">
               <button
                 type="button"
@@ -95,6 +99,13 @@ export function Signals({
           <p className="err" role="alert">
             <Icon name="i-alert" />
             <span>{signalProblem(problem)}</span>
+          </p>
+        ) : null}
+        {read.tracker ? (
+          <p className="st-note">
+            <a className="lnk" href={read.tracker.page} target="_blank" rel="noreferrer">
+              {m.tool_errors_see({ name: read.tracker.name })}
+            </a>
           </p>
         ) : null}
         <p className="st-note">

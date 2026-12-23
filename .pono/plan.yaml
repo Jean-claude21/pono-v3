@@ -158,7 +158,7 @@ phases:
         state: done
       - id: '028b'
         name: 'error-tools'
-        state: todo
+        state: done
       - id: '029'
         name: 'custom-domains'
         state: todo
