@@ -342,6 +342,28 @@ export function githubApp(options: {
         ? { fullName, branch, merged: event.pull_request?.merged === true }
         : null;
     },
+    /** The checks of a branch ended, green or red; cancelled ones say nothing (spec 028). */
+    endedChecks(
+      body: string,
+      headers: Headers,
+    ): { fullName: string; branch: string; red: boolean } | null {
+      const red = this.failedChecks(body, headers);
+      if (red) return { fullName: red.fullName, branch: red.branch, red: true };
+      if (headers.get('x-github-event') !== 'check_suite') return null;
+      const event = JSON.parse(body) as {
+        action?: string;
+        repository?: { full_name?: string };
+        check_suite?: { head_branch?: string | null; conclusion?: string | null };
+      };
+      const fullName = event.repository?.full_name;
+      const branch = event.check_suite?.head_branch;
+      return event.action === 'completed' &&
+        event.check_suite?.conclusion === 'success' &&
+        fullName &&
+        branch
+        ? { fullName, branch, red: false }
+        : null;
+    },
     failedChecks(
       body: string,
       headers: Headers,

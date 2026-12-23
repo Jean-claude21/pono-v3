@@ -343,6 +343,8 @@ const isTimeZone = (value: string) => {
 /** How far Pono goes without the person on a project (spec 035). */
 export const AutonomySettings = z.object({
   level: z.enum(['signal', 'propose', 'build']),
+  /** The same three levels for what breaks online (spec 028). */
+  production: z.enum(['signal', 'propose', 'build']),
   windows: z.array(AutonomyWindow).max(10),
   timeZone: z.string().min(1).max(60).refine(isTimeZone),
   /** Over seven days; null: no budget. */
@@ -400,7 +402,7 @@ export const SpecResponse = z.object({
   /** The review once on staging (spec 019), and the next spec it proposed. */
   review: SpecReview.nullable().default(null),
   /** Who proposed the spec: the person (through the assistant or the console) or a review. */
-  proposedBy: z.enum(['person', 'review', 'routine']).default('person'),
+  proposedBy: z.enum(['person', 'review', 'routine', 'production']).default('person'),
   /** Needs nothing from the specs still open: it does not wait for them (spec 038). */
   independent: z.boolean().default(false),
   /** Something was asked while the agent was busy: it goes as soon as the agent is free (038). */
@@ -549,7 +551,7 @@ export type SummaryResponse = z.infer<typeof SummaryResponse>;
 export const WaitingResponse = z.object({
   items: z.array(
     z.object({
-      kind: z.enum(['validate', 'review', 'stuck', 'limit', 'secret', 'release']),
+      kind: z.enum(['validate', 'review', 'stuck', 'limit', 'secret', 'release', 'signal']),
       project: z.object({ slug: z.string(), name: z.string() }),
       subject: z.string(),
       verdict: z
@@ -560,6 +562,8 @@ export const WaitingResponse = z.object({
       resumesAt: z.string().nullable(),
       /** A proposal Pono could not start by itself (spec 035). */
       held: z.enum(['no_window', 'budget']).nullable().default(null),
+      /** The spec repairs what is broken online (spec 028): it comes first. */
+      repairs: z.boolean().optional(),
       path: z.string(),
     }),
   ),
@@ -996,6 +1000,41 @@ export const LiveChecksResponse = z.object({
   ),
 });
 export type LiveChecksResponse = z.infer<typeof LiveChecksResponse>;
+
+/** `GET /v1/projects/:slug/signals` (spec 028): what broke since the application is online. */
+export const SignalsResponse = z.object({
+  /** A release is online: Pono opens it every hour. */
+  live: z.boolean(),
+  lookedAt: z.string().nullable(),
+  /** The application tells its errors; false for one made before it could. */
+  reports: z.boolean(),
+  /** The spec under way that teaches it. */
+  setupSpec: z.string().nullable(),
+  signals: z.array(
+    z.object({
+      id: z.string(),
+      kind: z.enum(['error', 'down', 'checks']),
+      message: z.string(),
+      path: z.string().nullable(),
+      count: z.number(),
+      state: z.enum(['open', 'fixing', 'fixed', 'ignored']),
+      /** It came back after its repair was online. */
+      returned: z.boolean(),
+      spec: z
+        .object({
+          id: z.string(),
+          number: z.string(),
+          title: z.string(),
+          accepted: z.boolean(),
+          online: z.boolean(),
+        })
+        .nullable(),
+      firstAt: z.string(),
+      lastAt: z.string(),
+    }),
+  ),
+});
+export type SignalsResponse = z.infer<typeof SignalsResponse>;
 
 const SkillText = z.object({ fr: z.string(), en: z.string() });
 export const SKILL_FAMILIES = ['design', 'safety', 'features', 'ways'] as const;

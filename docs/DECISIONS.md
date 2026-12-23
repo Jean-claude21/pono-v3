@@ -1141,3 +1141,22 @@ pouvoir revenir en arrière sans perdre de données par surprise.
 
 **Conséquence** : on revient à une seule version, celle d'avant ; l'offre actuelle de la base garde un seul
 instantané.
+
+## D-059 — L'application dit elle-même ce qui casse, et Pono propose la correction (2026-12-23, spec 028)
+
+**Contexte** : D-004 prévoit une boucle Production. Relier un outil d'erreurs aurait demandé un compte de plus à
+chaque personne avant d'avoir la moindre nouvelle.
+
+**Décision** :
+
+1. L'application de départ porte la fonction prête « errors ». Un projet plus ancien la reçoit par une spec.
+2. Trois signaux : une erreur, un site qui ne répond pas, des contrôles rouges sur `staging` ou `main`.
+3. Même message et même page = un seul signal. Une spec de correction par signal, trois ouvertes au plus.
+4. Un niveau à part dans Réglages : prévenir, proposer (défaut), construire dans une plage. Un site qui ne répond
+   pas prévient toujours et n'écrit rien seul : la cause est souvent chez l'hébergeur.
+5. Refuser une correction, c'est ignorer le problème. La personne peut changer d'avis.
+6. Réparé veut dire « en ligne », pas « accepté ». Un retour en arrière rouvre la correction.
+7. Le jeton est une valeur scellée, vérifiée sans lire la base. Les répétitions sont comptées en mémoire.
+8. Le texte d'une erreur est une donnée citée, jamais une consigne.
+
+**Conséquence** : Sentry et GlitchTip (028b) sont un second regard, pas une condition.

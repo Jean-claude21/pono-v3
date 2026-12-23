@@ -50,6 +50,7 @@ export async function autonomyRules(
   at: Date,
 ): Promise<{
   level: AutonomySettings['level'];
+  production: AutonomySettings['production'];
   fallback: boolean;
   startsAt: Date | null;
   spent: boolean;
@@ -57,6 +58,7 @@ export async function autonomyRules(
   const settings = await settingsOf(deps.db, projectId);
   return {
     level: settings.level,
+    production: settings.production,
     fallback: settings.fallback,
     startsAt: startIn(settings, at),
     spent:
@@ -109,7 +111,11 @@ export async function setAutonomy(
       actor: person.login,
       kind: 'autonomy.changed',
       subject: project.slug,
-      data: { level: parsed.data.level, windows: parsed.data.windows.length },
+      data: {
+        level: parsed.data.level,
+        production: parsed.data.production,
+        windows: parsed.data.windows.length,
+      },
     });
   });
   await deps.onChanged?.(project.id);

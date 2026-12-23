@@ -112,19 +112,20 @@ critères réussis).
 
 ## P2 · Production et bascule
 
-| Spec                   | Contenu                                                                       | État |
-| ---------------------- | ----------------------------------------------------------------------------- | ---- |
-| 025 release-staging    | porte 1 : fusion vers staging, déploiement, santé                             | ✅   |
-| 026 release-production | porte 2 : contrôles fixes, migrations compatibles, retour arrière code + base | ✅   |
-| 027 notifications      | e-mail, format unique À décider ; écran « À décider »                         | ✅   |
-| 027b quota-wait        | un agent à sa limite apparaît dans « À décider », avec la date de reprise     | ✅   |
-| 028 production-loop    | webhooks (CI, erreurs, santé) → signal → spec de correction proposée          | ⏳   |
-| 029 custom-domains     | domaine personnalisé de l'application                                         | ⏳   |
-| 030 handover           | reprendre son projet et partir (code, base, domaine)                          | ⏳   |
-| 031 data-protection    | sauvegardes, conservation du journal, export et suppression d'un compte       | ✅   |
-| 032 billing            | offres, paiement, accès à Pono                                                | ⏸    |
-| 033 migrate-v2         | script unique de migration des données de la v2, essayé à blanc               | ✅   |
-| 034 switchover         | bascule de pono.kete.digital sur l'OK de l'auteur, puis arrêt de la v2        | ⏸    |
+| Spec                   | Contenu                                                                        | État |
+| ---------------------- | ------------------------------------------------------------------------------ | ---- |
+| 025 release-staging    | porte 1 : fusion vers staging, déploiement, santé                              | ✅   |
+| 026 release-production | porte 2 : contrôles fixes, migrations compatibles, retour arrière code + base  | ✅   |
+| 027 notifications      | e-mail, format unique À décider ; écran « À décider »                          | ✅   |
+| 027b quota-wait        | un agent à sa limite apparaît dans « À décider », avec la date de reprise      | ✅   |
+| 028 production-loop    | webhooks (CI, erreurs, santé) → signal → spec de correction proposée           | ✅   |
+| 028b error-tools       | Sentry et GlitchTip reliés par la personne : les mêmes erreurs, dans son outil | ⏳   |
+| 029 custom-domains     | domaine personnalisé de l'application                                          | ⏳   |
+| 030 handover           | reprendre son projet et partir (code, base, domaine)                           | ⏳   |
+| 031 data-protection    | sauvegardes, conservation du journal, export et suppression d'un compte        | ✅   |
+| 032 billing            | offres, paiement, accès à Pono                                                 | ⏸    |
+| 033 migrate-v2         | script unique de migration des données de la v2, essayé à blanc                | ✅   |
+| 034 switchover         | bascule de pono.kete.digital sur l'OK de l'auteur, puis arrêt de la v2         | ⏸    |
 
 Fin de P2 (J3) : la v3 en production, la v2 arrêtée.
 
@@ -155,7 +156,7 @@ par rapport à la v2 sont aussi réparés ici : les outils branchés et les skil
 
 ### Ordre des prochaines specs
 
-038b → 038c → 038d → 038e → 038f → 025 → 026 → 028 → 029 → 030 → 039 → 040 → 034 → 041 à 044. La 032
+038b → 038c → 038d → 038e → 038f → 025 → 026 → 028 → 028b → 029 → 030 → 039 → 040 → 034 → 041 à 044. La 032
 (paiement) est mise de côté par l'auteur ; elle revient avant l'ouverture au public. 025 et 026
 s'appuient sur 038d : l'hébergeur est celui que la personne a relié et choisi pour le projet.
 

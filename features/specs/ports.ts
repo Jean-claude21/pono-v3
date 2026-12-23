@@ -17,6 +17,8 @@ export interface SpecsAutonomy {
     at: Date,
   ): Promise<{
     level: 'signal' | 'propose' | 'build';
+    /** The same for what breaks online (spec 028). */
+    production?: 'signal' | 'propose' | 'build';
     /** Whether the other connected agent may take over at a usage limit. */
     fallback: boolean;
     /** `at` inside an autonomous work window, else the start of the next; null without any. */

@@ -20,6 +20,7 @@ import {
   mailOf,
   notifyWaiting,
   releaseKey,
+  signalKey,
   waitingFor,
   type InboxDeps,
   type Waiting,
@@ -311,5 +312,22 @@ describe.skipIf(!adminUrl)('what waits for the person, on a real Postgres (027)'
     expect(told).toHaveLength(1);
     expect(told[0]).toContain('La publication ne s’est pas terminée');
     expect(told[0]).toContain('/projects/atelier?tab=publish');
+    // A problem online: told once, and again only when it comes back (028).
+    const at = (since: string): InboxDeps => ({
+      ...with025,
+      others: async () => [
+        {
+          ...failed,
+          kind: 'signal',
+          key: signalKey('s1', new Date(since)),
+          since: new Date(since),
+        },
+      ],
+    });
+    const event = { accountId: fay.id, signalId: 's1' };
+    expect(await notifyWaiting(at('2026-12-23T02:00:00Z'), event)).toBe('sent');
+    expect(await notifyWaiting(at('2026-12-23T02:00:00Z'), event)).toBe('skipped');
+    expect(await notifyWaiting(at('2026-12-24T02:00:00Z'), event)).toBe('sent');
+    expect(told.at(-1)).toContain('Ton application en ligne a un problème');
   });
 });
