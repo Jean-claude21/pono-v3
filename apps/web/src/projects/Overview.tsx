@@ -144,12 +144,15 @@ export function Overview({
   read,
   draft,
   onDraft,
+  test,
 }: Readonly<{
   project: ProjectSummary;
   list: SpecListResponse;
   read: RoadmapRead;
   draft: RequestDraft;
   onDraft: (next: RequestDraft) => void;
+  /** Where the test release answers. */
+  test: string | null;
 }>) {
   const slug = project.slug;
   const mine = list.specs.filter(needsPerson);
@@ -184,6 +187,12 @@ export function Overview({
           <header className="box-h">
             <h2 id="app-h">{m.overview_app()}</h2>
             <span className="sp" />
+            {test ? (
+              <a className="btn ghost" href={test} target="_blank" rel="noreferrer">
+                <Icon name="i-eye" />
+                {m.release_open_test()}
+              </a>
+            ) : null}
             {canPreview ? (
               <button
                 type="button"

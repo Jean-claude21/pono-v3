@@ -29,6 +29,8 @@ export interface SpecsDeps {
   onFailure?: (code: string, error: unknown) => void;
   /** Pono just made the spec wait for the person (spec 027): one e-mail may go. Never awaited long. */
   onWaiting?: (event: { accountId: string; specId: string }) => Promise<unknown>;
+  /** A spec reached staging (spec 025): the test release follows. Its failure changes nothing here. */
+  onStaging?: (projectId: string) => Promise<unknown>;
   /** Asks for `wakeSpecs` at that hour (spec 037): one alarm in memory, no polling. */
   wakeAt?: (at: Date) => void;
 }
@@ -36,6 +38,12 @@ export interface SpecsDeps {
 /** Tells the inbox a spec now waits for the person's word; a failure changes nothing. */
 async function waiting(deps: SpecsDeps, row: { account_id: string; id: string }) {
   await deps.onWaiting?.({ accountId: row.account_id, specId: row.id }).catch(() => undefined);
+}
+
+async function onStaging(deps: SpecsDeps, projectId: string) {
+  await deps
+    .onStaging?.(projectId)
+    .catch((error: unknown) => deps.onFailure?.('release_follow_failed', error));
 }
 
 interface Person {
@@ -290,6 +298,17 @@ async function setAgent(db: Database, id: string, agent: 'claude' | 'codex') {
   await withSystem(db, (c) => c.query('update specs set agent = $2 where id = $1', [id, agent]));
 }
 
+/** The spec's agent, or another linked one when the person no longer has it (spec 025). */
+async function linkedAgent(
+  deps: SpecsDeps,
+  row: { id: string; account_id: string; agent: 'claude' | 'codex' },
+): Promise<'claude' | 'codex'> {
+  const agents = await deps.work.agents(row.account_id);
+  const agent = agents.includes(row.agent) ? row.agent : (agents[0] ?? row.agent);
+  if (agent !== row.agent) await setAgent(deps.db, row.id, agent);
+  return agent;
+}
+
 async function setState(
   db: Database,
   id: string,
@@ -489,6 +508,7 @@ export async function decideSpec(
       await journal(deps.db, row, person.login, 'spec.on_staging', { source });
       // Before the next spec starts (pump): the staging database has few branches.
       await releaseBranch(deps, row, true);
+      await onStaging(deps, row.project_id);
       await reviewSpec(deps, row);
     } else if (merged.reason === 'conflict' && current.lastWork) {
       // Another spec reached staging first: the agent brings it in, then the person reads again,
@@ -599,7 +619,7 @@ async function runAsk(deps: SpecsDeps, id: string): Promise<Error | null> {
             ),
             last.agent,
           )
-        : null;
+        : await linkedAgent(deps, { ...row, agent: last.agent });
     const login = (await loginOf(deps.db, row.account_id)) ?? 'pono';
     await deps.work.continue(
       { id: row.account_id, login },
@@ -734,7 +754,7 @@ export async function pump(deps: SpecsDeps, projectId: string): Promise<void> {
     await deps.work.start(
       { id: next.account_id, login: next.login },
       next.slug,
-      { prompt: next.request, agent: next.agent },
+      { prompt: next.request, agent: await linkedAgent(deps, next) },
       {
         id: next.id,
         number: next.number,
@@ -1233,14 +1253,13 @@ async function ciRed(
     return found.rows[0]?.login ?? 'pono';
   });
   try {
-    await deps.work.continue({ id: row.account_id, login }, last.id, ciPrompt(red.failed), {
-      id: row.id,
-      number: row.number,
-      title: row.title,
-      request: row.request,
-      criteria: row.criteria,
-      tasks: row.tasks,
-    });
+    await deps.work.continue(
+      { id: row.account_id, login },
+      last.id,
+      ciPrompt(red.failed),
+      briefOf(row),
+      await linkedAgent(deps, row),
+    );
     await journal(deps.db, row, 'pono', 'spec.ci_retry', {
       retry: row.ci_retries + 1,
       of: red.retries,
@@ -1278,7 +1297,10 @@ export async function pullRequestClosed(
   await setState(deps.db, row.id, { state });
   await journal(deps.db, row, 'pono', `spec.${state}`, { source: 'code_host' });
   await closeLooks(deps, row.id, state === 'on_staging');
-  if (state === 'on_staging') await reviewSpec(deps, row);
+  if (state === 'on_staging') {
+    await onStaging(deps, row.project_id);
+    await reviewSpec(deps, row);
+  }
   await pump(deps, row.project_id);
 }
 

@@ -549,7 +549,7 @@ export type SummaryResponse = z.infer<typeof SummaryResponse>;
 export const WaitingResponse = z.object({
   items: z.array(
     z.object({
-      kind: z.enum(['validate', 'review', 'stuck', 'limit', 'secret']),
+      kind: z.enum(['validate', 'review', 'stuck', 'limit', 'secret', 'release']),
       project: z.object({ slug: z.string(), name: z.string() }),
       subject: z.string(),
       verdict: z
@@ -911,6 +911,51 @@ export const ProjectToolsResponse = z.object({
   ),
 });
 export type ProjectToolsResponse = z.infer<typeof ProjectToolsResponse>;
+
+/** The test release of a project (spec 025): where it is, what it holds, how it went. */
+export const RELEASE_STATES = [
+  'starting',
+  'building',
+  'checking',
+  'live',
+  'failed',
+  'replaced',
+] as const;
+const ReleasedSpec = z.object({ id: z.string(), number: z.string(), title: z.string() });
+export const ProjectReleasesResponse = z.object({
+  /** The hosting account the project chose; null when none. */
+  hosting: z
+    .object({ kind: z.string(), name: z.string(), label: z.string(), place: z.string() })
+    .nullable(),
+  /** The files the host needs and the project lacks, read before the first release. */
+  missing: z.array(z.string()),
+  /** The spec adding them, still open. */
+  prepareSpec: z.string().nullable(),
+  /** Where the live release answers. */
+  address: z.string().nullable(),
+  /** Something of this project lives at the host. */
+  exists: z.boolean(),
+  /** Accepted since the live release. */
+  pending: z.array(ReleasedSpec),
+  /** How many specs were accepted in all. */
+  accepted: z.number(),
+  releases: z.array(
+    z.object({
+      id: z.string(),
+      state: z.enum(RELEASE_STATES),
+      commit: z.string().nullable(),
+      failure: z.string().nullable(),
+      detail: z.string().nullable(),
+      fixSpec: z.string().nullable(),
+      image: z.boolean(),
+      /** What it brought. */
+      specs: z.array(ReleasedSpec),
+      at: z.string(),
+      endedAt: z.string().nullable(),
+    }),
+  ),
+});
+export type ProjectReleasesResponse = z.infer<typeof ProjectReleasesResponse>;
 
 const SkillText = z.object({ fr: z.string(), en: z.string() });
 export const SKILL_FAMILIES = ['design', 'safety', 'features', 'ways'] as const;

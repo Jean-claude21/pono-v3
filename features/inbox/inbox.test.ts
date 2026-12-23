@@ -19,6 +19,8 @@ import {
   inboxRoutes,
   mailOf,
   notifyWaiting,
+  releaseKey,
+  waitingFor,
   type InboxDeps,
   type Waiting,
 } from './index.ts';
@@ -281,5 +283,33 @@ describe.skipIf(!adminUrl)('what waits for the person, on a real Postgres (027)'
     // A spec that no longer waits sends nothing.
     const merged = await spec(eve, '003', 'on_staging', 1);
     expect(await notifyWaiting(deps, { accountId: eve.id, specId: merged })).toBe('skipped');
+  });
+
+  it('counts a failed test release among the waits, one e-mail for it (025: C9)', async () => {
+    const fay = await person('fay', 'fay@example.test');
+    const failed: Waiting = {
+      kind: 'release',
+      project: { slug: 'atelier', name: 'Atelier' },
+      subject: 'atelier-test.example',
+      verdict: null,
+      since: new Date('2026-12-23T01:00:00Z'),
+      resumesAt: null,
+      held: null,
+      path: '/projects/atelier?tab=publish',
+      key: releaseKey('r1'),
+    };
+    const told: string[] = [];
+    const with025: InboxDeps = {
+      ...deps,
+      others: async (id) => (id === fay.id ? [failed] : []),
+      mailer: { send: async (m) => void told.push(`${m.to} ${m.text}`) },
+    };
+    expect(await waitingFor(with025, fay.id)).toEqual([failed]);
+    expect(await waitingFor(with025, crypto.randomUUID())).toEqual([]);
+    expect(await notifyWaiting(with025, { accountId: fay.id, releaseId: 'r1' })).toBe('sent');
+    expect(await notifyWaiting(with025, { accountId: fay.id, releaseId: 'r1' })).toBe('skipped');
+    expect(told).toHaveLength(1);
+    expect(told[0]).toContain('version de test');
+    expect(told[0]).toContain('/projects/atelier?tab=publish');
   });
 });

@@ -31,6 +31,7 @@ export const PROJECT_PROBLEM: Record<string, () => string> = {
   reconnect_required: m.project_error_reconnect,
   hosts_unconfigured: m.project_error_unconfigured,
   invalid_project: m.project_error_invalid,
+  release_not_removed: m.release_problem_not_removed,
   host_failed: m.project_error_host_failed,
   confirmation_mismatch: m.project_error_confirmation_mismatch,
   work_running: m.project_error_work_running,

@@ -40,6 +40,7 @@ export {
   previewSpec,
   projectBusy,
   projectFiles,
+  stagingPaths,
   refreshAppSecrets,
   pullRequestChecks,
   shareProgress,

@@ -22,7 +22,13 @@ import {
   type Category,
   type Place,
 } from './domain.ts';
-import { TOOL_PROBLEMS, type ToolAccess, type ToolHost, type ToolProblem } from './ports.ts';
+import {
+  TOOL_PROBLEMS,
+  type SiteHost,
+  type ToolAccess,
+  type ToolHost,
+  type ToolProblem,
+} from './ports.ts';
 
 export interface ToolsDeps {
   db: Database;
@@ -32,6 +38,8 @@ export interface ToolsDeps {
   /** Where the application's own keys are kept (spec 021). */
   secrets: SecretsDeps;
   onFailure?: (code: string, error: unknown) => void;
+  /** Whether a site of this project lives on its hosting account (spec 025): it goes first. */
+  siteExists?: (projectId: string) => Promise<boolean>;
 }
 
 interface Person {
@@ -113,13 +121,17 @@ export async function listTools(
       [person.id],
     );
     return {
-      kinds: deps.hosts.map(({ id, name, category, selfHosted, keyPage, agent }) => ({
+      kinds: deps.hosts.map(({ id, name, category, selfHosted, keyPage, agent, sites }) => ({
         id,
         name,
         category,
         selfHosted,
         keyPage,
-        reads: [...new Set((agent?.tools ?? []).map((t) => t.reads))],
+        reads: [
+          ...new Set((agent?.tools ?? []).map((t) => t.reads)),
+          // Its own test release (spec 025), read through Pono.
+          ...(sites ? ['release'] : []),
+        ],
       })),
       accounts: rows.rows.map((r): ToolAccount => ({
         id: r.id,
@@ -375,6 +387,7 @@ export async function chooseTool(
   const tool = await toolRow(deps.db, person, parsed.data.tool);
   if (tool.category !== category) throw new AppError('tool_invalid', 422);
   if (category === 'hosting') {
+    if (await deps.siteExists?.(project.id)) throw new AppError('tool_site_exists', 409);
     const place = placeFor(tool.places, parsed.data.place);
     if (!place) throw new AppError('tool_place_missing', 422);
     return saveChoice(deps, person, project, tool, { place: place.id });
@@ -422,6 +435,8 @@ export async function leaveTool(
 ): Promise<void> {
   if (category === 'database') throw new AppError('tool_database_fixed', 409);
   const project = await findProject(deps.db, person.id, slug);
+  if (category === 'hosting' && (await deps.siteExists?.(project.id)))
+    throw new AppError('tool_site_exists', 409);
   const choice = (await choicesOf(deps.db, person.id, project.id)).find(
     (c) => c.category === category,
   );
@@ -502,4 +517,47 @@ export async function databaseAccess(
     return found.rows[0];
   });
   return row ? { ...accessOf(deps, row), kind: row.kind, place: row.place } : null;
+}
+
+/** Where a project is released (spec 025). The key never leaves Pono's server. */
+export interface ProjectHosting {
+  toolId: string;
+  kind: string;
+  /** The host's name, and the person's own label for the account. */
+  name: string;
+  label: string;
+  place: string;
+  placeName: string;
+  agentReads: boolean;
+  access: ToolAccess;
+  sites: SiteHost;
+}
+
+/** The hosting account a project chose; null when none, or when its kind makes no site. */
+export async function projectHosting(
+  deps: Pick<ToolsDeps, 'db' | 'vault' | 'hosts'>,
+  projectId: string,
+): Promise<ProjectHosting | null> {
+  const row = await withSystem(deps.db, async (c) => {
+    const found = await c.query<ToolRow & { place: string; agent_reads: boolean }>(
+      `select t.*, u.place, u.agent_reads from project_tools u
+       join tool_accounts t on t.id = u.tool_id
+       where u.project_id = $1 and u.category = 'hosting'`,
+      [projectId],
+    );
+    return found.rows[0];
+  });
+  const host = row && deps.hosts.find((h) => h.id === row.kind);
+  if (!row || !host?.sites) return null;
+  return {
+    toolId: row.id,
+    kind: row.kind,
+    name: host.name,
+    label: row.label,
+    place: row.place,
+    placeName: row.places.find((p) => p.id === row.place)?.name ?? '',
+    agentReads: row.agent_reads,
+    access: accessOf(deps, row),
+    sites: host.sites,
+  };
 }

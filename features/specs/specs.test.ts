@@ -612,6 +612,24 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
     expect(unchanged).toMatchObject({ state: 'to_review', verdict: { state: 'done' } });
   });
 
+  it('gives a spec to a linked agent when its own is no longer linked (025)', async () => {
+    const kai = await person('kai', 'kiosk');
+    const s = await json<S>(
+      call(kai.cookie, '/v1/projects/kiosk/specs', { request: 'Kiosk page' }),
+    );
+    // Proposed for an agent whose subscription ended: only the other is linked now.
+    const lose = () => db.query("update specs set agent = 'codex' where id = $1", [s.id]);
+    await lose();
+    const read = async () =>
+      (await json<{ spec: S & { agent: string } }>(call(kai.cookie, `/v1/specs/${s.id}`))).spec;
+    await call(kai.cookie, `/v1/specs/${s.id}/decide`, { answer: 'yes' });
+    expect(await read()).toMatchObject({ state: 'in_progress', agent: 'claude' });
+    await workEnded(deps, work.end((await read()).lastWork!.id, 31));
+    await lose();
+    await call(kai.cookie, `/v1/specs/${s.id}/decide`, { answer: 'change', comment: 'Bigger' });
+    expect(await read()).toMatchObject({ state: 'in_progress', agent: 'claude' });
+  });
+
   it('a red CI makes the agent resume, at most as the method says, then says so (018: C8)', async () => {
     const gus = await person('gus', 'garage');
     const s = await json<S>(

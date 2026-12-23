@@ -9,9 +9,9 @@ export interface Decision extends Item {
   names: string[];
 }
 
-/** Something does not work until the person answers: a missing key, an agent that stopped. */
+/** Something does not work until the person answers: a key, a stopped agent, a failed release. */
 export const isUrgent = (item: Pick<Item, 'kind'>) =>
-  item.kind === 'secret' || item.kind === 'stuck';
+  item.kind === 'secret' || item.kind === 'stuck' || item.kind === 'release';
 
 /** The keys of a project are one decision; urgent first, then the oldest. */
 export function decisionsOf(items: readonly Item[]): Decision[] {

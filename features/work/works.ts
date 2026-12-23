@@ -73,6 +73,7 @@ import {
   dropUnfinished,
   filesAt,
   namesIn,
+  pathsAt,
   pushChecked,
   refreshMirror,
   saveUnfinished,
@@ -2301,8 +2302,10 @@ export async function ableAgent(
   agent: 'claude' | 'codex',
 ): Promise<'claude' | 'codex'> {
   const limits = await agentLimits(deps, accountId);
-  if (!limits.find((l) => l.agent === agent)?.until) return agent;
-  return limits.find((l) => l.until === null)?.agent ?? agent;
+  const own = limits.find((l) => l.agent === agent);
+  // No longer linked (a subscription that ended): one that is (spec 025).
+  if (own ? !own.until : !limits.length) return agent;
+  return limits.find((l) => l.until === null)?.agent ?? own?.agent ?? limits[0]!.agent;
 }
 
 /**
@@ -2341,6 +2344,20 @@ export async function projectFiles(deps: WorkDeps, projectId: string): Promise<P
     const mirror = await refreshMirror({ ...changes, host: deps.host }, fullName, token);
     const ref = (await namesIn(mirror)).includes('staging') ? 'staging' : 'main';
     return planFiles(ref, await filesAt(mirror, ref, Object.values(PLAN_FILES)));
+  } finally {
+    await changes.code.revoke(token).catch(() => undefined);
+  }
+}
+
+/** The files on staging, for the releases (spec 025); null when the code cannot be read. */
+export async function stagingPaths(deps: WorkDeps, projectId: string): Promise<string[] | null> {
+  const changes = deps.changes;
+  const { fullName } = changes ? await resourcesOf(deps.db, projectId) : { fullName: null };
+  if (!changes || !fullName) return null;
+  const { token } = await changes.code.repositoryToken(fullName);
+  try {
+    const mirror = await refreshMirror({ ...changes, host: deps.host }, fullName, token);
+    return await pathsAt(mirror, 'staging');
   } finally {
     await changes.code.revoke(token).catch(() => undefined);
   }

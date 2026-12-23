@@ -45,6 +45,10 @@ export function starterFiles(project: { name: string; idea: string }): {
         .replace("'{{idea}}'", JSON.stringify(project.idea));
     files.push({ path: path === 'gitignore.txt' ? '.gitignore' : path, content });
   }
+  // Ready to go online from the first day (spec 025): the same files as the ready feature.
+  const hosting = join(FEATURES, 'hosting', 'files');
+  for (const file of walk(hosting))
+    files.push({ path: posix(relative(hosting, file)), content: readFileSync(file, 'utf8') });
   return { files, agents };
 }
 

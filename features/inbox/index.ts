@@ -1,6 +1,13 @@
 import { join } from 'node:path';
 import type { MigrationSource } from '@pono/platform';
-export { mailOf, secretKey, specKey, type Waiting, type WaitingKind } from './domain.ts';
+export {
+  mailOf,
+  releaseKey,
+  secretKey,
+  specKey,
+  type Waiting,
+  type WaitingKind,
+} from './domain.ts';
 export {
   mailSetting,
   notifyWaiting,
