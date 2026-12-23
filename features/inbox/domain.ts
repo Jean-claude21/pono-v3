@@ -14,6 +14,8 @@ export interface Waiting {
   resumesAt: Date | null;
   /** A proposal Pono could not start by itself: why (spec 035). */
   held: 'no_window' | 'budget' | null;
+  /** A spec that repairs what is broken online (spec 028). */
+  repairs?: boolean;
   /** Where the person decides, from the console's root. */
   path: string;
   /** One e-mail per wait: which spec at which gate, or which secret. */

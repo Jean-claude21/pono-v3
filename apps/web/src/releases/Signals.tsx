@@ -20,6 +20,8 @@ export function Signals({
   const current = read.signals.filter((s) => s.state === 'open' || s.state === 'fixing');
   const past = read.signals.filter((s) => s.state === 'fixed' || s.state === 'ignored');
   const open = current.some((s) => s.state === 'open');
+  // No news is good news only when the application can give some.
+  const unseen = !read.live || !read.reports;
 
   async function act(path: string) {
     setBusy(path);
@@ -39,12 +41,18 @@ export function Signals({
         <h2 id="signals-h">{m.signals_title()}</h2>
         <span className="sp" />
         <span
-          className={current.length ? (open ? 'state bad' : 'state wait') : 'state ok'}
+          className={
+            open ? 'state bad' : current.length ? 'state wait' : unseen ? 'state idle' : 'state ok'
+          }
           role="status"
         >
           <i aria-hidden="true" />
           {current.length === 0
-            ? m.signals_none()
+            ? unseen
+              ? read.live
+                ? m.signals_unseen()
+                : m.signals_stopped()
+              : m.signals_none()
             : current.length === 1
               ? m.signals_one()
               : m.signals_many({ count: String(current.length) })}
@@ -155,12 +163,12 @@ function Row({
         <code>{signal.message}</code>
       </div>
       <div className="acts">
-        {spec ? (
+        {spec && state !== 'ignored' ? (
           <a className="btn" href={`/projects/${slug}/specs/${spec.id}`} aria-describedby={about}>
             {m.signal_see_repair({ number: spec.number })}
           </a>
         ) : null}
-        {state === 'open' || (state === 'ignored' && !spec) ? (
+        {state === 'open' || state === 'ignored' ? (
           <button
             type="button"
             className={state === 'open' ? 'btn pri' : 'btn'}

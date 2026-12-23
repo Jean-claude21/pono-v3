@@ -14,6 +14,7 @@ describe('errors', () => {
     expect(faultOf('plain', '/')).toMatchObject({ message: 'plain', stack: '' });
     // Thrown on purpose: a redirect, a refusal.
     expect(faultOf(new Response(null, { status: 404 }), '/')).toBeNull();
+    expect(faultOf({ isNotFound: true }, '/')).toBeNull();
   });
 
   it('tells the same fault once in ten minutes, and twenty at most', () => {

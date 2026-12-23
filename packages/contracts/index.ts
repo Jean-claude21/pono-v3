@@ -562,6 +562,8 @@ export const WaitingResponse = z.object({
       resumesAt: z.string().nullable(),
       /** A proposal Pono could not start by itself (spec 035). */
       held: z.enum(['no_window', 'budget']).nullable().default(null),
+      /** The spec repairs what is broken online (spec 028): it comes first. */
+      repairs: z.boolean().optional(),
       path: z.string(),
     }),
   ),

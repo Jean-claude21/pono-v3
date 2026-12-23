@@ -46,6 +46,7 @@ export async function waitingFor(
       number: string;
       title: string;
       state: string;
+      proposed_by: string;
       updated_at: Date;
       slug: string;
       name: string;
@@ -57,7 +58,7 @@ export async function waitingFor(
       held: 'no_window' | 'budget' | null;
       items: { verdict: string }[] | null;
     }>(
-      `select s.id, s.number, s.title, s.state, s.updated_at, s.resume_at, s.starts_at, s.held, p.slug, p.name,
+      `select s.id, s.number, s.title, s.state, s.proposed_by, s.updated_at, s.resume_at, s.starts_at, s.held, p.slug, p.name,
               w.state as last_state, w.ended_at as last_ended, w.resets_at, v.items
        from specs s join projects p on p.id = s.project_id
        left join lateral (select state, ended_at, resets_at from works
@@ -108,6 +109,7 @@ export async function waitingFor(
         kind,
         project: { slug: s.slug, name: s.name },
         subject: `${s.number} « ${s.title} »`,
+        ...(s.proposed_by === 'production' ? { repairs: true } : {}),
         verdict: judged
           ? {
               pass: s.items!.filter((i) => i.verdict === 'pass').length,

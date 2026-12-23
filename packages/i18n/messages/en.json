@@ -752,7 +752,7 @@
   "next_none": "You have decided everything.",
   "home_tab_mail": "E-mails",
   "home_urgent": "To settle first",
-  "home_urgent_note": "A key is missing or an agent stopped: something does not work.",
+  "home_urgent_note": "A key is missing, an agent stopped or the live site has a problem.",
   "home_later": "Then",
   "home_now": "What waits for you",
   "home_later_note": "You review what is built, you approve what is proposed.",
@@ -1165,5 +1165,7 @@
   "autonomy_online_propose": "Propose the repair",
   "autonomy_online_propose_note": "If the live release breaks, it proposes a repair.",
   "autonomy_online_build": "Build the repair",
-  "autonomy_online_build_note": "If the live release breaks, it builds the repair in your windows."
+  "autonomy_online_build_note": "If the live release breaks, it builds the repair in your windows.",
+  "signals_unseen": "Errors not reported",
+  "signals_stopped": "No longer watched"
 }

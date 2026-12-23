@@ -25,9 +25,9 @@ export function mayTell(fault: Fault, now = Date.now()): boolean {
 
 /** What can be told of anything thrown; null when there is nothing to repair in the application. */
 export function faultOf(error: unknown, address: string): Fault | null {
-  // A Response or a redirect is thrown on purpose.
-  if (error instanceof Response) return null;
   const { message, stack } = (error ?? {}) as { message?: unknown; stack?: unknown };
+  // A redirect, a refusal or a page not found is thrown on purpose, and is no error.
+  if (error && typeof error === 'object' && typeof message !== 'string') return null;
   const said = typeof message === 'string' && message ? message : String(error);
   return {
     message: said.slice(0, 300),
