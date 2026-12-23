@@ -909,6 +909,8 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
     expect(await able(waiting)).toBe(other);
     expect(await able(other)).toBe(other);
     expect(await able(waiting, [model.runtime])).toBe(waiting);
+    // An agent no longer linked gives way to one that is (025).
+    expect(await able(waiting, [{ ...model.runtime, agent: other }])).toBe(other);
     await db.query('delete from agent_connections where account_id = $1 and agent = $2', [
       hal.account.id,
       other,

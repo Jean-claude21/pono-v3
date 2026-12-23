@@ -49,6 +49,62 @@ export interface AgentTool {
   ): { name: string; arguments: Record<string, unknown> } | null;
 }
 
+/** The repository a site is built from, as the code host names it. */
+export interface SiteRepository {
+  provider: string;
+  /** `owner/name`. */
+  path: string;
+  /** The address read with a key. */
+  ssh: string;
+  branch: string;
+}
+
+export interface DeployState {
+  state: 'building' | 'ready' | 'failed';
+  commit: string | null;
+  /** What the host says of a failure, as it says it. */
+  reason: string | null;
+}
+
+/**
+ * Sites (spec 025): the host builds from the repository itself, with a key that reads this repository
+ * only. `id` is the host's own name for the site, kept as given.
+ */
+export interface SiteHost {
+  /** The files the repository must hold for this host to build it. */
+  needs: readonly string[];
+  /** Makes the reading key at the host; its public half goes to the code host. */
+  key(access: ToolAccess, name: string): Promise<{ id: string; publicKey: string }>;
+  /** An empty site: nothing is built before `deploy`. */
+  create(
+    access: ToolAccess,
+    input: { name: string; place: string; keyId: string; repository: SiteRepository },
+  ): Promise<{ id: string; address: string }>;
+  /** Writes the application's variables, and removes those in `gone`. */
+  variables(
+    access: ToolAccess,
+    id: string,
+    values: Readonly<Record<string, string>>,
+    gone: readonly string[],
+  ): Promise<void>;
+  /** Builds the branch as it is now; the id of this deployment. */
+  deploy(
+    access: ToolAccess,
+    id: string,
+    input: { keyId: string; repository: SiteRepository },
+  ): Promise<string>;
+  state(access: ToolAccess, id: string, deploy: string): Promise<DeployState>;
+  /** The last lines the running application wrote; absent when the host does not give them. */
+  log?(access: ToolAccess, id: string): Promise<string>;
+  /** The host calls Pono at the end of a deployment; absent, Pono follows it. */
+  notices?: {
+    ask(access: ToolAccess, id: string, to: { url: string; secret: string }): Promise<void>;
+    genuine(body: string, headers: Headers, secret: string): boolean;
+  };
+  /** Removes the site and its key; already gone counts as done. */
+  remove(access: ToolAccess, made: { id: string | null; keyId: string | null }): Promise<void>;
+}
+
 /** One kind of tool Pono can use, as its adapter gives it. Errors carry a `ToolProblem` as `code`. */
 export interface ToolHost {
   id: string;
@@ -71,6 +127,8 @@ export interface ToolHost {
     /** Already gone counts as done. */
     revoke(access: ToolAccess, id: string): Promise<void>;
   };
+  /** Hosting: the sites Pono makes there for a project (spec 025). */
+  sites?: SiteHost;
   /** What an agent may read through the tool's own MCP server (spec 038f). */
   agent?: { address: string; tools: readonly AgentTool[] };
 }

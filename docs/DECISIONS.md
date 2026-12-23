@@ -1102,3 +1102,22 @@ ouvre tout le compte, et des gestes « en lecture » rendent des mots de passe o
 
 **Conséquences** : 025 ajoute les déploiements et les journaux du site du projet, Coolify compris. Complète
 D-054.
+
+## D-057 — La version de test vit chez l'hébergeur de la personne et suit chaque spec acceptée (2026-12-23, spec 025)
+
+**Contexte** : la personne accepte une spec sur un aperçu qui s'éteint. Elle n'a nulle part où essayer
+l'application entière, ni la montrer avant l'ouverture.
+
+**Décision** :
+
+1. Le premier « Publier » est un geste. Ensuite, chaque spec acceptée met la version de test à jour.
+2. L'hébergeur construit depuis le dépôt, avec une clé qui ne lit que ce dépôt. Pono n'exécute pas ce code.
+3. La base de staging et les secrets de développement y vont. Ceux de production, jamais.
+4. « En ligne » veut dire que Pono a ouvert la page et qu'elle répond. L'hébergeur seul ne suffit pas.
+5. Un webhook ne dit rien par lui-même : il fait relire l'état. Regarder l'écran le fait relire aussi.
+   Aucune requête à la base pendant l'attente.
+6. Un échec garde l'ancienne version servie et propose une spec de correction, une seule fois.
+7. Une spec dont l'agent n'est plus relié passe à un agent relié, au départ comme à la reprise.
+
+**Conséquences** : 026 ajoute la production sur le même port `SiteHost`. Un nouvel hébergeur est un
+adaptateur. Complète D-034 et D-054.

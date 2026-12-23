@@ -1,0 +1,26 @@
+{
+  "name": "@pono/releases",
+  "private": true,
+  "type": "module",
+  "description": "The releases of a project: its test release, built by the person's own host (spec 025).",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@pono/accounts": "workspace:*",
+    "@pono/contracts": "workspace:*",
+    "@pono/platform": "workspace:*",
+    "@pono/projects": "workspace:*",
+    "@pono/tools": "workspace:*",
+    "hono": "^4.13.12",
+    "zod": "^4.6.6"
+  },
+  "devDependencies": {
+    "@pono/testing": "workspace:*",
+    "@pono/specs": "workspace:*",
+    "@pono/work": "workspace:*"
+  }
+}

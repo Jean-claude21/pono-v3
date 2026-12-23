@@ -73,6 +73,7 @@ const KIND: Record<Decision['kind'], { label: () => string; tone: string }> = {
   stuck: { label: m.inbox_kind_stuck, tone: 'state bad' },
   limit: { label: m.inbox_kind_limit, tone: 'state' },
   secret: { label: m.inbox_kind_secret, tone: 'state bad' },
+  release: { label: m.inbox_kind_release, tone: 'state bad' },
 };
 
 function Home() {

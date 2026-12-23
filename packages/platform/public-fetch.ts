@@ -54,7 +54,8 @@ const TIMEOUT_MS = 15_000;
 /**
  * A call to a server the person named (spec 038d), with their key in its headers: `https` only, never
  * a private address (checked at the connection, so a name cannot change in between), never a
- * redirect (the key would follow it), 2 MB and 15 s at most.
+ * redirect (the key would follow it; `redirect: 'manual'` gives the answer itself, not followed), 2 MB
+ * and 15 s at most.
  */
 export async function publicFetch(address: string, init: RequestInit = {}): Promise<Response> {
   const url = new URL(address);
@@ -72,7 +73,7 @@ export async function publicFetch(address: string, init: RequestInit = {}): Prom
       },
       (answer) => {
         const status = answer.statusCode ?? 502;
-        if (status >= 300 && status < 400) {
+        if (status >= 300 && status < 400 && init.redirect !== 'manual') {
           answer.destroy();
           return reject(refused());
         }
@@ -86,7 +87,7 @@ export async function publicFetch(address: string, init: RequestInit = {}): Prom
         answer.on('error', reject);
         answer.on('end', () =>
           resolve(
-            new Response([204, 205].includes(status) ? null : Buffer.concat(chunks), {
+            new Response([204, 205, 304].includes(status) ? null : Buffer.concat(chunks), {
               status,
               headers: { 'content-type': String(answer.headers['content-type'] ?? '') },
             }),

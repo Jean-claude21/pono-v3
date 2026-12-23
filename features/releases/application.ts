@@ -1,0 +1,851 @@
+import { randomBytes } from 'node:crypto';
+import type { ProjectReleasesResponse } from '@pono/contracts';
+import {
+  AppError,
+  recordJournal,
+  withAccount,
+  withSystem,
+  type Database,
+  type Vault,
+} from '@pono/platform';
+import { databaseContext, findProject } from '@pono/projects';
+import type { DeployState } from '@pono/tools';
+import {
+  cleanDetail,
+  fixRequest,
+  GIVE_UP_MS,
+  missingFor,
+  nextLook,
+  OPEN,
+  prepareRequest,
+  siteAddress,
+  siteName,
+  type ReleaseSource,
+  type ReleaseState,
+} from './domain.ts';
+import type { AskSpec, Hostings, ProjectHosting, ReleasesCode } from './ports.ts';
+
+export interface ReleasesDeps {
+  db: Database;
+  vault: Vault;
+  publicUrl: string;
+  hosting: Hostings;
+  code: ReleasesCode;
+  /** The application's development secrets (spec 021): the test release gets no other. */
+  secrets: (accountId: string, projectId: string) => Promise<Record<string, string>>;
+  ask: AskSpec;
+  /** The status of a public page, not following a redirect; throws when nothing answers. */
+  visit: (address: string) => Promise<number>;
+  capture?: ((address: string) => Promise<{ bytes: Buffer; mime: string } | null>) | undefined;
+  /** A release failed: it waits for the person. Never awaited long. */
+  onFailed?: (event: { accountId: string; releaseId: string }) => Promise<unknown>;
+  onFailure?: (code: string, error: unknown) => void;
+  pause?: (ms: number) => Promise<void>;
+}
+
+interface Person {
+  id: string;
+  login: string;
+}
+
+const STAGE = 'staging';
+/** A capture of the last releases only. */
+const IMAGES_KEPT = 10;
+const LISTED = 20;
+
+interface SiteRow {
+  project_id: string;
+  account_id: string;
+  tool_id: string;
+  key_id: string | null;
+  key_public: string | null;
+  code_key_id: string | null;
+  external_id: string | null;
+  address: string | null;
+  notice_sealed: string | null;
+  names: string[];
+  prepare_spec: string | null;
+}
+
+interface ReleaseRow {
+  id: string;
+  project_id: string;
+  account_id: string;
+  state: ReleaseState;
+  deploy_id: string | null;
+  commit_sha: string | null;
+  spec_ids: string[];
+  source: ReleaseSource;
+  failure: string | null;
+  detail: string | null;
+  fix_spec: string | null;
+  pictured: boolean;
+  created_at: Date;
+  ended_at: Date | null;
+}
+
+const RELEASE = `id, project_id, account_id, state, deploy_id, commit_sha, spec_ids, source, failure,
+  detail, fix_spec, image is not null as pictured, created_at, ended_at`;
+
+const noticeContext = (projectId: string) => `release-notice:${projectId}:${STAGE}`;
+const wait = (deps: ReleasesDeps, ms: number) =>
+  deps.pause ? deps.pause(ms) : new Promise<void>((r) => setTimeout(r, ms).unref());
+
+/* ---- who looks at a project's releases: told in memory, the page reads again (C9) ---- */
+
+const listeners = new Map<string, Set<() => void>>();
+export function followReleases(projectId: string, tell: () => void): () => void {
+  const own = listeners.get(projectId) ?? new Set();
+  listeners.set(projectId, own.add(tell));
+  return () => {
+    own.delete(tell);
+    if (!own.size) listeners.delete(projectId);
+  };
+}
+const moved = (projectId: string) => listeners.get(projectId)?.forEach((tell) => tell());
+
+/* ---- one thing at a time per project: a site is never made twice (C5) ---- */
+
+const queues = new Map<string, Promise<unknown>>();
+function inOrder<T>(projectId: string, act: () => Promise<T>): Promise<T> {
+  const before = queues.get(projectId) ?? Promise.resolve();
+  const next = before.catch(() => undefined).then(act);
+  queues.set(projectId, next);
+  void next
+    .catch(() => undefined)
+    .then(() => {
+      if (queues.get(projectId) === next) queues.delete(projectId);
+    });
+  return next;
+}
+
+const codeOf = (error: unknown) => {
+  const code = (error as { code?: unknown } | null)?.code;
+  return typeof code === 'string' && /^(tool|site|code_host|release)_[a-z_]+$/.test(code)
+    ? code
+    : 'release_failed';
+};
+
+async function siteOf(db: Database, projectId: string): Promise<SiteRow | null> {
+  return withSystem(db, async (c) => {
+    const found = await c.query<SiteRow>(
+      'select * from release_sites where project_id = $1 and stage = $2',
+      [projectId, STAGE],
+    );
+    return found.rows[0] ?? null;
+  });
+}
+
+const keep = (db: Database, projectId: string, column: string, value: string) =>
+  withSystem(db, (c) =>
+    c.query(`update release_sites set ${column} = $3 where project_id = $1 and stage = $2`, [
+      projectId,
+      STAGE,
+      value,
+    ]),
+  );
+
+async function releaseRow(db: Database, id: string): Promise<ReleaseRow | null> {
+  return withSystem(db, async (c) => {
+    const found = await c.query<ReleaseRow>(`select ${RELEASE} from releases where id = $1`, [id]);
+    return found.rows[0] ?? null;
+  });
+}
+
+/** Moves a release from one of these states; false when it had already moved. */
+async function move(
+  deps: ReleasesDeps,
+  row: { id: string; project_id: string },
+  from: readonly ReleaseState[],
+  to: ReleaseState,
+  more: { deploy?: string; commit?: string | null; failure?: string; detail?: string | null } = {},
+): Promise<boolean> {
+  const done = await withSystem(deps.db, async (c) => {
+    const updated = await c.query(
+      `update releases set state = $3, deploy_id = coalesce($4, deploy_id),
+         commit_sha = coalesce($5, commit_sha), failure = $6, detail = $7,
+         ended_at = case when $3 = any ($8) then null else now() end
+       where id = $1 and state = any ($2)`,
+      [
+        row.id,
+        from,
+        to,
+        more.deploy ?? null,
+        more.commit ?? null,
+        more.failure ?? null,
+        more.detail ?? null,
+        OPEN,
+      ],
+    );
+    return updated.rowCount === 1;
+  });
+  if (done) moved(row.project_id);
+  return done;
+}
+
+async function fail(deps: ReleasesDeps, row: ReleaseRow, failure: string, detail: string | null) {
+  if (!(await move(deps, row, OPEN, 'failed', { failure, detail }))) return;
+  await journal(deps, row, 'pono', 'release.failed', { code: failure });
+  await deps
+    .onFailed?.({ accountId: row.account_id, releaseId: row.id })
+    .catch((error) => deps.onFailure?.('release_notice', error));
+}
+
+async function journal(
+  deps: ReleasesDeps,
+  row: { account_id: string; project_id: string },
+  actor: string,
+  kind: string,
+  data: Record<string, unknown> = {},
+) {
+  await withSystem(deps.db, async (c) => {
+    const found = await c.query<{ slug: string }>('select slug from projects where id = $1', [
+      row.project_id,
+    ]);
+    await recordJournal(c, {
+      accountId: row.account_id,
+      actor,
+      kind,
+      subject: found.rows[0]?.slug ?? '',
+      data: { stage: STAGE, ...data },
+    });
+  });
+}
+
+/* ---- starting ---- */
+
+/** The staging database's address and the project's names, for the site's variables. */
+async function projectFacts(deps: ReleasesDeps, projectId: string) {
+  return withSystem(deps.db, async (c) => {
+    const found = await c.query<{
+      slug: string;
+      repository: string | null;
+      database: string | null;
+    }>(
+      `select p.slug,
+         (select external_id from project_resources where project_id = p.id and step = 'repository')
+           as repository,
+         (select sealed from project_resources where project_id = p.id and step = 'database_staging')
+           as database
+       from projects p where p.id = $1`,
+      [projectId],
+    );
+    const row = found.rows[0];
+    if (!row?.repository) throw new AppError('release_no_repository', 409);
+    return {
+      slug: row.slug,
+      repository: row.repository,
+      database: row.database
+        ? deps.vault.open(row.database, databaseContext(projectId, 'database_staging'))
+        : null,
+    };
+  });
+}
+
+async function variablesOf(
+  deps: ReleasesDeps,
+  site: Pick<SiteRow, 'account_id' | 'project_id'>,
+  facts: { database: string | null },
+  address: string,
+): Promise<Record<string, string>> {
+  return {
+    ...(await deps.secrets(site.account_id, site.project_id)),
+    ...(facts.database ? { DATABASE_URL: facts.database } : {}),
+    APP_URL: address,
+    APP_STAGE: STAGE,
+  };
+}
+
+/** Records a release and replaces the one still under way (C3); the work itself goes on apart. */
+async function begin(
+  deps: ReleasesDeps,
+  project: { id: string; accountId: string; slug: string },
+  hosting: ProjectHosting,
+  source: ReleaseSource,
+  actor: string,
+): Promise<string> {
+  const id = await withSystem(deps.db, async (c) => {
+    await c.query('select 1 from projects where id = $1 for update', [project.id]);
+    await c.query(
+      `insert into release_sites (project_id, account_id, stage, tool_id) values ($1, $2, $3, $4)
+       on conflict (project_id, stage) do update
+         set tool_id = case when release_sites.key_id is null then excluded.tool_id
+                            else release_sites.tool_id end`,
+      [project.id, project.accountId, STAGE, hosting.toolId],
+    );
+    await c.query(
+      `update releases set state = 'replaced', ended_at = now()
+       where project_id = $1 and stage = $2 and state = any ($3)`,
+      [project.id, STAGE, OPEN],
+    );
+    const made = await c.query<{ id: string }>(
+      `insert into releases (project_id, account_id, stage, source, spec_ids)
+       values ($1, $2, $3, $4, coalesce((select array_agg(s.id order by s.number) from specs s
+         where s.project_id = $1 and s.state = 'on_staging'), '{}'))
+       returning id`,
+      [project.id, project.accountId, STAGE, source],
+    );
+    await recordJournal(c, {
+      accountId: project.accountId,
+      actor,
+      kind: 'release.started',
+      subject: project.slug,
+      data: { stage: STAGE, source },
+    });
+    return made.rows[0]!.id;
+  });
+  moved(project.id);
+  void inOrder(project.id, () => run(deps, id)).catch((error) =>
+    deps.onFailure?.('release_run', error),
+  );
+  return id;
+}
+
+/** Makes what the host still lacks, writes the variables, and asks for the build. */
+async function run(deps: ReleasesDeps, id: string): Promise<void> {
+  const row = await releaseRow(deps.db, id);
+  if (row?.state !== 'starting') return;
+  let secrets: string[] = [];
+  try {
+    const hosting = await deps.hosting.of(row.project_id);
+    if (!hosting) throw new AppError('release_no_hosting', 409);
+    const facts = await projectFacts(deps, row.project_id);
+    const site = await siteReady(deps, row, hosting, facts);
+    const values = await variablesOf(deps, row, facts, site.address);
+    secrets = Object.values(values).filter((v) => v !== site.address);
+    // Remembered before they are written: a name is never left behind at the host.
+    const names = Object.keys(values);
+    const gone = site.names.filter((name) => !names.includes(name));
+    await keep(
+      deps.db,
+      row.project_id,
+      'names',
+      JSON.stringify([...new Set([...site.names, ...names])]),
+    );
+    await hosting.sites.variables(hosting.access, site.id, values, gone);
+    await keep(deps.db, row.project_id, 'names', JSON.stringify(names));
+    const deploy = await hosting.sites.deploy(hosting.access, site.id, {
+      keyId: site.keyId,
+      repository: { ...deps.code.source(facts.repository), branch: STAGE },
+    });
+    if (await move(deps, row, ['starting'], 'building', { deploy }))
+      follow(deps, { ...row, state: 'building', deploy_id: deploy }, hosting, site.id);
+  } catch (error) {
+    // The tool's own refusals are not incidents of Pono's.
+    const code = codeOf(error);
+    if (!code.startsWith('tool_')) deps.onFailure?.('release_start', error);
+    await fail(
+      deps,
+      row,
+      code,
+      code === 'release_failed' ? null : cleanDetail(messageOf(error), secrets),
+    );
+  }
+}
+
+const messageOf = (error: unknown) =>
+  error instanceof Error && !(error instanceof AppError) ? error.message : null;
+
+async function siteReady(
+  deps: ReleasesDeps,
+  row: ReleaseRow,
+  hosting: ProjectHosting,
+  facts: { slug: string; repository: string },
+): Promise<{ id: string; address: string; keyId: string; names: string[] }> {
+  const site = (await siteOf(deps.db, row.project_id))!;
+  const { access, sites } = hosting;
+  const save = (column: string, value: string) => keep(deps.db, row.project_id, column, value);
+  const name = siteName(facts.slug, STAGE, row.project_id.slice(0, 6));
+  let keyId = site.key_id;
+  let publicKey = site.key_public;
+  if (!keyId || !publicKey) {
+    const made = await sites.key(access, name);
+    await save('key_public', made.publicKey);
+    await save('key_id', made.id);
+    keyId = made.id;
+    publicKey = made.publicKey;
+  }
+  if (!site.code_key_id)
+    await save(
+      'code_key_id',
+      await deps.code.addReadKey(facts.repository, `Pono · ${hosting.name} · test`, publicKey),
+    );
+  let id = site.external_id;
+  let address = site.address;
+  if (!id || !address) {
+    const made = await sites.create(access, {
+      name,
+      place: hosting.place,
+      keyId,
+      repository: { ...deps.code.source(facts.repository), branch: STAGE },
+    });
+    // Kept first, whatever its address: what exists can be removed.
+    await save('external_id', made.id);
+    const open = siteAddress(made.address);
+    if (!open) throw new AppError('site_address_insecure', 409);
+    await save('address', open);
+    id = made.id;
+    address = open;
+  }
+  if (sites.notices && !site.notice_sealed) {
+    const secret = randomBytes(32).toString('base64url');
+    await sites.notices.ask(access, id, {
+      url: `${deps.publicUrl.replace(/\/$/, '')}/webhooks/hosting/${row.project_id}`,
+      secret,
+    });
+    await save('notice_sealed', deps.vault.seal(secret, noticeContext(row.project_id)));
+  }
+  return { id, address, keyId, names: site.names };
+}
+
+/* ---- the end of a deployment ---- */
+
+/** Asks the host only, from memory, until it is over (C9); a notice may conclude before. */
+function follow(deps: ReleasesDeps, row: ReleaseRow, hosting: ProjectHosting, siteId: string) {
+  const began = Date.now();
+  let over = false;
+  const stop = followReleases(row.project_id, () => {
+    void releaseRow(deps.db, row.id).then(
+      (now) => {
+        if (now?.state !== 'building') over = true;
+      },
+      () => undefined,
+    );
+  });
+  const loop = async () => {
+    let waited = 0;
+    while (!over && waited < GIVE_UP_MS) {
+      const next = nextLook(waited, Boolean(hosting.sites.notices));
+      await wait(deps, next);
+      waited = deps.pause ? waited + next : Date.now() - began;
+      if (over) return;
+      // A silent minute at the host is not a failure: asked again until the limit.
+      const said = await hosting.sites
+        .state(hosting.access, siteId, row.deploy_id!)
+        .catch(() => null);
+      if (said && said.state !== 'building') return conclude(deps, row, said);
+    }
+    if (!over) await fail(deps, row, 'release_timeout', null);
+  };
+  void loop()
+    .catch((error) => deps.onFailure?.('release_follow', error))
+    .finally(stop);
+}
+
+/** Reads the state of the release under way; for a notice, a look at the page, or a restart. */
+async function settle(deps: ReleasesDeps, projectId: string): Promise<void> {
+  const row = await withSystem(deps.db, async (c) => {
+    const found = await c.query<ReleaseRow>(
+      `select ${RELEASE} from releases where project_id = $1 and stage = $2 and state = 'building'`,
+      [projectId, STAGE],
+    );
+    return found.rows[0];
+  });
+  const site = row && (await siteOf(deps.db, projectId));
+  const hosting = site && (await deps.hosting.of(projectId));
+  if (!row?.deploy_id || !site?.external_id || !hosting) return;
+  const said = await hosting.sites.state(hosting.access, site.external_id, row.deploy_id);
+  if (said.state !== 'building') await conclude(deps, row, said);
+}
+
+/** The host is done: a page must answer before the release is said live (C1, C4). */
+async function conclude(deps: ReleasesDeps, row: ReleaseRow, said: DeployState): Promise<void> {
+  const site = await siteOf(deps.db, row.project_id);
+  if (!site?.address) return;
+  if (said.state === 'failed') {
+    const facts = await projectFacts(deps, row.project_id);
+    const values = await variablesOf(deps, site, facts, site.address);
+    const secrets = Object.values(values).filter((v) => v !== site.address);
+    return fail(deps, row, 'release_build', cleanDetail(said.reason, secrets));
+  }
+  // Only one of the notice, the follower and the page goes on.
+  if (!(await move(deps, row, ['building'], 'checking', { commit: said.commit }))) return;
+  await check(deps, row, site.address);
+}
+
+async function check(deps: ReleasesDeps, row: ReleaseRow, address: string): Promise<void> {
+  let last: number | null = null;
+  // A new address takes a moment: its certificate, its first start.
+  for (let i = 0; i < 12; i += 1) {
+    if (i) await wait(deps, 10_000);
+    last = await deps.visit(address).catch(() => null);
+    if (last !== null && last < 400) break;
+  }
+  if (last === null || last >= 400)
+    return fail(deps, row, 'release_no_answer', last === null ? null : `HTTP ${last}`);
+  const image = await deps.capture?.(address).catch(() => null);
+  if (image)
+    await withSystem(deps.db, async (c) => {
+      await c.query('update releases set image = $2, image_mime = $3 where id = $1', [
+        row.id,
+        image.bytes,
+        image.mime,
+      ]);
+      await c.query(
+        `update releases set image = null, image_mime = null where image is not null and id in
+           (select id from releases where project_id = $1 and stage = $2 and image is not null
+            order by created_at desc offset $3)`,
+        [row.project_id, STAGE, IMAGES_KEPT],
+      );
+    });
+  if (await move(deps, row, ['checking'], 'live')) await journal(deps, row, 'pono', 'release.live');
+}
+
+/** The host's signed notice (C8): it says nothing by itself, it makes Pono read the state. */
+export async function noticeReceived(
+  deps: ReleasesDeps,
+  projectId: string,
+  body: string,
+  headers: Headers,
+): Promise<boolean> {
+  if (!/^[0-9a-f-]{36}$/.test(projectId)) return false;
+  const site = await siteOf(deps.db, projectId);
+  const hosting = site?.notice_sealed ? await deps.hosting.of(projectId) : null;
+  if (!site?.notice_sealed || !hosting?.sites.notices) return false;
+  const secret = deps.vault.open(site.notice_sealed, noticeContext(projectId));
+  if (!hosting.sites.notices.genuine(body, headers, secret)) return false;
+  // Answered at once: opening the page may take a minute.
+  void settle(deps, projectId).catch((error) => deps.onFailure?.('release_settle', error));
+  return true;
+}
+
+/** What was under way when Pono stopped goes on, once, at the start. */
+export async function resumeReleases(deps: ReleasesDeps): Promise<number> {
+  const rows = await withSystem(deps.db, async (c) => {
+    const found = await c.query<ReleaseRow>(
+      `select ${RELEASE} from releases where stage = $1 and state = any ($2)`,
+      [STAGE, OPEN],
+    );
+    return found.rows;
+  });
+  for (const row of rows) {
+    const go = async () => {
+      if (row.state === 'starting') return inOrder(row.project_id, () => run(deps, row.id));
+      const [site, hosting] = [
+        await siteOf(deps.db, row.project_id),
+        await deps.hosting.of(row.project_id),
+      ];
+      if (!site?.external_id || !site.address || !hosting)
+        return fail(deps, row, 'release_no_hosting', null);
+      if (row.state === 'checking') return check(deps, row, site.address);
+      await settle(deps, row.project_id).catch(() => undefined);
+      follow(deps, row, hosting, site.external_id);
+    };
+    void go().catch((error) => deps.onFailure?.('release_resume', error));
+  }
+  return rows.length;
+}
+
+/* ---- what the person does ---- */
+
+/** Releases the staging branch as it is now, on the person's word (C1). */
+export async function publish(
+  deps: ReleasesDeps,
+  person: Person,
+  slug: string,
+  source: 'console' | 'assistant',
+): Promise<void> {
+  const project = await findProject(deps.db, person.id, slug);
+  if (project.state !== 'ready') throw new AppError('project_not_ready', 409);
+  const hosting = await deps.hosting.of(project.id);
+  if (!hosting) throw new AppError('release_no_hosting', 409);
+  const missing = missingFor(hosting.sites.needs, (await deps.code.paths(project.id)) ?? []);
+  if (missing.length) throw new AppError('release_not_prepared', 409);
+  await begin(
+    deps,
+    { id: project.id, accountId: person.id, slug: project.slug },
+    hosting,
+    source,
+    person.login,
+  );
+}
+
+/** A spec reached staging: the test release follows by itself, once it exists (C2). */
+export async function specAccepted(deps: ReleasesDeps, projectId: string): Promise<void> {
+  const site = await siteOf(deps.db, projectId);
+  if (!site?.external_id) return;
+  const hosting = await deps.hosting.of(projectId);
+  if (!hosting) return;
+  const slug = await withSystem(deps.db, async (c) => {
+    const found = await c.query<{ slug: string }>('select slug from projects where id = $1', [
+      projectId,
+    ]);
+    return found.rows[0]?.slug;
+  });
+  if (slug)
+    await begin(deps, { id: projectId, accountId: site.account_id, slug }, hosting, 'spec', 'pono');
+}
+
+const openSpec = (db: Database, id: string | null) =>
+  id
+    ? withSystem(db, async (c) => {
+        const found = await c.query(
+          "select 1 from specs where id = $1 and state not in ('on_staging', 'abandoned')",
+          [id],
+        );
+        return found.rowCount === 1;
+      })
+    : Promise.resolve(false);
+
+/** The spec that adds the files the host reads; asked twice, the same one (C10). */
+export async function askToPrepare(
+  deps: ReleasesDeps,
+  person: Person,
+  slug: string,
+  lang: 'fr' | 'en',
+  source: 'console' | 'assistant',
+): Promise<{ spec: string }> {
+  const project = await findProject(deps.db, person.id, slug);
+  return inOrder(project.id, async () => {
+    const hosting = await deps.hosting.of(project.id);
+    if (!hosting) throw new AppError('release_no_hosting', 409);
+    const site = await siteOf(deps.db, project.id);
+    if (await openSpec(deps.db, site?.prepare_spec ?? null)) return { spec: site!.prepare_spec! };
+    const missing = missingFor(hosting.sites.needs, (await deps.code.paths(project.id)) ?? []);
+    if (!missing.length) throw new AppError('release_prepared', 409);
+    const spec = await deps.ask(person, slug, prepareRequest(hosting.name, missing, lang), source);
+    await withSystem(deps.db, (c) =>
+      c.query(
+        `insert into release_sites (project_id, account_id, stage, tool_id, prepare_spec)
+         values ($1, $2, $3, $4, $5)
+         on conflict (project_id, stage) do update set prepare_spec = excluded.prepare_spec`,
+        [project.id, person.id, STAGE, hosting.toolId, spec.id],
+      ),
+    );
+    moved(project.id);
+    return { spec: spec.id };
+  });
+}
+
+/** The spec that repairs a failed release; asked twice, the same one. */
+export async function askForFix(
+  deps: ReleasesDeps,
+  person: Person,
+  slug: string,
+  lang: 'fr' | 'en',
+  source: 'console' | 'assistant',
+): Promise<{ spec: string }> {
+  const project = await findProject(deps.db, person.id, slug);
+  return inOrder(project.id, async () => {
+    const last = await latest(deps.db, project.id);
+    if (last?.state !== 'failed') throw new AppError('release_not_failed', 409);
+    if (await openSpec(deps.db, last.fix_spec)) return { spec: last.fix_spec! };
+    const hosting = await deps.hosting.of(project.id);
+    if (!hosting) throw new AppError('release_no_hosting', 409);
+    const spec = await deps.ask(
+      person,
+      slug,
+      fixRequest(hosting.name, last.failure ?? '', last.detail, lang),
+      source,
+    );
+    await withSystem(deps.db, (c) =>
+      c.query('update releases set fix_spec = $2 where id = $1', [last.id, spec.id]),
+    );
+    moved(project.id);
+    return { spec: spec.id };
+  });
+}
+
+const latest = (db: Database, projectId: string) =>
+  withSystem(db, async (c) => {
+    const found = await c.query<ReleaseRow>(
+      `select ${RELEASE} from releases where project_id = $1 and stage = $2
+       order by created_at desc limit 1`,
+      [projectId, STAGE],
+    );
+    return found.rows[0] ?? null;
+  });
+
+/** The failed releases that still wait for the person's word: the last of a project, not in repair. */
+export async function failedReleases(deps: Pick<ReleasesDeps, 'db'>, accountId: string) {
+  return withAccount(deps.db, accountId, async (c) => {
+    const found = await c.query<{
+      id: string;
+      slug: string;
+      name: string;
+      address: string | null;
+      ended_at: Date;
+    }>(
+      `select r.id, p.slug, p.name, s.address, r.ended_at from projects p
+       join lateral (select * from releases where project_id = p.id and stage = $2
+         order by created_at desc limit 1) r on r.state = 'failed'
+       left join release_sites s on s.project_id = p.id and s.stage = $2
+       where p.account_id = $1 and not exists (select 1 from specs
+         where id = r.fix_spec and state not in ('on_staging', 'abandoned'))`,
+      [accountId, STAGE],
+    );
+    return found.rows.map((r) => ({
+      releaseId: r.id,
+      project: { slug: r.slug, name: r.name },
+      address: r.address,
+      since: r.ended_at,
+    }));
+  });
+}
+
+/** Whether something of this project lives at its host. */
+export async function siteExists(deps: Pick<ReleasesDeps, 'db'>, projectId: string) {
+  return Boolean((await siteOf(deps.db, projectId))?.key_id);
+}
+
+/** Removes the site, both halves of its key, then what Pono kept of it (C11). */
+async function removeSite(deps: ReleasesDeps, projectId: string): Promise<boolean> {
+  return inOrder(projectId, async () => {
+    const site = await siteOf(deps.db, projectId);
+    if (!site) return false;
+    await withSystem(deps.db, (c) =>
+      c.query(
+        `update releases set state = 'replaced', ended_at = now()
+         where project_id = $1 and stage = $2 and state = any ($3)`,
+        [projectId, STAGE, OPEN],
+      ),
+    );
+    moved(projectId);
+    if (site.key_id || site.external_id) {
+      const hosting = await deps.hosting.of(projectId);
+      if (!hosting) throw new AppError('release_no_hosting', 409);
+      await hosting.sites.remove(hosting.access, { id: site.external_id, keyId: site.key_id });
+    }
+    if (site.code_key_id) {
+      const facts = await projectFacts(deps, projectId);
+      await deps.code.removeReadKey(facts.repository, site.code_key_id);
+    }
+    await withSystem(deps.db, async (c) => {
+      await c.query('delete from releases where project_id = $1 and stage = $2', [
+        projectId,
+        STAGE,
+      ]);
+      await c.query('delete from release_sites where project_id = $1 and stage = $2', [
+        projectId,
+        STAGE,
+      ]);
+    });
+    moved(projectId);
+    return true;
+  });
+}
+
+export async function takeDown(deps: ReleasesDeps, person: Person, slug: string): Promise<void> {
+  const project = await findProject(deps.db, person.id, slug);
+  let removed: boolean;
+  try {
+    removed = await removeSite(deps, project.id);
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    const code = codeOf(error);
+    throw new AppError(code === 'release_failed' ? 'release_not_removed' : code, 422);
+  }
+  if (!removed) throw new AppError('not_found', 404);
+  await journal(
+    deps,
+    { account_id: person.id, project_id: project.id },
+    person.login,
+    'release.taken_down',
+  );
+}
+
+/** The project is being deleted: its site first. */
+export async function forgetReleases(
+  deps: ReleasesDeps,
+  input: { projectId: string },
+): Promise<void> {
+  await removeSite(deps, input.projectId).catch((error) => {
+    // Said, never skipped: the site would stay online without Pono knowing it.
+    deps.onFailure?.('release_remove', error);
+    throw new AppError('release_not_removed', 409);
+  });
+}
+
+/** Where the project is released, and its releases; never a key (C7). */
+export async function projectReleases(
+  deps: ReleasesDeps,
+  person: Pick<Person, 'id'>,
+  slug: string,
+): Promise<ProjectReleasesResponse> {
+  const project = await findProject(deps.db, person.id, slug);
+  const [hosting, site] = [await deps.hosting.of(project.id), await siteOf(deps.db, project.id)];
+  // Looking also reads the state again: a lost notice costs one look, not a release.
+  await settleSoon(deps, project.id);
+  const { rows, specs } = await withAccount(deps.db, person.id, async (c) => ({
+    rows: (
+      await c.query<ReleaseRow>(
+        `select ${RELEASE} from releases where project_id = $1 and stage = $2
+         order by created_at desc limit ${LISTED}`,
+        [project.id, STAGE],
+      )
+    ).rows,
+    specs: (
+      await c.query<{ id: string; number: string; title: string }>(
+        `select id, number, title from specs where project_id = $1 and state = 'on_staging'
+         order by number`,
+        [project.id],
+      )
+    ).rows,
+  }));
+  // Read at the code host only while nothing is online yet.
+  const paths =
+    hosting && !site?.external_id ? await deps.code.paths(project.id).catch(() => null) : null;
+  const live = rows.find((r) => r.state === 'live');
+  const spec = (id: string) => specs.find((s) => s.id === id);
+  return {
+    hosting: hosting && {
+      kind: hosting.kind,
+      name: hosting.name,
+      label: hosting.label,
+      place: hosting.placeName,
+    },
+    missing: hosting && paths ? missingFor(hosting.sites.needs, paths) : [],
+    prepareSpec: (await openSpec(deps.db, site?.prepare_spec ?? null)) ? site!.prepare_spec : null,
+    address: live ? (site?.address ?? null) : null,
+    exists: Boolean(site?.key_id),
+    pending: live ? specs.filter((s) => !live.spec_ids.includes(s.id)) : [],
+    accepted: specs.length,
+    releases: rows.map((r, i) => {
+      // What this one brought: the specs the release before it did not have.
+      const before = rows.slice(i + 1).find((o) => o.state === 'live');
+      return {
+        id: r.id,
+        // Online in its time; the address now shows a newer one.
+        state: r.state === 'live' && r !== live ? 'replaced' : r.state,
+        commit: r.commit_sha,
+        failure: r.failure,
+        detail: r.detail,
+        fixSpec: r.fix_spec,
+        image: r.pictured,
+        specs: r.spec_ids
+          .filter((id) => !before?.spec_ids.includes(id))
+          .flatMap((id) => spec(id) ?? []),
+        at: r.created_at.toISOString(),
+        endedAt: r.ended_at?.toISOString() ?? null,
+      };
+    }),
+  };
+}
+
+const looked = new Map<string, number>();
+/** At most one look at the host every ten seconds, and never a page that waits for it. */
+async function settleSoon(deps: ReleasesDeps, projectId: string) {
+  if (Date.now() - (looked.get(projectId) ?? 0) < 10_000) return;
+  looked.set(projectId, Date.now());
+  if (looked.size > 500) looked.clear();
+  void settle(deps, projectId).catch(() => undefined);
+}
+
+export async function releaseImage(
+  deps: Pick<ReleasesDeps, 'db'>,
+  person: Pick<Person, 'id'>,
+  slug: string,
+  id: string,
+): Promise<{ bytes: Buffer; mime: string }> {
+  if (!/^[0-9a-f-]{36}$/.test(id)) throw new AppError('not_found', 404);
+  const project = await findProject(deps.db, person.id, slug);
+  const row = await withAccount(deps.db, person.id, async (c) => {
+    const found = await c.query<{ image: Buffer | null; image_mime: string | null }>(
+      'select image, image_mime from releases where id = $1 and project_id = $2',
+      [id, project.id],
+    );
+    return found.rows[0];
+  });
+  if (!row?.image) throw new AppError('not_found', 404);
+  return { bytes: row.image, mime: row.image_mime ?? 'image/webp' };
+}

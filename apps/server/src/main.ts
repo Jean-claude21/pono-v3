@@ -32,8 +32,8 @@ import {
 } from '@pono/adapter-images';
 import { imagesRoutes, type ImagesDeps } from '@pono/images';
 import { autonomyRoutes, autonomyRules, type AutonomyDeps } from '@pono/autonomy';
-import { secretsRoutes, type SecretsDeps } from '@pono/secrets';
-import { inboxRoutes, notifyWaiting, sendSummaries, type InboxDeps } from '@pono/inbox';
+import { developmentSecrets, secretsRoutes, type SecretsDeps } from '@pono/secrets';
+import { inboxRoutes, notifyWaiting, releaseKey, sendSummaries, type InboxDeps } from '@pono/inbox';
 import { dataLink, deleteAccount, privacyRoutes, type PrivacyDeps } from '@pono/privacy';
 import { resendMailer, resendTool } from '@pono/adapter-resend';
 import {
@@ -43,8 +43,21 @@ import {
   toolsRoutes,
   agentTools,
   callAgentTool,
+  projectHosting,
   type ToolsDeps,
 } from '@pono/tools';
+import {
+  callReleaseTool,
+  failedReleases,
+  forgetReleases,
+  hostingNoticeRoutes,
+  releasesRoutes,
+  releaseTool,
+  resumeReleases,
+  siteExists,
+  specAccepted,
+  type ReleasesDeps,
+} from '@pono/releases';
 import {
   codeHostRoutes,
   continueWork,
@@ -70,6 +83,7 @@ import {
   type WorkDeps,
   refreshAppSecrets,
   projectFiles,
+  stagingPaths,
 } from '@pono/work';
 import {
   checksFailed as specChecksFailed,
@@ -104,6 +118,7 @@ import {
   type MonitoringDeps,
 } from '@pono/monitoring';
 import {
+  AppError,
   bypassesRowLevelSecurity,
   createDatabase,
   createLogger,
@@ -226,6 +241,18 @@ const inbox: InboxDeps | undefined = db
           : null,
       publicUrl: config.PONO_PUBLIC_URL,
       onFailure: (code, error) => incident('inbox', code, error),
+      others: async (accountId) =>
+        (await failedReleases({ db }, accountId)).map((r) => ({
+          kind: 'release' as const,
+          project: r.project,
+          subject: r.address ? new URL(r.address).host : r.project.name,
+          verdict: null,
+          since: r.since,
+          resumesAt: null,
+          held: null,
+          path: `/projects/${r.project.slug}?tab=publish`,
+          key: releaseKey(r.releaseId),
+        })),
       wakeAt: (at) => alarmClock.wakeAt(at),
     }
   : undefined;
@@ -259,6 +286,9 @@ const secrets: SecretsDeps | undefined =
       }
     : undefined;
 
+const camera = config.PONO_BROWSER_PATH
+  ? browserCamera({ executablePath: config.PONO_BROWSER_PATH })
+  : undefined;
 const work: WorkDeps | undefined =
   db && vault && sandboxHost
     ? {
@@ -268,9 +298,7 @@ const work: WorkDeps | undefined =
         bridge: webSocketBridge(),
         ...(images ? { images } : {}),
         ...(secrets ? { secrets } : {}),
-        ...(config.PONO_BROWSER_PATH
-          ? { camera: browserCamera({ executablePath: config.PONO_BROWSER_PATH }) }
-          : {}),
+        ...(camera ? { camera } : {}),
         ...(codeHost
           ? {
               changes: {
@@ -321,11 +349,47 @@ const tools: ToolsDeps | undefined =
         onFailure: (code, error) => incident('tools', code, error),
       }
     : undefined;
-// The agent reads the project's own places at these tools, never with the key (spec 038f).
+// The test release of a project, built by the host its person chose (spec 025).
+const releases: ReleasesDeps | undefined =
+  db && vault && tools && work && secrets && codeHost
+    ? {
+        db,
+        vault,
+        publicUrl: config.PONO_PUBLIC_URL,
+        hosting: { of: (projectId) => projectHosting(tools, projectId) },
+        code: {
+          paths: (projectId) => stagingPaths(work, projectId),
+          source: (repository) => codeHost.source(repository),
+          addReadKey: (repository, title, key) => codeHost.addReadKey(repository, title, key),
+          removeReadKey: (repository, id) => codeHost.removeReadKey(repository, id),
+        },
+        secrets: async (accountId, projectId) =>
+          (await developmentSecrets(secrets, accountId, projectId)).variables,
+        ask: async (person, slug, input, source) => {
+          if (!specs) throw new AppError('sandbox_unconfigured', 503);
+          // The person's click is their word: the spec starts at once (D-019).
+          return proposeSpec(specs, person, slug, { ...input, launch: true }, source);
+        },
+        visit: async (address) => (await publicFetch(address, { redirect: 'manual' })).status,
+        ...(camera ? { capture: (address: string) => camera.capture(address) } : {}),
+        onFailed: async (event) => (inbox ? notifyWaiting(inbox, event) : undefined),
+        onFailure: (code, error) => incident('releases', code, error),
+      }
+    : undefined;
+if (tools && releases) tools.siteExists = (projectId) => siteExists(releases, projectId);
+
+// The agent reads the project's own places at these tools, never with the key (spec 038f), and its
+// own test release (025).
 if (work && tools)
   work.outside = {
-    list: (projectId) => agentTools(tools, projectId),
-    call: (projectId, name, args) => callAgentTool(tools, projectId, name, args),
+    list: async (projectId) => [
+      ...(await agentTools(tools, projectId)),
+      ...((await projectHosting(tools, projectId))?.agentReads && releases ? [releaseTool] : []),
+    ],
+    call: (projectId, name, args) =>
+      releases && name === releaseTool.name
+        ? callReleaseTool(releases, projectId)
+        : callAgentTool(tools, projectId, name, args),
   };
 if (projects && tools)
   projects.ownDatabase = (person, project, choice) =>
@@ -336,6 +400,7 @@ if (projects && tools)
 if (projects)
   projects.beforeDelete = async (input) => {
     if (work) await forgetProjectWork(work, input);
+    if (releases) await forgetReleases(releases, input);
     if (tools) await forgetProjectTools(tools, input);
   };
 
@@ -358,6 +423,7 @@ const specs: SpecsDeps | undefined =
         db,
         onFailure: (code, error) => incident('spec', code, error),
         wakeAt: (at) => alarmClock.wakeAt(at),
+        onStaging: async (projectId) => (releases ? specAccepted(releases, projectId) : undefined),
         autonomy: { rules: (projectId, at) => autonomyRules({ db }, projectId, at) },
         onWaiting: async (event) => (inbox ? notifyWaiting(inbox, event) : undefined),
         work: {
@@ -514,6 +580,12 @@ const app = createApp(
           ...(secrets ? [secretsRoutes({ deps: secrets, publicUrl: config.PONO_PUBLIC_URL })] : []),
           ...(library ? [libraryRoutes({ deps: library, publicUrl: config.PONO_PUBLIC_URL })] : []),
           ...(tools ? [toolsRoutes({ deps: tools, publicUrl: config.PONO_PUBLIC_URL })] : []),
+          ...(releases
+            ? [
+                releasesRoutes({ deps: releases, publicUrl: config.PONO_PUBLIC_URL }),
+                hostingNoticeRoutes({ deps: releases }),
+              ]
+            : []),
           ...(inbox ? [inboxRoutes({ deps: inbox })] : []),
           ...(privacy
             ? [
@@ -538,6 +610,7 @@ const app = createApp(
               secrets,
               tools,
               library,
+              releases,
               inbox,
               autonomy,
               ...(privacy
@@ -576,6 +649,12 @@ serve({ fetch: app.fetch, port: config.PORT, hostname: '0.0.0.0' }, ({ port }) =
         }),
       );
   }
+  // Releases under way when the previous process stopped (025), once.
+  if (releases)
+    resumeReleases(releases).then(
+      (count) => log.info('releases resumed', { count }),
+      (error) => incident('releases', 'release_resume', error),
+    );
   // New skills start a bench pass once, when PONO_BENCH=auto (spec 024); never on a timer.
   if (bench) {
     autoBench(bench).then(
