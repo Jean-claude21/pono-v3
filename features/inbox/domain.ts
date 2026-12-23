@@ -32,7 +32,7 @@ const WHAT = {
     stuck: 'une spec arrêtée',
     limit: 'agent à sa limite',
     secret: 'un secret demandé',
-    release: 'version de test en échec',
+    release: 'publication en échec',
   },
   en: {
     validate: 'a spec to validate',
@@ -40,7 +40,7 @@ const WHAT = {
     stuck: 'a stopped spec',
     limit: 'agent at its limit',
     secret: 'a secret asked',
-    release: 'test release failed',
+    release: 'release failed',
   },
 } as const;
 
@@ -51,8 +51,7 @@ const LEAD = {
     stuck: 'Ton agent s’est arrêté sans livrer. Dis-lui quoi changer, ou abandonne la spec.',
     limit: 'Ton agent a atteint sa limite d’usage avant de livrer. Relance-le avec « changer ».',
     secret: 'Ton agent a besoin d’un secret de ton application. Tu le donnes dans la console.',
-    release:
-      'La version de test n’est pas en ligne comme prévu. Tu peux demander la correction ou réessayer.',
+    release: 'La publication ne s’est pas terminée. Tu peux demander la correction ou réessayer.',
   },
   en: {
     validate: 'Pono proposes the next spec. It waits for your « yes » to start.',
@@ -60,7 +59,7 @@ const LEAD = {
     stuck: 'Your agent stopped without delivering. Tell it what to change, or abandon the spec.',
     limit: 'Your agent reached its usage limit before delivering. Start it again with « change ».',
     secret: 'Your agent needs a secret of your application. You give it in the console.',
-    release: 'The test release is not online as expected. You can ask for the repair or try again.',
+    release: 'The release did not finish. You can ask for the repair or try again.',
   },
 } as const;
 

@@ -1,22 +1,42 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { ProjectReleasesResponse } from '@pono/contracts';
+import type {
+  LiveChecksResponse,
+  LiveReleasesResponse,
+  ProjectReleasesResponse,
+} from '@pono/contracts';
 
 export interface Releases {
   read: ProjectReleasesResponse | null;
+  live: LiveReleasesResponse | null;
+  /** Read only while someone looks at them: they ask the code host. */
+  checks: LiveChecksResponse | 'unread' | null;
   failed: boolean;
   load: () => Promise<void>;
+}
+
+async function get<T>(path: string): Promise<T | null> {
+  const response = await fetch(path, { credentials: 'same-origin' }).catch(() => null);
+  return response?.ok ? ((await response.json()) as T) : null;
 }
 
 /** The releases of a project; while someone watches, read again when Pono says something moved. */
 export function useReleases(slug: string, ready: boolean, watching: boolean): Releases {
   const [read, setRead] = useState<ProjectReleasesResponse | null>(null);
+  const [live, setLive] = useState<LiveReleasesResponse | null>(null);
+  const [checks, setChecks] = useState<Releases['checks']>(null);
   const [failed, setFailed] = useState(false);
   const base = `/v1/projects/${slug}/releases`;
   const load = useCallback(async () => {
-    const response = await fetch(base, { credentials: 'same-origin' }).catch(() => null);
-    setFailed(!response?.ok);
-    if (response?.ok) setRead((await response.json()) as ProjectReleasesResponse);
-  }, [base]);
+    const [test, online] = await Promise.all([
+      get<ProjectReleasesResponse>(base),
+      get<LiveReleasesResponse>(`${base}/live`),
+    ]);
+    setFailed(!test || !online);
+    if (test) setRead(test);
+    if (online) setLive(online);
+    if (watching && test?.hosting)
+      setChecks((await get<LiveChecksResponse>(`${base}/live/checks`)) ?? 'unread');
+  }, [base, watching]);
   useEffect(() => {
     if (ready) void load();
   }, [ready, load]);
@@ -33,5 +53,5 @@ export function useReleases(slug: string, ready: boolean, watching: boolean): Re
     };
     return () => events.close();
   }, [base, ready, watching, load]);
-  return { read, failed, load };
+  return { read, live, checks, failed, load };
 }

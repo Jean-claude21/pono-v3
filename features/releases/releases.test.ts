@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { Hono } from 'hono';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ACCOUNTS_MIGRATIONS, signIn } from '@pono/accounts';
-import type { ProjectReleasesResponse } from '@pono/contracts';
+import type { LiveReleasesResponse, ProjectReleasesResponse } from '@pono/contracts';
 import {
   createDatabase,
   createVault,
@@ -17,9 +17,17 @@ import { createTestDatabase, type TestDatabase } from '@pono/testing';
 import { TOOLS_MIGRATIONS, type DeployState, type SiteHost } from '@pono/tools';
 import { WORK_MIGRATIONS } from '@pono/work';
 import { SPECS_MIGRATIONS } from '@pono/specs';
-import { cleanDetail, missingFor, nextLook, siteAddress, siteName } from './domain.ts';
+import {
+  breakingMigrations,
+  cleanDetail,
+  missingFor,
+  nextLook,
+  siteAddress,
+  siteName,
+} from './domain.ts';
 import {
   callReleaseTool,
+  goLive,
   failedReleases,
   forgetReleases,
   hostingNoticeRoutes,
@@ -40,6 +48,25 @@ describe('the rules of a release (025)', () => {
     expect(said).toBe('npm ERR ••• at postgres://••• red');
     expect(cleanDetail('x'.repeat(5000), [])).toHaveLength(2001);
     expect(cleanDetail(null, [])).toBeNull();
+  });
+  it('knows the migrations the version online does not survive (026: C4)', () => {
+    const at = (sql: string | null) => breakingMigrations([{ path: 'm', sql }]).length === 1;
+    for (const bad of [
+      'drop table t',
+      'ALTER TABLE t DROP COLUMN v',
+      'alter table t rename column a to b',
+      'alter table t alter column a type int using a::int',
+      'alter table t alter a set not null',
+      'delete from t',
+      null,
+    ])
+      expect(at(bad), String(bad)).toBe(true);
+    for (const good of [
+      'create table t (a text not null)',
+      'alter table t add column v int',
+      'create index on t (a) -- never drop table t',
+    ])
+      expect(at(good), good).toBe(false);
   });
   it('opens public https addresses only, and names a site simply', () => {
     expect(siteAddress('https://a.example/x')).toBe('https://a.example');
@@ -78,6 +105,13 @@ describe.skipIf(!adminUrl)('the test release on Postgres (025)', () => {
   let hosted: boolean;
   let agentReads: boolean;
   let queries: number;
+  /** The production side: the repository, the database copies, what each site was given. */
+  let compared: string | null;
+  let ahead: Awaited<ReturnType<ReleasesDeps['code']['ahead']>>;
+  let story: string[];
+  let copies: 'ok' | 'full';
+  let given: Record<string, string>;
+  let perSite: Record<string, Record<string, string>>;
 
   const sites: SiteHost = {
     needs: ['Dockerfile'],
@@ -89,9 +123,14 @@ describe.skipIf(!adminUrl)('the test release on Postgres (025)', () => {
       if (breaks === 'create')
         throw Object.assign(new Error('down'), { code: 'tool_unreachable', status: 500 });
       made.sites.push(input.name);
-      return { id: `s${made.sites.length}`, address: 'https://test.example' };
+      const live = input.repository.branch === 'main';
+      return {
+        id: `s${made.sites.length}`,
+        address: live ? 'https://live.example' : 'https://test.example',
+      };
     },
-    variables: async (_access, _id, values, gone) => {
+    variables: async (_access, id, values, gone) => {
+      perSite[id] = { ...values };
       if (breaks === 'variables')
         throw Object.assign(new Error('refused'), { code: 'tool_key_refused', status: 401 });
       made.variables = { ...made.variables, ...values };
@@ -102,6 +141,10 @@ describe.skipIf(!adminUrl)('the test release on Postgres (025)', () => {
       const id = `d${deploys.size + 1}`;
       deploys.set(id, { state: 'building', commit: null, reason: null });
       return id;
+    },
+    back: async (_access, _id, to) => {
+      story.push(`back ${to.deploy}`);
+      return to.deploy;
     },
     state: async (_access, _id, deploy) => deploys.get(deploy)!,
     log: async () => 'listening, key dev-secret-value',
@@ -143,6 +186,18 @@ describe.skipIf(!adminUrl)('the test release on Postgres (025)', () => {
     hosted = true;
     agentReads = true;
     queries = 0;
+    ahead = {
+      commit: 'abcdef1234',
+      commits: 1,
+      checks: 'success',
+      failed: [],
+      migrations: [],
+      whole: true,
+    };
+    story = [];
+    copies = 'ok';
+    given = { MAIL_API_KEY: 'live-secret-value' };
+    perSite = {};
     deps = {
       db,
       vault,
@@ -187,8 +242,31 @@ describe.skipIf(!adminUrl)('the test release on Postgres (025)', () => {
           return 'c1';
         },
         removeReadKey: async () => void (codeKeys = []),
+        ahead: async (_repository, served) => {
+          compared = served;
+          return ahead;
+        },
+        promote: async (_repository, { commit }) => {
+          story.push(`merge ${commit}`);
+          return { commit: 'merged' };
+        },
       },
-      secrets: async () => ({ MAIL_API_KEY: 'dev-secret-value' }),
+      secrets: async (_account, _project, stage) =>
+        stage === 'production' ? given : { MAIL_API_KEY: 'dev-secret-value' },
+      databases: {
+        take: async (id) => {
+          if (copies === 'full')
+            throw Object.assign(new Error('full'), { code: 'release_database_failed' });
+          story.push(`copy ${id}`);
+          return { id: `snap${story.length}`, at: new Date('2026-12-23T10:00:00Z') };
+        },
+        restore: async (id, snapshot) => {
+          story.push(`restore ${id} ${snapshot}`);
+          return { kept: 'old' };
+        },
+        forget: async (_id, kept) => void story.push(`forget ${kept}`),
+        clear: async (id) => void story.push(`clear ${id}`),
+      },
       ask: async (person, slug, input) => {
         asks.push(input);
         return { id: await spec(person.id, slug, `9${asks.length}0`, 'in_progress') };
@@ -522,5 +600,200 @@ describe.skipIf(!adminUrl)('the test release on Postgres (025)', () => {
     expect((await eve.read()).releases).toEqual([]);
     hosted = false;
     expect((await eve.call('POST')).body.error.code).toBe('release_no_hosting');
+  });
+
+  /* ---- going live (026) ---- */
+
+  async function untilLive(who: Someone, state: string) {
+    for (let i = 0; i < 200; i += 1) {
+      const read = (await who.call('GET', '/live')).body as LiveReleasesResponse;
+      if (read.releases[0]?.state === state) return read;
+      pauses.splice(0).forEach((go) => go());
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    throw new Error(`live never ${state}`);
+  }
+  const yes = { commit: 'abcdef1234', accept: [] as string[] };
+  async function tested(who: Someone) {
+    await who.call('POST');
+    await until(who, 'building');
+    finish('ready');
+    await until(who, 'live');
+  }
+  async function live(who: Someone, body: object = yes) {
+    const asked = await who.call('POST', '/live', body);
+    expect(asked).toEqual({ status: 202, body: null });
+    await untilLive(who, 'building');
+    finish('ready');
+    return untilLive(who, 'live');
+  }
+
+  it('goes live with the exact commit in test, its own database and secrets (026: C1, C5, C6)', async () => {
+    const ana = await person();
+    const first = await spec(ana.account.id, 'shop', '001');
+    expect((await ana.call('GET', '/live/checks')).body.checks[0]).toMatchObject({
+      state: 'blocks',
+      reason: 'test_missing',
+    });
+    await tested(ana);
+    // Accepted after the test release: not part of what goes live.
+    await spec(ana.account.id, 'shop', '002');
+    const read = await live(ana);
+    expect(story).toEqual(['copy db2', 'merge abcdef1234']);
+    expect(read).toMatchObject({
+      address: 'https://live.example',
+      previous: null,
+      database: null,
+      pending: [{ number: '002' }],
+      releases: [{ specs: [{ id: first }], back: false }],
+    });
+    expect(perSite.s2).toEqual({
+      MAIL_API_KEY: 'live-secret-value',
+      DATABASE_URL: 'postgres://production',
+      APP_URL: 'https://live.example',
+      APP_STAGE: 'production',
+    });
+    expect(Object.values(perSite.s1!)).not.toContain('live-secret-value');
+    expect(JSON.stringify(read)).not.toMatch(/secret-value|postgres:|host-key/);
+    // The test release is where it was.
+    expect((await ana.read()).address).toBe('https://test.example');
+  });
+
+  it('refuses what is not ready, and asks before a risk (026: C2, C3, C4)', async () => {
+    const ana = await person();
+    await tested(ana);
+    const no = async (code: string, body: object = yes) =>
+      expect((await ana.call('POST', '/live', body)).body).toEqual({ error: { code } });
+    ahead = { ...ahead, commit: 'newer' };
+    await no('release_moved');
+    await no('release_not_ready', { ...yes, commit: 'newer' });
+    ahead = { ...ahead, commit: yes.commit, checks: 'failure', failed: ['checks'] };
+    await no('release_not_ready');
+    ahead = {
+      ...ahead,
+      checks: 'success',
+      failed: [],
+      migrations: [{ path: 'migrations/0002.sql', sql: 'alter table t drop column v;' }],
+    };
+    given = {};
+    await no('release_confirm', { ...yes, accept: ['keys'] });
+    // Counted by commit: a change pushed without a spec can go live too.
+    expect((await ana.call('GET', '/live/checks')).body.changes).toBe(1);
+    expect((await ana.call('GET', '/live/checks')).body.checks.slice(2)).toEqual([
+      { id: 'keys', state: 'warns', reason: 'keys_missing', items: ['MAIL_API_KEY'] },
+      {
+        id: 'migrations',
+        state: 'warns',
+        reason: 'migrations_breaking',
+        items: ['migrations/0002.sql'],
+      },
+    ]);
+    expect(story).toEqual([]);
+    await live(ana, { ...yes, accept: ['keys', 'migrations'] });
+    const written = await withSystem(db, (c) =>
+      c.query(
+        `select data from journal where account_id = $1 and kind = 'release.started'
+         and data->>'stage' = 'production'`,
+        [ana.account.id],
+      ),
+    );
+    expect(written.rows).toMatchObject([{ data: { accepted: ['keys', 'migrations'] } }]);
+  });
+
+  it('merges nothing when the database cannot be copied, nor twice after a stop (026: C5, C10)', async () => {
+    const ana = await person();
+    await tested(ana);
+    copies = 'full';
+    await ana.call('POST', '/live', yes);
+    expect((await untilLive(ana, 'failed')).releases[0]).toMatchObject({
+      failure: 'release_database_failed',
+    });
+    expect(story).toEqual([]);
+    expect(await failedReleases({ db }, ana.account.id)).toHaveLength(1);
+    copies = 'ok';
+    breaks = 'create';
+    await ana.call('POST', '/live', yes);
+    await untilLive(ana, 'failed');
+    expect(story).toEqual(['copy db2', 'merge abcdef1234']);
+    // Pono stopped between the copy and the end: the same release goes on, without a second copy.
+    breaks = null;
+    await withSystem(db, (c) =>
+      c.query(
+        `update releases set state = 'starting', failure = null where id =
+           (select id from releases where project_id = $1 and stage = 'production'
+            order by created_at desc limit 1)`,
+        [ana.project],
+      ),
+    );
+    await resumeReleases(deps);
+    await untilLive(ana, 'building');
+    expect(story.filter((s) => s.startsWith('copy'))).toHaveLength(1);
+  });
+
+  it('goes back without touching the database, then puts it back on the written name (026: C7, C8)', async () => {
+    const ana = await person();
+    await tested(ana);
+    const one = await live(ana);
+    expect((await ana.call('POST', '/live/back')).body).toEqual({
+      error: { code: 'release_no_earlier' },
+    });
+    ahead = { ...ahead, migrations: [{ path: 'migrations/2.sql', sql: 'drop table t;' }] };
+    const two = await live(ana, { ...yes, accept: ['migrations'] });
+    expect(two.previous).toMatchObject({ id: one.releases[0]!.id, needsDatabase: true });
+    expect((await ana.call('POST', '/live/database', { name: 'Shop' })).body).toEqual({
+      error: { code: 'release_no_copy' },
+    });
+    story = [];
+    expect((await ana.call('POST', '/live/back')).status).toBe(202);
+    const back = await untilLive(ana, 'live');
+    expect(story).toEqual(['back d2']);
+    expect(back).toMatchObject({
+      previous: null,
+      database: { at: '2026-12-23T10:00:00.000Z', needed: true },
+      releases: [{ back: true }, { state: 'replaced' }, { state: 'replaced' }],
+    });
+    expect((await ana.call('POST', '/live/database', { name: 'shop' })).status).toBe(422);
+    expect((await ana.call('POST', '/live/database', { name: 'Shop' })).status).toBe(204);
+    expect(story[1]).toMatch(/^restore db2 snap/);
+    const after = (await ana.call('GET', '/live')).body as LiveReleasesResponse;
+    expect(after.database).toBeNull();
+    expect(after.restoredAt).not.toBeNull();
+    // Forward again: what the restoration replaced is let go, and going back means version one.
+    story = [];
+    ahead = { ...ahead, migrations: [] };
+    const three = await live(ana);
+    // Read against the version people saw, not the end of main.
+    expect(compared).toBe(back.releases[0]!.commit);
+    expect(story).toEqual(['copy db2', 'forget old', 'merge abcdef1234']);
+    expect(three.previous).toMatchObject({ id: one.releases[0]!.id, needsDatabase: false });
+  });
+
+  it('keeps the version before when a build fails, and removes both sites (026: C9, C13)', async () => {
+    const ana = await person();
+    await tested(ana);
+    await live(ana);
+    await ana.call('POST', '/live', yes);
+    await untilLive(ana, 'building');
+    expect((await ana.call('POST', '/live', yes)).body).toEqual({
+      error: { code: 'release_busy' },
+    });
+    finish('failed', 'boom live-secret-value');
+    const failed = await untilLive(ana, 'failed');
+    expect(failed).toMatchObject({ address: 'https://live.example' });
+    expect(failed.releases[0]!.detail).toBe('boom •••');
+    await ana.call('POST', '/live/fix', { locale: 'fr' });
+    expect(asks[0]!.title).toBe('Corriger la mise en ligne');
+    await forgetReleases(deps, { projectId: ana.project });
+    expect(story.at(-1)).toBe('clear db2');
+    expect(await siteExists({ db }, ana.project)).toBe(false);
+  });
+
+  it('is only for its owner (026: C11)', async () => {
+    const [ana, ben] = [await person(), await person()];
+    await tested(ana);
+    await expect(goLive(deps, ben.account, 'shop', yes, 'assistant')).rejects.toMatchObject({
+      code: 'release_not_ready',
+    });
+    expect(story).toEqual([]);
   });
 });

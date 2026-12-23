@@ -5,7 +5,12 @@ import * as m from '@/paraglide/messages.js';
 import { getLocale, locales, setLocale, type Locale } from '@/paraglide/runtime.js';
 
 export const legalName = (key: LegalKey): string =>
-  ({ notice: m.legal_notice(), terms: m.legal_terms(), privacy: m.legal_privacy() })[key];
+  ({
+    notice: m.legal_notice(),
+    terms: m.legal_terms(),
+    privacy: m.legal_privacy(),
+    processing: m.legal_processing(),
+  })[key];
 
 const LOCALE_LABEL: Record<Locale, () => string> = { fr: m.language_fr, en: m.language_en };
 

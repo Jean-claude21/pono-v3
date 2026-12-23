@@ -1,4 +1,4 @@
-import type { ProjectReleasesResponse } from '@pono/contracts';
+import type { LiveChecksResponse, ProjectReleasesResponse } from '@pono/contracts';
 import * as m from '@/paraglide/messages.js';
 import { problemText } from '@/tools/labels.ts';
 
@@ -33,6 +33,9 @@ const FAILURE: Record<string, () => string> = {
   site_address_insecure: m.release_failure_address,
   site_no_address: m.release_failure_address,
   code_host_failed: m.release_failure_code_host,
+  release_database_failed: m.release_failure_database,
+  release_not_merged: m.release_failure_not_merged,
+  release_moved: m.release_failure_moved,
 };
 /** Why a release failed, in the person's words. */
 export const failureText = (code: string | null): string =>
@@ -47,8 +50,41 @@ export const isRepairable = (code: string | null) =>
 const PROBLEM: Record<string, () => string> = {
   agent_not_connected: m.release_problem_agent,
   release_not_removed: m.release_problem_not_removed,
+  release_busy: m.release_problem_busy,
+  release_not_ready: m.release_problem_not_ready,
+  release_confirm: m.release_problem_not_ready,
+  confirmation_mismatch: m.release_problem_name,
 };
 /** Why an action was refused. */
 export const actionText = (code: string): string =>
   PROBLEM[code]?.() ??
   (code in FAILURE || code.startsWith('tool_') ? failureText(code) : m.release_problem_other());
+
+/** Failures before anything moved at the host: the text already says that nothing went live. */
+export const NOTHING_ONLINE: ReadonlySet<string> = new Set([
+  'release_database_failed',
+  'release_not_merged',
+  'release_moved',
+]);
+
+type Check = LiveChecksResponse['checks'][number];
+export const CHECK_LABEL: Record<Check['id'], () => string> = {
+  test: m.release_check_test,
+  ci: m.release_check_ci,
+  keys: m.release_check_keys,
+  migrations: m.release_check_migrations,
+};
+const WHY: Record<string, (items: { items: string }) => string> = {
+  test_missing: () => m.release_why_test_missing(),
+  test_moving: () => m.release_why_test_moving(),
+  test_failed: () => m.release_why_test_failed(),
+  test_behind: () => m.release_why_test_behind(),
+  ci_failure: m.release_why_ci_failure,
+  ci_pending: () => m.release_why_ci_pending(),
+  ci_none: () => m.release_why_ci_none(),
+  keys_missing: m.release_why_keys_missing,
+  migrations_breaking: m.release_why_migrations_breaking,
+  migrations_unread: () => m.release_why_migrations_unread(),
+};
+export const checkWhy = (reason: string, items: readonly string[]) =>
+  WHY[reason]?.({ items: items.join(', ') }) ?? '';

@@ -4,7 +4,7 @@
  * exist in the code or the setup (hosts, providers, cookies): a spec that collects new data or
  * adds a provider updates these pages in the same PR.
  */
-export type LegalKey = 'notice' | 'terms' | 'privacy';
+export type LegalKey = 'notice' | 'terms' | 'privacy' | 'processing';
 
 export interface LegalPage {
   title: string;
@@ -13,12 +13,13 @@ export interface LegalPage {
 }
 export type LegalPages = Record<LegalKey, LegalPage>;
 
-export const LEGAL_ORDER: LegalKey[] = ['notice', 'terms', 'privacy'];
+export const LEGAL_ORDER: LegalKey[] = ['notice', 'terms', 'privacy', 'processing'];
 
 export const LEGAL_PATHS: Record<LegalKey, string> = {
   notice: '/legal/notice',
   terms: '/legal/terms',
   privacy: '/legal/privacy',
+  processing: '/legal/processing',
 };
 
 /**
@@ -28,7 +29,8 @@ export const LEGAL_PATHS: Record<LegalKey, string> = {
 export const LEGAL_DATES: Record<LegalKey, string> = {
   notice: '2026-12-17',
   terms: '2026-12-17',
-  privacy: '2026-12-22',
+  privacy: '2026-12-23',
+  processing: '2026-12-23',
 };
 
 export const LEGAL_MAIL = 'contact@kete.digital';

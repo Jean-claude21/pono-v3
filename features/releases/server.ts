@@ -1,6 +1,10 @@
 import { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
-import type { ProjectReleasesResponse } from '@pono/contracts';
+import type {
+  LiveChecksResponse,
+  LiveReleasesResponse,
+  ProjectReleasesResponse,
+} from '@pono/contracts';
 import { requireSession, sameOrigin, type AccountEnv } from '@pono/accounts';
 import { AppError } from '@pono/platform';
 import { findProject } from '@pono/projects';
@@ -15,6 +19,7 @@ import {
   takeDown,
   type ReleasesDeps,
 } from './application.ts';
+import { goBack, goLive, liveChecks, liveReleases, restoreDatabase } from './production.ts';
 
 export interface ReleasesRoutesOptions {
   deps: ReleasesDeps;
@@ -53,6 +58,50 @@ export function releasesRoutes({ deps, publicUrl }: ReleasesRoutesOptions): Hono
   app.post(`${base}/fix`, async (c) =>
     c.json(await askForFix(deps, c.get('account'), slug(c), await lang(c), 'console'), 201),
   );
+  // What everyone sees (spec 026).
+  const live = `${base}/live`;
+  app.get(live, async (c) =>
+    c.json<LiveReleasesResponse>(await liveReleases(deps, c.get('account'), slug(c))),
+  );
+  app.get(`${live}/checks`, async (c) =>
+    c.json<LiveChecksResponse>(await liveChecks(deps, c.get('account'), slug(c))),
+  );
+  app.post(live, async (c) => {
+    const body = (await c.req.json().catch(() => null)) as {
+      commit?: unknown;
+      accept?: unknown;
+    } | null;
+    await goLive(
+      deps,
+      c.get('account'),
+      slug(c),
+      {
+        commit: String(body?.commit ?? ''),
+        accept: Array.isArray(body?.accept) ? body.accept.map(String) : [],
+      },
+      'console',
+    );
+    return c.body(null, 202);
+  });
+  app.post(`${live}/back`, async (c) => {
+    await goBack(deps, c.get('account'), slug(c), 'console');
+    return c.body(null, 202);
+  });
+  app.post(`${live}/database`, async (c) => {
+    const body = (await c.req.json().catch(() => null)) as { name?: unknown } | null;
+    await restoreDatabase(deps, c.get('account'), slug(c), body?.name);
+    return c.body(null, 204);
+  });
+  app.post(`${live}/fix`, async (c) =>
+    c.json(
+      await askForFix(deps, c.get('account'), slug(c), await lang(c), 'console', 'production'),
+      201,
+    ),
+  );
+  app.delete(live, async (c) => {
+    await takeDown(deps, c.get('account'), slug(c), 'production');
+    return c.body(null, 204);
+  });
   app.get(`${base}/events`, async (c) => {
     const project = await findProject(deps.db, c.get('account').id, slug(c));
     return streamSSE(c, async (stream) => {
@@ -100,11 +149,12 @@ export function releasesRoutes({ deps, publicUrl }: ReleasesRoutesOptions): Hono
 /** Where the hosts tell the end of a deployment; no session, a signature instead (C8). */
 export function hostingNoticeRoutes({ deps }: { deps: ReleasesDeps }): Hono {
   const app = new Hono();
-  app.post('/webhooks/hosting/:project', async (c) => {
+  app.post('/webhooks/hosting/:project/:stage?', async (c) => {
+    const stage = c.req.param('stage') === 'production' ? 'production' : 'staging';
     if (Number(c.req.header('content-length') ?? 0) > 1_000_000)
       throw new AppError('invalid_signature', 401);
     const body = await c.req.text();
-    if (!(await noticeReceived(deps, c.req.param('project'), body, c.req.raw.headers)))
+    if (!(await noticeReceived(deps, c.req.param('project'), stage, body, c.req.raw.headers)))
       throw new AppError('invalid_signature', 401);
     return c.json({ ok: true });
   });

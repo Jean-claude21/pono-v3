@@ -115,7 +115,7 @@ critères réussis).
 | Spec                   | Contenu                                                                       | État |
 | ---------------------- | ----------------------------------------------------------------------------- | ---- |
 | 025 release-staging    | porte 1 : fusion vers staging, déploiement, santé                             | ✅   |
-| 026 release-production | porte 2 : contrôles fixes, migrations compatibles, retour arrière code + base | ⏳   |
+| 026 release-production | porte 2 : contrôles fixes, migrations compatibles, retour arrière code + base | ✅   |
 | 027 notifications      | e-mail, format unique À décider ; écran « À décider »                         | ✅   |
 | 027b quota-wait        | un agent à sa limite apparaît dans « À décider », avec la date de reprise     | ✅   |
 | 028 production-loop    | webhooks (CI, erreurs, santé) → signal → spec de correction proposée          | ⏳   |

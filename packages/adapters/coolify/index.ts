@@ -83,6 +83,17 @@ export function coolifyTool(options: { fetch: Fetch; pause?: (ms: number) => Pro
   /** A site is a project and its application: `project/application`. */
   const parts = (id: string) => id.split('/') as [string, string];
 
+  async function start(access: Access, id: string): Promise<string> {
+    const asked = await call<{ deployments?: { deployment_uuid?: string }[] }>(
+      access,
+      'POST',
+      `/deploy?uuid=${parts(id)[1]}&cancel_previous=building`,
+    );
+    const deployment = asked.deployments?.[0]?.deployment_uuid;
+    if (!deployment) throw problem('tool_unreachable', 200);
+    return deployment;
+  }
+
   /** Sites (spec 025): one project per site, built from the repository's `Dockerfile`. */
   const sites = {
     needs: ['Dockerfile'],
@@ -156,14 +167,15 @@ export function coolifyTool(options: { fetch: Fetch; pause?: (ms: number) => Pro
           await call(access, 'DELETE', `${base}/${known.uuid}`).catch(gone);
     },
     async deploy(access: Access, id: string) {
-      const asked = await call<{ deployments?: { deployment_uuid?: string }[] }>(
-        access,
-        'POST',
-        `/deploy?uuid=${parts(id)[1]}&cancel_previous=building`,
-      );
-      const deployment = asked.deployments?.[0]?.deployment_uuid;
-      if (!deployment) throw problem('tool_unreachable', 200);
-      return deployment;
+      // Going back may have fixed a commit: the branch as it is now again.
+      await call(access, 'PATCH', `/applications/${parts(id)[1]}`, { git_commit_sha: 'HEAD' });
+      return start(access, id);
+    },
+    /** The server reuses the image it kept for this commit, or builds that commit again. */
+    async back(access: Access, id: string, to: { commit: string | null }) {
+      if (!to.commit) throw problem('site_no_earlier', 409);
+      await call(access, 'PATCH', `/applications/${parts(id)[1]}`, { git_commit_sha: to.commit });
+      return start(access, id);
     },
     async state(access: Access, _id: string, deploy: string) {
       const read = await get<{ status: string; commit?: string | null; logs?: string | null }>(

@@ -92,5 +92,6 @@ export function neonDatabases(options: {
   };
 }
 export { neonBranches } from './branches.ts';
-export { ownedBranches, ownedDatabases } from './owned.ts';
+export { ownedBranches, ownedDatabases, ownedSnapshots } from './owned.ts';
+export { neonSnapshots } from './snapshots.ts';
 export { neonTool } from './tool.ts';

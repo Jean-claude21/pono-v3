@@ -211,6 +211,114 @@ export function githubApp(options: {
         throw error;
       }
     },
+    /**
+     * What `staging` holds that `main` does not (spec 026): its commit, how its checks ended, and the
+     * migrations it adds. The host lists 300 files at most: `whole` says whether all were read.
+     */
+    async ahead(
+      token: string,
+      fullName: string,
+      from = 'staging',
+      to = 'main',
+    ): Promise<{
+      commit: string;
+      commits: number;
+      checks: 'none' | 'pending' | 'success' | 'failure';
+      failed: string[];
+      migrations: { path: string; sql: string | null }[];
+      whole: boolean;
+    }> {
+      const auth = `Bearer ${token}`;
+      const { sha } = await call<{ sha: string }>(
+        'GET',
+        `/repos/${fullName}/commits/${from}`,
+        auth,
+      );
+      const [diff, runs] = await Promise.all([
+        call<{
+          ahead_by: number;
+          files?: { filename: string; status: string; patch?: string }[];
+        }>('GET', `/repos/${fullName}/compare/${to}...${sha}`, auth),
+        call<{ check_runs: { name: string; status: string; conclusion: string | null }[] }>(
+          'GET',
+          `/repos/${fullName}/commits/${sha}/check-runs?per_page=100`,
+          auth,
+        ),
+      ]);
+      // Merging cancels the run its pull request had just started, on a commit already checked.
+      const told = runs.check_runs.filter(
+        (r) =>
+          r.conclusion !== 'cancelled' ||
+          !runs.check_runs.some((o) => o.name === r.name && o.conclusion !== 'cancelled'),
+      );
+      const red = told.filter(
+        (r) =>
+          r.status === 'completed' &&
+          !['success', 'neutral', 'skipped'].includes(r.conclusion ?? ''),
+      );
+      const files = diff.files ?? [];
+      return {
+        commit: sha,
+        commits: diff.ahead_by,
+        checks: !told.length
+          ? 'none'
+          : red.length
+            ? 'failure'
+            : told.some((r) => r.status !== 'completed')
+              ? 'pending'
+              : 'success',
+        failed: red.map((r) => r.name),
+        migrations: files
+          .filter((f) => f.filename.endsWith('.sql') && f.status !== 'removed')
+          .map((f) => ({
+            path: f.filename,
+            sql:
+              f.patch === undefined
+                ? null
+                : f.patch
+                    .split('\n')
+                    .filter((line) => line.startsWith('+'))
+                    .map((line) => line.slice(1))
+                    .join('\n'),
+          })),
+        whole: files.length < 300,
+      };
+    },
+    /**
+     * Brings one exact commit of `staging` to `main` (spec 026): refused if the branch moved since.
+     * A merge commit, so that both branches keep the same history. Done twice, the same result.
+     */
+    async promote(
+      token: string,
+      fullName: string,
+      input: { commit: string; title: string; body: string },
+    ): Promise<{ commit: string }> {
+      const auth = `Bearer ${token}`;
+      const refused = (code: string) => Object.assign(new Error('not merged'), { code });
+      const { ahead_by } = await call<{ ahead_by: number }>(
+        'GET',
+        `/repos/${fullName}/compare/main...${input.commit}`,
+        auth,
+      );
+      if (ahead_by > 0) {
+        const pull = await this.pullRequest(token, fullName, {
+          head: 'staging',
+          base: 'main',
+          title: input.title,
+          body: input.body,
+        });
+        await call('PUT', `/repos/${fullName}/pulls/${pull.number}/merge`, auth, {
+          merge_method: 'merge',
+          sha: input.commit,
+        }).catch((error: { status?: number }) => {
+          if (error.status === 409) throw refused('release_moved');
+          if (error.status === 405) throw refused('release_not_merged');
+          throw error;
+        });
+      }
+      const { sha } = await call<{ sha: string }>('GET', `/repos/${fullName}/commits/main`, auth);
+      return { commit: sha };
+    },
     verifyWebhook(body: string, headers: Headers): boolean {
       const signature = headers.get('x-hub-signature-256');
       if (!signature?.startsWith('sha256=')) return false;
