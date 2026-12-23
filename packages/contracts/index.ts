@@ -947,6 +947,8 @@ export const ProjectReleasesResponse = z.object({
       failure: z.string().nullable(),
       detail: z.string().nullable(),
       fixSpec: z.string().nullable(),
+      /** An earlier version served again (spec 026). */
+      back: z.boolean(),
       image: z.boolean(),
       /** What it brought. */
       specs: z.array(ReleasedSpec),
@@ -956,6 +958,44 @@ export const ProjectReleasesResponse = z.object({
   ),
 });
 export type ProjectReleasesResponse = z.infer<typeof ProjectReleasesResponse>;
+
+/** `GET …/releases/live` (spec 026): what everyone sees, and how to come back. */
+export const LiveReleasesResponse = ProjectReleasesResponse.extend({
+  /** The version served before this one, when the person can go back to it. */
+  previous: z
+    .object({
+      id: z.string(),
+      at: z.string(),
+      /** It cannot live with the database as the version online left it. */
+      needsDatabase: z.boolean(),
+    })
+    .nullable(),
+  /** After going back: the copy of the database from before the release that was undone. */
+  database: z.object({ at: z.string(), needed: z.boolean() }).nullable(),
+  /** When the database was put back too. */
+  restoredAt: z.string().nullable(),
+});
+export type LiveReleasesResponse = z.infer<typeof LiveReleasesResponse>;
+
+/** `GET …/releases/live/checks`: the same for every project; a warning can be accepted, never a block. */
+export const LIVE_CHECKS = ['test', 'ci', 'keys', 'migrations'] as const;
+export const LiveChecksResponse = z.object({
+  /** The exact commit these checks are about; what goes live is that one. */
+  commit: z.string(),
+  /** The commits people do not see yet, those made outside a spec included. */
+  changes: z.number(),
+  checks: z.array(
+    z.object({
+      id: z.enum(LIVE_CHECKS),
+      state: z.enum(['ok', 'warns', 'blocks']),
+      /** Why, as a code. */
+      reason: z.string().nullable(),
+      /** The names concerned: checks, keys or files. */
+      items: z.array(z.string()),
+    }),
+  ),
+});
+export type LiveChecksResponse = z.infer<typeof LiveChecksResponse>;
 
 const SkillText = z.object({ fr: z.string(), en: z.string() });
 export const SKILL_FAMILIES = ['design', 'safety', 'features', 'ways'] as const;

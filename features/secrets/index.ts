@@ -17,6 +17,7 @@ export {
   developmentSecrets,
   dismissRequest,
   listSecrets,
+  releaseSecrets,
   removeSecret,
   requestSecret,
   requestSecretFor,

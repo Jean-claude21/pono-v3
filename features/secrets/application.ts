@@ -316,6 +316,17 @@ export async function developmentSecrets(
   };
 }
 
+/** The application's variables of one scope, for its releases (specs 025, 026). */
+export async function releaseSecrets(
+  deps: SecretsDeps,
+  accountId: string,
+  projectId: string,
+  scope: SecretScope,
+): Promise<Record<string, string>> {
+  const rows = await opened(deps, accountId, projectId, [scope]);
+  return Object.fromEntries(rows.map((r) => [r.name, r.value]));
+}
+
 /** Every value of the project, both scopes: what a push must never contain (C8). */
 export async function secretValues(
   deps: SecretsDeps,

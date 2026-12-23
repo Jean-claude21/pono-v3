@@ -229,7 +229,7 @@ function ProjectSheet() {
         )}
       </Pane>
       <Pane on={tab === 'publish'}>
-        <PublishPane slug={slug} releases={releases} />
+        <PublishPane slug={slug} name={project.name} releases={releases} />
       </Pane>
       <Pane on={tab === 'tools'}>
         <Views label={m.tab_tools()} items={tools} current={tool} onSelect={setView} />

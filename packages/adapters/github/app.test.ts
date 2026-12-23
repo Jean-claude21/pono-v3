@@ -252,4 +252,77 @@ describe('GitHub App code host (C3)', () => {
     await app.removeReadKey('me/shop', '55');
     expect(calls.filter((c) => c.url === '/installation/token')).toHaveLength(3);
   });
+
+  it('reads what staging adds, and brings that exact commit to main once (026: C1, C4, C10)', async () => {
+    const calls: { path: string; method: string; body: unknown }[] = [];
+    let ahead = 2;
+    let merge = 200;
+    const app = githubApp({
+      appId: '1',
+      privateKey: pem,
+      webhookSecret: 'w',
+      fetch: async (url, init) => {
+        const path = url.replace('https://api.github.com/repos/me/shop', '');
+        const method = init?.method ?? 'GET';
+        calls.push({ path, method, body: init?.body ? JSON.parse(String(init.body)) : null });
+        if (path === '/commits/staging') return Response.json({ sha: 'abc' });
+        if (path === '/commits/main') return Response.json({ sha: 'merged' });
+        if (path.startsWith('/compare/main...abc'))
+          return Response.json({
+            ahead_by: ahead,
+            files: [
+              {
+                filename: 'migrations/0002_x.sql',
+                status: 'added',
+                patch: '@@ -0,0 +1,2 @@\n+drop table t;\n+select 1;',
+              },
+              { filename: 'migrations/big.sql', status: 'added' },
+              { filename: 'src/a.ts', status: 'modified', patch: '+x' },
+            ],
+          });
+        if (path.startsWith('/commits/abc/check-runs'))
+          return Response.json({
+            check_runs: [
+              // Cancelled by the merge itself: the run that ended is the one that counts.
+              { name: 'checks', status: 'completed', conclusion: 'cancelled' },
+              { name: 'checks', status: 'completed', conclusion: 'success' },
+              { name: 'lint', status: 'completed', conclusion: 'failure' },
+            ],
+          });
+        if (path.startsWith('/pulls?')) return Response.json([]);
+        if (path === '/pulls')
+          return Response.json({ number: 9, html_url: 'https://x/9' }, { status: 201 });
+        if (path === '/pulls/9/merge') {
+          if (merge === 200) ahead = 0;
+          return Response.json({}, { status: merge });
+        }
+        return Response.json({}, { status: 500 });
+      },
+    });
+    expect(await app.ahead('t', 'me/shop')).toEqual({
+      commit: 'abc',
+      commits: 2,
+      checks: 'failure',
+      failed: ['lint'],
+      migrations: [
+        { path: 'migrations/0002_x.sql', sql: 'drop table t;\nselect 1;' },
+        { path: 'migrations/big.sql', sql: null },
+      ],
+      whole: true,
+    });
+    const input = { commit: 'abc', title: 'Online', body: 'b' };
+    merge = 409;
+    await expect(app.promote('t', 'me/shop', input)).rejects.toMatchObject({
+      code: 'release_moved',
+    });
+    merge = 200;
+    expect(await app.promote('t', 'me/shop', input)).toEqual({ commit: 'merged' });
+    expect(calls.filter((c) => c.method === 'PUT').at(-1)!.body).toEqual({
+      merge_method: 'merge',
+      sha: 'abc',
+    });
+    const merges = calls.filter((c) => c.method === 'PUT').length;
+    await app.promote('t', 'me/shop', input);
+    expect(calls.filter((c) => c.method === 'PUT')).toHaveLength(merges);
+  });
 });

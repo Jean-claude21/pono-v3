@@ -1,5 +1,6 @@
 import { neonBranches } from './branches.ts';
 import { neonDatabases } from './index.ts';
+import { neonSnapshots } from './snapshots.ts';
 
 /** The account a project's databases live on, when it is the person's own. */
 type AccessOf = (
@@ -41,5 +42,20 @@ export function ownedBranches(pono: { apiKey: string }, accessOf: AccessOf) {
       (await hostFor(databaseId)).create(databaseId, name),
     remove: async (databaseId: string, branchId: string) =>
       (await hostFor(databaseId)).remove(databaseId, branchId),
+  };
+}
+
+/** The same for the copies of a production database (spec 026). */
+export function ownedSnapshots(pono: { apiKey: string }, accessOf: AccessOf) {
+  const hostFor = async (databaseId: string) =>
+    neonSnapshots({ apiKey: (await accessOf({ databaseId }))?.key ?? pono.apiKey });
+  return {
+    take: async (databaseId: string, name: string) =>
+      (await hostFor(databaseId)).take(databaseId, name),
+    clear: async (databaseId: string) => (await hostFor(databaseId)).clear(databaseId),
+    restore: async (databaseId: string, id: string) =>
+      (await hostFor(databaseId)).restore(databaseId, id),
+    forget: async (databaseId: string, kept: string) =>
+      (await hostFor(databaseId)).forget(databaseId, kept),
   };
 }

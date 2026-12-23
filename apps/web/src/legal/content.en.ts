@@ -106,7 +106,7 @@ export const legalEn: LegalPages = {
 <li><strong>The verifier’s opinion:</strong> when a PR is ready, a separate session of your agent looks at captures of the application (in your sandbox, with your subscription) and judges each criterion. Pono keeps its opinion (pass, fail or unclear, one sentence per criterion) with the spec, as long as the project exists, and the captures it cites as proof: those of its last verification only, deleted if you abandon the spec; the captures of the pages it saw are kept for the next spec, which compares them with its own pages: those of a merged spec replace the earlier ones of the same page, those of an abandoned spec are deleted, and all go with the project.</li>
 <li><strong>Your project photos:</strong> the ones you add (in the console, or through your assistant with an image's address), with their description. Pono reduces them (2000 px at most) and removes their metadata (camera, date, GPS location) before keeping them; 24 per project at most. When your agent puts one in your site, a copy goes into your repository. Pono also notes each image your agent places in your repository (its source and path, never the image), for the limit of generated images.</li>
 <li><strong>Your application’s secrets:</strong> the keys you give in the console (e-mail service, payment…), with their name, their scope and, if you say so, the service they call; and the key requests made by your agent or your assistant (name and reason). Each value is encrypted (AES-256-GCM) on receipt and never shown again, nor written to the journal, which keeps only the name. “Development” keys are copied into your sandbox, where your agent and your application read them; “production” keys never enter it. Pono checks that no value leaves in a commit.</li>
-<li><strong>Your linked tools:</strong> the key of each account you link (hosting, database, e-mail), encrypted on receipt (AES-256-GCM) and never shown again; the name you give it, your server’s address if there is one, the account’s name and its teams, servers, organisations or domains, as the tool gives them; and the account each project uses, with the address its e-mails are sent from. Pono uses the key to try it and to do what you choose: create and delete a project’s databases, create and delete its sending key, put its test release online and take it down. <strong>When you publish a test release</strong>, Pono puts on the project’s repository a key that reads it and cannot write to it, and hands it to your host with the staging database’s address and the project’s development secrets (never the production ones). It keeps the site’s address, the history of releases, the end of the host’s message when one fails, without your secrets, and an image of the home page. Taking the test release down, or deleting the project, deletes the site and these keys. Your account’s key is never given to your agent: in a project where you leave this open, it asks Pono to read for it a few things of that project alone (the staging database’s tables, size and running queries, the state of the sending domain, the state and message of the test release) or the tool’s documentation. These services are yours: their own terms apply. You remove an account in Connections.</li>
+<li><strong>Your linked tools:</strong> the key of each account you link (hosting, database, e-mail), encrypted on receipt (AES-256-GCM) and never shown again; the name you give it, your server’s address if there is one, the account’s name and its teams, servers, organisations or domains, as the tool gives them; and the account each project uses, with the address its e-mails are sent from. Pono uses the key to try it and to do what you choose: create and delete a project’s databases, create and delete its sending key, put its test release online and take it down. <strong>When you publish a test release</strong>, Pono puts on the project’s repository a key that reads it and cannot write to it, and hands it to your host with the staging database’s address and the project’s development secrets (never the production ones). It keeps the site’s address, the history of releases, the end of the host’s message when one fails, without your secrets, and an image of the home page. Taking the test release down, or deleting the project, deletes the site and these keys. <strong>When you go live</strong>, it does the same for the version your customers see, with the production database and secrets; it copies the database first and keeps that one copy until the next. See the <a href="/legal/processing">data processing agreement</a>. Your account’s key is never given to your agent: in a project where you leave this open, it asks Pono to read for it a few things of that project alone (the staging database’s tables, size and running queries, the state of the sending domain, the state and message of the test release) or the tool’s documentation. These services are yours: their own terms apply. You remove an account in Connections.</li>
 <li><strong>The review of each spec:</strong> when a spec reaches staging, a separate session of your agent (in your sandbox, with your subscription) reads the spec, the verifier’s opinion and the plan files of your repository, then writes a review: what held, what the plan should change, the lessons, and sometimes the next spec, which waits for your yes, or which Pono builds in your autonomous work windows if you chose so (it then waits for your yes before staging). Pono keeps this review with the spec, as long as the project exists; the journal keeps only counts.</li>
 <li><strong>What waits for your decision:</strong> the home screen lists, from your specs and the key requests, what waits for your word; nothing more is kept for it. If you leave it on, Pono sends you one e-mail per new wait (the project name, the spec or the key, the link to decide) to your GitHub account’s address, and keeps your choice and a mark of each e-mail sent (the wait it announced and its date, never its content) so it is never sent twice, until your account is deleted. You can turn these e-mails off on the home screen.</li>
 <li><strong>Your acceptance of the terms:</strong> the accepted version and its date.</li>
@@ -175,6 +175,57 @@ export const legalEn: LegalPages = {
         id: 'changements',
         title: 'Changes to this policy',
         html: '<p>This page changes when Pono keeps new data or entrusts data to a new provider. The date at the top of the page says when it changed.</p>',
+      },
+    ],
+  },
+  processing: {
+    title: 'Data processing agreement',
+    lead: 'What Pono does with the data of your application’s customers, once you put it online with Pono.',
+    sections: [
+      {
+        id: 'roles',
+        title: 'Who decides, who carries out',
+        html: '<p>Your application may keep data about your own customers: accounts, orders, messages. You decide on this data and its use: you are its controller. Kete, the publisher of Pono, processes it only on your behalf: it is the processor within the meaning of Article 28 of the GDPR. This agreement completes the <a href="/legal/terms">terms of use</a> and holds for as long as Pono keeps data for you.</p>',
+      },
+      {
+        id: 'objet',
+        title: 'Which data, what for',
+        html: '<p>The data your application writes in its production database. Pono keeps it in that database, copies it before each release and puts the copy back if you ask. It does not read it, analyse it, use it for itself or give it to your agent: the agent works on a separate staging database.</p><p>When your live release answers, Pono keeps an image of its home page, as a visitor sees it.</p>',
+      },
+      {
+        id: 'instructions',
+        title: 'Your instructions',
+        html: '<p>Pono acts on what you do in the console or in your assistant: go live, go back to the version before, put the database back, take the site offline, delete the project. Each one is written in your account’s journal. If an instruction seems against the law, Kete tells you.</p>',
+      },
+      {
+        id: 'securite',
+        title: 'Security and confidentiality',
+        html: '<ul><li>The database’s address and the production keys are encrypted (AES-256-GCM) and never shown.</li><li>Production keys never go into your agent’s sandbox.</li><li>The database is reached over an encrypted connection.</li><li>Only the person who administers Pono can access the servers, to run them or to answer your request, and is bound to confidentiality.</li></ul>',
+      },
+      {
+        id: 'sous-traitants',
+        title: 'Pono’s sub-processors',
+        html: '<ul><li><strong>Neon, Inc.</strong>: hosts your application’s databases and their copy, in Frankfurt (Germany), in Pono’s account. If you created the project on your own Neon account, these databases are yours, under your contract with Neon.</li><li><strong>Contabo GmbH</strong> (Germany): hosts Pono’s server, which keeps the database’s encrypted address and the image of the home page.</li></ul><p>Your site’s host (Netlify or your own server) and your e-mail or payment services are chosen and linked by you: they work for you, under their own terms.</p><p>A new sub-processor is announced on this page before it receives any data. You can object by writing to <a href="mailto:contact@kete.digital">contact@kete.digital</a>.</p>',
+      },
+      {
+        id: 'aide',
+        title: 'Helping you answer',
+        html: '<p>If one of your customers asks to see, correct or delete their data, you do it in your application. If you cannot, write to us: we help you. We also help you document security if an authority asks you.</p>',
+      },
+      {
+        id: 'violation',
+        title: 'If data leaks',
+        html: '<p>If your application’s data is affected by an incident at Pono or one of its sub-processors, Kete tells you without undue delay after learning of it, with what it knows, so that you can inform the authority and your customers.</p>',
+      },
+      {
+        id: 'duree',
+        title: 'How long, and deletion',
+        html: '<p>Only one copy of the database is kept: the next one replaces it. If you put the database back, what it replaced is kept until you next go live. Taking the live release offline deletes the site and the copy; the database stays until you delete the project. Deleting the project or your account deletes its databases. The databases’ host may keep a technical history of a few hours.</p>',
+      },
+      {
+        id: 'preuve',
+        title: 'Checking',
+        html: '<p>You can ask <a href="mailto:contact@kete.digital">contact@kete.digital</a> for the information showing that this agreement is respected.</p>',
       },
     ],
   },

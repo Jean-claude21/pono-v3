@@ -22,6 +22,10 @@ import { listTools, projectTools, type ToolsDeps } from '@pono/tools';
 import {
   askForFix,
   askToPrepare,
+  goBack,
+  goLive,
+  liveChecks,
+  liveReleases,
   projectReleases,
   publish,
   type ReleasesDeps,
@@ -106,6 +110,7 @@ import {
   INSTRUCTIONS,
   projectToolsText,
   proofText,
+  liveText,
   releaseText,
   specLine,
   TOOLS,
@@ -869,6 +874,59 @@ export async function callTool(
           };
           if (!why[code]) throw error;
           return { ...(await said(`Not done: ${why[code]}.`)), isError: true };
+        }
+      }
+      case 'production': {
+        const project = await projectOf(deps, person, args.project);
+        const releases = need(deps.releases, 'sandbox_unconfigured');
+        const base = (deps.publicUrl ?? '').replace(/\/$/, '');
+        const link = base ? `${base}/projects/${project.slug}?tab=publish` : 'the project page';
+        const said = async (first?: string, checks = false) => {
+          const read = await liveReleases(releases, person, project.slug);
+          const ready =
+            checks && read.hosting
+              ? await liveChecks(releases, person, project.slug).catch(() => null)
+              : null;
+          return text([first, liveText(read, ready, link)].filter(Boolean).join('\n'));
+        };
+        try {
+          if (args.action === 'go_live') {
+            await goLive(
+              releases,
+              person,
+              project.slug,
+              {
+                commit: String(args.version ?? ''),
+                accept: Array.isArray(args.accept) ? args.accept.map(String) : [],
+              },
+              'assistant',
+            );
+            return await said('Started: the database is copied, then the code goes online.');
+          }
+          if (args.action === 'back') {
+            await goBack(releases, person, project.slug, 'assistant');
+            return await said('Started: the version before is served again. The data stays.');
+          }
+          if (args.action === 'repair') {
+            const lang = args.language === 'en' ? 'en' : 'fr';
+            await askForFix(releases, person, project.slug, lang, 'assistant', 'production');
+            return await said('The spec that repairs the release is started.');
+          }
+          return await said(undefined, true);
+        } catch (error) {
+          const code = error instanceof AppError ? error.code : '';
+          const why: Record<string, string> = {
+            release_no_hosting: 'no hosting account is chosen for this project',
+            release_moved: 'staging changed since you read it: read again, tell the person',
+            release_not_ready: 'something blocks',
+            release_confirm: 'a warning was not accepted: tell the person, then ask again',
+            release_busy: 'a release is under way',
+            release_no_earlier: 'there is no version before to go back to',
+            release_not_failed: 'the last release did not fail',
+            agent_not_connected: 'no coding agent is connected',
+          };
+          if (!why[code]) throw error;
+          return { ...(await said(`Not done: ${why[code]}.`, true)), isError: true };
         }
       }
       case 'project_secrets': {

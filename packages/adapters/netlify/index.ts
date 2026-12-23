@@ -110,6 +110,15 @@ export function netlifyTool(options: { fetch?: Fetch } = {}) {
       const build = await call<{ deploy_id: string }>(key, 'POST', `/sites/${id}/builds`, {});
       return build.deploy_id;
     },
+    /** The host serves the files it kept: nothing is built. */
+    async back({ key }: Access, id: string, to: { deploy: string }) {
+      const served = await call<{ id: string }>(
+        key,
+        'POST',
+        `/sites/${id}/deploys/${encodeURIComponent(to.deploy)}/restore`,
+      );
+      return served.id;
+    },
     async state({ key }: Access, id: string, deploy: string) {
       const read = await get<{
         state: string;

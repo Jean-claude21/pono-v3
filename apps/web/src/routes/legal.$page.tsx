@@ -16,6 +16,7 @@ const BY_SLUG: Record<string, LegalKey> = {
   notice: 'notice',
   terms: 'terms',
   privacy: 'privacy',
+  processing: 'processing',
 };
 
 export const Route = createFileRoute('/legal/$page')({

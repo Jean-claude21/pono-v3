@@ -309,7 +309,7 @@ describe.skipIf(!adminUrl)('what waits for the person, on a real Postgres (027)'
     expect(await notifyWaiting(with025, { accountId: fay.id, releaseId: 'r1' })).toBe('sent');
     expect(await notifyWaiting(with025, { accountId: fay.id, releaseId: 'r1' })).toBe('skipped');
     expect(told).toHaveLength(1);
-    expect(told[0]).toContain('version de test');
+    expect(told[0]).toContain('La publication ne s’est pas terminée');
     expect(told[0]).toContain('/projects/atelier?tab=publish');
   });
 });

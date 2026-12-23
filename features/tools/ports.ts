@@ -94,6 +94,12 @@ export interface SiteHost {
     input: { keyId: string; repository: SiteRepository },
   ): Promise<string>;
   state(access: ToolAccess, id: string, deploy: string): Promise<DeployState>;
+  /** Serves an earlier deployment again (spec 026); the id of the deployment to follow. */
+  back(
+    access: ToolAccess,
+    id: string,
+    to: { deploy: string; commit: string | null },
+  ): Promise<string>;
   /** The last lines the running application wrote; absent when the host does not give them. */
   log?(access: ToolAccess, id: string): Promise<string>;
   /** The host calls Pono at the end of a deployment; absent, Pono follows it. */

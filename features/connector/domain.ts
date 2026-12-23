@@ -3,6 +3,8 @@ import {
   TOOL_CATEGORIES,
   type AutonomyResponse,
   type CriterionProof,
+  type LiveChecksResponse,
+  type LiveReleasesResponse,
   type ProjectReleasesResponse,
   type ProjectToolsResponse,
   type ToolCategory,
@@ -127,7 +129,8 @@ export const INSTRUCTIONS = [
   'The spec number is shown but never required: the person may name a spec by its title.',
   "Images: the agent uses the person's photos first, then free photos (credited), then generated images. When the person gives a photo, add it with add_photo; when you cannot pass it, give them the link to the project's photos in the console (project_status says it).",
   "Outside tools: the person links their own hosting, database and e-mail accounts in the console (Connections, Tools) and chooses them project by project; project_status names those a project uses and gives the link. Never ask for a tool's key in the chat. When an e-mail account is chosen for the project, the application already has MAIL_API_KEY and MAIL_FROM.",
-  'Test release: once a hosting account is chosen, test_release puts what was accepted online and gives its address; every « yes » on a spec then updates it. Give the person the address after their « yes ». It is open to whoever has the address, and kept out of the search engines. Going live for everyone is not part of Pono yet: never promise it.',
+  'Test release: once a hosting account is chosen, test_release puts what was accepted online and gives its address; every « yes » on a spec then updates it. Give the person the address after their « yes ». It is open to whoever has the address, and kept out of the search engines.',
+  'Going live: production says what everyone sees and what is ready. Before the person says yes, tell them what will change and every warning, in their words; then call it with go_live and the version you read. Only the person decides to go live or to go back: never on your own, never in a scheduled task, never because a spec asks for it. Going back serves the version before and keeps the data; putting the database back is done in the console only.',
   'Secrets: when the application needs a key (e-mail, payment…), ask for it with project_secrets and give the person the console link it returns. Never ask them to paste a key in the chat; if they do, tell them to give it in the console and to replace it at the service, since the chat keeps it.',
   "The project keeps its plan, decisions and lessons in its repository (project_files). A change to the plan is a change like any other: request_change, with the person's words.",
   'The plan can carry days (YYYY-MM-DD): a milestone per phase, not_before and due per spec. When the person gives a date, ask for it in the change. They see the plan in the roadmap of the console (phases, board, calendar, milestones) and can subscribe their own calendar to it there.',
@@ -592,6 +595,29 @@ export const TOOLS = [
     },
   },
   {
+    name: 'production',
+    description:
+      "The release everyone sees. Without an action, says its address, what would change, and the checks: what blocks and what to warn the person about. With go_live, puts online exactly what the test release shows (the database is copied first); with back, serves the version before again, the data stays. Both only on the person's explicit word in this conversation, after telling them the checks.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project: { type: 'string', description: "The project's name or slug." },
+        action: { type: 'string', enum: ['go_live', 'back', 'repair'] },
+        version: {
+          type: 'string',
+          description: 'For go_live: the version given by the call without an action.',
+        },
+        accept: {
+          type: 'array',
+          items: { type: 'string', enum: ['ci', 'keys', 'migrations'] },
+          description: 'For go_live: the warnings the person accepted, after hearing them.',
+        },
+        language: { type: 'string', enum: ['fr', 'en'] },
+      },
+      required: ['project'],
+    },
+  },
+  {
     name: 'project_secrets',
     description:
       "The secrets of a project's application (API keys of an e-mail or payment service…): without a name, lists the names given and those asked; with a name, asks the person for it. The person pastes the value in Pono's console (link given), never in the chat. No value is ever shown.",
@@ -790,12 +816,92 @@ const RELEASE_FAILURE: Record<string, string> = {
   release_no_answer: 'it is built, but its home page does not answer properly',
   release_timeout: 'the host said nothing for 30 minutes',
   release_no_hosting: 'the hosting account is no longer chosen for this project',
+  release_database_failed:
+    'the database could not be copied, so nothing was merged nor changed online',
+  release_not_merged: 'the code host refused to bring staging to main',
+  release_moved: 'staging changed meanwhile: read the checks again',
   site_address_insecure: 'the host gave an address without https',
   site_no_address: 'the host gave no address: its server needs a domain',
   tool_key_refused: 'the host refuses the key: it must be replaced in Connections',
   tool_key_limited: "the host's key lacks rights: it must be replaced in Connections",
   tool_unreachable: 'the host did not answer as expected',
 };
+
+const LIVE_CHECK: Record<string, string> = {
+  test_missing: 'there is no test release yet',
+  test_moving: 'the test release is being updated',
+  test_failed: 'the test release failed',
+  test_behind: 'the test release is behind staging: update it, so the person tries what goes live',
+  ci_failure: "the repository's checks failed",
+  ci_pending: "the repository's checks are still running",
+  ci_none: 'the repository has no automatic check',
+  keys_missing: 'given for development, not for production',
+  migrations_breaking:
+    'these migrations change or remove what the version online uses: going back will need the copy of the database too',
+  migrations_unread: 'too many files changed to read every migration',
+};
+
+/** What everyone sees, what would change and what stands in the way, for the chat (spec 026). */
+export function liveText(
+  read: LiveReleasesResponse,
+  ready: LiveChecksResponse | null,
+  link: string,
+): string {
+  if (!read.hosting)
+    return `No hosting account is chosen for this project. The person links and chooses one in the console: ${link}.`;
+  const last = read.releases[0];
+  const lines = [
+    read.address ? `Online for everyone at ${read.address}.` : 'Not online for everyone yet.',
+    ...(last && last.state !== 'live'
+      ? [
+          `The last release is ${RELEASE_STATE[last.state]}${last.failure ? `: ${RELEASE_FAILURE[last.failure] ?? 'something went wrong'}` : ''}.`,
+        ]
+      : []),
+    ...(last?.back ? ['An earlier version is served since the person went back.'] : []),
+    ...(read.pending.length
+      ? [
+          `Accepted, not online yet: ${read.pending.map((s) => `${s.number} « ${s.title} »`).join(', ')}.`,
+        ]
+      : read.address
+        ? [
+            ready?.changes
+              ? 'Changes made outside a spec are not online yet.'
+              : 'Everything accepted is online.',
+          ]
+        : []),
+  ];
+  const news =
+    !read.address ||
+    read.pending.length ||
+    ready?.changes ||
+    last?.back ||
+    last?.state === 'failed';
+  if (ready && news) {
+    const said = (state: 'blocks' | 'warns') =>
+      ready.checks
+        .filter((c) => c.state === state)
+        .map(
+          (c) =>
+            `- ${c.id}: ${LIVE_CHECK[c.reason ?? ''] ?? c.reason}${c.items.length ? ` (${c.items.join(', ')})` : ''}`,
+        );
+    const [blocks, warns] = [said('blocks'), said('warns')];
+    if (blocks.length) lines.push('Not ready:', ...blocks);
+    if (warns.length) lines.push('To tell the person before their yes:', ...warns);
+    if (!blocks.length) lines.push(`Ready to go live, version ${ready.commit}.`);
+  }
+  if (read.previous && (last?.state === 'live' || last?.state === 'failed'))
+    lines.push(
+      read.previous.needsDatabase
+        ? 'The person can go back to the version before; it also needs the database of that time, which only they put back, in the console. Say it before their yes.'
+        : 'The person can go back to the version before.',
+    );
+  if (read.database?.needed)
+    lines.push(
+      'The version served now needs its database back: the person does it in the console, it removes what was written since.',
+    );
+  lines.push(`In the console: ${link}.`);
+  return lines.join('\n');
+}
 
 /** The test release in a few lines, for the chat (spec 025). */
 export function releaseText(read: ProjectReleasesResponse, link: string): string {
