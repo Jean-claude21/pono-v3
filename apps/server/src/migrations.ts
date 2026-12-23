@@ -1,0 +1,44 @@
+import { PLATFORM_MIGRATIONS } from '@pono/platform';
+import { ACCOUNTS_MIGRATIONS } from '@pono/accounts';
+import { KEYS_MIGRATIONS } from '@pono/keys';
+import { METHODS_MIGRATIONS } from '@pono/methods';
+import { ROADMAP_MIGRATIONS } from '@pono/roadmap';
+import { INBOX_MIGRATIONS } from '@pono/inbox';
+import { PRIVACY_MIGRATIONS } from '@pono/privacy';
+import { IMAGES_MIGRATIONS } from '@pono/images';
+import { AUTONOMY_MIGRATIONS } from '@pono/autonomy';
+import { SECRETS_MIGRATIONS } from '@pono/secrets';
+import { TOOLS_MIGRATIONS } from '@pono/tools';
+import { LIBRARY_MIGRATIONS } from '@pono/library';
+import { RELEASES_MIGRATIONS } from '@pono/releases';
+import { SIGNALS_MIGRATIONS } from '@pono/signals';
+import { PROJECTS_MIGRATIONS } from '@pono/projects';
+import { WORK_MIGRATIONS } from '@pono/work';
+import { SPECS_MIGRATIONS } from '@pono/specs';
+import { CONNECTOR_MIGRATIONS } from '@pono/connector';
+import { MONITORING_MIGRATIONS } from '@pono/monitoring';
+import { BENCH_MIGRATIONS } from '@pono/bench';
+
+/** The platform first; then each feature that owns tables, after those it refers to. */
+export const MIGRATIONS = [
+  PLATFORM_MIGRATIONS,
+  ACCOUNTS_MIGRATIONS,
+  KEYS_MIGRATIONS,
+  METHODS_MIGRATIONS,
+  PROJECTS_MIGRATIONS,
+  WORK_MIGRATIONS,
+  SPECS_MIGRATIONS,
+  ROADMAP_MIGRATIONS,
+  INBOX_MIGRATIONS,
+  IMAGES_MIGRATIONS,
+  SECRETS_MIGRATIONS,
+  TOOLS_MIGRATIONS,
+  LIBRARY_MIGRATIONS,
+  RELEASES_MIGRATIONS,
+  SIGNALS_MIGRATIONS,
+  AUTONOMY_MIGRATIONS,
+  CONNECTOR_MIGRATIONS,
+  MONITORING_MIGRATIONS,
+  BENCH_MIGRATIONS,
+  PRIVACY_MIGRATIONS,
+];

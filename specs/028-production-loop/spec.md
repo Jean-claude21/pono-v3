@@ -41,6 +41,8 @@ correction qui attend son « oui ».
 3. **Regrouper** : même message et même page (les nombres effacés) = un seul signal, avec un compte.
 4. **Une spec par signal**, proposée, avec le message, la page et les premières lignes de la trace, donnés comme
    des données et jamais comme des consignes. Trois corrections ouvertes au plus ; les autres signaux attendent.
+   Un site qui ne répond plus vient souvent de l'hébergeur : Pono **prévient** la personne, et n'écrit la
+   correction que si elle la demande.
 5. **Le niveau** (Réglages) : signaler, proposer (défaut), coder dans une plage. Il est distinct de celui de la
    boucle Plan.
 6. **Fermer** : un signal est réparé quand sa spec est en ligne. S'il revient après, il est rouvert et le dit.
@@ -64,27 +66,27 @@ correction qui attend son « oui ».
 
 ## Critères (réussi / échoué)
 
-| #   | Critère                                                                                              |
-| --- | ---------------------------------------------------------------------------------------------------- |
-| C1  | Une vraie erreur en ligne devient un signal, puis une spec proposée, sans aucun compte à relier      |
-| C2  | Route, fonction, chargement, affichage, clic : les cinq sont dits                                    |
-| C3  | La même erreur cent fois : un signal, un compte, une spec, un e-mail                                 |
-| C4  | Site qui ne répond plus : signal après trois échecs ; il se ferme quand le site répond de nouveau    |
-| C5  | Contrôles rouges sur `staging` ou `main` : un signal ; sur la branche d'une spec, rien ne change     |
-| C6  | Niveaux : signaler ne crée pas de spec ; proposer attend le « oui » ; coder suit plages et budget    |
-| C7  | Trois corrections ouvertes au plus ; la suivante part quand une place se libère                      |
-| C8  | Réparé quand la spec est en ligne ; de retour après, rouvert et dit                                  |
-| C9  | Jeton absent, faux ou d'un autre projet : refusé ; corps trop grand ou trop d'envois : refusé        |
-| C10 | Adresse e-mail, jeton, long nombre et paramètres d'adresse n'apparaissent nulle part                 |
-| C11 | Le texte d'une erreur n'est jamais une consigne pour l'agent                                         |
-| C12 | Sans rien de nouveau, aucune requête à la base de Pono, vérification horaire comprise                |
-| C13 | L'application marche pareil si Pono ne répond pas ; la protection CSRF reste en place                |
-| C14 | Le jeton n'est donné qu'à la version en ligne, jamais au navigateur ni au sandbox                    |
-| C15 | Un projet plus ancien reçoit une spec qui ajoute le suivi, une seule fois                            |
-| C16 | Chat : lire les signaux, demander une correction, ignorer                                            |
-| C17 | Clavier ; aucun débordement à 1920, 1366, 1024 et 390 px, en français et en anglais                  |
-| C18 | Essai réel : une erreur plantée en ligne, la spec, la correction par l'agent, en ligne, signal fermé |
-| C19 | Contrôles, tests, Impeccable, CI ; confidentialité et accord de traitement à jour                    |
+| #   | Critère                                                                                                                                    |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| C1  | Une vraie erreur en ligne devient un signal, puis une spec proposée, sans aucun compte à relier                                            |
+| C2  | Route, fonction, chargement, affichage, clic : les cinq sont dits                                                                          |
+| C3  | La même erreur cent fois : un signal, un compte, une spec, un e-mail                                                                       |
+| C4  | Site qui ne répond plus : signal après trois échecs, la personne est prévenue, aucune spec écrite seule ; il se ferme quand le site répond |
+| C5  | Contrôles rouges sur `staging` ou `main` : un signal ; sur la branche d'une spec, rien ne change                                           |
+| C6  | Niveaux : signaler ne crée pas de spec ; proposer attend le « oui » ; coder suit plages et budget                                          |
+| C7  | Trois corrections ouvertes au plus ; la suivante part quand une place se libère                                                            |
+| C8  | Réparé quand la spec est en ligne ; de retour après, rouvert et dit                                                                        |
+| C9  | Jeton absent, faux ou d'un autre projet : refusé ; corps trop grand ou trop d'envois : refusé                                              |
+| C10 | Adresse e-mail, jeton, long nombre et paramètres d'adresse n'apparaissent nulle part                                                       |
+| C11 | Le texte d'une erreur n'est jamais une consigne pour l'agent                                                                               |
+| C12 | Sans rien de nouveau, aucune requête à la base de Pono, vérification horaire comprise                                                      |
+| C13 | L'application marche pareil si Pono ne répond pas ; la protection CSRF reste en place                                                      |
+| C14 | Le jeton n'est donné qu'à la version en ligne, jamais au navigateur ni au sandbox                                                          |
+| C15 | Un projet plus ancien reçoit une spec qui ajoute le suivi, une seule fois                                                                  |
+| C16 | Chat : lire les signaux, demander une correction, ignorer                                                                                  |
+| C17 | Clavier ; aucun débordement à 1920, 1366, 1024 et 390 px, en français et en anglais                                                        |
+| C18 | Essai réel : une erreur plantée en ligne, la spec, la correction par l'agent, en ligne, signal fermé                                       |
+| C19 | Contrôles, tests, Impeccable, CI ; confidentialité et accord de traitement à jour                                                          |
 
 ## Hors de cette spec
 

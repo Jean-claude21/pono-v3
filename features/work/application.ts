@@ -111,6 +111,8 @@ export interface WorkDeps {
     failed: string[];
     retries: number;
   }) => Promise<void>;
+  /** Told when the checks of any branch ended, the shared ones included (spec 028). */
+  onBranchChecks?: (event: { fullName: string; branch: string; red: boolean }) => Promise<void>;
   /** Told when the code host says a pull request was merged or closed. */
   onPullRequestClosed?: (event: {
     fullName: string;

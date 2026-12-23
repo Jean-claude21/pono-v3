@@ -79,6 +79,8 @@ export interface ConnectorDeps {
   tools?: ToolsDeps | undefined;
   /** The test release (spec 025). */
   releases?: ReleasesDeps | undefined;
+  /** What breaks once online (spec 028). */
+  signals?: SignalsDeps | undefined;
   /** How far Pono goes without the person (spec 035). */
   autonomy?: AutonomyDeps | undefined;
   /** The summary of what waits and moved (spec 036). */
@@ -112,11 +114,13 @@ import {
   proofText,
   liveText,
   releaseText,
+  signalsText,
   specLine,
   TOOLS,
   type SpecView,
 } from './domain.ts';
 import { readAutonomy, setAutonomy, type AutonomyDeps } from '@pono/autonomy';
+import { askSetup, ignoreSignal, readSignals, repairSignal, type SignalsDeps } from '@pono/signals';
 import { readSummary, setSummary, summaryOf, summaryWords, type InboxDeps } from '@pono/inbox';
 import { routineRun, routineSetup, type RoutineProject } from './routine.ts';
 
@@ -694,6 +698,7 @@ export async function callTool(
         const autonomy = need(deps.autonomy, 'not_found');
         const change = {
           ...(args.level === undefined ? {} : { level: args.level }),
+          ...(args.production === undefined ? {} : { production: args.production }),
           ...(args.windows === undefined ? {} : { windows: args.windows }),
           ...(args.time_zone === undefined ? {} : { timeZone: args.time_zone }),
           ...(args.weekly_minutes === undefined
@@ -927,6 +932,50 @@ export async function callTool(
           };
           if (!why[code]) throw error;
           return { ...(await said(`Not done: ${why[code]}.`, true)), isError: true };
+        }
+      }
+      case 'signals': {
+        const project = await projectOf(deps, person, args.project);
+        const signals = need(deps.signals, 'sandbox_unconfigured');
+        const base = (deps.publicUrl ?? '').replace(/\/$/, '');
+        const link = base
+          ? `${base}/projects/${project.slug}?tab=publish#signals`
+          : 'the project page';
+        const lang = args.language === 'en' ? 'en' : 'fr';
+        const id = String(args.signal ?? '');
+        const said = async (first?: string) =>
+          text(
+            [
+              first,
+              signalsText(project.name, await readSignals(signals, person, project.slug), link),
+            ]
+              .filter(Boolean)
+              .join('\n'),
+          );
+        try {
+          if (args.action === 'repair') {
+            await repairSignal(signals, person, project.slug, id, lang, 'assistant');
+            return await said('The spec that repairs it is started.');
+          }
+          if (args.action === 'ignore') {
+            await ignoreSignal(signals, person, project.slug, id);
+            return await said('Ignored: still counted, no longer told.');
+          }
+          if (args.action === 'setup') {
+            await askSetup(signals, person, project.slug, lang, 'assistant');
+            return await said('The spec that adds the reporting is started.');
+          }
+          return await said();
+        } catch (error) {
+          const code = error instanceof AppError ? error.code : '';
+          const why: Record<string, string> = {
+            not_found: 'no such signal; take its id from the list',
+            signal_closed: 'this signal no longer waits for that',
+            signals_ready: 'the application reports its errors already',
+            agent_not_connected: 'no coding agent is connected',
+          };
+          if (!why[code]) throw error;
+          return { ...(await said(`Not done: ${why[code]}.`)), isError: true };
         }
       }
       case 'project_secrets': {

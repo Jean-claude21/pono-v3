@@ -14,6 +14,7 @@ import {
   type Release,
 } from './labels.ts';
 import { LiveRelease } from './LiveRelease.tsx';
+import { Signals } from './Signals.tsx';
 import { dateOf, Failure, hostOf, Progress } from './parts.tsx';
 import type { Releases } from './useReleases.ts';
 import { Views } from '@/shell/Tabs.tsx';
@@ -24,7 +25,7 @@ export function PublishPane({
   name,
   releases,
 }: Readonly<{ slug: string; name: string; releases: Releases }>) {
-  const { read, live, failed, load } = releases;
+  const { read, live, signals, failed, load } = releases;
   if (!read || !live)
     return (
       <p className="box pg-empty" role="status">
@@ -36,6 +37,9 @@ export function PublishPane({
     <>
       <TestRelease slug={slug} read={read} hosting={read.hosting} load={load} />
       <LiveRelease slug={slug} name={name} live={live} releases={releases} />
+      {signals && (signals.live || signals.signals.length) ? (
+        <Signals slug={slug} read={signals} load={load} />
+      ) : null}
       <Versions slug={slug} test={read.releases} live={live.releases} />
     </>
   );

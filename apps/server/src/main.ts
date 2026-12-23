@@ -33,7 +33,14 @@ import {
 import { imagesRoutes, type ImagesDeps } from '@pono/images';
 import { autonomyRoutes, autonomyRules, type AutonomyDeps } from '@pono/autonomy';
 import { releaseSecrets, secretsRoutes, type SecretsDeps } from '@pono/secrets';
-import { inboxRoutes, notifyWaiting, releaseKey, sendSummaries, type InboxDeps } from '@pono/inbox';
+import {
+  inboxRoutes,
+  notifyWaiting,
+  releaseKey,
+  sendSummaries,
+  signalKey,
+  type InboxDeps,
+} from '@pono/inbox';
 import { dataLink, deleteAccount, privacyRoutes, type PrivacyDeps } from '@pono/privacy';
 import { resendMailer, resendTool } from '@pono/adapter-resend';
 import {
@@ -47,10 +54,26 @@ import {
   type ToolsDeps,
 } from '@pono/tools';
 import {
+  checksEnded,
+  createSignalsMemory,
+  look,
+  openSignals,
+  signalNoticeRoutes,
+  signalsRoutes,
+  signalsSettled,
+  signalVariables,
+  siteGone,
+  siteLive,
+  watchSites,
+  type SignalsDeps,
+} from '@pono/signals';
+import {
   callReleaseTool,
   failedReleases,
   forgetReleases,
   hostingNoticeRoutes,
+  liveSites,
+  releaseMoved,
   releasesRoutes,
   releaseTool,
   resumeReleases,
@@ -241,8 +264,8 @@ const inbox: InboxDeps | undefined = db
           : null,
       publicUrl: config.PONO_PUBLIC_URL,
       onFailure: (code, error) => incident('inbox', code, error),
-      others: async (accountId) =>
-        (await failedReleases({ db }, accountId)).map((r) => ({
+      others: async (accountId) => [
+        ...(await failedReleases({ db }, accountId)).map((r) => ({
           kind: 'release' as const,
           project: r.project,
           subject: r.address ? new URL(r.address).host : r.project.name,
@@ -253,6 +276,18 @@ const inbox: InboxDeps | undefined = db
           path: `/projects/${r.project.slug}?tab=publish`,
           key: releaseKey(r.releaseId),
         })),
+        ...(await openSignals({ db }, accountId)).map((s) => ({
+          kind: 'signal' as const,
+          project: { slug: s.slug, name: s.name },
+          subject: [s.path === '/' ? null : s.path, s.message].filter(Boolean).join(' · '),
+          verdict: null,
+          since: s.since,
+          resumesAt: null,
+          held: null,
+          path: `/projects/${s.slug}?tab=publish#signals`,
+          key: signalKey(s.id, s.since),
+        })),
+      ],
       wakeAt: (at) => alarmClock.wakeAt(at),
     }
   : undefined;
@@ -399,6 +434,45 @@ const releases: ReleasesDeps | undefined =
         onFailure: (code, error) => incident('releases', code, error),
       }
     : undefined;
+// What breaks online (spec 028): told by the application, seen at the hour, or said by the checks.
+// Its own alarm: with nothing wrong, it never wakes the database.
+const signals: SignalsDeps | undefined =
+  db && vault && releases && work
+    ? {
+        db,
+        vault,
+        publicUrl: config.PONO_PUBLIC_URL,
+        memory: createSignalsMemory(),
+        level: async (projectId) => (await autonomyRules({ db }, projectId, new Date())).production,
+        propose: async (person, slug, input) => {
+          if (!specs) throw new AppError('sandbox_unconfigured', 503);
+          return proposeSpec(specs, person, slug, input, 'production');
+        },
+        ask: releases.ask,
+        paths: releases.code.paths,
+        failedChecks: async (repository, branch) =>
+          codeHost
+            ? (await onRepository(repository, (t) => codeHost.ahead(t, repository, branch, branch)))
+                .failed
+            : [],
+        visit: releases.visit,
+        onWaiting: async (event) => (inbox ? notifyWaiting(inbox, event) : undefined),
+        onMoved: releaseMoved,
+        wakeAt: (at) => watchClock.wakeAt(at),
+        onFailure: (code, error) => incident('signals', code, error),
+      }
+    : undefined;
+const watchClock = alarm(
+  async () => (signals ? look(signals) : null),
+  (error) => incident('signals', 'watch_failed', error),
+);
+if (signals && releases)
+  releases.watch = {
+    variables: (accountId, projectId) => signalVariables(signals, accountId, projectId),
+    online: (site) => siteLive(signals, site),
+    gone: (projectId) => siteGone(signals, projectId),
+  };
+if (work && signals) work.onBranchChecks = (event) => checksEnded(signals, event);
 if (tools && releases) tools.siteExists = (projectId) => siteExists(releases, projectId);
 
 // The agent reads the project's own places at these tools, never with the key (spec 038f), and its
@@ -446,7 +520,12 @@ const specs: SpecsDeps | undefined =
         db,
         onFailure: (code, error) => incident('spec', code, error),
         wakeAt: (at) => alarmClock.wakeAt(at),
-        onStaging: async (projectId) => (releases ? specAccepted(releases, projectId) : undefined),
+        onStaging: async (projectId) => {
+          if (signals) await signalsSettled(signals, projectId);
+          if (releases) await specAccepted(releases, projectId);
+        },
+        onAbandoned: async (projectId) =>
+          signals ? signalsSettled(signals, projectId) : undefined,
         autonomy: { rules: (projectId, at) => autonomyRules({ db }, projectId, at) },
         onWaiting: async (event) => (inbox ? notifyWaiting(inbox, event) : undefined),
         work: {
@@ -483,7 +562,10 @@ const specs: SpecsDeps | undefined =
 const autonomy: AutonomyDeps | undefined = db
   ? {
       db,
-      onChanged: async (projectId) => (specs ? replanSpecs(specs, projectId) : undefined),
+      onChanged: async (projectId) => {
+        if (specs) await replanSpecs(specs, projectId);
+        if (signals) await signalsSettled(signals, projectId);
+      },
     }
   : undefined;
 // The quality bench (spec 024): reference applications rebuilt and judged blind when the skills change.
@@ -609,6 +691,12 @@ const app = createApp(
                 hostingNoticeRoutes({ deps: releases }),
               ]
             : []),
+          ...(signals
+            ? [
+                signalsRoutes({ deps: signals, publicUrl: config.PONO_PUBLIC_URL }),
+                signalNoticeRoutes({ deps: signals }),
+              ]
+            : []),
           ...(inbox ? [inboxRoutes({ deps: inbox })] : []),
           ...(privacy
             ? [
@@ -634,6 +722,7 @@ const app = createApp(
               tools,
               library,
               releases,
+              signals,
               inbox,
               autonomy,
               ...(privacy
@@ -678,6 +767,14 @@ serve({ fetch: app.fetch, port: config.PORT, hostname: '0.0.0.0' }, ({ port }) =
       (count) => log.info('releases resumed', { count }),
       (error) => incident('releases', 'release_resume', error),
     );
+  // The sites people see, read once; from then on, opened at the hour without the database (028).
+  if (releases && signals)
+    liveSites(releases)
+      .then((sites) => watchSites(signals, sites))
+      .then(
+        (count) => log.info('sites watched', { count }),
+        (error) => incident('signals', 'watch_start', error),
+      );
   // New skills start a bench pass once, when PONO_BENCH=auto (spec 024); never on a timer.
   if (bench) {
     autoBench(bench).then(

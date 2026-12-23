@@ -6,6 +6,8 @@ export {
   failedReleases,
   followReleases,
   forgetReleases,
+  liveSites,
+  moved as releaseMoved,
   noticeReceived,
   projectReleases,
   publish,

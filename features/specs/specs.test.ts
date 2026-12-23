@@ -1039,6 +1039,33 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
     }
   });
 
+  it('a repair of what broke online follows its own level, and says when it is refused (028: C6, C7)', async () => {
+    const p = await autonomous('zoe', { level: 'build', opensAt: past });
+    const gone: string[] = [];
+    deps.onAbandoned = async (projectId) => void gone.push(projectId);
+    const repair = (request: string) =>
+      proposeSpec(
+        deps,
+        { id: p.account.id, login: 'zoe' },
+        p.slug,
+        { request, criteria: ['It works'] },
+        'production',
+      );
+    p.rules.production = 'propose';
+    const waits = await repair('Repair the menu');
+    expect(await p.read(waits.id)).toMatchObject({
+      proposedBy: 'production',
+      gate: 'validate',
+      autostart: null,
+    });
+    await call(p.cookie, `/v1/specs/${waits.id}/decide`, { answer: 'abandon' });
+    expect(gone).toEqual([p.projectId]);
+    Object.assign(p.rules, { level: 'signal', production: 'build' });
+    const built = await repair('Repair the price');
+    expect(await p.read(built.id)).toMatchObject({ state: 'in_progress', gate: null });
+    delete deps.onAbandoned;
+  });
+
   it('« build » inside a window starts at once and stops at « to review », never merged (035: C2)', async () => {
     const p = await autonomous('uma', { level: 'build', opensAt: past });
     const told = waitingCalls.length;

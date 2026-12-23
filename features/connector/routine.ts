@@ -55,7 +55,7 @@ export function routineRun(projects: RoutineProject[]): string {
                 'Where it says « only if independent »: read those specs (list_specs) first. When the entry needs nothing they bring and changes other pages and other data, send it with independent: true. When you are not sure, prepare nothing for that project and say which spec comes first.',
               ]
             : []),
-          'Never call decide, request_change, queue, autonomy, test_release or production during a routine.',
+          'Never call decide, request_change, queue, autonomy, test_release, production or signals during a routine.',
         ]
       : []),
   ].join('\n');

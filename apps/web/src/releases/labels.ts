@@ -60,6 +60,15 @@ export const actionText = (code: string): string =>
   PROBLEM[code]?.() ??
   (code in FAILURE || code.startsWith('tool_') ? failureText(code) : m.release_problem_other());
 
+const SIGNAL_PROBLEM: Record<string, () => string> = {
+  agent_not_connected: m.release_problem_agent,
+  signal_closed: m.signals_problem_closed,
+  signals_ready: m.signals_problem_ready,
+};
+/** Why asking for a repair was refused. */
+export const signalProblem = (code: string): string =>
+  (SIGNAL_PROBLEM[code] ?? m.release_problem_other)();
+
 /** Failures before anything moved at the host: the text already says that nothing went live. */
 export const NOTHING_ONLINE: ReadonlySet<string> = new Set([
   'release_database_failed',

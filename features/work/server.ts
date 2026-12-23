@@ -506,6 +506,9 @@ export function codeHostRoutes({ deps }: { deps: WorkDeps | undefined }): Hono {
     }
     const red = code.failedChecks(body, c.req.raw.headers);
     if (red) await checksFailed(deps, red);
+    // The shared branches have no spec of their own: whoever watches them is told (spec 028).
+    const ended = code.endedChecks?.(body, c.req.raw.headers);
+    if (ended) await deps.onBranchChecks?.(ended);
     return c.json({ ok: true });
   });
   return app;

@@ -1,5 +1,6 @@
 /** What waits for the person's word (spec 027). */
-export type WaitingKind = 'validate' | 'review' | 'stuck' | 'limit' | 'secret' | 'release';
+export type WaitingKind =
+  'validate' | 'review' | 'stuck' | 'limit' | 'secret' | 'release' | 'signal';
 
 export interface Waiting {
   kind: WaitingKind;
@@ -24,6 +25,8 @@ export const specKey = (specId: string, kind: WaitingKind, at: Date) =>
   `spec:${specId}:${kind}:${at.getTime()}`;
 export const secretKey = (requestId: string) => `secret:${requestId}`;
 export const releaseKey = (releaseId: string) => `release:${releaseId}`;
+/** A fault that comes back is a new wait. */
+export const signalKey = (signalId: string, since: Date) => `signal:${signalId}:${since.getTime()}`;
 
 const WHAT = {
   fr: {
@@ -33,6 +36,7 @@ const WHAT = {
     limit: 'agent à sa limite',
     secret: 'un secret demandé',
     release: 'publication en échec',
+    signal: 'un problème en ligne',
   },
   en: {
     validate: 'a spec to validate',
@@ -41,6 +45,7 @@ const WHAT = {
     limit: 'agent at its limit',
     secret: 'a secret asked',
     release: 'release failed',
+    signal: 'a problem online',
   },
 } as const;
 
@@ -52,6 +57,7 @@ const LEAD = {
     limit: 'Ton agent a atteint sa limite d’usage avant de livrer. Relance-le avec « changer ».',
     secret: 'Ton agent a besoin d’un secret de ton application. Tu le donnes dans la console.',
     release: 'La publication ne s’est pas terminée. Tu peux demander la correction ou réessayer.',
+    signal: 'Ton application en ligne a un problème. Tu peux demander la correction ou l’ignorer.',
   },
   en: {
     validate: 'Pono proposes the next spec. It waits for your « yes » to start.',
@@ -60,6 +66,7 @@ const LEAD = {
     limit: 'Your agent reached its usage limit before delivering. Start it again with « change ».',
     secret: 'Your agent needs a secret of your application. You give it in the console.',
     release: 'The release did not finish. You can ask for the repair or try again.',
+    signal: 'Your application online has a problem. You can ask for the repair or ignore it.',
   },
 } as const;
 

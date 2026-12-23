@@ -31,6 +31,7 @@ import {
   failedReleases,
   forgetReleases,
   hostingNoticeRoutes,
+  liveSites,
   RELEASES_MIGRATIONS,
   releasesRoutes,
   resumeReleases,
@@ -657,6 +658,31 @@ describe.skipIf(!adminUrl)('the test release on Postgres (025)', () => {
     expect(JSON.stringify(read)).not.toMatch(/secret-value|postgres:|host-key/);
     // The test release is where it was.
     expect((await ana.read()).address).toBe('https://test.example');
+  });
+
+  it('gives the reporting pass to the live site alone, and says when it is online or gone (028: C14)', async () => {
+    const said: string[] = [];
+    deps.watch = {
+      variables: () => ({ PONO_SIGNALS_TOKEN: 'live-pass' }),
+      online: async (site) => void said.push(`online ${site.address} ${site.specIds.length}`),
+      gone: () => void said.push('gone'),
+    };
+    const ana = await person();
+    await spec(ana.account.id, 'shop', '001');
+    await tested(ana);
+    expect(said).toEqual([]);
+    await live(ana);
+    expect(perSite.s1).not.toHaveProperty('PONO_SIGNALS_TOKEN');
+    expect(perSite.s2).toMatchObject({ PONO_SIGNALS_TOKEN: 'live-pass' });
+    expect(said).toEqual(['online https://live.example 1']);
+    expect(await liveSites({ db })).toContainEqual({
+      projectId: ana.project,
+      accountId: ana.account.id,
+      address: 'https://live.example',
+    });
+    expect((await ana.call('DELETE', '/live')).status).toBeLessThan(300);
+    expect(said.at(-1)).toBe('gone');
+    expect((await liveSites({ db })).map((s) => s.projectId)).not.toContain(ana.project);
   });
 
   it('refuses what is not ready, and asks before a risk (026: C2, C3, C4)', async () => {

@@ -178,7 +178,13 @@ export async function setMail(
  */
 export async function notifyWaiting(
   deps: InboxDeps,
-  event: { accountId: string; specId?: string; secretRequestId?: string; releaseId?: string },
+  event: {
+    accountId: string;
+    specId?: string;
+    secretRequestId?: string;
+    releaseId?: string;
+    signalId?: string;
+  },
 ): Promise<'sent' | 'skipped'> {
   try {
     if (!deps.mailer) return 'skipped';
@@ -190,7 +196,9 @@ export async function notifyWaiting(
         ? secretKey(event.secretRequestId)
         : event.releaseId
           ? releaseKey(event.releaseId)
-          : null;
+          : event.signalId
+            ? `signal:${event.signalId}:`
+            : null;
     if (!prefix) return 'skipped';
     const item = (await waitingFor(deps, event.accountId)).find((w) => w.key.startsWith(prefix));
     if (!item) return 'skipped';
