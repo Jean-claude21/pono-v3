@@ -19,6 +19,7 @@ import {
   takeDown,
   type ReleasesDeps,
 } from './application.ts';
+import { checkDomain, connectDomain, removeDomain } from './domains.ts';
 import { goBack, goLive, liveChecks, liveReleases, restoreDatabase } from './production.ts';
 
 export interface ReleasesRoutesOptions {
@@ -100,6 +101,20 @@ export function releasesRoutes({ deps, publicUrl }: ReleasesRoutesOptions): Hono
   );
   app.delete(live, async (c) => {
     await takeDown(deps, c.get('account'), slug(c), 'production');
+    return c.body(null, 204);
+  });
+  // The person's own domain (spec 029).
+  app.post(`${live}/domain`, async (c) => {
+    const body = (await c.req.json().catch(() => null)) as { name?: unknown } | null;
+    await connectDomain(deps, c.get('account'), slug(c), body?.name);
+    return c.body(null, 201);
+  });
+  app.post(`${live}/domain/check`, async (c) => {
+    await checkDomain(deps, c.get('account'), slug(c));
+    return c.body(null, 204);
+  });
+  app.delete(`${live}/domain`, async (c) => {
+    await removeDomain(deps, c.get('account'), slug(c), 'console');
     return c.body(null, 204);
   });
   app.get(`${base}/events`, async (c) => {

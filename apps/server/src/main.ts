@@ -83,6 +83,8 @@ import {
   releaseMoved,
   releasesRoutes,
   releaseTool,
+  lookAtDomains,
+  resumeDomains,
   resumeReleases,
   siteExists,
   specAccepted,
@@ -155,6 +157,7 @@ import {
   createVault,
   loadConfig,
   pingDatabase,
+  publicDns,
   publicFetch,
 } from '@pono/platform';
 import { alarm } from './alarm.ts';
@@ -444,6 +447,8 @@ const releases: ReleasesDeps | undefined =
           // The person's click is their word: the spec starts at once (D-019).
           return proposeSpec(specs, person, slug, { ...input, launch: true }, source);
         },
+        dns: publicDns(),
+        wakeAt: (at) => domainClock.wakeAt(at),
         visit: async (address) => (await publicFetch(address, { redirect: 'manual' })).status,
         ...(camera ? { capture: (address: string) => camera.capture(address) } : {}),
         onFailed: async (event) => (inbox ? notifyWaiting(inbox, event) : undefined),
@@ -479,6 +484,11 @@ const signals: SignalsDeps | undefined =
         onFailure: (code, error) => incident('signals', code, error),
       }
     : undefined;
+// The domains that wait for their records (spec 029); with none, no alarm.
+const domainClock = alarm(
+  async () => (releases ? lookAtDomains(releases) : null),
+  (error) => incident('releases', 'domain_look', error),
+);
 const watchClock = alarm(
   async () => (signals ? look(signals) : null),
   (error) => incident('signals', 'watch_failed', error),
@@ -783,6 +793,11 @@ serve({ fetch: app.fetch, port: config.PORT, hostname: '0.0.0.0' }, ({ port }) =
     resumeReleases(releases).then(
       (count) => log.info('releases resumed', { count }),
       (error) => incident('releases', 'release_resume', error),
+    );
+  if (releases)
+    resumeDomains(releases).then(
+      (count) => log.info('domains resumed', { count }),
+      (error) => incident('releases', 'domain_resume', error),
     );
   // The sites people see, read once; from then on, opened at the hour without the database (028).
   if (releases && signals)

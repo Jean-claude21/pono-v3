@@ -6,6 +6,7 @@ import {
   withAccount,
   withSystem,
   type Database,
+  type PublicDns,
   type Vault,
 } from '@pono/platform';
 import { databaseContext, findProject } from '@pono/projects';
@@ -43,6 +44,10 @@ export interface ReleasesDeps {
   /** The names of the production secrets given or changed after a date. */
   changedKeys?: (accountId: string, projectId: string, since: Date) => Promise<string[]>;
   databases: ReleasesDatabases;
+  /** What the DNS says of the person's own domain (spec 029). */
+  dns?: PublicDns;
+  /** Asks for `lookAtDomains` at that hour. */
+  wakeAt?: (at: Date) => void;
   ask: AskSpec;
   /** The status of a public page, not following a redirect; throws when nothing answers. */
   visit: (address: string) => Promise<number>;
@@ -114,14 +119,16 @@ export interface ReleaseRow {
   undone: string | null;
   breaking: boolean;
   restored_at: Date | null;
+  /** Only the address changed: this one. */
+  domain: string | null;
 }
 
 const RELEASE = `id, project_id, account_id, state, deploy_id, commit_sha, spec_ids, source, failure,
   detail, fix_spec, image is not null as pictured, created_at, ended_at,
-  stage, wanted, back_to, undone, breaking, restored_at`;
+  stage, wanted, back_to, undone, breaking, restored_at, domain`;
 
 const noticeContext = (projectId: string, stage: Stage) => `release-notice:${projectId}:${stage}`;
-const wait = (deps: ReleasesDeps, ms: number) =>
+export const wait = (deps: ReleasesDeps, ms: number) =>
   deps.pause ? deps.pause(ms) : new Promise<void>((r) => setTimeout(r, ms).unref());
 
 /* ---- who looks at a project's releases: told in memory, the page reads again (C9) ---- */
@@ -331,6 +338,7 @@ export async function begin(
     back?: { to: string; undone: string };
     specs?: string[];
     accepted?: string[];
+    domain?: string;
   } = {},
 ): Promise<string> {
   const id = await withSystem(deps.db, async (c) => {
@@ -348,8 +356,8 @@ export async function begin(
       [project.id, stage, OPEN],
     );
     const made = await c.query<{ id: string }>(
-      `insert into releases (project_id, account_id, stage, source, wanted, back_to, undone, breaking, spec_ids)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, coalesce($9::uuid[],
+      `insert into releases (project_id, account_id, stage, source, wanted, back_to, undone, breaking, domain, spec_ids)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, coalesce($10::uuid[],
          (select array_agg(s.id order by s.number) from specs s
           where s.project_id = $1 and s.state = 'on_staging'), '{}'))
        returning id`,
@@ -362,6 +370,7 @@ export async function begin(
         more.back?.to ?? null,
         more.back?.undone ?? null,
         more.accepted?.includes('migrations') ?? false,
+        more.domain ?? null,
         more.specs ?? null,
       ],
     );
@@ -391,7 +400,7 @@ async function run(deps: ReleasesDeps, id: string): Promise<void> {
     if (!hosting) throw new AppError('release_no_hosting', 409);
     const facts = await projectFacts(deps, row.project_id, row.stage);
     if (row.back_to) return await serveAgain(deps, row, hosting);
-    if (row.stage === 'production') await promote(deps, row, facts);
+    if (row.stage === 'production' && !row.domain) await promote(deps, row, facts);
     const site = await siteReady(deps, row, hosting, facts);
     const values = await variablesOf(deps, row, facts, site.address);
     secrets = Object.values(values).filter((v) => v !== site.address);
@@ -876,6 +885,8 @@ async function removeSite(deps: ReleasesDeps, projectId: string, stage: Stage): 
         projectId,
         stage,
       ]);
+      if (stage === 'production')
+        await c.query('delete from release_domains where project_id = $1', [projectId]);
       await c.query('delete from release_sites where project_id = $1 and stage = $2', [
         projectId,
         stage,
@@ -1008,6 +1019,7 @@ export async function projectReleases(
         detail: r.detail,
         fixSpec: r.fix_spec,
         back: r.back_to !== null,
+        domain: r.domain,
         image: r.pictured,
         specs: r.spec_ids
           .filter((id) => !before?.spec_ids.includes(id))
