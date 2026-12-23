@@ -32,6 +32,7 @@ const PROBLEM: Record<string, () => string> = {
   tool_in_use: m.tool_error_in_use,
   tool_place_missing: m.tool_error_place,
   tool_sender_refused: m.tool_error_sender,
+  tool_site_exists: m.tool_error_site_exists,
   tools_full: m.tool_error_full,
   secrets_full: m.secrets_error_full,
 };

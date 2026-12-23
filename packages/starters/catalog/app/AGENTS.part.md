@@ -12,3 +12,5 @@ TanStack Start, in Pono's shape:
   legal page exists only when its facts are there: never invent them, ask the person.
 - Ready features (contact, e-mails…) are in `~/.pono/features/`: copy one, then follow its README.
 - `npm start` serves the preview; `npm test`, `npm run typecheck` and `npm run build` must pass.
+- `npm run build && npm run serve` serves it as once online. `server.mjs`, `Dockerfile` and
+  `netlify.toml` are what the hosts read: keep them working, with no secret inside.

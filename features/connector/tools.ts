@@ -20,6 +20,13 @@ import { listSecrets, requestSecretFor, type SecretsDeps } from '@pono/secrets';
 import { listSkills, projectSkills, turnSkill, type LibraryDeps } from '@pono/library';
 import { listTools, projectTools, type ToolsDeps } from '@pono/tools';
 import {
+  askForFix,
+  askToPrepare,
+  projectReleases,
+  publish,
+  type ReleasesDeps,
+} from '@pono/releases';
+import {
   captureKeys,
   captureOf,
   proofOf,
@@ -66,6 +73,8 @@ export interface ConnectorDeps {
   library?: LibraryDeps | undefined;
   /** The person's own accounts at outside services (spec 038d). */
   tools?: ToolsDeps | undefined;
+  /** The test release (spec 025). */
+  releases?: ReleasesDeps | undefined;
   /** How far Pono goes without the person (spec 035). */
   autonomy?: AutonomyDeps | undefined;
   /** The summary of what waits and moved (spec 036). */
@@ -97,6 +106,7 @@ import {
   INSTRUCTIONS,
   projectToolsText,
   proofText,
+  releaseText,
   specLine,
   TOOLS,
   type SpecView,
@@ -821,6 +831,45 @@ export async function callTool(
             '\n',
           ),
         );
+      }
+      case 'test_release': {
+        const project = await projectOf(deps, person, args.project);
+        const releases = need(deps.releases, 'sandbox_unconfigured');
+        const base = (deps.publicUrl ?? '').replace(/\/$/, '');
+        const link = base ? `${base}/projects/${project.slug}?tab=publish` : 'the project page';
+        const lang = args.language === 'en' ? 'en' : 'fr';
+        const said = async (first?: string) =>
+          text(
+            [first, releaseText(await projectReleases(releases, person, project.slug), link)]
+              .filter(Boolean)
+              .join('\n'),
+          );
+        try {
+          if (args.action === 'publish') {
+            await publish(releases, person, project.slug, 'assistant');
+            return await said('Started. The host builds it now; look again in a minute or two.');
+          }
+          if (args.action === 'prepare') {
+            await askToPrepare(releases, person, project.slug, lang, 'assistant');
+            return await said('The spec that prepares the project is started.');
+          }
+          if (args.action === 'repair') {
+            await askForFix(releases, person, project.slug, lang, 'assistant');
+            return await said('The spec that repairs the test release is started.');
+          }
+          return await said();
+        } catch (error) {
+          const code = error instanceof AppError ? error.code : '';
+          const why: Record<string, string> = {
+            release_no_hosting: 'no hosting account is chosen for this project',
+            release_not_prepared: 'the project lacks the files the host reads',
+            release_prepared: 'nothing is missing',
+            release_not_failed: 'the last release did not fail',
+            agent_not_connected: 'no coding agent is connected',
+          };
+          if (!why[code]) throw error;
+          return { ...(await said(`Not done: ${why[code]}.`)), isError: true };
+        }
       }
       case 'project_secrets': {
         const project = await projectOf(deps, person, args.project);

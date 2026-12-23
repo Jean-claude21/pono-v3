@@ -1,5 +1,12 @@
 import { withAccount, withSystem, type Database } from '@pono/platform';
-import { mailOf, secretKey, specKey, type Waiting, type WaitingKind } from './domain.ts';
+import {
+  mailOf,
+  releaseKey,
+  secretKey,
+  specKey,
+  type Waiting,
+  type WaitingKind,
+} from './domain.ts';
 
 /** Sends one e-mail (an adapter chosen in main.ts); throws when the service refuses. */
 export interface Mailer {
@@ -21,15 +28,18 @@ export interface InboxDeps {
   onFailure?: (code: string, error: unknown) => void;
   /** Asks for `sendSummaries` at that hour (spec 036): the one alarm of the server. */
   wakeAt?: (at: Date) => void;
+  /** What other features have waiting for the person, each with its key: failed releases (025). */
+  others?: (accountId: string) => Promise<Waiting[]>;
 }
 
 const STOPPED = ['done', 'stopped', 'interrupted', 'failed'];
 
 /** What waits for the person's word across her projects, the oldest first (spec 027). */
 export async function waitingFor(
-  deps: Pick<InboxDeps, 'db'>,
+  deps: Pick<InboxDeps, 'db' | 'others'>,
   accountId: string,
 ): Promise<Waiting[]> {
+  const others = (await deps.others?.(accountId)) ?? [];
   return withAccount(deps.db, accountId, async (c) => {
     const specs = await c.query<{
       id: string;
@@ -71,7 +81,7 @@ export async function waitingFor(
        where r.account_id = $1 and r.closed_at is null`,
       [accountId],
     );
-    const items: Waiting[] = [];
+    const items: Waiting[] = [...others];
     for (const s of specs.rows) {
       // Stuck: the spec's last work (build or check) ended without a delivery. At its usage limit,
       // the agent did not fail; it waits for the person only when Pono planned no relaunch (037).
@@ -168,7 +178,7 @@ export async function setMail(
  */
 export async function notifyWaiting(
   deps: InboxDeps,
-  event: { accountId: string; specId?: string; secretRequestId?: string },
+  event: { accountId: string; specId?: string; secretRequestId?: string; releaseId?: string },
 ): Promise<'sent' | 'skipped'> {
   try {
     if (!deps.mailer) return 'skipped';
@@ -178,7 +188,9 @@ export async function notifyWaiting(
       ? `spec:${event.specId}:`
       : event.secretRequestId
         ? secretKey(event.secretRequestId)
-        : null;
+        : event.releaseId
+          ? releaseKey(event.releaseId)
+          : null;
     if (!prefix) return 'skipped';
     const item = (await waitingFor(deps, event.accountId)).find((w) => w.key.startsWith(prefix));
     if (!item) return 'skipped';

@@ -21,6 +21,8 @@ import { SandboxCard } from '@/projects/SandboxCard.tsx';
 import { SecretsCard } from '@/projects/SecretsCard.tsx';
 import { StepsCard } from '@/projects/StepsCard.tsx';
 import { PlanPane } from '@/roadmap/PlanPane.tsx';
+import { PublishPane } from '@/releases/PublishPane.tsx';
+import { useReleases } from '@/releases/useReleases.ts';
 import { useRoadmap } from '@/roadmap/useRoadmap.ts';
 import { Shell } from '@/shell/Shell.tsx';
 import { Pane, pageSearch, tabOf, Views, type PageTab } from '@/shell/Tabs.tsx';
@@ -116,6 +118,7 @@ function ProjectSheet() {
   const ready = project.state === 'ready';
   const slug = project.slug;
   const read = useRoadmap(slug, ready);
+  const releases = useReleases(slug, ready, at.tab === 'publish');
   const [draft, setDraft] = useState<RequestDraft>({ text: '', agent: null, sent: [] });
   // Choosing an e-mail account changes the application's keys: their list is read again.
   const [keysRead, setKeysRead] = useState(0);
@@ -170,6 +173,7 @@ function ProjectSheet() {
       count: specs?.specs.filter(needsPerson).length ?? 0,
       todo: true,
     },
+    { key: 'publish', label: m.tab_publish() },
     { key: 'tools', label: m.tab_tools() },
     { key: 'settings', label: m.tab_settings() },
   ];
@@ -189,7 +193,14 @@ function ProjectSheet() {
     <Shell {...frame} tabs={{ items, current: tab, onSelect: (key) => at.go({ tab: key }) }}>
       <Pane on={tab === 'overview'}>
         {specs ? (
-          <Overview project={project} list={specs} read={read} draft={draft} onDraft={setDraft} />
+          <Overview
+            project={project}
+            list={specs}
+            read={read}
+            draft={draft}
+            onDraft={setDraft}
+            test={releases.read?.address ?? null}
+          />
         ) : (
           unavailable
         )}
@@ -217,13 +228,19 @@ function ProjectSheet() {
           unavailable
         )}
       </Pane>
+      <Pane on={tab === 'publish'}>
+        <PublishPane slug={slug} releases={releases} />
+      </Pane>
       <Pane on={tab === 'tools'}>
         <Views label={m.tab_tools()} items={tools} current={tool} onSelect={setView} />
         <Pane on={tool === 'tools'}>
           <ProjectTools
             slug={slug}
             repository={repository}
-            onChanged={() => setKeysRead((n) => n + 1)}
+            onChanged={() => {
+              setKeysRead((n) => n + 1);
+              void releases.load();
+            }}
           />
         </Pane>
         <Pane on={tool === 'skills'}>

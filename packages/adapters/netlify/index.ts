@@ -1,3 +1,5 @@
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+
 export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 
 const API = 'https://api.netlify.com/api/v1';
@@ -12,23 +14,154 @@ const GUIDES = [
   'deploy',
 ];
 
+interface Access {
+  key: string;
+  address: string | null;
+}
+
 const problem = (code: string, status: number) =>
-  Object.assign(new Error(`hosting: ${status}`), { code });
+  Object.assign(new Error(`hosting: ${status}`), { code, status });
 
 /** The person's Netlify account, as a hosting tool: implements the tools' ToolHost. */
 export function netlifyTool(options: { fetch?: Fetch } = {}) {
   const http = options.fetch ?? ((input, init) => fetch(input, init));
-  async function get<T>(key: string, path: string): Promise<T> {
+  async function call<T>(key: string, method: string, path: string, body?: unknown): Promise<T> {
     const response = await http(`${API}${path}`, {
-      headers: { accept: 'application/json', authorization: `Bearer ${key}` },
-      signal: AbortSignal.timeout(15_000),
+      method,
+      headers: {
+        accept: 'application/json',
+        authorization: `Bearer ${key}`,
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+      },
+      signal: AbortSignal.timeout(20_000),
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     if (response.status === 401) throw problem('tool_key_refused', 401);
     if (response.status === 403) throw problem('tool_key_limited', 403);
     if (!response.ok) throw problem('tool_unreachable', response.status);
-    return (await response.json()) as T;
+    return (response.status === 204 ? undefined : await response.json()) as T;
   }
+  const get = <T>(key: string, path: string) => call<T>(key, 'GET', path);
+  const gone = (error: { status?: number }) => {
+    if (error.status !== 404) throw error;
+  };
+
+  /** Sites (spec 025), proven on 2026-12-22: linking the repository starts the first build. */
+  const sites = {
+    needs: ['netlify.toml'],
+    async key({ key }: Access) {
+      const made = await call<{ id: string; public_key: string }>(key, 'POST', '/deploy_keys');
+      return { id: made.id, publicKey: made.public_key };
+    },
+    async create({ key }: Access, input: { name: string; place: string }) {
+      const made = await call<{ id: string; ssl_url: string }>(
+        key,
+        'POST',
+        `/${encodeURIComponent(input.place)}/sites`,
+        { name: input.name },
+      );
+      return { id: made.id, address: made.ssl_url };
+    },
+    async variables(
+      { key }: Access,
+      id: string,
+      values: Readonly<Record<string, string>>,
+      removed: readonly string[],
+    ) {
+      const { account_slug: team } = await get<{ account_slug: string }>(key, `/sites/${id}`);
+      const at = (name = '') =>
+        `/accounts/${encodeURIComponent(team)}/env${name && `/${encodeURIComponent(name)}`}?site_id=${id}`;
+      const known = new Set((await get<{ key: string }[]>(key, at())).map((v) => v.key));
+      const variable = (name: string) => ({
+        key: name,
+        values: [{ value: values[name], context: 'all' }],
+      });
+      const fresh = Object.keys(values).filter((name) => !known.has(name));
+      if (fresh.length) await call(key, 'POST', at(), fresh.map(variable));
+      for (const name of Object.keys(values))
+        if (known.has(name)) await call(key, 'PUT', at(name), variable(name));
+      for (const name of removed)
+        if (known.has(name)) await call(key, 'DELETE', at(name)).catch(gone);
+    },
+    async deploy(
+      { key }: Access,
+      id: string,
+      input: { keyId: string; repository: { provider: string; path: string; branch: string } },
+    ) {
+      const site = await get<{ build_settings?: { repo_branch?: string } | null }>(
+        key,
+        `/sites/${id}`,
+      );
+      if (!site.build_settings?.repo_branch) {
+        await call(key, 'PATCH', `/sites/${id}`, {
+          repo: {
+            provider: input.repository.provider,
+            repo_path: input.repository.path,
+            repo_branch: input.repository.branch,
+            deploy_key_id: input.keyId,
+            cmd: 'npm run build',
+            dir: 'dist/client',
+            functions_dir: 'netlify/functions',
+          },
+        });
+        const [first] = await get<{ id: string }[]>(key, `/sites/${id}/deploys?per_page=1`);
+        if (first) return first.id;
+      }
+      const build = await call<{ deploy_id: string }>(key, 'POST', `/sites/${id}/builds`, {});
+      return build.deploy_id;
+    },
+    async state({ key }: Access, id: string, deploy: string) {
+      const read = await get<{
+        state: string;
+        commit_ref: string | null;
+        error_message: string | null;
+      }>(key, `/sites/${id}/deploys/${deploy}`);
+      return {
+        state:
+          read.state === 'ready'
+            ? ('ready' as const)
+            : ['error', 'rejected', 'canceled'].includes(read.state)
+              ? ('failed' as const)
+              : ('building' as const),
+        commit: read.commit_ref ?? null,
+        reason: read.error_message ?? null,
+      };
+    },
+    notices: {
+      async ask({ key }: Access, id: string, to: { url: string; secret: string }) {
+        for (const event of ['deploy_created', 'deploy_failed'])
+          await call(key, 'POST', `/hooks?site_id=${id}`, {
+            type: 'url',
+            event,
+            data: { url: to.url, signature_secret: to.secret },
+          });
+      },
+      /** A signed token over the body's fingerprint. */
+      genuine(body: string, headers: Headers, secret: string) {
+        const [head = '', payload = '', signature = ''] = (
+          headers.get('x-webhook-signature') ?? ''
+        ).split('.');
+        const said = Buffer.from(signature, 'base64url');
+        const own = createHmac('sha256', secret).update(`${head}.${payload}`).digest();
+        if (said.length !== own.length || !timingSafeEqual(said, own)) return false;
+        try {
+          const claims = JSON.parse(Buffer.from(payload, 'base64url').toString()) as {
+            sha256?: string;
+          };
+          return claims.sha256 === createHash('sha256').update(body).digest('hex');
+        } catch {
+          return false;
+        }
+      },
+    },
+    async remove({ key }: Access, made: { id: string | null; keyId: string | null }) {
+      if (made.id) await call(key, 'DELETE', `/sites/${made.id}`).catch(gone);
+      if (made.keyId) await call(key, 'DELETE', `/deploy_keys/${made.keyId}`).catch(gone);
+    },
+  };
+
   return {
+    sites,
     id: 'netlify',
     name: 'Netlify',
     category: 'hosting' as const,

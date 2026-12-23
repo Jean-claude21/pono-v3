@@ -20,6 +20,7 @@
     "@pono/plan": "workspace:*",
     "@pono/platform": "workspace:*",
     "@pono/projects": "workspace:*",
+    "@pono/releases": "workspace:*",
     "@pono/secrets": "workspace:*",
     "@pono/specs": "workspace:*",
     "@pono/starters": "workspace:*",

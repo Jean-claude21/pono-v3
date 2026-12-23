@@ -17,6 +17,11 @@ describe('the starter and the ready features (023)', () => {
     expect(files.map((f) => f.path)).toContain('.gitignore');
     expect(files.map((f) => f.path)).not.toContain('AGENTS.part.md');
     expect(agents).toContain('~/.pono/features/');
+    // Ready to go online from the first day (025).
+    expect(files.map((f) => f.path)).toEqual(
+      expect.arrayContaining(['server.mjs', 'Dockerfile', '.dockerignore']),
+    );
+    expect(new Set(files.map((f) => f.path)).size).toBe(files.length);
   });
 
   it('lists the ready features with what they are for, and ships their files', () => {
@@ -25,6 +30,7 @@ describe('the starter and the ready features (023)', () => {
       { id: 'contact', summary: 'a contact form' },
       { id: 'database', summary: 'a Postgres database for the application' },
       { id: 'emails', summary: 'send an e-mail from the application' },
+      { id: 'hosting', summary: 'put the application online' },
       { id: 'payments', summary: 'take payments with Moneroo' },
     ]);
     const paths = readyFeatureFiles().map((f) => f.path);

@@ -3201,3 +3201,117 @@ label.sk-on {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* The test release (spec 025): its page on one side, what it is on the other. */
+.rel {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(340px, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.rel > .shot {
+  aspect-ratio: 16 / 10;
+}
+.rel .stack {
+  gap: 14px;
+}
+.rel .acts {
+  flex-wrap: wrap;
+}
+.rel-host {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rel-host .agent-logo {
+  width: 20px;
+  height: 20px;
+}
+.rel-go {
+  display: grid;
+  gap: 10px;
+  padding: 16px 16px 0;
+}
+.rel-go .steps-x {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.rel-said summary {
+  cursor: pointer;
+  font-size: 13px;
+}
+.rel-said pre {
+  max-height: 260px;
+  overflow: auto;
+  margin: 8px 0 0;
+  padding: 12px;
+  border: 1px solid var(--b1);
+  background: var(--sec);
+  font: 12px/1.5 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.rel-l {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rel-l li {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) auto 130px;
+  gap: 14px;
+  align-items: center;
+  padding: 10px 16px;
+}
+.rel-l li + li {
+  border-top: 1px solid var(--b1);
+}
+.rel-l img,
+.rel-no {
+  width: 72px;
+  height: 45px;
+  border: 1px solid var(--b1);
+}
+.rel-l img {
+  object-fit: cover;
+  object-position: top;
+}
+.rel-no {
+  display: grid;
+  place-items: center;
+  background: var(--sec);
+  color: var(--text-3);
+}
+.rel-l small::first-letter {
+  text-transform: uppercase;
+}
+.rel-l code {
+  color: var(--text-2);
+  font: 12px var(--mono);
+}
+.rel-l .state {
+  grid-column: 4;
+}
+@media (max-width: 900px) {
+  .rel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 560px) {
+  .rel-go .steps-x {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rel-go .steps-x li + li {
+    border-top: 1px solid var(--b1);
+    border-left: 0;
+  }
+  .rel-l li {
+    grid-template-columns: 72px minmax(0, 1fr);
+  }
+  .rel-l code {
+    display: none;
+  }
+  .rel-l .state {
+    grid-column: 2;
+  }
+}

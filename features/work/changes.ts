@@ -87,6 +87,10 @@ export async function filesAt(
   return texts;
 }
 
+/** Every file path of a branch. */
+export const pathsAt = async (dir: string, ref: string): Promise<string[]> =>
+  (await git(dir, ['ls-tree', '-r', '-z', '--name-only', ref])).split('\0').filter(Boolean);
+
 /** Branch names and spec folders, for the next number. */
 export async function namesIn(dir: string): Promise<string[]> {
   const heads = (await git(dir, ['for-each-ref', '--format=%(refname:short)', 'refs/heads']))

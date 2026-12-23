@@ -57,38 +57,73 @@ export function githubApp(options: {
     return data;
   }
 
+  /** One token for one repository, with these rights only. */
+  async function grant(fullName: string, permissions: Record<string, 'read' | 'write'>) {
+    const [owner, repo] = fullName.split('/');
+    const installation = await call<{ id: number }>(
+      'GET',
+      `/repos/${owner}/${repo}/installation`,
+      `Bearer ${appJwt()}`,
+    );
+    return call<{ token: string; expires_at: string }>(
+      'POST',
+      `/app/installations/${installation.id}/access_tokens`,
+      `Bearer ${appJwt()}`,
+      { repositories: [repo], permissions },
+    );
+  }
+
+  /** The reading keys of a repository belong to its administration: a token for that alone. */
+  async function asAdministrator<T>(fullName: string, act: (auth: string) => Promise<T>) {
+    const { token } = await grant(fullName, { administration: 'write', metadata: 'read' });
+    try {
+      return await act(`Bearer ${token}`);
+    } finally {
+      await call('DELETE', '/installation/token', `Bearer ${token}`).catch(() => undefined);
+    }
+  }
+
   return {
     /** Whether the code host knows the app with its key (spec 013, health). */
     async check(): Promise<void> {
       await call('GET', '/app', `Bearer ${appJwt()}`);
     },
     async repositoryToken(fullName: string): Promise<{ token: string; expiresAt: Date }> {
-      const [owner, repo] = fullName.split('/');
-      const installation = await call<{ id: number }>(
-        'GET',
-        `/repos/${owner}/${repo}/installation`,
-        `Bearer ${appJwt()}`,
-      );
-      const granted = await call<{ token: string; expires_at: string }>(
-        'POST',
-        `/app/installations/${installation.id}/access_tokens`,
-        `Bearer ${appJwt()}`,
-        {
-          repositories: [repo],
-          permissions: {
-            contents: 'write',
-            pull_requests: 'write',
-            metadata: 'read',
-            // Reading the pull request's checks (spec 010): read only.
-            checks: 'read',
-            statuses: 'read',
-          },
-        },
-      );
+      const granted = await grant(fullName, {
+        contents: 'write',
+        pull_requests: 'write',
+        metadata: 'read',
+        // Reading the pull request's checks (spec 010): read only.
+        checks: 'read',
+        statuses: 'read',
+      });
       return { token: granted.token, expiresAt: new Date(granted.expires_at) };
     },
     async revoke(token: string): Promise<void> {
       await call('DELETE', '/installation/token', `Bearer ${token}`).catch(() => undefined);
+    },
+    /** Where a host reads the repository with a key (spec 025). */
+    source(fullName: string): { provider: string; path: string; ssh: string } {
+      return { provider: 'github', path: fullName, ssh: `git@github.com:${fullName}.git` };
+    },
+    /** A key that reads this repository and nothing else; its id. */
+    async addReadKey(fullName: string, title: string, publicKey: string): Promise<string> {
+      return asAdministrator(fullName, async (auth) => {
+        const made = await call<{ id: number }>('POST', `/repos/${fullName}/keys`, auth, {
+          title,
+          key: publicKey,
+          read_only: true,
+        });
+        return String(made.id);
+      });
+    },
+    /** Already gone counts as done. */
+    async removeReadKey(fullName: string, id: string): Promise<void> {
+      await asAdministrator(fullName, (auth) =>
+        call('DELETE', `/repos/${fullName}/keys/${encodeURIComponent(id)}`, auth),
+      ).catch((error: { status?: number }) => {
+        if (error.status !== 404) throw error;
+      });
     },
     gitUrl(fullName: string): string {
       return `https://github.com/${fullName}.git`;

@@ -211,4 +211,45 @@ describe('GitHub App code host (C3)', () => {
       expect(checks.url).toBe(state === 'none' ? null : 'https://code.test/pr/3/checks');
     }
   });
+
+  it('puts a reading key on one repository with a token for that alone, then takes it off (025)', async () => {
+    const calls: { url: string; method: string; body: unknown }[] = [];
+    let gone = false;
+    const app = githubApp({
+      appId: '42',
+      privateKey: pem,
+      webhookSecret: 'w',
+      fetch: async (url, init) => {
+        const method = init?.method ?? 'GET';
+        calls.push({
+          url: url.replace('https://api.github.com', ''),
+          method,
+          body: init?.body ? JSON.parse(String(init.body)) : null,
+        });
+        if (url.endsWith('/me/shop/installation')) return Response.json({ id: 7 });
+        if (url.endsWith('/access_tokens'))
+          return Response.json({ token: 'ghs_a', expires_at: '2027-01-01T01:00:00Z' });
+        if (url.endsWith('/keys')) return Response.json({ id: 55 }, { status: 201 });
+        if (url.endsWith('/keys/55') && gone)
+          return Response.json({ message: 'Not Found' }, { status: 404 });
+        return new Response(null, { status: 204 });
+      },
+    });
+    expect(await app.addReadKey('me/shop', 'Pono', 'ssh-ed25519 AAAA')).toBe('55');
+    expect(calls[1]!.body).toEqual({
+      repositories: ['shop'],
+      permissions: { administration: 'write', metadata: 'read' },
+    });
+    expect(calls[2]).toEqual({
+      url: '/repos/me/shop/keys',
+      method: 'POST',
+      body: { title: 'Pono', key: 'ssh-ed25519 AAAA', read_only: true },
+    });
+    // The token that can write keys never outlives the call.
+    expect(calls[3]).toMatchObject({ url: '/installation/token', method: 'DELETE' });
+    await app.removeReadKey('me/shop', '55');
+    gone = true;
+    await app.removeReadKey('me/shop', '55');
+    expect(calls.filter((c) => c.url === '/installation/token')).toHaveLength(3);
+  });
 });

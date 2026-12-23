@@ -6,6 +6,7 @@
     "dev": "vite dev",
     "start": "vite dev",
     "build": "vite build",
+    "serve": "node server.mjs",
     "typecheck": "vite build --logLevel error && tsc --noEmit",
     "test": "vitest run"
   },
