@@ -20,7 +20,7 @@ import {
   PROJECTS_MIGRATIONS,
   type ProjectsDeps,
 } from '@pono/projects';
-import { secretValues, SECRETS_MIGRATIONS } from '@pono/secrets';
+import { releaseSecrets, secretValues, SECRETS_MIGRATIONS } from '@pono/secrets';
 import { createTestDatabase, type TestDatabase } from '@pono/testing';
 import { freeLabel, placeFor, senderPlace } from './domain.ts';
 import {
@@ -30,6 +30,7 @@ import {
   checkAddress,
   databaseAccess,
   forgetProjectTools,
+  projectTracker,
   TOOLS_MIGRATIONS,
   toolsRoutes,
   type AgentTool,
@@ -101,6 +102,7 @@ describe.skipIf(!serverUrl)('the accounts of a person at outside tools (038d)', 
   let anaCookie: string;
   let ivoCookie: string;
   const mailKeys = new Map<string, string>();
+  const opened: string[] = [];
   let places = [{ id: 'team', name: 'Team' }];
   let created: string[] = [];
 
@@ -181,6 +183,19 @@ describe.skipIf(!serverUrl)('the accounts of a person at outside tools (038d)', 
             revoke: async (_access, id) => void mailKeys.delete(id),
           },
         }),
+        host('watch', 'errors', {
+          errors: {
+            open: async (_access, { name, place }) => {
+              if (place === 'closed')
+                throw Object.assign(new Error('no'), { code: 'tool_key_limited' });
+              opened.push(`${place}/${name}`);
+              return {
+                dsn: 'https://sending-pass@watch.example/7',
+                page: 'https://watch.example/7',
+              };
+            },
+          },
+        }),
       ],
     };
     projects = {
@@ -216,6 +231,7 @@ describe.skipIf(!serverUrl)('the accounts of a person at outside tools (038d)', 
     places = [{ id: 'team', name: 'Team' }];
     created = [];
     mailKeys.clear();
+    opened.length = 0;
     await withSystem(db, async (c) => {
       await c.query('delete from projects');
       await c.query('delete from tool_accounts');
@@ -292,7 +308,14 @@ describe.skipIf(!serverUrl)('the accounts of a person at outside tools (038d)', 
         ) as ProjectToolsResponse
       ).choices;
     expect(await chosen('shop')).toEqual([
-      { category: 'hosting', tool: alpha, place: 'team', sender: null, agentReads: true },
+      {
+        category: 'hosting',
+        tool: alpha,
+        place: 'team',
+        sender: null,
+        page: null,
+        agentReads: true,
+      },
     ]);
     expect((await chosen('blog'))[0]!.tool).toBe(beta);
     expect((await ask(ivoCookie, 'GET', '/v1/projects/shop/tools')).status).toBe(404);
@@ -358,6 +381,45 @@ describe.skipIf(!serverUrl)('the accounts of a person at outside tools (038d)', 
     expect(mailKeys.size).toBe(2);
     await deleteProject(projects, ana, 'shop', { confirm: 'shop' });
     expect([...mailKeys.keys()]).toEqual(['spare']);
+  });
+
+  it('sends the errors of the live site to the tracker chosen, and leaves its history (028b)', async () => {
+    await project('shop');
+    const watch = await connect('watch', 'account-key');
+    const url = '/v1/projects/shop/tools/errors';
+    const { projectId } = await idOf('shop');
+    const values = async () =>
+      JSON.stringify(await releaseSecrets(deps.secrets, ana.id, projectId, 'development'));
+    const kept = async () =>
+      (
+        await withSystem(db, (c) =>
+          c.query<{ name: string; scope: string }>('select name, scope from app_secrets'),
+        )
+      ).rows;
+    expect(await projectTracker(deps, projectId)).toBeNull();
+    expect((await ask(anaCookie, 'PUT', url, { tool: watch })).status).toBe(204);
+    expect(opened).toEqual(['team/pono-shop']);
+    // The live site only: neither the sandbox nor the test release receives it (C3).
+    expect(await kept()).toEqual([{ name: 'ERRORS_DSN', scope: 'production' }]);
+    expect(await values()).not.toContain('sending-pass');
+    const answer = await ask(anaCookie, 'GET', '/v1/projects/shop/tools');
+    expect(answer.text).toContain('https://watch.example/7');
+    expect(answer.text).not.toContain('sending-pass');
+    expect(await projectTracker(deps, projectId)).toEqual({
+      name: 'watch',
+      page: 'https://watch.example/7',
+    });
+    expect((await ask(ivoCookie, 'PUT', url, { tool: watch })).status).toBe(404);
+    expect((await ask(anaCookie, 'DELETE', `/v1/tools/${watch}`)).code).toBe('tool_in_use');
+
+    expect((await ask(anaCookie, 'DELETE', url)).status).toBe(204);
+    expect(await kept()).toEqual([]);
+    expect(await projectTracker(deps, projectId)).toBeNull();
+    // Refused by the tool: said, and nothing is kept.
+    places = [{ id: 'closed', name: 'Closed' }];
+    const closed = await connect('watch', 'other-key');
+    expect((await ask(anaCookie, 'PUT', url, { tool: closed })).code).toBe('tool_key_limited');
+    expect(await kept()).toEqual([]);
   });
 
   it("creates and deletes a project's databases with the person's key, then fixes them (C7, C8)", async () => {

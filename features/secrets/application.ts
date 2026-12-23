@@ -327,6 +327,23 @@ export async function releaseSecrets(
   return Object.fromEntries(rows.map((r) => [r.name, r.value]));
 }
 
+/** The names of one scope given or changed after a date; never a value. */
+export async function secretsChangedSince(
+  deps: Pick<SecretsDeps, 'db'>,
+  accountId: string,
+  projectId: string,
+  scope: SecretScope,
+  since: Date,
+): Promise<string[]> {
+  const found = await withAccount(deps.db, accountId, (c) =>
+    c.query<{ name: string }>(
+      'select name from app_secrets where project_id = $1 and scope = $2 and updated_at > $3 order by name',
+      [projectId, scope, since],
+    ),
+  );
+  return found.rows.map((r) => r.name);
+}
+
 /** Every value of the project, both scopes: what a push must never contain (C8). */
 export async function secretValues(
   deps: SecretsDeps,

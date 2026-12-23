@@ -40,6 +40,8 @@ export interface ReleasesDeps {
   code: ReleasesCode;
   /** The application's secrets of one stage (spec 021): neither release gets the other's. */
   secrets: (accountId: string, projectId: string, stage: Stage) => Promise<Record<string, string>>;
+  /** The names of the production secrets given or changed after a date. */
+  changedKeys?: (accountId: string, projectId: string, since: Date) => Promise<string[]>;
   databases: ReleasesDatabases;
   ask: AskSpec;
   /** The status of a public page, not following a redirect; throws when nothing answers. */
@@ -288,6 +290,18 @@ export async function projectFacts(
     };
   });
 }
+
+/** The variables Pono adds by itself: never a key of the person's. */
+export const ownVariables = (
+  deps: Pick<ReleasesDeps, 'watch'>,
+  accountId: string,
+  projectId: string,
+): string[] => [
+  'DATABASE_URL',
+  'APP_URL',
+  'APP_STAGE',
+  ...Object.keys(deps.watch?.variables(accountId, projectId) ?? {}),
+];
 
 async function variablesOf(
   deps: ReleasesDeps,

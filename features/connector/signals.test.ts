@@ -8,6 +8,7 @@ const read = (patch: Partial<SignalsResponse> = {}): SignalsResponse => ({
   live: true,
   lookedAt: null,
   reports: true,
+  tracker: null,
   setupSpec: null,
   signals: [],
   ...patch,
@@ -27,6 +28,15 @@ const signal = (patch: Partial<Signal>): Signal => ({
 });
 
 describe('what the assistant reads of what broke online (028)', () => {
+  it("gives the link to the person's own tracker, and offers what lacks (028b)", () => {
+    const tracker = { name: 'Watch', page: 'https://errors.example/shop', ready: true };
+    expect(signalsText('Shop', read({ tracker }), LINK)).toContain(tracker.page);
+    expect(signalsText('Shop', read({ tracker }), LINK)).not.toContain('(setup)');
+    expect(signalsText('Shop', read({ tracker: { ...tracker, ready: false } }), LINK)).toContain(
+      '(setup)',
+    );
+  });
+
   it('says when nothing broke, and offers the reporting only when it lacks', () => {
     expect(signalsText('Shop', read(), LINK)).toContain('Nothing broke');
     expect(signalsText('Shop', read(), LINK)).not.toContain('(setup)');

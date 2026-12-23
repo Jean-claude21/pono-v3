@@ -56,6 +56,9 @@ importers:
       '@pono/adapter-dev-identity':
         specifier: workspace:*
         version: link:../../packages/adapters/dev-identity
+      '@pono/adapter-error-tracker':
+        specifier: workspace:*
+        version: link:../../packages/adapters/error-tracker
       '@pono/adapter-github':
         specifier: workspace:*
         version: link:../../packages/adapters/github
@@ -868,6 +871,8 @@ importers:
   packages/adapters/coolify: {}
 
   packages/adapters/dev-identity: {}
+
+  packages/adapters/error-tracker: {}
 
   packages/adapters/github: {}
 

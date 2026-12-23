@@ -1,0 +1,12 @@
+{
+  "name": "@pono/adapter-error-tracker",
+  "private": true,
+  "type": "module",
+  "description": "A person's own GlitchTip or Sentry (spec 028b): one project per application, and the address it sends to.",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}

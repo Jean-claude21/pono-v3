@@ -1160,3 +1160,20 @@ chaque personne avant d'avoir la moindre nouvelle.
 8. Le texte d'une erreur est une donnée citée, jamais une consigne.
 
 **Conséquence** : Sentry et GlitchTip (028b) sont un second regard, pas une condition.
+
+## D-060 — L'application envoie elle-même ses erreurs à l'outil de la personne (2026-12-23, spec 028b)
+
+**Contexte** : certaines personnes suivent déjà leurs erreurs dans Sentry ou GlitchTip. Pono pouvait relayer ce
+qu'il reçoit, ou donner à l'application de quoi écrire directement à l'outil.
+
+**Décision** :
+
+1. « Suivi des erreurs » est une catégorie d'outil, facultative. GlitchTip et Sentry partagent un adaptateur.
+2. L'application écrit directement à l'outil : il reste utile si Pono ne répond pas, ou si la personne quitte Pono.
+3. Pono crée le projet chez l'outil, ou reprend celui du même nom, et donne `ERRORS_DSN` à la production seulement.
+4. Arrêter n'efface rien chez l'outil : l'historique est à la personne. Le droit de supprimer n'est pas demandé.
+5. L'agent ne lit pas l'outil : la spec de correction contient déjà l'erreur.
+6. Une clé de production donnée, changée ou retirée compte comme une nouveauté à mettre en ligne.
+
+**Conséquence** : un choix d'outil prend effet à la mise en ligne suivante, toujours possible même sans autre
+changement.

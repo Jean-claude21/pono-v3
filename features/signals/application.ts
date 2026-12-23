@@ -14,6 +14,7 @@ import {
   PER_MINUTE,
   repairRequest,
   REPORTER,
+  TRACKER,
   RETRIES_MS,
   setupRequest,
   type SignalKind,
@@ -535,11 +536,13 @@ export async function readSignals(
     return { rows: found.rows, setup: asked.rows[0]?.id ?? null, told: errors.rowCount! > 0 };
   });
   // Read at the code host only when it matters.
-  const paths = site && !told ? await deps.paths(project.id).catch(() => null) : null;
+  const tracker = (await deps.tracker?.(project.id)) ?? null;
+  const paths = site && (!told || tracker) ? await deps.paths(project.id).catch(() => null) : null;
   return {
     live: Boolean(site),
     lookedAt: site?.lookedAt?.toISOString() ?? null,
     reports: told || paths === null || paths.includes(REPORTER),
+    tracker: tracker && { ...tracker, ready: paths === null || paths.includes(TRACKER) },
     setupSpec: setup,
     signals: rows.map((row) => ({
       id: row.id,
@@ -634,7 +637,8 @@ export async function askSetup(
   return inOrder(project.id, async () => {
     const read = await readSignals(deps, person, slug);
     if (read.setupSpec) return { spec: read.setupSpec };
-    if ((await deps.paths(project.id))?.includes(REPORTER))
+    const paths = await deps.paths(project.id);
+    if (paths?.includes(REPORTER) && (!read.tracker || paths.includes(TRACKER)))
       throw new AppError('signals_ready', 409);
     const spec = await deps.ask(person, slug, setupRequest(lang), source);
     await withSystem(deps.db, (c) =>

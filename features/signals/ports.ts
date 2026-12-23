@@ -29,6 +29,8 @@ export interface SignalsDeps {
   ): Promise<{ id: string }>;
   /** The files of the shared branch; null when they cannot be read. */
   paths(projectId: string): Promise<string[] | null>;
+  /** The person's own error tracker for this project (spec 028b); null when none. */
+  tracker?: (projectId: string) => Promise<{ name: string; page: string } | null>;
   /** The names of the checks that fail on a branch. */
   failedChecks(repository: string, branch: string): Promise<string[]>;
   /** The status of a public page; throws when nothing answers. */

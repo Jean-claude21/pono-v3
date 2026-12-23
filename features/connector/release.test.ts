@@ -89,6 +89,7 @@ describe('what the assistant reads of the release everyone sees (026)', () => {
   const ready = (patch: Partial<LiveChecksResponse> = {}): LiveChecksResponse => ({
     commit: 'c0ffee',
     changes: 0,
+    keys: [],
     checks: [{ id: 'test', state: 'ok', reason: null, items: [] }],
     ...patch,
   });
@@ -97,6 +98,10 @@ describe('what the assistant reads of the release everyone sees (026)', () => {
     const same = liveText(live(), ready(), LINK);
     expect(same).toContain('Everything accepted is online.');
     expect(same).not.toContain('Ready to go live');
+    // A key given since reaches the site only when it goes live again (028b).
+    expect(liveText(live(), ready({ keys: ['ERRORS_DSN'] }), LINK)).toMatch(
+      /ERRORS_DSN[\s\S]*Ready to go live/,
+    );
     const outside = liveText(live(), ready({ changes: 1 }), LINK);
     expect(outside).toContain('Changes made outside a spec are not online yet.');
     expect(outside).toContain('Ready to go live, version c0ffee.');

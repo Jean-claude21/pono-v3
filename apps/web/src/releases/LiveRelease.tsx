@@ -41,9 +41,12 @@ export function LiveRelease({
   const ready =
     list.length > 0 &&
     list.every((c) => c.state === 'ok' || (c.state === 'warns' && accepted.includes(c.id)));
-  // A change pushed without a spec counts too.
+  const keys = checks && checks !== 'unread' ? checks.keys : [];
+  // A change pushed without a spec counts too, and a key: the site receives it at a release only.
   const waiting =
-    live.pending.length > 0 || Boolean(checks && checks !== 'unread' && checks.changes);
+    live.pending.length > 0 ||
+    keys.length > 0 ||
+    Boolean(checks && checks !== 'unread' && checks.changes);
   // Nothing new: going live again would change nothing, unless the last one failed.
   const news = !live.address || waiting || last?.state === 'failed' || last?.back;
   const test = releases.read?.releases.some((r) => r.state === 'live') ?? false;
@@ -166,7 +169,9 @@ export function LiveRelease({
                     ))
                   : live.address
                     ? waiting
-                      ? m.release_live_outside()
+                      ? checks && checks !== 'unread' && checks.changes
+                        ? m.release_live_outside()
+                        : m.release_live_keys({ names: keys.join(', ') })
                       : last?.back
                         ? m.release_back_served()
                         : m.release_live_everything()
