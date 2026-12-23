@@ -107,6 +107,24 @@ export interface SiteHost {
     ask(access: ToolAccess, id: string, to: { url: string; secret: string }): Promise<void>;
     genuine(body: string, headers: Headers, secret: string): boolean;
   };
+  /** The person's own domain on a site (spec 029); absent when the host cannot. */
+  domains?: {
+    /** What to write where the domain is managed. `addresses`: where the site's own address leads. */
+    records(
+      access: ToolAccess,
+      id: string,
+      input: { names: readonly string[]; zone: string; addresses: readonly string[] },
+    ): Promise<{ type: 'A' | 'CNAME'; name: string; value: string }[]>;
+    /** The first name is the main one; the host's own `address` still answers. Codes `domain_…`. */
+    set(
+      access: ToolAccess,
+      id: string,
+      input: { names: readonly string[]; address: string },
+    ): Promise<void>;
+    /** Asks for the certificate; true once the site can be opened there, or built to be. */
+    secure(access: ToolAccess, id: string, names: readonly string[]): Promise<boolean>;
+    clear(access: ToolAccess, id: string, input: { address: string }): Promise<void>;
+  };
   /** Removes the site and its key; already gone counts as done. */
   remove(access: ToolAccess, made: { id: string | null; keyId: string | null }): Promise<void>;
 }

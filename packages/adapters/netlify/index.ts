@@ -19,8 +19,11 @@ interface Access {
   address: string | null;
 }
 
-const problem = (code: string, status: number) =>
-  Object.assign(new Error(`hosting: ${status}`), { code, status });
+const problem = (code: string, status: number, said = '') =>
+  Object.assign(new Error(`hosting: ${status}`), { code, status, said });
+
+/** Where a whole domain leads when its manager cannot copy a name (read in the docs, 2026-12-23). */
+const LOAD_BALANCER = '75.2.60.5';
 
 /** The person's Netlify account, as a hosting tool: implements the tools' ToolHost. */
 export function netlifyTool(options: { fetch?: Fetch } = {}) {
@@ -38,12 +41,23 @@ export function netlifyTool(options: { fetch?: Fetch } = {}) {
     });
     if (response.status === 401) throw problem('tool_key_refused', 401);
     if (response.status === 403) throw problem('tool_key_limited', 403);
-    if (!response.ok) throw problem('tool_unreachable', response.status);
+    if (!response.ok)
+      throw problem(
+        'tool_unreachable',
+        response.status,
+        (await response.text().catch(() => '')).slice(0, 500),
+      );
     return (response.status === 204 ? undefined : await response.json()) as T;
   }
   const get = <T>(key: string, path: string) => call<T>(key, 'GET', path);
   const gone = (error: { status?: number }) => {
     if (error.status !== 404) throw error;
+  };
+
+  const refusedDomain = (error: { said?: string }): never => {
+    if (/must be unique/i.test(error.said ?? '')) throw problem('domain_taken', 422);
+    if (/times per hour/i.test(error.said ?? '')) throw problem('domain_later', 422);
+    throw error;
   };
 
   /** Sites (spec 025), proven on 2026-12-22: linking the repository starts the first build. */
@@ -161,6 +175,43 @@ export function netlifyTool(options: { fetch?: Fetch } = {}) {
         } catch {
           return false;
         }
+      },
+    },
+    /**
+     * The person's own domain (spec 029). The host allows three changes of domain an hour, so what is
+     * already right is never written again.
+     */
+    domains: {
+      async records(
+        { key }: Access,
+        id: string,
+        { names, zone }: { names: readonly string[]; zone: string },
+      ) {
+        const { name: site } = await get<{ name: string }>(key, `/sites/${id}`);
+        return names.map((name) =>
+          name === zone
+            ? { type: 'A' as const, name, value: LOAD_BALANCER }
+            : { type: 'CNAME' as const, name, value: `${site}.netlify.app` },
+        );
+      },
+      async set({ key }: Access, id: string, { names }: { names: readonly string[] }) {
+        const site = await get<{ custom_domain: string | null }>(key, `/sites/${id}`);
+        if (site.custom_domain === names[0]) return;
+        await call(key, 'PATCH', `/sites/${id}`, { custom_domain: names[0] }).catch(refusedDomain);
+      },
+      async secure({ key }: Access, id: string, names: readonly string[]) {
+        const has = await get<{ domains?: string[] } | null>(key, `/sites/${id}/ssl`);
+        if (names.every((name) => has?.domains?.includes(name))) return true;
+        await call(key, 'POST', `/sites/${id}/ssl`);
+        return true;
+      },
+      async clear({ key }: Access, id: string) {
+        const site = await get<{ custom_domain: string | null }>(key, `/sites/${id}`);
+        if (site.custom_domain)
+          await call(key, 'PATCH', `/sites/${id}`, {
+            custom_domain: null,
+            domain_aliases: [],
+          }).catch(refusedDomain);
       },
     },
     async remove({ key }: Access, made: { id: string | null; keyId: string | null }) {

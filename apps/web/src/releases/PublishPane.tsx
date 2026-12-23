@@ -13,6 +13,7 @@ import {
   releaseClass,
   type Release,
 } from './labels.ts';
+import { Domain } from './Domain.tsx';
 import { LiveRelease } from './LiveRelease.tsx';
 import { Signals } from './Signals.tsx';
 import { dateOf, Failure, hostOf, Progress } from './parts.tsx';
@@ -37,6 +38,7 @@ export function PublishPane({
     <>
       <TestRelease slug={slug} read={read} hosting={read.hosting} load={load} />
       <LiveRelease slug={slug} name={name} live={live} releases={releases} />
+      {live.domain || live.domains ? <Domain slug={slug} live={live} load={load} /> : null}
       {signals && (signals.live || signals.signals.length) ? (
         <Signals slug={slug} read={signals} load={load} />
       ) : null}
@@ -305,13 +307,15 @@ function Versions({
                   <time dateTime={release.at}>{dateOf(release.at)}</time>
                 </b>
                 <small>
-                  {release.back
-                    ? m.release_brings_back()
-                    : release.specs.length
-                      ? release.specs.map((s) => `${s.number} ${s.title}`).join(', ')
-                      : i === list.length - 1
-                        ? m.release_content_start()
-                        : m.release_brings_nothing()}
+                  {release.domain
+                    ? m.release_brings_address({ address: release.domain })
+                    : release.back
+                      ? m.release_brings_back()
+                      : release.specs.length
+                        ? release.specs.map((s) => `${s.number} ${s.title}`).join(', ')
+                        : i === list.length - 1
+                          ? m.release_content_start()
+                          : m.release_brings_nothing()}
                 </small>
               </span>
               {release.commit ? <code>{release.commit.slice(0, 7)}</code> : null}

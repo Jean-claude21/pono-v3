@@ -22,10 +22,13 @@ import { listTools, projectTools, type ToolsDeps } from '@pono/tools';
 import {
   askForFix,
   askToPrepare,
+  checkDomain,
+  connectDomain,
   goBack,
   goLive,
   liveChecks,
   liveReleases,
+  removeDomain,
   projectReleases,
   publish,
   type ReleasesDeps,
@@ -917,6 +920,21 @@ export async function callTool(
             await askForFix(releases, person, project.slug, lang, 'assistant', 'production');
             return await said('The spec that repairs the release is started.');
           }
+          if (args.action === 'domain') {
+            await connectDomain(releases, person, project.slug, args.domain);
+            return await said('Noted.');
+          }
+          if (args.action === 'domain_check') {
+            await checkDomain(releases, person, project.slug);
+            return await said('Read again.');
+          }
+          if (args.action === 'domain_remove') {
+            const before = (await liveReleases(releases, person, project.slug)).domain;
+            await removeDomain(releases, person, project.slug, 'assistant');
+            return await said(
+              `Removed. Tell the person to delete these records too, or someone else could use them: ${before?.records.map((r) => `${r.type} ${r.label}`).join(', ')}.`,
+            );
+          }
           return await said(undefined, true);
         } catch (error) {
           const code = error instanceof AppError ? error.code : '';
@@ -929,9 +947,24 @@ export async function callTool(
             release_no_earlier: 'there is no version before to go back to',
             release_not_failed: 'the last release did not fail',
             agent_not_connected: 'no coding agent is connected',
+            domain_invalid: 'this is not a domain the person can own, such as example.com',
+            domain_unknown:
+              'this domain does not exist: check the spelling, or it must be bought first',
+            domain_no_site:
+              'the project must be online for everyone first, at a host that takes domains',
+            domain_after_back: 'an earlier version is served: go live again first',
+            domain_exists: 'the project already has a domain: remove it first',
+            domain_used: 'this domain is already used by another project',
+            domain_taken: 'the host says this domain is already used by another site there',
+            domain_later: 'the host allows a few changes of domain an hour: try again later',
+            domain_failed: 'the host did not answer as expected: try again',
           };
-          if (!why[code]) throw error;
-          return { ...(await said(`Not done: ${why[code]}.`, true)), isError: true };
+          if (!why[code] && !(code === 'not_found' && String(args.action).startsWith('domain')))
+            throw error;
+          return {
+            ...(await said(`Not done: ${why[code] ?? 'the project has no domain'}.`, true)),
+            isError: true,
+          };
         }
       }
       case 'signals': {

@@ -605,12 +605,19 @@ export const TOOLS = [
   {
     name: 'production',
     description:
-      "The release everyone sees. Without an action, says its address, what would change, and the checks: what blocks and what to warn the person about. With go_live, puts online exactly what the test release shows (the database is copied first); with back, serves the version before again, the data stays. Both only on the person's explicit word in this conversation, after telling them the checks.",
+      "The release everyone sees. Without an action, says its address, what would change, and the checks: what blocks and what to warn the person about. With go_live, puts online exactly what the test release shows (the database is copied first); with back, serves the version before again, the data stays. Both only on the person's explicit word in this conversation, after telling them the checks. With domain, puts the site at the address the person owns: give them the records to write where their domain is managed, exactly as returned; domain_check reads them again; domain_remove goes back to the host's address, on their word.",
     inputSchema: {
       type: 'object',
       properties: {
         project: { type: 'string', description: "The project's name or slug." },
-        action: { type: 'string', enum: ['go_live', 'back', 'repair'] },
+        action: {
+          type: 'string',
+          enum: ['go_live', 'back', 'repair', 'domain', 'domain_check', 'domain_remove'],
+        },
+        domain: {
+          type: 'string',
+          description: 'For domain: the address the person owns, such as example.com.',
+        },
         version: {
           type: 'string',
           description: 'For go_live: the version given by the call without an action.',
@@ -920,6 +927,43 @@ export function signalsText(name: string, read: SignalsResponse, link: string): 
     .join('\n');
 }
 
+const RECORD_STATE = {
+  ok: 'found',
+  missing: 'not there yet',
+  wrong: 'leads elsewhere',
+  extra: 'right, but an IPv6 address (AAAA) sends some visitors elsewhere: it must be removed',
+};
+const DOMAIN_PROBLEM: Record<string, string> = {
+  domain_taken: 'the host says this domain is already used by another site there',
+  domain_later: 'the host allows a few changes of domain an hour: Pono tries again at the hour',
+  domain_certificate: 'the certificate is not ready: Pono tries again at the hour',
+  domain_failed: 'the host did not take the domain: Pono tries again at the hour',
+};
+
+/** The person's own domain, and what is left to write where it is managed (spec 029). */
+export function domainLines(read: LiveReleasesResponse): string[] {
+  const { domain } = read;
+  if (!domain)
+    return read.domains ? ['The person can use their own domain for it (action domain).'] : [];
+  if (domain.state === 'set') return [`Their domain ${domain.name} is in service.`];
+  if (domain.state === 'securing')
+    return [
+      `The records of ${domain.name} are right. It is being secured, then goes in service by itself; the address above still answers.`,
+    ];
+  return [
+    `Their domain ${domain.name} is not in service yet. To write where it is managed${domain.managedBy ? ` (its servers: ${domain.managedBy})` : ''}:`,
+    ...domain.records.map(
+      (r) =>
+        `- type ${r.type}, name ${r.label} (${r.name}), value ${r.value}: ${RECORD_STATE[r.state]}${r.seen.length ? ` (there now: ${r.seen.join(', ')})` : ''}`,
+    ),
+    domain.problem ? `${DOMAIN_PROBLEM[domain.problem] ?? DOMAIN_PROBLEM.domain_failed}.` : '',
+    'Other records, those of the e-mails included, and the name servers stay as they are. A proxy must be off for these records.',
+    domain.watched
+      ? 'Pono looks again every hour and puts it in service by itself; the present address answers meanwhile.'
+      : 'Pono no longer looks by itself: use domain_check once the records are written.',
+  ].filter(Boolean);
+}
+
 /** What everyone sees, what would change and what stands in the way, for the chat (spec 026). */
 export function liveText(
   read: LiveReleasesResponse,
@@ -977,6 +1021,7 @@ export function liveText(
         ? 'The person can go back to the version before; it also needs the database of that time, which only they put back, in the console. Say it before their yes.'
         : 'The person can go back to the version before.',
     );
+  lines.push(...domainLines(read));
   if (read.database?.needed)
     lines.push(
       'The version served now needs its database back: the person does it in the console, it removes what was written since.',

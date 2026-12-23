@@ -20,8 +20,12 @@ import { SPECS_MIGRATIONS } from '@pono/specs';
 import {
   breakingMigrations,
   cleanDetail,
+  cleanDomain,
   missingFor,
+  namesOf,
   nextLook,
+  readRecord,
+  recordLabel,
   siteAddress,
   siteName,
 } from './domain.ts';
@@ -32,8 +36,10 @@ import {
   forgetReleases,
   hostingNoticeRoutes,
   liveSites,
+  lookAtDomains,
   RELEASES_MIGRATIONS,
   releasesRoutes,
+  resumeDomains,
   resumeReleases,
   siteExists,
   specAccepted,
@@ -82,6 +88,61 @@ describe('the rules of a release (025)', () => {
   });
 });
 
+describe('the rules of a domain (029)', () => {
+  it('understands an address typed in any way, and refuses the rest (C1)', () => {
+    for (const typed of ['cafe.example', ' HTTPS://Cafe.Example/menu ', 'cafe.example.'])
+      expect(cleanDomain(typed), typed).toBe('cafe.example');
+    expect(cleanDomain('café.example')).toBe('xn--caf-dma.example');
+    for (const bad of [
+      '',
+      'cafe',
+      '10.0.0.1',
+      'cafe example.com',
+      'a@cafe.example',
+      'cafe.example:81',
+      '-cafe.example',
+      'x'.repeat(301),
+      null,
+      12,
+    ])
+      expect(cleanDomain(bad), String(bad)).toBeNull();
+  });
+  it('asks for a whole domain and its www together, with the short names (C3)', () => {
+    expect(namesOf('cafe.example', 'cafe.example')).toEqual(['cafe.example', 'www.cafe.example']);
+    expect(namesOf('www.cafe.example', 'cafe.example')[0]).toBe('www.cafe.example');
+    expect(namesOf('shop.cafe.example', 'cafe.example')).toEqual(['shop.cafe.example']);
+    expect(recordLabel('cafe.example', 'cafe.example')).toBe('@');
+    expect(recordLabel('a.shop.cafe.example', 'cafe.example')).toBe('a.shop');
+  });
+  it('says the state of each record, and what is there instead (C4)', () => {
+    const none = { a: [], aaaa: [], cname: [] };
+    const a = { type: 'A' as const, name: 'cafe.example', value: '192.0.2.1' };
+    const c = { type: 'CNAME' as const, name: 'www.cafe.example', value: 'shop.host.example' };
+    expect(readRecord(a, none, []).state).toBe('missing');
+    expect(readRecord(a, { ...none, a: ['192.0.2.1'] }, []).state).toBe('ok');
+    // One good address among others sends some visitors elsewhere.
+    expect(readRecord(a, { ...none, a: ['192.0.2.1', '192.0.2.9'] }, [])).toMatchObject({
+      state: 'wrong',
+      seen: ['192.0.2.1', '192.0.2.9'],
+    });
+    expect(readRecord(a, { ...none, a: ['192.0.2.1'], aaaa: ['2001:db8::1'] }, [])).toMatchObject({
+      state: 'extra',
+      seen: ['2001:db8::1'],
+    });
+    expect(readRecord(c, { ...none, cname: ['shop.host.example'] }, []).state).toBe('ok');
+    expect(readRecord(c, { ...none, cname: ['old.example'] }, [])).toMatchObject({
+      state: 'wrong',
+      seen: ['old.example'],
+    });
+    // A manager that copies the name instead of pointing to it.
+    expect(readRecord(c, { ...none, a: ['192.0.2.7'] }, ['192.0.2.7', '192.0.2.8']).state).toBe(
+      'ok',
+    );
+    // A relay hides where it leads: said as it is read.
+    expect(readRecord(c, { ...none, a: ['198.51.100.1'] }, ['192.0.2.7']).state).toBe('wrong');
+  });
+});
+
 const adminUrl = process.env.PONO_TEST_DATABASE_URL;
 const PUBLIC = 'https://console.example';
 
@@ -113,6 +174,12 @@ describe.skipIf(!adminUrl)('the test release on Postgres (025)', () => {
   let copies: 'ok' | 'full';
   let given: Record<string, string>;
   let perSite: Record<string, Record<string, string>>;
+  /** The person's domain: what the DNS says, and what the host was told. */
+  let dns: Record<string, { a?: string[]; aaaa?: string[]; cname?: string[] }>;
+  let told: string[];
+  let refusesDomain: string | null;
+  let certificate: () => boolean;
+  let wakes: Date[];
 
   const sites: SiteHost = {
     needs: ['Dockerfile'],
@@ -149,6 +216,20 @@ describe.skipIf(!adminUrl)('the test release on Postgres (025)', () => {
     },
     state: async (_access, _id, deploy) => deploys.get(deploy)!,
     log: async () => 'listening, key dev-secret-value',
+    domains: {
+      records: async (_access, _id, { names, zone }) =>
+        names.map((name) =>
+          name === zone
+            ? { type: 'A', name, value: '192.0.2.1' }
+            : { type: 'CNAME', name, value: 'shop.host.example' },
+        ),
+      set: async (_access, id, { names }) => {
+        told.push(`set ${id} ${names.join(' ')}`);
+        if (refusesDomain) throw Object.assign(new Error('no'), { code: refusesDomain });
+      },
+      secure: async () => certificate(),
+      clear: async (_access, id, { address }) => void told.push(`clear ${id} ${address}`),
+    },
     remove: async (_access, { id, keyId }) => {
       if (breaks) throw Object.assign(new Error('down'), { code: 'tool_unreachable' });
       if (id) made.sites = [];
@@ -199,7 +280,19 @@ describe.skipIf(!adminUrl)('the test release on Postgres (025)', () => {
     copies = 'ok';
     given = { MAIL_API_KEY: 'live-secret-value' };
     perSite = {};
+    dns = {};
+    told = [];
+    refusesDomain = null;
+    certificate = () => true;
+    wakes = [];
     deps = {
+      dns: {
+        zone: async (name) =>
+          name.endsWith('.example') ? name.split('.').slice(-2).join('.') : null,
+        servers: async () => ['ns1.manager.example'],
+        read: async (name) => ({ a: [], aaaa: [], cname: [], ...dns[name] }),
+      },
+      wakeAt: (at) => void wakes.push(at),
       db,
       vault,
       publicUrl: PUBLIC,
@@ -832,6 +925,191 @@ describe.skipIf(!adminUrl)('the test release on Postgres (025)', () => {
     await forgetReleases(deps, { projectId: ana.project });
     expect(story.at(-1)).toBe('clear db2');
     expect(await siteExists({ db }, ana.project)).toBe(false);
+  });
+
+  /* ---- the person's own domain (029) ---- */
+
+  const domainNow = async (who: Someone) =>
+    ((await who.call('GET', '/live')).body as LiveReleasesResponse).domain;
+  async function online() {
+    const who = await person();
+    await tested(who);
+    await live(who);
+    story = [];
+    return who;
+  }
+  const settle = async () => {
+    for (let i = 0; i < 10; i += 1) {
+      pauses.splice(0).forEach((go) => go());
+      await new Promise((r) => setTimeout(r, 5));
+    }
+  };
+  const good = {
+    'cafe.example': { a: ['192.0.2.1'] },
+    'www.cafe.example': { cname: ['shop.host.example'] },
+  };
+
+  it('looks at nothing when no domain waits (029: C8)', async () => {
+    const connect = db.connect.bind(db);
+    db.connect = ((...a: []) => ((queries += 1), connect(...a))) as typeof db.connect;
+    try {
+      expect(await lookAtDomains(deps)).toBeNull();
+      expect(queries).toBe(0);
+    } finally {
+      db.connect = connect;
+    }
+  });
+
+  it('puts the domain in service by itself, once every record is right (029: C3, C5, C6, C7, C10)', async () => {
+    const ana = await person();
+    await tested(ana);
+    const one = await live(ana);
+    const two = await live(ana);
+    story = [];
+    expect(two).toMatchObject({ domains: true, domain: null });
+    expect((await ana.call('POST', '/live/domain', { name: 'https://Cafe.example/' })).status).toBe(
+      201,
+    );
+    expect(await domainNow(ana)).toMatchObject({
+      name: 'cafe.example',
+      state: 'waiting',
+      managedBy: 'manager.example',
+      watched: true,
+      records: [
+        { type: 'A', label: '@', value: '192.0.2.1', state: 'missing' },
+        { type: 'CNAME', label: 'www', value: 'shop.host.example', state: 'missing' },
+      ],
+    });
+    // On the hour, and not before.
+    expect(wakes[0]!.getTime() % 3_600_000).toBe(0);
+    dns = { 'cafe.example': good['cafe.example'] };
+    expect((await ana.call('POST', '/live/domain/check')).status).toBe(204);
+    expect((await domainNow(ana))!.records.map((r) => r.state)).toEqual(['ok', 'missing']);
+    expect(told).toEqual([]);
+    dns = good;
+    let tries = 0;
+    certificate = () => (tries += 1) > 2;
+    expect(await lookAtDomains(deps)).toBeInstanceOf(Date);
+    // Until the certificate is there, the site is the one people know.
+    expect((await ana.call('GET', '/live')).body).toMatchObject({
+      address: 'https://live.example',
+      domain: { state: 'securing' },
+    });
+    const building = await untilLive(ana, 'building');
+    expect(building.releases[0]).toMatchObject({ domain: 'cafe.example' });
+    finish('ready');
+    const read = await untilLive(ana, 'live');
+    expect(read).toMatchObject({
+      address: 'https://cafe.example',
+      domain: { state: 'set', problem: null, watched: false },
+      previous: { id: one.releases[0]!.id },
+    });
+    expect(told).toEqual(['set s2 cafe.example www.cafe.example']);
+    expect(perSite.s2!.APP_URL).toBe('https://cafe.example');
+    // Neither the code nor the database moved.
+    expect(story).toEqual([]);
+    expect(await lookAtDomains(deps)).toBeNull();
+    // Going back means the version before, not the address before.
+    expect((await ana.call('POST', '/live/back')).status).toBe(202);
+    expect((await untilLive(ana, 'live')).address).toBe('https://cafe.example');
+    expect(story).toEqual(['back d2']);
+    // After going back, taking the domain away releases nothing: the branch is ahead.
+    expect((await ana.call('DELETE', '/live/domain')).status).toBe(204);
+    expect(told.at(-1)).toBe('clear s2 https://live.example');
+    expect((await ana.call('GET', '/live')).body).toMatchObject({
+      address: 'https://live.example',
+      domain: null,
+      releases: [{ state: 'live', back: true }, {}, {}, {}],
+    });
+    expect((await ana.call('POST', '/live/domain', { name: 'cafe.example' })).body).toEqual({
+      error: { code: 'domain_after_back' },
+    });
+  });
+
+  it('gives each refusal its own reason (029: C1, C2)', async () => {
+    const ana = await person();
+    const no = async (code: string, name: unknown, who = ana) =>
+      expect((await who.call('POST', '/live/domain', { name })).body).toEqual({ error: { code } });
+    await no('domain_no_site', 'refuse.example');
+    await tested(ana);
+    await live(ana);
+    await no('domain_invalid', 'not a name');
+    await no('domain_invalid', 'live.example');
+    await no('domain_unknown', 'cafe.nowhere');
+    expect((await ana.call('POST', '/live/domain', { name: 'refuse.example' })).status).toBe(201);
+    await no('domain_exists', 'other.example');
+    const ben = await online();
+    await no('domain_used', 'refuse.example', ben);
+    // Someone else neither reads nor changes it (C12).
+    expect(await domainNow(ben)).toBeNull();
+    expect((await ben.call('POST', '/live/domain/check')).status).toBe(404);
+    expect((await ben.call('DELETE', '/live/domain')).status).toBe(404);
+    expect((await ana.call('DELETE', '/live/domain')).status).toBe(204);
+    // Never in service: the site was not released again.
+    expect((await ana.call('GET', '/live')).body.releases).toHaveLength(1);
+  });
+
+  it('says what the host refuses and tries again later (029: C2, C5)', async () => {
+    const ana = await online();
+    dns = { 'shop.taken.example': { cname: ['shop.host.example'] } };
+    refusesDomain = 'domain_taken';
+    await ana.call('POST', '/live/domain', { name: 'shop.taken.example' });
+    await settle();
+    expect(await domainNow(ana)).toMatchObject({ state: 'waiting', problem: 'domain_taken' });
+    refusesDomain = null;
+    certificate = () => false;
+    await lookAtDomains(deps);
+    for (let i = 0; i < 5; i += 1) await settle();
+    expect(await domainNow(ana)).toMatchObject({ state: 'waiting', problem: 'domain_certificate' });
+    expect((await ana.call('GET', '/live')).body.address).toBe('https://live.example');
+    // The record is gone meanwhile: that is what is left to do.
+    dns = {};
+    await lookAtDomains(deps);
+    expect(await domainNow(ana)).toMatchObject({ problem: null, records: [{ state: 'missing' }] });
+    await ana.call('DELETE', '/live/domain');
+  });
+
+  it('stops looking after seven days, and goes on after a restart (029: C8, C9)', async () => {
+    const ana = await online();
+    await ana.call('POST', '/live/domain', { name: 'cafe.example' });
+    const since = (days: number) =>
+      withSystem(db, (c) =>
+        c.query(
+          `update release_domains set created_at = now() - make_interval(days => $2) where project_id = $1`,
+          [ana.project, days],
+        ),
+      );
+    await since(8);
+    await resumeDomains(deps);
+    expect((await domainNow(ana))!.watched).toBe(false);
+    await since(1);
+    // Pono stopped while the certificate was asked for.
+    await withSystem(db, (c) =>
+      c.query("update release_domains set state = 'securing' where project_id = $1", [ana.project]),
+    );
+    dns = good;
+    expect(await resumeDomains(deps)).toBe(1);
+    await untilLive(ana, 'building');
+    finish('ready');
+    expect((await untilLive(ana, 'live')).address).toBe('https://cafe.example');
+    // Taken back: the same version, at the address of the host (C11).
+    expect((await ana.call('DELETE', '/live/domain')).status).toBe(204);
+    await untilLive(ana, 'building');
+    finish('ready');
+    expect(await untilLive(ana, 'live')).toMatchObject({
+      address: 'https://live.example',
+      domain: null,
+    });
+    expect(perSite.s2!.APP_URL).toBe('https://live.example');
+    expect(story).toEqual([]);
+    // Taking the site down takes its domain too.
+    await ana.call('POST', '/live/domain', { name: 'cafe.example' });
+    await settle();
+    await untilLive(ana, 'building');
+    finish('ready');
+    await untilLive(ana, 'live');
+    expect((await ana.call('DELETE', '/live')).status).toBe(204);
+    expect(await domainNow(ana)).toBeNull();
   });
 
   it('is only for its owner (026: C11)', async () => {

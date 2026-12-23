@@ -3413,3 +3413,66 @@ label.sk-on {
     grid-column: 2;
   }
 }
+/* The records of the person's own domain (029). */
+.dom-l {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dom-l li {
+  padding: 14px 0;
+  border-top: 1px solid var(--b1);
+}
+.dom-l li:last-child {
+  border-bottom: 1px solid var(--b1);
+}
+.dom-l dl {
+  display: grid;
+  grid-template-columns: 72px minmax(150px, 1fr) minmax(0, 2fr);
+  gap: 12px;
+  margin: 0;
+}
+.dom-l dt {
+  margin-bottom: 4px;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+.dom-l dd {
+  margin: 0;
+  font-size: 13px;
+  line-height: 40px;
+}
+.dom-l p {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+.dom-l p .ico {
+  flex: none;
+  margin-top: 2px;
+}
+.dom-l .ok .ico {
+  color: var(--green);
+}
+.dom-l :is(.wrong, .extra) .ico {
+  color: var(--orange);
+}
+@media (max-width: 700px) {
+  .dom-l dl {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .dom-l dl > div:first-child {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .dom-l dl > div:first-child dd {
+    line-height: 1.5;
+  }
+}

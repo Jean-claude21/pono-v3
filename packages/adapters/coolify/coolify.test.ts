@@ -108,6 +108,35 @@ describe('sites on the own server (025)', () => {
     expect((await of('cancelled-by-user')).state).toBe('failed');
   });
 
+  it('puts the names of the person before its own, and says one already used (029: C2, C3)', async () => {
+    const { sites, calls } = server(() => ({}));
+    const names = ['www.cafe.example', 'cafe.example'];
+    expect(
+      await sites.domains.records(access, 'p1/a1', {
+        names,
+        addresses: ['192.0.2.1', '192.0.2.2'],
+      }),
+    ).toEqual(names.map((name) => ({ type: 'A', name, value: '192.0.2.1' })));
+    await sites.domains.set(access, 'p1/a1', { names, address: 'https://a.example' });
+    await sites.domains.clear(access, 'p1/a1', { address: 'https://a.example' });
+    expect(calls).toMatchObject([
+      {
+        at: 'PATCH /applications/a1',
+        body: {
+          domains: 'https://www.cafe.example,https://cafe.example,https://a.example',
+          redirect: 'www',
+        },
+      },
+      { body: { domains: 'https://a.example', redirect: 'both' } },
+    ]);
+    const used = coolifyTool({
+      fetch: async () => new Response('{"message":"Domain conflicts detected."}', { status: 409 }),
+    });
+    await expect(
+      used.sites.domains.set(access, 'p1/a1', { names, address: 'https://a.example' }),
+    ).rejects.toMatchObject({ code: 'domain_taken' });
+  });
+
   it('removes the application, its project and its key; already gone is done (C11)', async () => {
     let tries = 0;
     const { sites, calls } = server((at) => {

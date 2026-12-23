@@ -20,5 +20,8 @@ one everyone sees (spec 026, D-058).
 - What is new, and what a migration breaks, is read against the version people see, not against `main`.
 - Going back serves the build before again and leaves the data. Putting the database back is a second
   act, in the console only, on the project's written name; one copy is kept, the last.
+- The person's own domain (spec 029, D-061): Pono reads the DNS where it is managed, touches the host
+  only once every record is right, then releases the same version at the new address. It looks on the
+  hour, for seven days, and only for the domains that wait (`release_domains`).
 - The site goes with « take down » or with the project, keys included. The host of a project cannot
   change while its site exists.
