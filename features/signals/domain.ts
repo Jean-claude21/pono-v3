@@ -157,29 +157,32 @@ export function repairRequest(
 /** The file by which Pono knows that an application tells its errors. */
 export const REPORTER = 'src/platform/errors.ts';
 
+/** The file by which Pono knows that it can also send them to the person's tracker (spec 028b). */
+export const TRACKER = 'src/platform/tracker.ts';
+
 /** The spec that adds the reporting to an older project. */
 export const setupRequest = (lang: Lang) =>
   lang === 'fr'
     ? {
         title: 'Signaler les erreurs en ligne',
         request:
-          'Ajouter à l’application le signalement de ses erreurs à Pono.\nPars de la fonctionnalité prête « errors » (~/.pono/features/errors) et suis son README. Ne change rien d’autre.',
+          'Ajouter à l’application le signalement de ses erreurs, ou le mettre à jour.\nPars de la fonctionnalité prête « errors » (~/.pono/features/errors) et suis son README. Ne change rien d’autre.',
         criteria: [
           'Une erreur du serveur et une erreur du navigateur sont signalées',
           'Une page qui casse montre une page d’erreur claire, en français et en anglais',
-          'Sans PONO_SIGNALS_URL, rien n’est envoyé et l’application marche pareil',
-          `Le dépôt contient : ${REPORTER}`,
+          'Sans PONO_SIGNALS_URL ni ERRORS_DSN, rien n’est envoyé et l’application marche pareil',
+          `Le dépôt contient : ${REPORTER} et ${TRACKER}`,
         ],
       }
     : {
         title: 'Report errors online',
         request:
-          'Make the application report its errors to Pono.\nStart from the ready feature « errors » (~/.pono/features/errors) and follow its README. Change nothing else.',
+          'Make the application report its errors, or bring its reporting up to date.\nStart from the ready feature « errors » (~/.pono/features/errors) and follow its README. Change nothing else.',
         criteria: [
           'A server error and a browser error are reported',
           'A page that breaks shows a clear error page, in French and in English',
-          'Without PONO_SIGNALS_URL nothing is sent and the application works the same',
-          `The repository holds: ${REPORTER}`,
+          'Without PONO_SIGNALS_URL and ERRORS_DSN nothing is sent and the application works the same',
+          `The repository holds: ${REPORTER} and ${TRACKER}`,
         ],
       };
 

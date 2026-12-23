@@ -1,6 +1,9 @@
+import { track } from '@/platform/tracker.ts';
+
 /**
- * Tells Pono about the errors people meet (ready feature « errors »), so that a repair is proposed.
- * Pono gives the address and the pass to the live site only; without them nothing is sent. What goes:
+ * Tells Pono about the errors people meet (ready feature « errors »), so that a repair is proposed, and
+ * the person's own tracker when there is one. Pono gives the addresses to the live site only; without
+ * them nothing is sent. What goes:
  * the message, the first lines of the stack and the page, never what the person typed.
  */
 export interface Fault {
@@ -39,8 +42,14 @@ export function faultOf(error: unknown, address: string): Fault | null {
 
 /** Never throws, never lasts: telling an error must not make a second one. */
 export async function tell(fault: Fault | null): Promise<void> {
-  const [url, pass] = [process.env.PONO_SIGNALS_URL, process.env.PONO_SIGNALS_TOKEN];
-  if (!fault || !url || !pass || !mayTell(fault)) return;
+  const { PONO_SIGNALS_URL, PONO_SIGNALS_TOKEN, ERRORS_DSN } = process.env;
+  if (!fault || !((PONO_SIGNALS_URL && PONO_SIGNALS_TOKEN) || ERRORS_DSN) || !mayTell(fault))
+    return;
+  await Promise.all([tellPono(fault, PONO_SIGNALS_URL, PONO_SIGNALS_TOKEN), track(fault)]);
+}
+
+async function tellPono(fault: Fault, url?: string, pass?: string): Promise<void> {
+  if (!url || !pass) return;
   await fetch(url, {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${pass}` },

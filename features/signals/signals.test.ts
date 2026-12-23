@@ -448,6 +448,18 @@ describe.skipIf(!adminUrl)('what breaks online, on Postgres (028)', () => {
     expect((await ana.read()).setupSpec).toBe(asked.body.spec);
   });
 
+  it("says when an application cannot speak to the person's tracker yet, and adds it (028b)", async () => {
+    const ana = await person();
+    const tracker = { name: 'Watch', page: 'https://watch.example/7' };
+    deps.tracker = async () => tracker;
+    expect((await ana.read()).tracker).toEqual({ ...tracker, ready: false });
+    paths = [...REPORTS, 'src/platform/tracker.ts'];
+    expect((await ana.read()).tracker).toEqual({ ...tracker, ready: true });
+    expect((await ana.call('POST', '/setup')).status).toBe(409);
+    paths = REPORTS;
+    expect((await ana.call('POST', '/setup')).status).toBe(201);
+  });
+
   it('forgets a signal thirty days after it was last met', async () => {
     const ana = await person();
     await ana.say('Old');

@@ -17,6 +17,7 @@
     "@pono/adapter-anthropic": "workspace:*",
     "@pono/adapter-browser": "workspace:*",
     "@pono/adapter-coolify": "workspace:*",
+    "@pono/adapter-error-tracker": "workspace:*",
     "@pono/adapter-dev-identity": "workspace:*",
     "@pono/adapter-github": "workspace:*",
     "@pono/adapter-images": "workspace:*",

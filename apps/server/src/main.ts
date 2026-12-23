@@ -10,6 +10,7 @@ import { effectiveMethod } from '@pono/methods';
 import { keysRoutes } from '@pono/keys';
 import { githubApp, githubRepositories } from '@pono/adapter-github';
 import { coolifyTool } from '@pono/adapter-coolify';
+import { glitchtipTool, sentryTool } from '@pono/adapter-error-tracker';
 import { neonTool, ownedBranches, ownedDatabases, ownedSnapshots } from '@pono/adapter-neon';
 import { netlifyTool } from '@pono/adapter-netlify';
 import {
@@ -32,7 +33,12 @@ import {
 } from '@pono/adapter-images';
 import { imagesRoutes, type ImagesDeps } from '@pono/images';
 import { autonomyRoutes, autonomyRules, type AutonomyDeps } from '@pono/autonomy';
-import { releaseSecrets, secretsRoutes, type SecretsDeps } from '@pono/secrets';
+import {
+  releaseSecrets,
+  secretsChangedSince,
+  secretsRoutes,
+  type SecretsDeps,
+} from '@pono/secrets';
 import {
   inboxRoutes,
   notifyWaiting,
@@ -51,6 +57,7 @@ import {
   agentTools,
   callAgentTool,
   projectHosting,
+  projectTracker,
   type ToolsDeps,
 } from '@pono/tools';
 import {
@@ -380,7 +387,14 @@ const tools: ToolsDeps | undefined =
         db,
         vault,
         secrets,
-        hosts: [netlifyTool(), coolifyTool({ fetch: publicFetch }), neonTool(), resendTool()],
+        hosts: [
+          netlifyTool(),
+          coolifyTool({ fetch: publicFetch }),
+          neonTool(),
+          resendTool(),
+          glitchtipTool({ fetch: publicFetch }),
+          sentryTool(),
+        ],
         onFailure: (code, error) => incident('tools', code, error),
       }
     : undefined;
@@ -420,6 +434,8 @@ const releases: ReleasesDeps | undefined =
             projectId,
             stage === 'production' ? 'production' : 'development',
           ),
+        changedKeys: (accountId, projectId, since) =>
+          secretsChangedSince(secrets, accountId, projectId, 'production', since),
         databases: ownedSnapshots({ apiKey: config.PONO_DATABASE_HOST_TOKEN ?? '' }, (of) =>
           databaseAccess({ db, vault }, of),
         ),
@@ -450,6 +466,7 @@ const signals: SignalsDeps | undefined =
         },
         ask: releases.ask,
         paths: releases.code.paths,
+        tracker: (projectId) => (tools ? projectTracker(tools, projectId) : Promise.resolve(null)),
         failedChecks: async (repository, branch) =>
           codeHost
             ? (await onRepository(repository, (t) => codeHost.ahead(t, repository, branch, branch)))

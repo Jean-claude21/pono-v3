@@ -7,6 +7,7 @@ import {
   journal,
   latest,
   moved,
+  ownVariables,
   projectFacts,
   projectReleases,
   siteOf,
@@ -97,12 +98,19 @@ export async function liveChecks(
   const facts = await projectFacts(deps, project.id, 'production');
   // Compared with what people see: after going back, that is not the end of main.
   const { served } = await liveRows(deps, person.id, project.id);
-  const [ahead, test, given, needed] = await Promise.all([
+  const [ahead, test, given, needed, changed, site] = await Promise.all([
     deps.code.ahead(facts.repository, served?.commit_sha ?? null),
     latest(deps.db, project.id, 'staging'),
     deps.secrets(person.id, project.id, 'production'),
     deps.secrets(person.id, project.id, 'staging'),
+    served ? (deps.changedKeys?.(person.id, project.id, served.created_at) ?? []) : [],
+    siteOf(deps.db, project.id, 'production'),
   ]);
+  // A site receives its keys at a release only: one removed since is still there.
+  const own = ownVariables(deps, person.id, project.id);
+  const removed = served
+    ? (site?.names ?? []).filter((name) => !(name in given) && !own.includes(name))
+    : [];
   const ok = (id: Check['id']): Check => ({ id, state: 'ok', reason: null, items: [] });
   const testCheck = (): Check => {
     const no = (reason: string): Check => ({ id: 'test', state: 'blocks', reason, items: [] });
@@ -123,6 +131,7 @@ export async function liveChecks(
   return {
     commit: ahead.commit,
     changes: ahead.commits,
+    keys: [...new Set([...changed, ...removed])].sort(),
     checks: [
       testCheck(),
       ciCheck(),

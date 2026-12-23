@@ -9,6 +9,8 @@ export const BRANDS: Record<string, { name: string; icon: IconName }> = {
   coolify: { name: 'Coolify', icon: 'l-coolify' },
   neon: { name: 'Neon', icon: 'l-neon' },
   resend: { name: 'Resend', icon: 'l-resend' },
+  glitchtip: { name: 'GlitchTip', icon: 'l-glitchtip' },
+  sentry: { name: 'Sentry', icon: 'l-sentry' },
 };
 
 /** The brand of the host where the projects' code lives. */

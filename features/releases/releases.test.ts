@@ -660,6 +660,26 @@ describe.skipIf(!adminUrl)('the test release on Postgres (025)', () => {
     expect((await ana.read()).address).toBe('https://test.example');
   });
 
+  it('counts a production key changed since as something to put online (028b)', async () => {
+    const ana = await person();
+    await spec(ana.account.id, 'shop', '001');
+    await tested(ana);
+    await live(ana);
+    const keys = async () => (await ana.call('GET', '/live/checks')).body.keys;
+    let since: Date | null = null;
+    deps.changedKeys = async (_account, _project, date) => {
+      since = date;
+      return [];
+    };
+    expect(await keys()).toEqual([]);
+    expect(since).toBeInstanceOf(Date);
+    deps.changedKeys = async () => ['ERRORS_DSN'];
+    expect(await keys()).toEqual(['ERRORS_DSN']);
+    // Removed since: the site still has it, until it goes live again.
+    deps.secrets = async () => ({});
+    expect(await keys()).toEqual(['ERRORS_DSN', 'MAIL_API_KEY']);
+  });
+
   it('gives the reporting pass to the live site alone, and says when it is online or gone (028: C14)', async () => {
     const said: string[] = [];
     deps.watch = {

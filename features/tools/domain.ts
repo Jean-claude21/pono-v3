@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const CATEGORIES = ['hosting', 'database', 'email'] as const;
+export const CATEGORIES = ['hosting', 'database', 'email', 'errors'] as const;
 export const Category = z.enum(CATEGORIES);
 export type Category = z.infer<typeof Category>;
 

@@ -21,6 +21,7 @@ export {
   removeSecret,
   requestSecret,
   requestSecretFor,
+  secretsChangedSince,
   secretValues,
   setSecret,
   type Asked,

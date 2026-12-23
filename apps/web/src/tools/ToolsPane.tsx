@@ -34,7 +34,7 @@ export function ToolsPane({ read }: Readonly<{ read: ReturnType<typeof useTools>
           }}
         />
       ) : null}
-      <div className="g-3">
+      <div className="g-2">
         {TOOL_CATEGORIES.map((category) => {
           const accounts = tools.accounts.filter((a) => a.category === category);
           return (
@@ -197,7 +197,7 @@ function LinkForm({
               className="in-t mono"
               value={address}
               onChange={(e) => setAddress(e.target.value)}
-              placeholder={m.tool_address_placeholder()}
+              placeholder={m.tool_address_placeholder({ kind: kind.id })}
               spellCheck={false}
               inputMode="url"
               required

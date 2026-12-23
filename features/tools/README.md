@@ -8,7 +8,8 @@ The person's own accounts at outside services (spec 038d, D-054).
   kept only after `probe` answered. No route, journal line or data copy gives the key back.
 - A **project** uses one account per category (`project_tools`): hosting (kept for the release),
   database (chosen at creation, fixed afterwards), email (a sending-only key made for the project,
-  given to its application as `MAIL_API_KEY` and `MAIL_FROM`).
+  given to its application as `MAIL_API_KEY` and `MAIL_FROM`), errors (a project made or found again at the
+  tracker, its address given to the live application as `ERRORS_DSN`; leaving removes nothing there).
 - An account in use is not removed; its key can be replaced by one that reaches the same places.
 - `databaseAccess` gives the key a project's databases were made with: null means Pono's own.
 - Checks run when the person asks, never on a timer.
