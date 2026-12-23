@@ -372,6 +372,7 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
       'project_skills',
       'test_release',
       'production',
+      'signals',
       'project_secrets',
       'autonomy',
       'routine',

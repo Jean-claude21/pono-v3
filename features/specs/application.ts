@@ -31,6 +31,8 @@ export interface SpecsDeps {
   onWaiting?: (event: { accountId: string; specId: string }) => Promise<unknown>;
   /** A spec reached staging (spec 025): the test release follows. Its failure changes nothing here. */
   onStaging?: (projectId: string) => Promise<unknown>;
+  /** A spec was abandoned: what it was for is not wanted (spec 028). */
+  onAbandoned?: (projectId: string) => Promise<unknown>;
   /** Asks for `wakeSpecs` at that hour (spec 037): one alarm in memory, no polling. */
   wakeAt?: (at: Date) => void;
 }
@@ -38,6 +40,12 @@ export interface SpecsDeps {
 /** Tells the inbox a spec now waits for the person's word; a failure changes nothing. */
 async function waiting(deps: SpecsDeps, row: { account_id: string; id: string }) {
   await deps.onWaiting?.({ accountId: row.account_id, specId: row.id }).catch(() => undefined);
+}
+
+async function onAbandoned(deps: SpecsDeps, projectId: string) {
+  await deps
+    .onAbandoned?.(projectId)
+    .catch((error: unknown) => deps.onFailure?.('abandon_follow_failed', error));
 }
 
 async function onStaging(deps: SpecsDeps, projectId: string) {
@@ -52,8 +60,8 @@ interface Person {
 }
 
 export type Source = 'console' | 'assistant';
-/** Who proposes: the person through a door, or the review of the spec before (spec 019). */
-type ProposedFrom = Source | 'review' | 'routine';
+/** Who proposes: the person through a door, the review of the spec before (019), what broke online (028). */
+type ProposedFrom = Source | 'review' | 'routine' | 'production';
 
 export interface Spec {
   id: string;
@@ -83,7 +91,7 @@ export interface Spec {
   verdict: SpecVerdict | null;
   /** The review once on staging (spec 019). */
   review: SpecReview | null;
-  proposedBy: 'person' | 'review' | 'routine';
+  proposedBy: 'person' | 'review' | 'routine' | 'production';
   /** Needs nothing from the specs still open: it does not wait for them (spec 038). */
   independent: boolean;
   /** Something was asked while the agent was busy: it goes as soon as the agent is free (038). */
@@ -133,7 +141,7 @@ interface SpecRow {
   version: number;
   ci_retries: number;
   ci_red: { failed: string[]; retries: number } | null;
-  proposed_by: 'person' | 'review' | 'routine';
+  proposed_by: 'person' | 'review' | 'routine' | 'production';
   resume_at: Date | null;
   resumes: number;
   autonomy: boolean;
@@ -356,7 +364,7 @@ export async function proposeSpec(
   const parsed = NewSpec.safeParse(input);
   if (!parsed.success) throw new AppError('invalid_spec', 400);
   // Neither a review nor a routine validates (B3): what they propose waits for the « yes ».
-  const own = source === 'review' || source === 'routine';
+  const own = source === 'review' || source === 'routine' || source === 'production';
   const spec = own ? { ...parsed.data, launch: false } : parsed.data;
   const project = await findProject(deps.db, person.id, slug);
   if (source === 'routine' && (await rulesOf(deps, project.id)).level === 'signal')
@@ -404,7 +412,7 @@ export async function proposeSpec(
         agent,
         spec.launch ? 'validated' : 'proposed',
         JSON.stringify(spec.tasks),
-        source === 'review' || source === 'routine' ? source : 'person',
+        own ? source : 'person',
         spec.independent,
       ],
     );
@@ -489,6 +497,7 @@ export async function decideSpec(
   if (effect === 'abandon') {
     await journal(deps.db, row, person.login, 'spec.abandoned', { source });
     await releaseBranch(deps, row, false);
+    await onAbandoned(deps, row.project_id);
   } else if (effect === 'queue' || effect === 'amend') {
     await journal(deps.db, row, person.login, 'spec.validated', {
       source,
@@ -728,7 +737,12 @@ export async function pump(deps: SpecsDeps, projectId: string): Promise<void> {
   if (next.autonomy && !next.decided) {
     const now = new Date();
     const rules = await rulesOf(deps, projectId, now);
-    if (rules.level !== 'build' || rules.spent || !rules.startsAt || rules.startsAt > now) {
+    if (
+      levelFor(rules, next) !== 'build' ||
+      rules.spent ||
+      !rules.startsAt ||
+      rules.startsAt > now
+    ) {
       await withSystem(deps.db, (c) =>
         c.query(
           `update specs set state = 'proposed', autonomy = false, updated_at = now(), version = version + 1
@@ -854,8 +868,12 @@ const allowedAgents = (
 async function mayGoOn(deps: SpecsDeps, row: SpecRow, at: Date): Promise<Date | null> {
   if (!row.autonomy || row.decided) return at;
   const rules = await rulesOf(deps, row.project_id, at);
-  return rules.level === 'build' && !rules.spent ? rules.startsAt : null;
+  return levelFor(rules, row) === 'build' && !rules.spent ? rules.startsAt : null;
 }
+
+/** What breaks online has a level of its own (spec 028). */
+const levelFor = (rules: Pick<Rules, 'level' | 'production'>, row: Pick<SpecRow, 'proposed_by'>) =>
+  row.proposed_by === 'production' ? (rules.production ?? 'propose') : rules.level;
 
 /**
  * A spec the review or a routine proposed, with the level « build » (spec 035): started now inside a window,
@@ -866,7 +884,7 @@ async function autoStart(deps: SpecsDeps, specId: string, now = new Date()): Pro
   const row = await rowOf(deps.db, specId);
   if (!row || row.state !== 'proposed' || row.proposed_by === 'person' || row.decided) return false;
   const rules = await rulesOf(deps, row.project_id, now);
-  const build = rules.level === 'build';
+  const build = levelFor(rules, row) === 'build';
   const held = !build ? null : rules.spent ? 'budget' : rules.startsAt ? null : 'no_window';
   const at = build && !held ? rules.startsAt : null;
   const launch = at !== null && at <= now;
@@ -1300,7 +1318,7 @@ export async function pullRequestClosed(
   if (state === 'on_staging') {
     await onStaging(deps, row.project_id);
     await reviewSpec(deps, row);
-  }
+  } else await onAbandoned(deps, row.project_id);
   await pump(deps, row.project_id);
 }
 

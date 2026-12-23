@@ -14,3 +14,5 @@ TanStack Start, in Pono's shape:
 - `npm start` serves the preview; `npm test`, `npm run typecheck` and `npm run build` must pass.
 - `npm run build && npm run serve` serves it as once online. `server.mjs`, `Dockerfile` and
   `netlify.toml` are what the hosts read: keep them working, with no secret inside.
+- Once online, errors are told to Pono (`src/platform/errors.ts`, `src/start.ts`): keep it working,
+  let real errors through, and never put what a person typed in an error message.

@@ -132,6 +132,11 @@ export interface CodeHost {
     body: string,
     headers: Headers,
   ): { fullName: string; branch: string; merged: boolean } | null;
+  /** A verified delivery saying a branch's checks ended, green or red (spec 028), else `null`. */
+  endedChecks?(
+    body: string,
+    headers: Headers,
+  ): { fullName: string; branch: string; red: boolean } | null;
   /** A verified delivery saying a branch's checks ended red (spec 018), else `null`. */
   failedChecks(
     body: string,

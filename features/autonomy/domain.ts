@@ -3,6 +3,7 @@ import type { AutonomySettings, AutonomyWindow } from '@pono/contracts';
 /** Without a choice of the person, nothing changes: Pono proposes, and starts nothing by itself. */
 export const DEFAULTS: AutonomySettings = {
   level: 'propose',
+  production: 'propose',
   windows: [],
   timeZone: 'UTC',
   weeklyMinutes: null,

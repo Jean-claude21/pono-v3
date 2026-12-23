@@ -3,6 +3,7 @@ import type { MigrationSource } from '@pono/platform';
 export {
   mailOf,
   releaseKey,
+  signalKey,
   secretKey,
   specKey,
   type Waiting,

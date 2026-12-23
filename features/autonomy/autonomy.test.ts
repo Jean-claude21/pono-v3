@@ -91,6 +91,7 @@ describe.skipIf(!adminUrl)('the autonomy settings on a real Postgres', () => {
     });
     expect(await autonomyRules({ db }, ana.projectId, new Date())).toEqual({
       level: 'propose',
+      production: 'propose',
       fallback: true,
       startsAt: null,
       spent: false,
@@ -121,7 +122,11 @@ describe.skipIf(!adminUrl)('the autonomy settings on a real Postgres', () => {
     expect((await read(bea.read())).settings).toEqual(second.settings);
     // The journal keeps the level and a count, never the hours.
     const journal = await db.query("select data from journal where kind = 'autonomy.changed'");
-    expect(journal.rows[0].data).toEqual({ level: 'build', windows: 1 });
+    expect(journal.rows[0].data).toEqual({
+      level: 'build',
+      production: 'propose',
+      windows: 1,
+    });
   });
 
   it('counts only what Pono worked by itself in seven days, until the person decides (C6)', async () => {

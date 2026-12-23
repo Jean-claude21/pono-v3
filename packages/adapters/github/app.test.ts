@@ -148,6 +148,12 @@ describe('GitHub App code host (C3)', () => {
     expect(app.failedChecks(suite('success'), h(good, 'check_suite'))).toBeNull();
     expect(app.failedChecks(suite('failure', 'requested'), h(good, 'check_suite'))).toBeNull();
     expect(app.failedChecks(suite('failure'), h(good))).toBeNull();
+    // Green or red, whoever watches a shared branch is told; a cancelled one says nothing (028).
+    const ended = (conclusion: string) =>
+      app.endedChecks(suite(conclusion), h(good, 'check_suite'));
+    expect(ended('failure')).toMatchObject({ branch: '018-a', red: true });
+    expect(ended('success')).toMatchObject({ branch: '018-a', red: false });
+    expect(ended('cancelled')).toBeNull();
   });
 
   it('merges a pull request, and says why the host refused', async () => {

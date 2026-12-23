@@ -39,6 +39,11 @@ describe('decisions of the person (spec 038b)', () => {
     expect(items[1]!.subject).toBe('MAIL_API_KEY');
   });
 
+  it('puts a repair of the live site before the older reviews (028)', () => {
+    const repair = { ...item('validate', 'shop', '024', 10), repairs: true };
+    expect(decisionsOf([items[0]!, repair]).map((d) => d.subject)).toEqual(['024', '019']);
+  });
+
   it('names known keys in plain words and keeps an unknown name', () => {
     expect(decisionTitle(all[0]!)).toBe('Key to send e-mails, Address that sends e-mails');
     expect(decisionTitle({ names: ['MAPS_API_KEY'], subject: '' })).toBe('MAPS_API_KEY');

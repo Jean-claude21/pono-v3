@@ -3339,6 +3339,57 @@ label.sk-on {
 .rel-l .state {
   grid-column: 4;
 }
+/* What broke since it is online (spec 028). */
+.sig-l {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sig-l li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 20px;
+  align-items: center;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--b1);
+  font-size: 13px;
+}
+.sig-l b {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.sig-l p {
+  margin: 3px 0 6px;
+  color: var(--text-2);
+}
+.sig-l code {
+  display: block;
+  color: var(--text-2);
+  font: 12px/1.5 var(--mono);
+  overflow-wrap: anywhere;
+}
+.sig-l .acts {
+  flex-wrap: wrap;
+}
+.sig-past {
+  border-top: 1px solid var(--b1);
+}
+.sig-past summary {
+  padding: 12px 16px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.sig-past .sig-l {
+  border-top: 1px solid var(--b1);
+}
+.sig-past li:last-child {
+  border-bottom: 0;
+}
+@media (max-width: 720px) {
+  .sig-l li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 @media (max-width: 900px) {
   .rel {
     grid-template-columns: minmax(0, 1fr);

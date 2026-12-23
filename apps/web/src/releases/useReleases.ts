@@ -3,6 +3,7 @@ import type {
   LiveChecksResponse,
   LiveReleasesResponse,
   ProjectReleasesResponse,
+  SignalsResponse,
 } from '@pono/contracts';
 
 export interface Releases {
@@ -10,6 +11,8 @@ export interface Releases {
   live: LiveReleasesResponse | null;
   /** Read only while someone looks at them: they ask the code host. */
   checks: LiveChecksResponse | 'unread' | null;
+  /** What broke since it is online; read while someone looks. */
+  signals: SignalsResponse | null;
   failed: boolean;
   load: () => Promise<void>;
 }
@@ -24,6 +27,7 @@ export function useReleases(slug: string, ready: boolean, watching: boolean): Re
   const [read, setRead] = useState<ProjectReleasesResponse | null>(null);
   const [live, setLive] = useState<LiveReleasesResponse | null>(null);
   const [checks, setChecks] = useState<Releases['checks']>(null);
+  const [signals, setSignals] = useState<SignalsResponse | null>(null);
   const [failed, setFailed] = useState(false);
   const base = `/v1/projects/${slug}/releases`;
   const load = useCallback(async () => {
@@ -34,9 +38,14 @@ export function useReleases(slug: string, ready: boolean, watching: boolean): Re
     setFailed(!test || !online);
     if (test) setRead(test);
     if (online) setLive(online);
-    if (watching && test?.hosting)
-      setChecks((await get<LiveChecksResponse>(`${base}/live/checks`)) ?? 'unread');
-  }, [base, watching]);
+    if (!watching || !test?.hosting) return;
+    const [ready, broken] = await Promise.all([
+      get<LiveChecksResponse>(`${base}/live/checks`),
+      get<SignalsResponse>(`/v1/projects/${slug}/signals`),
+    ]);
+    setChecks(ready ?? 'unread');
+    if (broken) setSignals(broken);
+  }, [base, slug, watching]);
   useEffect(() => {
     if (ready) void load();
   }, [ready, load]);
@@ -53,5 +62,5 @@ export function useReleases(slug: string, ready: boolean, watching: boolean): Re
     };
     return () => events.close();
   }, [base, ready, watching, load]);
-  return { read, live, checks, failed, load };
+  return { read, live, checks, signals, failed, load };
 }

@@ -81,6 +81,8 @@ export function gateNote(
     return spec.autostart.held === 'budget' ? m.spec_held_budget() : m.spec_held_no_window();
   if (spec.gate === 'validate' && spec.proposedBy === 'routine')
     return m.spec_gate_validate_routine();
+  if (spec.gate === 'validate' && spec.proposedBy === 'production')
+    return m.spec_gate_validate_production();
   if (spec.gate === 'validate' && spec.proposedBy === 'review')
     return m.spec_gate_validate_review();
   return spec.gate ? GATE_NOTE[spec.gate]() : null;

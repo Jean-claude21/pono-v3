@@ -47,6 +47,18 @@ export interface ReleasesDeps {
   capture?: ((address: string) => Promise<{ bytes: Buffer; mime: string } | null>) | undefined;
   /** A release failed: it waits for the person. Never awaited long. */
   onFailed?: (event: { accountId: string; releaseId: string }) => Promise<unknown>;
+  /** What watches the release everyone sees (spec 028). */
+  watch?: {
+    /** The variables by which the live site tells its errors; never given to the test release. */
+    variables(accountId: string, projectId: string): Record<string, string>;
+    online(site: {
+      projectId: string;
+      accountId: string;
+      address: string;
+      specIds: readonly string[];
+    }): Promise<unknown>;
+    gone(projectId: string): void;
+  };
   onFailure?: (code: string, error: unknown) => void;
   pause?: (ms: number) => Promise<void>;
 }
@@ -288,6 +300,7 @@ async function variablesOf(
     ...(facts.database ? { DATABASE_URL: facts.database } : {}),
     APP_URL: address,
     APP_STAGE: site.stage,
+    ...(site.stage === 'production' ? deps.watch?.variables(site.account_id, site.project_id) : {}),
   };
 }
 
@@ -596,7 +609,17 @@ async function check(deps: ReleasesDeps, row: ReleaseRow, address: string): Prom
         [row.project_id, row.stage, IMAGES_KEPT],
       );
     });
-  if (await move(deps, row, ['checking'], 'live')) await journal(deps, row, 'pono', 'release.live');
+  if (!(await move(deps, row, ['checking'], 'live'))) return;
+  await journal(deps, row, 'pono', 'release.live');
+  if (row.stage === 'production')
+    await deps.watch
+      ?.online({
+        projectId: row.project_id,
+        accountId: row.account_id,
+        address,
+        specIds: row.spec_ids,
+      })
+      .catch((error: unknown) => deps.onFailure?.('release_watch', error));
 }
 
 /** The host's signed notice (C8): it says nothing by itself, it makes Pono read the state. */
@@ -865,12 +888,32 @@ export async function takeDown(
     throw new AppError(code === 'release_failed' ? 'release_not_removed' : code, 422);
   }
   if (!removed) throw new AppError('not_found', 404);
+  if (stage === 'production') deps.watch?.gone(project.id);
   await journal(
     deps,
     { account_id: person.id, project_id: project.id, stage },
     person.login,
     'release.taken_down',
   );
+}
+
+/** The sites people see, for what watches them; read once, at the start. */
+export async function liveSites(
+  deps: Pick<ReleasesDeps, 'db'>,
+): Promise<{ projectId: string; accountId: string; address: string }[]> {
+  return withSystem(deps.db, async (c) => {
+    const found = await c.query<{ project_id: string; account_id: string; address: string }>(
+      `select t.project_id, t.account_id, t.address from release_sites t
+       where t.stage = 'production' and t.address is not null and exists (
+         select 1 from releases r where r.project_id = t.project_id and r.stage = 'production'
+           and r.state = 'live')`,
+    );
+    return found.rows.map((r) => ({
+      projectId: r.project_id,
+      accountId: r.account_id,
+      address: r.address,
+    }));
+  });
 }
 
 /** The project is being deleted: its sites first. */
@@ -880,6 +923,7 @@ export async function forgetReleases(
 ): Promise<void> {
   try {
     await removeSite(deps, input.projectId, 'production');
+    deps.watch?.gone(input.projectId);
     await removeSite(deps, input.projectId, 'staging');
   } catch (error) {
     // Said, never skipped: a site would stay online without Pono knowing it.

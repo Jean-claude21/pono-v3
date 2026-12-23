@@ -31,6 +31,8 @@
     "@pono/autonomy": "workspace:*",
     "@pono/bench": "workspace:*",
     "@pono/connector": "workspace:*",
-    "@pono/monitoring": "workspace:*"
+    "@pono/monitoring": "workspace:*",
+    "@pono/releases": "workspace:*",
+    "@pono/signals": "workspace:*"
   }
 }

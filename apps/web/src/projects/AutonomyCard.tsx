@@ -18,6 +18,11 @@ const LEVELS: { id: AutonomySettings['level']; label: () => string; note: () => 
   { id: 'propose', label: m.autonomy_propose, note: m.autonomy_propose_note },
   { id: 'build', label: m.autonomy_build, note: m.autonomy_build_note },
 ];
+const ONLINE: { id: AutonomySettings['production']; label: () => string; note: () => string }[] = [
+  { id: 'signal', label: m.autonomy_online_signal, note: m.autonomy_online_signal_note },
+  { id: 'propose', label: m.autonomy_online_propose, note: m.autonomy_online_propose_note },
+  { id: 'build', label: m.autonomy_online_build, note: m.autonomy_online_build_note },
+];
 function windowText({ days, from, to }: AutonomyWindow): string {
   const text = {
     days: daysText(days),
@@ -70,7 +75,7 @@ export function AutonomyCard({ slug }: Readonly<{ slug: string }>) {
   }
 
   if (!read) return null;
-  const { level, windows, weeklyMinutes, fallback, timeZone } = read.settings;
+  const { level, production, windows, weeklyMinutes, fallback, timeZone } = read.settings;
   const budget = minutes.trim() === '' ? null : Number(minutes);
   const wrong = budget !== null && !(Number.isInteger(budget) && budget >= 10 && budget <= 10080);
 
@@ -87,7 +92,8 @@ export function AutonomyCard({ slug }: Readonly<{ slug: string }>) {
       <div className="box-b auto-b" aria-busy={saving}>
         <p className="msg">
           {LEVELS.find((l) => l.id === level)!.note()}{' '}
-          {level !== 'build'
+          {ONLINE.find((l) => l.id === production)!.note()}{' '}
+          {level !== 'build' && production !== 'build'
             ? null
             : read.nextStart
               ? new Date(read.nextStart) <= new Date()
@@ -105,6 +111,21 @@ export function AutonomyCard({ slug }: Readonly<{ slug: string }>) {
                 name="autonomy-level"
                 checked={level === choice.id}
                 onChange={() => void save({ level: choice.id })}
+              />
+              <span>{choice.label()}</span>
+            </label>
+          ))}
+        </fieldset>
+
+        <fieldset className="auto-f" disabled={saving}>
+          <legend>{m.autonomy_online()}</legend>
+          {ONLINE.map((choice) => (
+            <label key={choice.id} className="auto-level">
+              <input
+                type="radio"
+                name="autonomy-online"
+                checked={production === choice.id}
+                onChange={() => void save({ production: choice.id })}
               />
               <span>{choice.label()}</span>
             </label>
