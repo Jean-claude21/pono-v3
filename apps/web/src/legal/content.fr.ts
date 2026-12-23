@@ -107,7 +107,7 @@ export const legalFr: LegalPages = {
 <li><strong>Tes photos de projet :</strong> celles que tu ajoutes (dans la console, ou par ton assistant avec l’adresse d’une image), avec leur description. Pono les réduit (2000 px au plus) et retire leurs métadonnées (appareil, date, lieu GPS) avant de les garder ; 24 par projet au plus. Quand ton agent en met une dans ton site, une copie entre dans ton dépôt. Pono note aussi chaque image que ton agent place dans ton dépôt (sa source et son chemin, jamais l’image), pour la limite d’images générées.</li>
 <li><strong>Les secrets de ton application :</strong> les clés que tu donnes dans la console (service d’e-mails, paiement…), avec leur nom, leur portée et, si tu l’indiques, le service qu’elles appellent ; ainsi que les demandes de clé faites par ton agent ou ton assistant (nom et raison). Chaque valeur est chiffrée (AES-256-GCM) dès réception et n’est jamais réaffichée, ni écrite dans le journal, qui ne garde que le nom. Les clés « développement » sont copiées dans ton sandbox, où ton agent et ton application les lisent ; les clés « production » n’y entrent jamais. Pono vérifie qu’aucune valeur ne part dans un commit.</li>
 <li><strong>Le bilan de chaque spec :</strong> quand une spec passe sur staging, une session séparée de ton agent (dans ton sandbox, avec ton abonnement) lit la spec, l’avis du vérificateur et les fichiers du plan de ton dépôt, puis écrit un bilan : ce qui a tenu, ce que le plan doit changer, les leçons, et parfois la spec suivante, qui attend ton oui, ou que Pono construit dans tes plages de travail autonome si tu l’as choisi (elle attend alors ton oui avant staging). Pono garde ce bilan avec la spec, tant que le projet existe ; le journal n’en garde que des nombres.</li>
-<li><strong>Tes outils reliés :</strong> la clé de chaque compte que tu relies (hébergement, base de données, e-mails), chiffrée dès réception (AES-256-GCM) et jamais réaffichée ; le nom que tu lui donnes, l’adresse de ton serveur s’il y en a une, le nom du compte et ses équipes, serveurs, organisations ou domaines, tels que l’outil les donne ; et le compte choisi par chaque projet, avec l’adresse d’envoi des e-mails. Pono se sert de la clé pour l’essayer et pour faire ce que tu choisis : créer et effacer les bases d’un projet, créer et supprimer sa clé d’envoi, mettre en ligne et retirer sa version de test. <strong>Quand tu publies une version de test</strong>, Pono dépose sur le dépôt du projet une clé qui le lit sans pouvoir y écrire et la confie à ton hébergeur, avec l’adresse de la base de staging et les secrets de développement du projet (jamais ceux de production). Il garde l’adresse du site, l’historique des publications, la fin du message de l’hébergeur en cas d’échec, sans tes secrets, et une image de la page d’accueil. Retirer la version de test, ou supprimer le projet, supprime le site et ces clés. La clé de ton compte n’est jamais donnée à ton agent : dans un projet où tu le laisses ouvert, il demande à Pono de lire pour lui quelques informations de ce seul projet (tables, taille et requêtes en cours de la base de staging, état du domaine d’envoi, état et message de la version de test) ou la documentation de l’outil. Ces services sont les tiens : leurs propres conditions s’appliquent. Tu retires un compte dans Connexions.</li>
+<li><strong>Tes outils reliés :</strong> la clé de chaque compte que tu relies (hébergement, base de données, e-mails), chiffrée dès réception (AES-256-GCM) et jamais réaffichée ; le nom que tu lui donnes, l’adresse de ton serveur s’il y en a une, le nom du compte et ses équipes, serveurs, organisations ou domaines, tels que l’outil les donne ; et le compte choisi par chaque projet, avec l’adresse d’envoi des e-mails. Pono se sert de la clé pour l’essayer et pour faire ce que tu choisis : créer et effacer les bases d’un projet, créer et supprimer sa clé d’envoi, mettre en ligne et retirer sa version de test. <strong>Quand tu publies une version de test</strong>, Pono dépose sur le dépôt du projet une clé qui le lit sans pouvoir y écrire et la confie à ton hébergeur, avec l’adresse de la base de staging et les secrets de développement du projet (jamais ceux de production). Il garde l’adresse du site, l’historique des publications, la fin du message de l’hébergeur en cas d’échec, sans tes secrets, et une image de la page d’accueil. Retirer la version de test, ou supprimer le projet, supprime le site et ces clés. <strong>Quand tu mets en ligne</strong>, il fait de même pour la version que voient tes clients, avec la base et les secrets de production ; il copie d’abord la base et garde cette seule copie jusqu’à la suivante. Voir l’<a href="/legal/processing">accord de traitement des données</a>. La clé de ton compte n’est jamais donnée à ton agent : dans un projet où tu le laisses ouvert, il demande à Pono de lire pour lui quelques informations de ce seul projet (tables, taille et requêtes en cours de la base de staging, état du domaine d’envoi, état et message de la version de test) ou la documentation de l’outil. Ces services sont les tiens : leurs propres conditions s’appliquent. Tu retires un compte dans Connexions.</li>
 <li><strong>Ce qui attend ta décision :</strong> l’accueil liste, à partir de tes specs et des demandes de clé, ce qui attend ta parole ; rien de plus n’est gardé pour cela. Si tu le laisses activé, Pono t’envoie un e-mail par nouvelle attente (le nom du projet, la spec ou la clé, le lien pour décider) à l’adresse de ton compte GitHub, et garde ton choix ainsi qu’une marque de chaque e-mail envoyé (l’attente qu’il annonçait et sa date, jamais son contenu) pour ne jamais l’envoyer deux fois, jusqu’à ce que ton compte soit supprimé. Tu peux couper ces e-mails sur l’accueil.</li>
 <li><strong>Ton acceptation des conditions :</strong> la version acceptée et sa date.</li>
 <li><strong>Tes sessions :</strong> une empreinte de chaque session ouverte et sa date de fin, jamais la session elle-même.</li>
@@ -175,6 +175,57 @@ export const legalFr: LegalPages = {
         id: 'changements',
         title: 'Changements de cette politique',
         html: '<p>Cette page change quand Pono garde de nouvelles données ou confie des données à un nouveau prestataire. La date en haut de la page dit quand elle a changé.</p>',
+      },
+    ],
+  },
+  processing: {
+    title: 'Accord de traitement des données',
+    lead: 'Ce que Pono fait des données des clients de ton application, quand tu la mets en ligne avec Pono.',
+    sections: [
+      {
+        id: 'roles',
+        title: 'Qui décide, qui exécute',
+        html: '<p>Ton application peut garder des données de tes propres clients : comptes, commandes, messages. Tu décides de ces données et de leur usage : tu en es le responsable du traitement. Kete, éditeur de Pono, les traite seulement pour ton compte : il en est le sous-traitant au sens de l’article 28 du RGPD. Cet accord complète les <a href="/legal/terms">conditions d’utilisation</a> et vaut tant que Pono garde des données pour toi.</p>',
+      },
+      {
+        id: 'objet',
+        title: 'Quelles données, pour quoi faire',
+        html: '<p>Les données que ton application écrit dans sa base de production. Pono les garde dans cette base, en prend une copie avant chaque mise en ligne et la remet en place si tu le demandes. Il ne les lit pas, ne les analyse pas, ne s’en sert pas pour lui et ne les donne pas à ton agent : l’agent travaille sur une base de staging séparée.</p><p>Quand ta version en ligne répond, Pono garde une image de sa page d’accueil, telle qu’un visiteur la voit.</p>',
+      },
+      {
+        id: 'instructions',
+        title: 'Tes instructions',
+        html: '<p>Pono agit sur tes gestes dans la console ou dans ton assistant : mettre en ligne, revenir à la version d’avant, remettre la base, retirer le site, effacer le projet. Chacun est noté dans le journal de ton compte. Si une instruction semble contraire à la loi, Kete te le dit.</p>',
+      },
+      {
+        id: 'securite',
+        title: 'Sécurité et confidentialité',
+        html: '<ul><li>L’adresse de la base et les clés de production sont chiffrées (AES-256-GCM) et ne sont jamais affichées.</li><li>Les clés de production ne vont jamais dans le sandbox de ton agent.</li><li>La base est jointe par une connexion chiffrée.</li><li>Seule la personne qui administre Pono peut accéder aux serveurs, pour les faire fonctionner ou répondre à ta demande, et elle est tenue à la confidentialité.</li></ul>',
+      },
+      {
+        id: 'sous-traitants',
+        title: 'Les sous-traitants de Pono',
+        html: '<ul><li><strong>Neon, Inc.</strong> : héberge les bases de ton application et leur copie, à Francfort (Allemagne), dans le compte de Pono. Si tu as créé le projet sur ton propre compte Neon, ces bases sont les tiennes et relèvent de ton contrat avec Neon.</li><li><strong>Contabo GmbH</strong> (Allemagne) : héberge le serveur de Pono, qui garde l’adresse chiffrée de la base et l’image de la page d’accueil.</li></ul><p>L’hébergeur de ton site (Netlify ou ton serveur) et tes services d’e-mail ou de paiement sont choisis et reliés par toi : ils travaillent pour toi, sous leurs propres conditions.</p><p>Un nouveau sous-traitant est annoncé sur cette page avant de recevoir des données. Tu peux t’y opposer en écrivant à <a href="mailto:contact@kete.digital">contact@kete.digital</a>.</p>',
+      },
+      {
+        id: 'aide',
+        title: 'T’aider à répondre',
+        html: '<p>Si l’un de tes clients demande à voir, corriger ou effacer ses données, tu le fais dans ton application. Si tu n’y arrives pas, écris-nous : nous t’aidons. Nous t’aidons aussi à documenter la sécurité si une autorité te le demande.</p>',
+      },
+      {
+        id: 'violation',
+        title: 'En cas de fuite',
+        html: '<p>Si des données de ton application sont touchées par un incident chez Pono ou l’un de ses sous-traitants, Kete te prévient sans tarder après l’avoir appris, avec ce qu’il en sait, pour que tu puisses informer l’autorité et tes clients.</p>',
+      },
+      {
+        id: 'duree',
+        title: 'Durée et effacement',
+        html: '<p>Une seule copie de la base est gardée : la suivante la remplace. Si tu remets la base, l’état remplacé est gardé jusqu’à ta mise en ligne suivante. Retirer la version en ligne supprime le site et la copie ; la base reste jusqu’à ce que tu effaces le projet. Effacer le projet ou ton compte supprime ses bases. L’hébergeur des bases peut garder un historique technique de quelques heures.</p>',
+      },
+      {
+        id: 'preuve',
+        title: 'Vérifier',
+        html: '<p>Tu peux demander à <a href="mailto:contact@kete.digital">contact@kete.digital</a> les informations qui montrent que cet accord est respecté.</p>',
       },
     ],
   },

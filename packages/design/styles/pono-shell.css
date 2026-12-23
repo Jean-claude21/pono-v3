@@ -2055,7 +2055,7 @@ a.rm-ev:hover {
   flex: 1 1 260px;
   margin: 0;
 }
-.btn.danger:disabled {
+.btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
@@ -2196,10 +2196,6 @@ a.rm-ev:hover {
 .auto-f .st-note {
   margin: 0;
   padding: 0;
-}
-.auto-f .btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 .auto-f [aria-invalid='true'] {
   border-color: var(--red);
@@ -3217,6 +3213,57 @@ label.sk-on {
 }
 .rel .acts {
   flex-wrap: wrap;
+}
+.rel.one {
+  grid-template-columns: minmax(0, 720px);
+}
+.rel-new {
+  display: block;
+}
+.rel-chk h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.rel-chk ul {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--b1);
+  list-style: none;
+}
+.rel-chk li {
+  display: flex;
+  gap: 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+}
+.rel-chk li + li {
+  border-top: 1px solid var(--b1);
+}
+.rel-chk li > div {
+  min-width: 0;
+}
+.rel-chk b {
+  font-weight: 500;
+}
+.rel-chk p {
+  margin: 3px 0 0;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+.rel-chk .ico {
+  flex: none;
+  margin-top: 2px;
+  color: var(--green);
+}
+.rel-chk .warns > .ico {
+  color: var(--orange);
+}
+.rel-chk .blocks > .ico {
+  color: var(--red);
+}
+.rel-chk .terms {
+  margin-top: 8px;
 }
 .rel-host {
   display: flex;

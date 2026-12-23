@@ -46,7 +46,7 @@ export async function callReleaseTool(
   const log = await hosting.sites
     .log?.(hosting.access, row.external_id)
     .catch(() => 'The host does not give the log now.');
-  const secrets = Object.values(await deps.secrets(row.account_id, projectId));
+  const secrets = Object.values(await deps.secrets(row.account_id, projectId, 'staging'));
   const said = cleanDetail(log ?? null, secrets);
   const text = [
     `Test release at ${hosting.name}: ${row.state}${row.address ? `, ${row.address}` : ''}${row.commit_sha ? `, commit ${row.commit_sha.slice(0, 7)}` : ''}.`,

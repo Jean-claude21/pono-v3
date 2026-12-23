@@ -1121,3 +1121,23 @@ l'application entière, ni la montrer avant l'ouverture.
 
 **Conséquences** : 026 ajoute la production sur le même port `SiteHost`. Un nouvel hébergeur est un
 adaptateur. Complète D-034 et D-054.
+
+## D-058 — On met en ligne sur un « oui », et l'on revient en deux gestes séparés (2026-12-23, spec 026)
+
+**Contexte** : la version de test montre ce qui est accepté. Les clients doivent le voir, et la personne doit
+pouvoir revenir en arrière sans perdre de données par surprise.
+
+**Décision** :
+
+1. Seule la personne met en ligne, dans la console ou le chat. Ni l'autonomie, ni un bilan, ni l'agent.
+2. Quatre contrôles, les mêmes pour toute méthode. La version de test et les contrôles du code bloquent ; les
+   clés manquantes et les migrations destructrices préviennent, et la personne peut passer outre.
+3. Pono copie la base, puis fusionne le commit exact qu'elle a vu, puis construit. Sans copie, rien ne part.
+4. Revenir ressert la construction d'avant et ne touche pas aux données.
+5. Remettre la base est un second geste, dans la console seulement, sur le nom du projet écrit. Il efface ce
+   qui a été écrit depuis la copie.
+6. Tout se compare à ce que les visiteurs voient, pas à `main` : après un retour, les deux diffèrent.
+7. L'accord de traitement des données est public et montré avant de mettre en ligne.
+
+**Conséquence** : on revient à une seule version, celle d'avant ; l'offre actuelle de la base garde un seul
+instantané.

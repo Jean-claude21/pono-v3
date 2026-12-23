@@ -146,7 +146,7 @@ phases:
         state: done
       - id: '026'
         name: 'release-production'
-        state: todo
+        state: done
       - id: '027'
         name: 'notifications'
         state: done

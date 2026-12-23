@@ -7,21 +7,25 @@ import { ToolLogo } from '@/tools/ToolLogo.tsx';
 import { send } from '@/tools/useTools.ts';
 import {
   actionText,
-  failureText,
   isMoving,
   isRepairable,
   RELEASE_LABEL,
   releaseClass,
   type Release,
 } from './labels.ts';
+import { LiveRelease } from './LiveRelease.tsx';
+import { dateOf, Failure, hostOf, Progress } from './parts.tsx';
 import type { Releases } from './useReleases.ts';
-
-const hostOf = (address: string) => new URL(address).host;
+import { Views } from '@/shell/Tabs.tsx';
 
 /** Where the project is online for its person, before everyone else (spec 025). */
-export function PublishPane({ slug, releases }: Readonly<{ slug: string; releases: Releases }>) {
-  const { read, failed, load } = releases;
-  if (!read)
+export function PublishPane({
+  slug,
+  name,
+  releases,
+}: Readonly<{ slug: string; name: string; releases: Releases }>) {
+  const { read, live, failed, load } = releases;
+  if (!read || !live)
     return (
       <p className="box pg-empty" role="status">
         {failed ? m.error_network() : m.tools_loading()}
@@ -31,7 +35,8 @@ export function PublishPane({ slug, releases }: Readonly<{ slug: string; release
   return (
     <>
       <TestRelease slug={slug} read={read} hosting={read.hosting} load={load} />
-      <Versions slug={slug} list={read.releases} />
+      <LiveRelease slug={slug} name={name} live={live} releases={releases} />
+      <Versions slug={slug} test={read.releases} live={live.releases} />
     </>
   );
 }
@@ -253,88 +258,29 @@ const pendingText = (count: number) =>
       ? m.release_pending_one()
       : m.release_pending_many({ count: String(count) });
 
-function Progress({ release, host }: Readonly<{ release: Release; host: string }>) {
-  const steps = [
-    { key: 'starting', label: m.release_step_starting(), note: m.release_step_starting_note() },
-    {
-      key: 'building',
-      label: m.release_step_building(),
-      note: m.release_step_building_note({ host }),
-    },
-    { key: 'checking', label: m.release_step_checking(), note: m.release_step_checking_note() },
-  ];
-  const at = steps.findIndex((s) => s.key === release.state);
-  const time = new Date(release.at).toLocaleTimeString(getLocale(), {
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-  return (
-    <div className="rel-go">
-      <ol className="steps-x" aria-label={m.release_steps()}>
-        {steps.map((step, i) => (
-          <li
-            key={step.key}
-            className={i === at ? 'now' : i < at ? undefined : 'todo'}
-            aria-current={i === at ? 'step' : undefined}
-          >
-            <Icon name={i < at ? 'i-check' : i === at ? 'i-clock' : 'i-minus'} />
-            <span>
-              <b>{step.label}</b>
-              <small>{step.note}</small>
-            </span>
-          </li>
-        ))}
-      </ol>
-      <p className="st-note">{m.release_since({ time })}</p>
-    </div>
-  );
-}
-
-function Failure({
+function Versions({
   slug,
-  release,
-  served,
-}: Readonly<{ slug: string; release: Release; served: boolean }>) {
-  // Built then broken, the new version is the one the address shows.
-  const before = served && release.failure !== 'release_no_answer';
-  return (
-    <>
-      <p className="err">
-        <Icon name="i-alert" />
-        <span>
-          {failureText(release.failure)} {before ? m.release_still_served() : null}
-        </span>
-      </p>
-      {release.detail ? (
-        <details className="rel-said">
-          <summary>{m.release_host_said()}</summary>
-          <pre tabIndex={0}>{release.detail}</pre>
-        </details>
-      ) : null}
-      {release.fixSpec ? (
-        <p className="otl-w">
-          {m.release_fixing()}{' '}
-          <a className="lnk" href={`/projects/${slug}/specs/${release.fixSpec}`}>
-            {m.release_see_spec()}
-          </a>
-        </p>
-      ) : null}
-    </>
-  );
-}
-
-function Versions({ slug, list }: Readonly<{ slug: string; list: readonly Release[] }>) {
-  const date = new Intl.DateTimeFormat(getLocale(), {
-    day: 'numeric',
-    month: 'long',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  test,
+  live,
+}: Readonly<{ slug: string; test: readonly Release[]; live: readonly Release[] }>) {
+  const [shown, setShown] = useState('test');
+  const list = shown === 'live' ? live : test;
   return (
     <section className="box" aria-labelledby="versions-h">
       <header className="box-h">
         <h2 id="versions-h">{m.release_versions()}</h2>
       </header>
+      {live.length ? (
+        <Views
+          label={m.release_versions()}
+          items={[
+            { key: 'test', label: m.release_versions_test() },
+            { key: 'live', label: m.release_versions_live() },
+          ]}
+          current={shown}
+          onSelect={setShown}
+        />
+      ) : null}
       {list.length ? (
         <ul className="rel-l">
           {list.map((release, i) => (
@@ -352,14 +298,16 @@ function Versions({ slug, list }: Readonly<{ slug: string; list: readonly Releas
               )}
               <span className="otl-t">
                 <b>
-                  <time dateTime={release.at}>{date.format(new Date(release.at))}</time>
+                  <time dateTime={release.at}>{dateOf(release.at)}</time>
                 </b>
                 <small>
-                  {release.specs.length
-                    ? release.specs.map((s) => `${s.number} ${s.title}`).join(', ')
-                    : i === list.length - 1
-                      ? m.release_content_start()
-                      : m.release_brings_nothing()}
+                  {release.back
+                    ? m.release_brings_back()
+                    : release.specs.length
+                      ? release.specs.map((s) => `${s.number} ${s.title}`).join(', ')
+                      : i === list.length - 1
+                        ? m.release_content_start()
+                        : m.release_brings_nothing()}
                 </small>
               </span>
               {release.commit ? <code>{release.commit.slice(0, 7)}</code> : null}

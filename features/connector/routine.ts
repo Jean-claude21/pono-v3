@@ -3,7 +3,7 @@
  * Codex that calls Pono. Pono never sets one up in her place and never suggests an hour.
  */
 export const ROUTINE_TEXT =
-  'Call the Pono tool « routine » with run: true and do only what it answers. Never say « yes » in my place, never launch a spec, never delete anything. When it says there is nothing to do, stop. At the end, tell me in two sentences what you prepared.';
+  'Call the Pono tool « routine » with run: true and do only what it answers. Never say « yes » in my place, never launch a spec, never go live or go back, never delete anything. When it says there is nothing to do, stop. At the end, tell me in two sentences what you prepared.';
 
 /** The answer when the person asks for a routine: the text to paste, and how it behaves. */
 export const routineSetup = (): string =>
@@ -55,7 +55,7 @@ export function routineRun(projects: RoutineProject[]): string {
                 'Where it says « only if independent »: read those specs (list_specs) first. When the entry needs nothing they bring and changes other pages and other data, send it with independent: true. When you are not sure, prepare nothing for that project and say which spec comes first.',
               ]
             : []),
-          'Never call decide, request_change, queue or autonomy during a routine.',
+          'Never call decide, request_change, queue, autonomy, test_release or production during a routine.',
         ]
       : []),
   ].join('\n');

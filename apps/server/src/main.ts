@@ -10,7 +10,7 @@ import { effectiveMethod } from '@pono/methods';
 import { keysRoutes } from '@pono/keys';
 import { githubApp, githubRepositories } from '@pono/adapter-github';
 import { coolifyTool } from '@pono/adapter-coolify';
-import { neonTool, ownedBranches, ownedDatabases } from '@pono/adapter-neon';
+import { neonTool, ownedBranches, ownedDatabases, ownedSnapshots } from '@pono/adapter-neon';
 import { netlifyTool } from '@pono/adapter-netlify';
 import {
   createProject,
@@ -32,7 +32,7 @@ import {
 } from '@pono/adapter-images';
 import { imagesRoutes, type ImagesDeps } from '@pono/images';
 import { autonomyRoutes, autonomyRules, type AutonomyDeps } from '@pono/autonomy';
-import { developmentSecrets, secretsRoutes, type SecretsDeps } from '@pono/secrets';
+import { releaseSecrets, secretsRoutes, type SecretsDeps } from '@pono/secrets';
 import { inboxRoutes, notifyWaiting, releaseKey, sendSummaries, type InboxDeps } from '@pono/inbox';
 import { dataLink, deleteAccount, privacyRoutes, type PrivacyDeps } from '@pono/privacy';
 import { resendMailer, resendTool } from '@pono/adapter-resend';
@@ -349,7 +349,16 @@ const tools: ToolsDeps | undefined =
         onFailure: (code, error) => incident('tools', code, error),
       }
     : undefined;
-// The test release of a project, built by the host its person chose (spec 025).
+/** One short token for one repository, given back at once. */
+async function onRepository<T>(repository: string, act: (token: string) => Promise<T>): Promise<T> {
+  const { token } = await codeHost!.repositoryToken(repository);
+  try {
+    return await act(token);
+  } finally {
+    await codeHost!.revoke(token);
+  }
+}
+// The releases of a project, built by the host its person chose (spec 025).
 const releases: ReleasesDeps | undefined =
   db && vault && tools && work && secrets && codeHost
     ? {
@@ -362,9 +371,23 @@ const releases: ReleasesDeps | undefined =
           source: (repository) => codeHost.source(repository),
           addReadKey: (repository, title, key) => codeHost.addReadKey(repository, title, key),
           removeReadKey: (repository, id) => codeHost.removeReadKey(repository, id),
+          ahead: (repository, served) =>
+            onRepository(repository, (t) =>
+              codeHost.ahead(t, repository, 'staging', served ?? 'main'),
+            ),
+          promote: (repository, input) =>
+            onRepository(repository, (t) => codeHost.promote(t, repository, input)),
         },
-        secrets: async (accountId, projectId) =>
-          (await developmentSecrets(secrets, accountId, projectId)).variables,
+        secrets: (accountId, projectId, stage) =>
+          releaseSecrets(
+            secrets,
+            accountId,
+            projectId,
+            stage === 'production' ? 'production' : 'development',
+          ),
+        databases: ownedSnapshots({ apiKey: config.PONO_DATABASE_HOST_TOKEN ?? '' }, (of) =>
+          databaseAccess({ db, vault }, of),
+        ),
         ask: async (person, slug, input, source) => {
           if (!specs) throw new AppError('sandbox_unconfigured', 503);
           // The person's click is their word: the spec starts at once (D-019).

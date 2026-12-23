@@ -15,8 +15,9 @@ export {
   takeDown,
   type ReleasesDeps,
 } from './application.ts';
+export { goBack, goLive, liveChecks, liveReleases, restoreDatabase } from './production.ts';
 export { callReleaseTool, releaseTool } from './agent.ts';
-export type { AskSpec, Hostings, ReleasesCode } from './ports.ts';
+export type { AskSpec, Hostings, ReleasesCode, ReleasesDatabases } from './ports.ts';
 export { hostingNoticeRoutes, releasesRoutes, type ReleasesRoutesOptions } from './server.ts';
 export const RELEASES_MIGRATIONS: MigrationSource = {
   scope: 'releases',
