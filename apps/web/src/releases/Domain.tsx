@@ -151,7 +151,7 @@ function Ask({
       <p className="msg">{m.domain_intro()}</p>
       <div className="field">
         <label htmlFor="domain-name">{m.domain_name()}</label>
-        <div className="copy-row">
+        <div className="copy-row dom-f">
           <input
             id="domain-name"
             className="in-t"
@@ -233,10 +233,10 @@ function Records({ domain }: Readonly<{ domain: Named }>) {
           </li>
         ))}
       </ul>
-      <p className="st-note">{m.domain_mail_note()}</p>
+      {right ? null : <p className="st-note">{m.domain_mail_note()}</p>}
       <p className="st-note">
-        {domain.watched ? m.domain_watched() : m.domain_unwatched()}
-        {domain.checkedAt ? ` ${m.domain_checked_at({ date: dateOf(domain.checkedAt) })}` : ''}
+        {right ? '' : domain.watched ? `${m.domain_watched()} ` : `${m.domain_unwatched()} `}
+        {domain.checkedAt ? m.domain_checked_at({ date: dateOf(domain.checkedAt) }) : ''}
       </p>
     </>
   );

@@ -123,14 +123,19 @@ describe('sites at the host (025)', () => {
     await domains.set(access, 's1', { names });
     expect(calls.at(-1)).toEqual({
       at: 'PATCH /sites/s1',
-      body: { custom_domain: 'cafe.example' },
+      body: { custom_domain: 'cafe.example', domain_aliases: ['www.cafe.example'] },
     });
-    expect(await domains.secure(access, 's1', names)).toBe(true);
-    answers['GET /sites/s1'] = { name: 'shop', custom_domain: 'cafe.example' };
+    // Asked for, not there yet.
+    expect(await domains.secure(access, 's1', names)).toBe(false);
+    answers['GET /sites/s1'] = {
+      name: 'shop',
+      custom_domain: 'cafe.example',
+      domain_aliases: ['www.cafe.example'],
+    };
     answers['GET /sites/s1/ssl'] = { domains: names };
     calls.length = 0;
     await domains.set(access, 's1', { names });
-    await domains.secure(access, 's1', names);
+    expect(await domains.secure(access, 's1', names)).toBe(true);
     expect(calls.map((c) => c.at.split(' ')[0])).toEqual(['GET', 'GET']);
   });
 

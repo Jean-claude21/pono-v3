@@ -124,11 +124,16 @@ describe('sites on the own server (025)', () => {
         at: 'PATCH /applications/a1',
         body: {
           domains: 'https://www.cafe.example,https://cafe.example,https://a.example',
-          redirect: 'www',
+          redirect: 'both',
         },
       },
       { body: { domains: 'https://a.example', redirect: 'both' } },
     ]);
+    await sites.domains.set(access, 'p1/a1', {
+      names: ['cafe.example', 'www.cafe.example'],
+      address: 'https://a.example',
+    });
+    expect(calls.at(-1)!.body).toMatchObject({ redirect: 'non-www' });
     const used = coolifyTool({
       fetch: async () => new Response('{"message":"Domain conflicts detected."}', { status: 409 }),
     });

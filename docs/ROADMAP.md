@@ -120,7 +120,7 @@ critères réussis).
 | 027b quota-wait        | un agent à sa limite apparaît dans « À décider », avec la date de reprise      | ✅   |
 | 028 production-loop    | webhooks (CI, erreurs, santé) → signal → spec de correction proposée           | ✅   |
 | 028b error-tools       | Sentry et GlitchTip reliés par la personne : les mêmes erreurs, dans son outil | ✅   |
-| 029 custom-domains     | domaine personnalisé de l'application                                          | ⏳   |
+| 029 custom-domains     | domaine personnalisé de l'application                                          | ✅   |
 | 030 handover           | reprendre son projet et partir (code, base, domaine)                           | ⏳   |
 | 031 data-protection    | sauvegardes, conservation du journal, export et suppression d'un compte        | ✅   |
 | 032 billing            | offres, paiement, accès à Pono                                                 | ⏸    |

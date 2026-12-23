@@ -218,7 +218,8 @@ export function coolifyTool(options: { fetch: Fetch; pause?: (ms: number) => Pro
       ) {
         await call(access, 'PATCH', `/applications/${parts(id)[1]}`, {
           domains: [...names.map((name) => `https://${name}`), address].join(','),
-          redirect: names.length < 2 ? 'both' : names[0]!.startsWith('www.') ? 'www' : 'non-www',
+          // Towards « www » it would also send the server's own address to a name that does not exist.
+          redirect: names[1]?.startsWith('www.') ? 'non-www' : 'both',
         }).catch((error: { status?: number }) => {
           throw error.status === 409 ? problem('domain_taken', 409) : error;
         });

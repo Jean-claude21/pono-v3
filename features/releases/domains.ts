@@ -45,7 +45,7 @@ interface DomainRow {
 
 /** Pono looks by itself for this long, at the hour; the person can still ask afterwards. */
 const PATIENCE_MS = 7 * 24 * 3_600_000;
-/** The certificate is asked for this many times, fifteen seconds apart, then at the next hour. */
+/** The certificate is asked for this many times, thirty seconds apart, then at the next hour. */
 const TRIES = 20;
 const PROBLEMS = ['domain_taken', 'domain_later', 'domain_certificate'];
 
@@ -79,10 +79,13 @@ export async function projectDomain(
   projectId: string,
 ): Promise<LiveReleasesResponse['domain']> {
   const row = await domainOf(deps, projectId);
+  const last = row && (await latest(deps.db, projectId, 'production'));
+  // In service once the version that carries it is there, not when its release starts.
+  const coming = row?.state === 'set' && last?.domain === row.name && OPEN.includes(last.state);
   return (
     row && {
       name: row.name,
-      state: row.state,
+      state: coming ? 'securing' : row.state,
       problem: row.problem,
       managedBy: row.managed_by,
       records: row.records.map((r) => ({ ...r, label: recordLabel(r.name, row.zone) })),
@@ -271,7 +274,7 @@ async function certified(
   siteId: string,
 ): Promise<boolean> {
   for (let i = 0; i < TRIES; i += 1) {
-    if (i) await wait(deps, 15_000);
+    if (i) await wait(deps, 30_000);
     if (!(await domainOf(deps, row.project_id))) return false;
     if (await hosting.sites.domains!.secure(hosting.access, siteId, row.names).catch(() => false))
       return true;

@@ -997,6 +997,7 @@ describe.skipIf(!adminUrl)('the test release on Postgres (025)', () => {
     });
     const building = await untilLive(ana, 'building');
     expect(building.releases[0]).toMatchObject({ domain: 'cafe.example' });
+    expect(building.domain!.state).toBe('securing');
     finish('ready');
     const read = await untilLive(ana, 'live');
     expect(read).toMatchObject({

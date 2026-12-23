@@ -195,15 +195,24 @@ export function netlifyTool(options: { fetch?: Fetch } = {}) {
         );
       },
       async set({ key }: Access, id: string, { names }: { names: readonly string[] }) {
-        const site = await get<{ custom_domain: string | null }>(key, `/sites/${id}`);
-        if (site.custom_domain === names[0]) return;
-        await call(key, 'PATCH', `/sites/${id}`, { custom_domain: names[0] }).catch(refusedDomain);
+        const [main, ...others] = names;
+        const site = await get<{ custom_domain: string | null; domain_aliases?: string[] | null }>(
+          key,
+          `/sites/${id}`,
+        );
+        if (site.custom_domain === main && others.every((o) => site.domain_aliases?.includes(o)))
+          return;
+        await call(key, 'PATCH', `/sites/${id}`, {
+          custom_domain: main,
+          domain_aliases: others,
+        }).catch(refusedDomain);
       },
       async secure({ key }: Access, id: string, names: readonly string[]) {
         const has = await get<{ domains?: string[] } | null>(key, `/sites/${id}/ssl`);
         if (names.every((name) => has?.domains?.includes(name))) return true;
+        // Accepted is not issued: while the host still reads the former DNS, nothing comes of it.
         await call(key, 'POST', `/sites/${id}/ssl`);
-        return true;
+        return false;
       },
       async clear({ key }: Access, id: string) {
         const site = await get<{ custom_domain: string | null }>(key, `/sites/${id}`);

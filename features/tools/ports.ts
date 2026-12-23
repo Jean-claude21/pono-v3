@@ -121,7 +121,7 @@ export interface SiteHost {
       id: string,
       input: { names: readonly string[]; address: string },
     ): Promise<void>;
-    /** Asks for the certificate; true once the site can be opened there, or built to be. */
+    /** Asks for the certificate; true once it is there, or comes with the next deployment. */
     secure(access: ToolAccess, id: string, names: readonly string[]): Promise<boolean>;
     clear(access: ToolAccess, id: string, input: { address: string }): Promise<void>;
   };

@@ -1177,3 +1177,22 @@ qu'il reçoit, ou donner à l'application de quoi écrire directement à l'outil
 
 **Conséquence** : un choix d'outil prend effet à la mise en ligne suivante, toujours possible même sans autre
 changement.
+
+## D-061 — Le domaine est mis en service par Pono, une fois le DNS juste (2026-12-23, spec 029)
+
+**Contexte** : relier un domaine demande d'habitude de comprendre le DNS, de revenir vérifier, et de toucher au site
+au bon moment. L'hébergeur essayé n'accepte que trois changements de domaine par heure pour tout le compte.
+
+**Décision** :
+
+1. La personne écrit son adresse et recopie un ou deux enregistrements. Pono fait le reste.
+2. Pono lit le DNS chez les serveurs du domaine, et ne touche à l'hébergeur que lorsque tout est juste.
+3. Il regarde au clic, puis à l'heure pile pendant sept jours, seulement pour les domaines qui attendent.
+4. Un certificat demandé n'est pas un certificat délivré : Pono redemande jusqu'à le voir, puis remet la même
+   version en ligne avec sa nouvelle adresse. Ni le code ni la base ne bougent ; ce n'est pas une version où revenir.
+5. Le domaine entier et son « www » vont ensemble. L'adresse de l'hébergeur répond toujours.
+6. Pono ne demande ni l'accès à celui qui gère le domaine, ni de changer les serveurs de noms : les e-mails restent.
+7. Retirer le domaine rappelle quels enregistrements enlever, pour que personne d'autre ne s'en serve.
+
+**Conséquence** : un domaine par projet, sur la version en ligne. Après un retour en arrière, il attend la mise en
+ligne suivante.

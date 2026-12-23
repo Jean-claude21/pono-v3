@@ -3456,6 +3456,17 @@ label.sk-on {
   flex: none;
   margin-top: 2px;
 }
+/* Read against the screen where it is typed: never cut. */
+.dom-l .code-l {
+  height: auto;
+  min-height: 40px;
+}
+.dom-l .code-l span {
+  padding: 8px 0;
+  line-height: 1.5;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .dom-l .ok .ico {
   color: var(--green);
 }
@@ -3463,6 +3474,15 @@ label.sk-on {
   color: var(--orange);
 }
 @media (max-width: 700px) {
+  .dom-f {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .dom-f .in-t {
+    flex: none;
+    width: 100%;
+    height: 40px;
+  }
   .dom-l dl {
     grid-template-columns: minmax(0, 1fr);
     gap: 8px;
