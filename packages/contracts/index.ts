@@ -955,6 +955,8 @@ export const ProjectReleasesResponse = z.object({
       fixSpec: z.string().nullable(),
       /** An earlier version served again (spec 026). */
       back: z.boolean(),
+      /** Only the address changed: this one (spec 029). */
+      domain: z.string().nullable(),
       image: z.boolean(),
       /** What it brought. */
       specs: z.array(ReleasedSpec),
@@ -980,6 +982,32 @@ export const LiveReleasesResponse = ProjectReleasesResponse.extend({
   database: z.object({ at: z.string(), needed: z.boolean() }).nullable(),
   /** When the database was put back too. */
   restoredAt: z.string().nullable(),
+  /** Whether the person's own domain can be put on it (spec 029). */
+  domains: z.boolean(),
+  domain: z
+    .object({
+      name: z.string(),
+      /** Waiting for its records, being secured, or in service. */
+      state: z.enum(['waiting', 'securing', 'set']),
+      problem: z.string().nullable(),
+      /** Who answers for the domain: where the records are written. */
+      managedBy: z.string().nullable(),
+      records: z.array(
+        z.object({
+          type: z.enum(['A', 'CNAME']),
+          name: z.string(),
+          /** What to type in the « name » field: `@`, `www`… */
+          label: z.string(),
+          value: z.string(),
+          state: z.enum(['ok', 'missing', 'wrong', 'extra']),
+          seen: z.array(z.string()),
+        }),
+      ),
+      checkedAt: z.string().nullable(),
+      /** Pono still looks by itself, at the hour. */
+      watched: z.boolean(),
+    })
+    .nullable(),
 });
 export type LiveReleasesResponse = z.infer<typeof LiveReleasesResponse>;
 

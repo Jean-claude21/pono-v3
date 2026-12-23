@@ -17,6 +17,13 @@ export {
   takeDown,
   type ReleasesDeps,
 } from './application.ts';
+export {
+  checkDomain,
+  connectDomain,
+  lookAtDomains,
+  removeDomain,
+  resumeDomains,
+} from './domains.ts';
 export { goBack, goLive, liveChecks, liveReleases, restoreDatabase } from './production.ts';
 export { callReleaseTool, releaseTool } from './agent.ts';
 export type { AskSpec, Hostings, ReleasesCode, ReleasesDatabases } from './ports.ts';

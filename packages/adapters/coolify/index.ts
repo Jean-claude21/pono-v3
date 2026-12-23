@@ -200,6 +200,38 @@ export function coolifyTool(options: { fetch: Fetch; pause?: (ms: number) => Pro
       );
       return read.logs ?? '';
     },
+    /** The person's own domain (spec 029): the server makes the certificate at the next deployment. */
+    domains: {
+      async records(
+        _access: Access,
+        _id: string,
+        { names, addresses }: { names: readonly string[]; addresses: readonly string[] },
+      ) {
+        return addresses.length
+          ? names.map((name) => ({ type: 'A' as const, name, value: addresses[0]! }))
+          : [];
+      },
+      async set(
+        access: Access,
+        id: string,
+        { names, address }: { names: readonly string[]; address: string },
+      ) {
+        await call(access, 'PATCH', `/applications/${parts(id)[1]}`, {
+          domains: [...names.map((name) => `https://${name}`), address].join(','),
+          // Towards « www » it would also send the server's own address to a name that does not exist.
+          redirect: names[1]?.startsWith('www.') ? 'non-www' : 'both',
+        }).catch((error: { status?: number }) => {
+          throw error.status === 409 ? problem('domain_taken', 409) : error;
+        });
+      },
+      secure: async () => true,
+      async clear(access: Access, id: string, { address }: { address: string }) {
+        await call(access, 'PATCH', `/applications/${parts(id)[1]}`, {
+          domains: address,
+          redirect: 'both',
+        });
+      },
+    },
     async remove(access: Access, made: { id: string | null; keyId: string | null }) {
       if (made.id) {
         const [project, application] = parts(made.id);

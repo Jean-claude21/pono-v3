@@ -8,6 +8,7 @@ import type { AgentsResponse } from '@pono/contracts';
 import { requireMember } from '@/account/guards.ts';
 import { sendJson } from '@/account/viewer.ts';
 import * as m from '@/paraglide/messages.js';
+import { CopyLine } from '@/shell/CopyLine.tsx';
 import { getLocale } from '@/paraglide/runtime.js';
 import { Shell } from '@/shell/Shell.tsx';
 import { Pane, pageSearch, tabOf, type PageTab } from '@/shell/Tabs.tsx';
@@ -341,22 +342,5 @@ function Quotas({ status }: Readonly<{ status: AgentStatus }>) {
         </div>
       ))}
     </dl>
-  );
-}
-
-function CopyLine({ text }: Readonly<{ text: string }>) {
-  const [copied, setCopied] = useState(false);
-  async function copy() {
-    await navigator.clipboard?.writeText(text).catch(() => null);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
-  }
-  return (
-    <div className="code-l">
-      <span>{text}</span>
-      <button type="button" className="btn ghost" onClick={copy}>
-        {copied ? m.agents_copied() : m.agents_copy()}
-      </button>
-    </div>
   );
 }

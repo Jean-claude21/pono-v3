@@ -106,6 +106,55 @@ describe('sites at the host (025)', () => {
     expect(notices.genuine('{}', new Headers(), 's')).toBe(false);
   });
 
+  it('says what to write for a domain, and never writes twice what is right (029: C3, C5)', async () => {
+    const names = ['cafe.example', 'www.cafe.example'];
+    const answers: Record<string, unknown> = {
+      'GET /sites/s1': { name: 'shop', custom_domain: null },
+      'PATCH /sites/s1': {},
+      'GET /sites/s1/ssl': {},
+      'POST /sites/s1/ssl': {},
+    };
+    const { sites, calls } = host(answers);
+    const { domains } = sites;
+    expect(await domains.records(access, 's1', { names, zone: 'cafe.example' })).toEqual([
+      { type: 'A', name: 'cafe.example', value: '75.2.60.5' },
+      { type: 'CNAME', name: 'www.cafe.example', value: 'shop.netlify.app' },
+    ]);
+    await domains.set(access, 's1', { names });
+    expect(calls.at(-1)).toEqual({
+      at: 'PATCH /sites/s1',
+      body: { custom_domain: 'cafe.example', domain_aliases: ['www.cafe.example'] },
+    });
+    // Asked for, not there yet.
+    expect(await domains.secure(access, 's1', names)).toBe(false);
+    answers['GET /sites/s1'] = {
+      name: 'shop',
+      custom_domain: 'cafe.example',
+      domain_aliases: ['www.cafe.example'],
+    };
+    answers['GET /sites/s1/ssl'] = { domains: names };
+    calls.length = 0;
+    await domains.set(access, 's1', { names });
+    expect(await domains.secure(access, 's1', names)).toBe(true);
+    expect(calls.map((c) => c.at.split(' ')[0])).toEqual(['GET', 'GET']);
+  });
+
+  it('tells a domain used elsewhere from a host that asks to wait (029: C2)', async () => {
+    const said = (message: string) =>
+      netlifyTool({
+        fetch: async (_url, init) =>
+          init?.method === 'PATCH'
+            ? Response.json({ errors: { custom_domain: [message] } }, { status: 422 })
+            : Response.json({ custom_domain: null }),
+      }).sites.domains.set(access, 's1', { names: ['cafe.example'] });
+    await expect(said('must be unique (cafe.example)')).rejects.toMatchObject({
+      code: 'domain_taken',
+    });
+    await expect(said('can only be changed 3 times per hour on this plan')).rejects.toMatchObject({
+      code: 'domain_later',
+    });
+  });
+
   it('counts a site already gone as removed (C11)', async () => {
     await host({}).sites.remove(access, { id: 's1', keyId: 'k1' });
   });

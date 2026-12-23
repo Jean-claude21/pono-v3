@@ -120,7 +120,7 @@ export function LiveRelease({
           {last ? RELEASE_LABEL[last.state]() : m.release_none()}
         </span>
       </header>
-      {moving && last ? <Progress release={last} host={hosting.name} live /> : null}
+      {moving && last ? <Progress release={last} host={hosting.name} live={!last.domain} /> : null}
       <div className={live.exists ? 'box-b rel' : 'box-b rel one'}>
         {live.exists ? (
           <a

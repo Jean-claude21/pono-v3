@@ -15,6 +15,7 @@ import {
   type ReleasesDeps,
 } from './application.ts';
 import { breakingMigrations, OPEN } from './domain.ts';
+import { projectDomain } from './domains.ts';
 
 interface Person {
   id: string;
@@ -40,10 +41,11 @@ const liveRows = (deps: Pick<ReleasesDeps, 'db'>, accountId: string, projectId: 
         | 'restored_at'
         | 'created_at'
         | 'spec_ids'
+        | 'domain'
       >
     >(
       `select id, state, failure, deploy_id, back_to, undone, breaking, commit_sha, restored_at,
-         created_at, spec_ids
+         created_at, spec_ids, domain
        from releases where project_id = $1 and stage = 'production'
          and (state = 'live' or failure = 'release_no_answer')
        order by created_at desc limit 20`,
@@ -52,12 +54,15 @@ const liveRows = (deps: Pick<ReleasesDeps, 'db'>, accountId: string, projectId: 
     const rows = found.rows;
     // Built but not answering, a release is still the one people reach.
     const served = rows[0] ?? null;
+    // A new address is not a new version (spec 029): the one it carries is the last before it.
+    const versions = rows.filter((r) => !r.domain);
+    const shown = served?.domain ? (versions[0] ?? served) : served;
     // What people saw before this one; when that was itself a going back, the version it served.
-    const before = rows.find((r) => r !== served && r.state === 'live');
+    const before = versions.find((r) => r !== shown && r.state === 'live');
     const target = before?.back_to ? rows.find((r) => r.id === before.back_to) : before;
-    const previous = served && !served.back_to && target?.deploy_id ? target : null;
+    const previous = shown && !shown.back_to && target?.deploy_id ? target : null;
     const undone = served?.back_to ? rows.find((r) => r.id === served.undone) : null;
-    return { served, previous, undone };
+    return { served, shown, previous, undone };
   });
 
 /** What the person sees of the release everyone sees. */
@@ -67,10 +72,12 @@ export async function liveReleases(
   slug: string,
 ): Promise<LiveReleasesResponse> {
   const project = await findProject(deps.db, person.id, slug);
-  const [read, { served, previous, undone }, site] = [
+  const [read, { served, shown, previous, undone }, site, domain, hosting] = [
     await projectReleases(deps, person, slug, 'production'),
     await liveRows(deps, person.id, project.id),
     await siteOf(deps.db, project.id, 'production'),
+    await projectDomain(deps, project.id),
+    await deps.hosting.of(project.id),
   ];
   const copy =
     served?.back_to && !served.restored_at && site?.snapshot_release === served.undone
@@ -81,9 +88,11 @@ export async function liveReleases(
     previous: previous && {
       id: previous.id,
       at: previous.created_at.toISOString(),
-      needsDatabase: served!.breaking,
+      needsDatabase: shown!.breaking,
     },
     database: copy ? { at: copy.toISOString(), needed: undone?.breaking ?? false } : null,
+    domain,
+    domains: Boolean(read.address && hosting?.sites.domains && deps.dns),
     restoredAt: served?.restored_at?.toISOString() ?? null,
   };
 }
@@ -197,8 +206,8 @@ export async function goBack(
   if (!hosting) throw new AppError('release_no_hosting', 409);
   const last = await latest(deps.db, project.id, 'production');
   if (last && OPEN.includes(last.state)) throw new AppError('release_busy', 409);
-  const { served, previous } = await liveRows(deps, person.id, project.id);
-  if (!served || !previous) throw new AppError('release_no_earlier', 409);
+  const { shown, previous } = await liveRows(deps, person.id, project.id);
+  if (!shown || !previous) throw new AppError('release_no_earlier', 409);
   await begin(
     deps,
     { id: project.id, accountId: person.id, slug: project.slug },
@@ -206,7 +215,7 @@ export async function goBack(
     source,
     person.login,
     'production',
-    { back: { to: previous.id, undone: served.id }, specs: previous.spec_ids },
+    { back: { to: previous.id, undone: shown.id }, specs: previous.spec_ids },
   );
 }
 

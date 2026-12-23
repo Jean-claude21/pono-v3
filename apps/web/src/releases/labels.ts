@@ -54,11 +54,37 @@ const PROBLEM: Record<string, () => string> = {
   release_not_ready: m.release_problem_not_ready,
   release_confirm: m.release_problem_not_ready,
   confirmation_mismatch: m.release_problem_name,
+  domain_invalid: m.domain_problem_invalid,
+  domain_unknown: m.domain_problem_unknown,
+  domain_no_site: m.domain_problem_no_site,
+  domain_after_back: m.domain_problem_after_back,
+  domain_exists: m.domain_problem_exists,
+  domain_used: m.domain_problem_used,
+  domain_taken: m.domain_problem_taken,
+  domain_later: m.domain_problem_later,
+  domain_failed: m.domain_problem_failed,
 };
 /** Why an action was refused. */
 export const actionText = (code: string): string =>
   PROBLEM[code]?.() ??
   (code in FAILURE || code.startsWith('tool_') ? failureText(code) : m.release_problem_other());
+
+const DOMAIN_PROBLEM: Record<string, () => string> = {
+  domain_taken: m.domain_problem_taken,
+  domain_later: m.domain_wait_later,
+  domain_certificate: m.domain_wait_certificate,
+};
+/** Why a domain whose records are right is not in service yet. */
+export const domainProblem = (code: string): string =>
+  (DOMAIN_PROBLEM[code] ?? m.domain_wait_failed)();
+
+/** What Pono read for one record, and what is left to do. */
+export function recordText(state: string, seen: readonly string[]): string {
+  const read = seen.join(', ');
+  if (state === 'ok') return m.domain_record_ok();
+  if (state === 'extra') return m.domain_record_extra({ seen: read });
+  return state === 'wrong' ? m.domain_record_wrong({ seen: read }) : m.domain_record_missing();
+}
 
 const SIGNAL_PROBLEM: Record<string, () => string> = {
   agent_not_connected: m.release_problem_agent,

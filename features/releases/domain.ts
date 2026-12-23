@@ -122,3 +122,64 @@ export function fixRequest(
         ],
       };
 }
+
+/* ---- the person's own domain (spec 029) ---- */
+
+/** The name typed in any way (address, capitals, accents); null when it is not a public domain. */
+export function cleanDomain(raw: unknown): string | null {
+  if (typeof raw !== 'string' || raw.length > 300) return null;
+  const typed = raw
+    .trim()
+    .replace(/^https?:\/\//i, '')
+    .replace(/\/.*$/, '');
+  if (!typed || /[\s:@?#]/.test(typed) || !URL.canParse(`http://${typed}`)) return null;
+  const name = new URL(`http://${typed}`).hostname.replace(/\.$/, '');
+  const label = '[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?';
+  // The last part is never a number: an address is not a domain.
+  return name.length <= 253 && new RegExp(`^(${label}\\.)+(?=[a-z])${label}$`).test(name)
+    ? name
+    : null;
+}
+
+/** A whole domain goes with its « www », and the other way round; the one typed comes first. */
+export function namesOf(name: string, zone: string): string[] {
+  if (name === zone) return [name, `www.${zone}`];
+  return name === `www.${zone}` ? [name, zone] : [name];
+}
+
+/** What to type in the « name » field where the domain is managed. */
+export const recordLabel = (name: string, zone: string) =>
+  name === zone ? '@' : name.slice(0, -zone.length - 1);
+
+export interface DomainRecord {
+  type: 'A' | 'CNAME';
+  name: string;
+  value: string;
+}
+export interface SeenRecord extends DomainRecord {
+  /** `extra`: right, but an IPv6 address leads some visitors elsewhere. */
+  state: 'ok' | 'missing' | 'wrong' | 'extra';
+  /** What is there instead. */
+  seen: string[];
+}
+
+/** Whether a record is right (C4). `target`: where the name asked for leads, for those that copy it. */
+export function readRecord(
+  { type, name, value }: DomainRecord,
+  read: { a: string[]; aaaa: string[]; cname: string[] },
+  target: readonly string[],
+): SeenRecord {
+  const as = (state: SeenRecord['state'], seen: string[] = []): SeenRecord => ({
+    type,
+    name,
+    value,
+    state,
+    seen: seen.slice(0, 4),
+  });
+  if (type === 'CNAME' && read.cname.includes(value)) return as('ok');
+  const leads = type === 'A' ? [value] : target;
+  if (read.a.length && read.a.every((ip) => leads.includes(ip)))
+    return read.aaaa.length && !read.cname.length ? as('extra', read.aaaa) : as('ok');
+  const seen = read.cname.length ? read.cname : [...read.a, ...read.aaaa];
+  return seen.length ? as('wrong', seen) : as('missing');
+}

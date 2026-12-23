@@ -185,6 +185,12 @@ export const COPIED: readonly CopiedTable[] = [
     columns: ['project_id', 'stage', 'tool_id', 'address', 'names', 'snapshot_at', 'created_at'],
   },
   {
+    table: 'release_domains',
+    key: 'release_domains',
+    order: 'created_at',
+    columns: ['project_id', 'name', 'names', 'managed_by', 'records', 'state', 'created_at'],
+  },
+  {
     table: 'releases',
     key: 'releases',
     order: 'created_at',
@@ -198,6 +204,7 @@ export const COPIED: readonly CopiedTable[] = [
       'source',
       'failure',
       'back_to',
+      'domain',
       'restored_at',
       'created_at',
       'ended_at',
