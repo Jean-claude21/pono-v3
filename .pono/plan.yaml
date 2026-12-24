@@ -210,7 +210,7 @@ phases:
         state: done
       - id: '039'
         name: 'project-members'
-        state: todo
+        state: done
       - id: '040'
         name: 'operator-access'
         state: todo

@@ -78,7 +78,7 @@ function Invite() {
     );
   return (
     <Entry>
-      <div>
+      <div className="inv">
         <h1>{invite.project}</h1>
         <p>{m.invite_intro({ owner: invite.owner })}</p>
         <p>{YOUR_ROLE[invite.role]()}</p>
