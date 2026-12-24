@@ -73,13 +73,15 @@ export const sealContext = (accountId: string, toolId: string) => `tool:${accoun
  * The address of a self-hosted tool, without its path's end. Only `https`: over `http` the key would
  * travel in clear. No sign-in in the address, no query.
  */
-export function checkAddress(raw: string): string | null {
+export function checkAddress(raw: string, exact = false): string | null {
   const typed = raw.trim();
   const full = /^[a-z][a-z0-9+.-]*:\/\//i.test(typed) ? typed : `https://${typed}`;
   if (!URL.canParse(full)) return null;
   const url = new URL(full);
   if (url.protocol !== 'https:' || url.username || url.password) return null;
   if (!url.hostname.includes('.') && !url.hostname.startsWith('[')) return null;
+  // A server answers at one exact address; its key goes in the key's field, not in there.
+  if (exact) return url.search || url.hash ? null : `${url.origin}${url.pathname}`;
   return `${url.origin}${url.pathname}`.replace(/\/+$/, '');
 }
 

@@ -12,6 +12,9 @@ The person's own accounts at outside services (spec 038d, D-054).
   says under which names and in which scopes. A failure closes what was opened.
 - Two are held: the database (chosen at creation, or taken later: `takeDatabases`, spec 030) and the
   hosting (while a site lives on it).
+- **Any MCP server** (spec 048, D-072) is an account with no category (`any-server.ts`): `gestures.ts` ranks
+  what it says it can do, `servers.ts` keeps the person's rules per project, `asks.ts` is the agent's two
+  tools and its requests. A « yes » makes one call with the exact values shown, never a second one.
 - **A new category**: a line in `TOOL_CATEGORIES`, its words, a line in `GIVES`, an adapter. No table.
 - An account in use is not removed; its key can be replaced by one that reaches the same places.
 - `databaseAccess` gives the key a project's databases were made with: null means Pono's own.

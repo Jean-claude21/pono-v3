@@ -1371,3 +1371,22 @@ liste des usages.
 
 **Conséquence** : un prestataire de plus demande un adaptateur et une entrée dans la fonctionnalité prête. Remboursements et
 abonnements restent à faire quand une application en aura besoin.
+
+## D-072 — N'importe quel serveur MCP, sous les règles de la personne (2026-12-24, spec 048)
+
+**Contexte** : l'agent ne lisait que quatre outils, chacun écrit dans un adaptateur, et ne pouvait rien y changer.
+
+**Décision** :
+
+1. Un serveur MCP est un compte relié comme un autre, sans catégorie : un projet en ouvre plusieurs.
+2. Lire est libre, écrire demande l'accord, supprimer est interdit, jusqu'à ce que la personne en décide autrement, par
+   sorte d'action ou une par une. Les indices du serveur peuvent durcir ce rangement, jamais l'adoucir seuls.
+3. La liste des actions est celle du dernier essai. Un serveur qui change ses textes ne parle pas à l'agent avant « Vérifier ».
+4. L'agent a deux outils, quel que soit le nombre de serveurs : chercher une action, en faire une. Les schémas d'un serveur
+   inconnu n'entrent donc jamais dans la définition des outils du modèle.
+5. L'accord porte sur des valeurs exactes. Pono fait l'appel lui-même, une fois, et ne recommence jamais : sans réponse, il dit
+   « peut-être fait ».
+6. L'agent n'attend pas : il continue, et lit la réponse plus tard.
+
+**Conséquence** : un outil qui a un serveur MCP n'a plus besoin d'adaptateur pour servir à l'agent. Les adaptateurs restent pour
+ce que l'application reçoit (clés, adresses). La connexion par page de consentement vient avec la 048b.

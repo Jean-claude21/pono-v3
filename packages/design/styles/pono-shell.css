@@ -3058,6 +3058,7 @@ a.rm-ev:hover {
 .otl-m {
   display: grid;
   grid-column: 2 / -1;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   min-width: 0;
 }
@@ -3105,6 +3106,75 @@ a.rm-ev:hover {
 @media (max-width: 720px) {
   .otl-m {
     grid-column: 1 / -1;
+  }
+}
+
+/* Any MCP server (048): what the agent may do there, and the exact values it asks for. */
+.srv-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+}
+.srv-add .field {
+  flex: 0 1 320px;
+}
+.srv-n {
+  color: var(--text-2);
+  font-weight: 400;
+}
+.srv-g .otl {
+  padding: 0;
+}
+.srv-g .otl-r.is-plain {
+  grid-template-columns: minmax(0, 1fr) 280px;
+}
+.srv-g select {
+  width: 100%;
+  min-width: 0;
+}
+.srv-k {
+  max-width: 720px;
+}
+.srv-k .field {
+  max-width: 320px;
+}
+.srv-g .field {
+  max-width: 320px;
+  margin: 8px 0;
+}
+.ask-v {
+  display: grid;
+  max-height: 40vh;
+  margin: 0;
+  border: 1px solid var(--b1);
+  overflow: auto;
+}
+.ask-v > div {
+  display: grid;
+  grid-template-columns: minmax(80px, 160px) minmax(0, 1fr);
+  gap: 4px 12px;
+  padding: 8px 12px;
+}
+.ask-v > div + div {
+  border-top: 1px solid var(--b1);
+}
+.ask-v dt {
+  color: var(--text-2);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+.ask-v dd {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+@media (max-width: 720px) {
+  .srv-g .otl-r.is-plain,
+  .ask-v > div {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

@@ -32,6 +32,7 @@ import {
   type ToolHost,
   type ToolProblem,
 } from './ports.ts';
+import { gesturesOf, type Gesture } from './gestures.ts';
 
 export interface ToolsDeps {
   db: Database;
@@ -49,6 +50,8 @@ export interface ToolsDeps {
   liveHost?: (projectId: string) => Promise<string | null>;
   /** Pono's own account lets a database go (spec 030); what the other account accepts it with. */
   offerDatabase?: (databaseId: string) => Promise<string>;
+  /** The agent asked something at a server (spec 048): the person may be away. */
+  onAsked?: (event: { accountId: string; askId: string }) => Promise<unknown>;
   /** Refuses while an agent works or a release is under way: their databases must not move. */
   settled?: (projectId: string) => Promise<void>;
 }
@@ -68,6 +71,7 @@ export interface ToolRow {
   identity: string;
   places: Place[];
   modes: Mode[];
+  gestures: Gesture[] | null;
   problem: ToolProblem | null;
   checked_at: Date;
 }
@@ -120,24 +124,45 @@ export async function listTools(
 ): Promise<ToolsResponse> {
   return withAccount(deps.db, person.id, async (c) => {
     const rows = await c.query<
-      Omit<ToolRow, 'sealed'> & { projects: { slug: string; name: string }[] }
+      Omit<ToolRow, 'sealed' | 'gestures'> & {
+        gestures: ToolAccount['gestures'];
+        projects: { slug: string; name: string }[];
+      }
     >(
       `select t.id, t.account_id, t.kind, t.label, t.address, t.identity, t.places, t.modes,
          t.problem, t.checked_at,
+         case when t.gestures is not null then (select jsonb_build_object(
+           'read', count(*) filter (where g->>'kind' = 'read'),
+           'write', count(*) filter (where g->>'kind' = 'write'),
+           'delete', count(*) filter (where g->>'kind' = 'delete'))
+           from jsonb_array_elements(t.gestures) g) end as gestures,
          coalesce((select jsonb_agg(jsonb_build_object('slug', p.slug, 'name', p.name) order by p.name)
            from projects p where p.id in (select project_id from project_tools where tool_id = t.id
+             union select project_id from project_servers where tool_id = t.id
              union select project_id from database_moves where tool_id = t.id)), '[]') as projects
        from tool_accounts t where t.account_id = $1 order by t.created_at, t.id`,
       [person.id],
     );
     return {
       kinds: deps.hosts.map(
-        ({ id, name, categories, selfHosted, signIn, testKey, keyPage, agent, sites }) => ({
+        ({
+          id,
+          name,
+          categories,
+          selfHosted,
+          signIn,
+          keyless,
+          testKey,
+          keyPage,
+          agent,
+          sites,
+        }) => ({
           id,
           name,
           categories: [...categories],
           selfHosted,
           signIn: signIn ?? false,
+          keyless: keyless ?? false,
           testKey: testKey ?? false,
           keyPage,
           reads: [
@@ -157,6 +182,7 @@ export async function listTools(
         identity: r.identity,
         places: r.places,
         modes: r.modes,
+        gestures: r.gestures,
         problem: r.problem,
         checkedAt: r.checked_at.toISOString(),
         projects: r.projects,
@@ -184,10 +210,10 @@ export async function connectTool(
   const parsed = NewTool.safeParse(input);
   if (!parsed.success) throw new AppError('tool_invalid', 422);
   const host = hostOf(deps, parsed.data.kind);
-  const address = host.selfHosted ? checkAddress(parsed.data.address) : null;
+  const address = host.selfHosted ? checkAddress(parsed.data.address, Boolean(host.server)) : null;
   if (host.selfHosted && !address) throw new AppError('tool_address_refused', 422);
   const key = keyGiven(host, parsed.data);
-  if (!key) throw new AppError('tool_invalid', 422);
+  if (!key && !host.keyless) throw new AppError('tool_invalid', 422);
   const probe = await host.probe({ key, address }).catch(refuse);
   return withAccount(deps.db, person.id, async (c) => {
     const known = await c.query<{ label: string }>(
@@ -198,10 +224,10 @@ export async function connectTool(
     const taken = known.rows.map((r) => r.label);
     const inserted = await c.query<{ id: string }>('select gen_random_uuid() as id');
     const id = inserted.rows[0]!.id;
-    const label = freeLabel(parsed.data.label || host.name, taken);
+    const label = freeLabel(parsed.data.label || (host.server ? probe.identity : host.name), taken);
     await c.query(
-      `insert into tool_accounts (id, account_id, kind, label, address, sealed, identity, places, modes)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      `insert into tool_accounts (id, account_id, kind, label, address, sealed, identity, places, modes, gestures)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
       [
         id,
         person.id,
@@ -212,6 +238,7 @@ export async function connectTool(
         probe.identity.slice(0, 200),
         JSON.stringify(probe.places),
         probe.modes ?? [],
+        probe.gestures ? JSON.stringify(gesturesOf(probe.gestures)) : null,
       ],
     );
     await recordJournal(c, {
@@ -236,13 +263,16 @@ export async function checkTool(deps: ToolsDeps, person: Person, id: string): Pr
     c.query(
       `update tool_accounts set problem = $2, checked_at = now(),
          identity = coalesce($3, identity), places = coalesce($4::jsonb, places),
-         modes = coalesce($5, modes) where id = $1`,
+         modes = coalesce($5, modes), gestures = coalesce($6::jsonb, gestures) where id = $1`,
       [
         row.id,
         result.problem,
         result.probe?.identity.slice(0, 200) ?? null,
         result.probe ? JSON.stringify(result.probe.places) : null,
         result.probe ? (result.probe.modes ?? []) : null,
+        result.probe?.gestures
+          ? JSON.stringify(gesturesOf(result.probe.gestures, row.gestures ?? []))
+          : null,
       ],
     ),
   );
@@ -274,13 +304,14 @@ export async function replaceKey(
       throw new AppError('tool_other_account', 409);
     await c.query(
       `update tool_accounts set sealed = $2, identity = $3, places = $4, modes = $5,
-         problem = null, checked_at = now() where id = $1`,
+         gestures = $6, problem = null, checked_at = now() where id = $1`,
       [
         row.id,
         deps.vault.seal(key, sealContext(person.id, row.id)),
         probe.identity.slice(0, 200),
         JSON.stringify(probe.places),
         probe.modes ?? [],
+        probe.gestures ? JSON.stringify(gesturesOf(probe.gestures, row.gestures ?? [])) : null,
       ],
     );
     await recordJournal(c, {
@@ -338,6 +369,7 @@ export async function removeTool(deps: ToolsDeps, person: Person, id: string): P
     const removed = await c.query(
       `delete from tool_accounts t where t.id = $1
          and not exists (select 1 from project_tools u where u.tool_id = t.id)
+         and not exists (select 1 from project_servers s where s.tool_id = t.id)
          and not exists (select 1 from database_moves v where v.tool_id = t.id)`,
       [row.id],
     );

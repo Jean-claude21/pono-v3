@@ -19,6 +19,7 @@ import {
   planHelp,
   problemText,
 } from './labels.ts';
+import { ProjectServers } from './ProjectServers.tsx';
 import { ToolLogo } from './ToolLogo.tsx';
 import { send, useTools } from './useTools.ts';
 
@@ -55,52 +56,55 @@ export function ProjectTools({
       </p>
     );
   return (
-    <section className="box" aria-labelledby="project-tools">
-      <header className="box-h">
-        <h2 id="project-tools">{m.project_tools_title()}</h2>
-        <span className="sp" />
-        <a className="btn ghost" href="/connections?tab=tools">
-          {m.project_tools_accounts()}
-        </a>
-      </header>
-      <ul className="box-b otl">
-        <li className="otl-r">
-          <ToolLogo kind={CODE_BRAND} />
-          <span className="otl-t">
-            <b>{m.tool_code()}</b>
-            <small>{repository.externalId}</small>
-          </span>
-          <span className="state ok">
-            <i aria-hidden="true" />
-            {m.tool_state_linked()}
-          </span>
-        </li>
-        {TOOL_CATEGORIES.map((category) => (
-          <Line
-            key={category}
-            category={category}
-            base={base}
-            accounts={tools.accounts.filter((a) => a.categories.includes(category))}
-            choice={chosen.choices.find((c) => c.category === category)}
-            kinds={tools.kinds}
-            onChanged={async () => {
-              // A choice may have made something new in the account.
-              await Promise.all([load(), loadTools()]);
-              onChanged();
-            }}
-          />
-        ))}
-      </ul>
-      {chosen.choices.some((c) =>
-        tools.accounts.some(
-          (a) => a.id === c.tool && tools.kinds.find((k) => k.id === a.kind)?.reads.length,
-        ),
-      ) ? (
-        <div className="box-b">
-          <p className="st-note">{m.tool_agent_note()}</p>
-        </div>
-      ) : null}
-    </section>
+    <>
+      <section className="box" aria-labelledby="project-tools">
+        <header className="box-h">
+          <h2 id="project-tools">{m.project_tools_title()}</h2>
+          <span className="sp" />
+          <a className="btn ghost" href="/connections?tab=tools">
+            {m.project_tools_accounts()}
+          </a>
+        </header>
+        <ul className="box-b otl">
+          <li className="otl-r">
+            <ToolLogo kind={CODE_BRAND} />
+            <span className="otl-t">
+              <b>{m.tool_code()}</b>
+              <small>{repository.externalId}</small>
+            </span>
+            <span className="state ok">
+              <i aria-hidden="true" />
+              {m.tool_state_linked()}
+            </span>
+          </li>
+          {TOOL_CATEGORIES.map((category) => (
+            <Line
+              key={category}
+              category={category}
+              base={base}
+              accounts={tools.accounts.filter((a) => a.categories.includes(category))}
+              choice={chosen.choices.find((c) => c.category === category)}
+              kinds={tools.kinds}
+              onChanged={async () => {
+                // A choice may have made something new in the account.
+                await Promise.all([load(), loadTools()]);
+                onChanged();
+              }}
+            />
+          ))}
+        </ul>
+        {chosen.choices.some((c) =>
+          tools.accounts.some(
+            (a) => a.id === c.tool && tools.kinds.find((k) => k.id === a.kind)?.reads.length,
+          ),
+        ) ? (
+          <div className="box-b">
+            <p className="st-note">{m.tool_agent_note()}</p>
+          </div>
+        ) : null}
+      </section>
+      <ProjectServers slug={slug} accounts={tools.accounts} />
+    </>
   );
 }
 

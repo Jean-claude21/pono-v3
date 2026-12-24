@@ -1,6 +1,15 @@
 /** What waits for the person's word (spec 027). */
 export type WaitingKind =
-  'validate' | 'review' | 'stuck' | 'limit' | 'secret' | 'release' | 'signal' | 'loop' | 'goal';
+  | 'validate'
+  | 'review'
+  | 'stuck'
+  | 'limit'
+  | 'secret'
+  | 'release'
+  | 'signal'
+  | 'loop'
+  | 'goal'
+  | 'ask';
 
 export interface Waiting {
   kind: WaitingKind;
@@ -38,6 +47,9 @@ export const loopKey = (loopId: string, since: Date) => `loop:${loopId}:${since.
 /** Each end, or each failure, of a goal is a new wait. */
 export const goalKey = (goalId: string, since: Date) => `goal:${goalId}:${since.getTime()}`;
 
+/** One request of an agent at a server (spec 048). */
+export const askKey = (askId: string) => `ask:${askId}`;
+
 const WHAT = {
   fr: {
     validate: 'une spec à valider',
@@ -49,6 +61,7 @@ const WHAT = {
     signal: 'un problème en ligne',
     loop: 'un chiffre à regarder',
     goal: 'des nouvelles d’un objectif',
+    ask: 'ton agent demande un accord',
   },
   en: {
     validate: 'a spec to validate',
@@ -60,6 +73,7 @@ const WHAT = {
     signal: 'a problem online',
     loop: 'a figure to look at',
     goal: 'news of a goal',
+    ask: 'your agent asks for a yes',
   },
 } as const;
 
@@ -73,6 +87,7 @@ const LEAD = {
     release: 'La publication ne s’est pas terminée. Tu peux demander la correction ou réessayer.',
     loop: 'Un chiffre a fait parler une de tes boucles. Regarde-le, puis dis à Pono que tu l’as vu.',
     goal: 'Ton objectif est terminé, ou ne peut plus avancer sans toi. Regarde le bilan de ses essais.',
+    ask: 'Ton agent veut changer quelque chose dans un de tes outils. Rien n’est fait sans ton « oui ».',
     signal: 'Ton application en ligne a un problème. Tu peux demander la correction ou l’ignorer.',
   },
   en: {
@@ -84,6 +99,7 @@ const LEAD = {
     release: 'The release did not finish. You can ask for the repair or try again.',
     loop: 'A figure set off one of your loops. Look at it, then tell Pono you have seen it.',
     goal: 'Your goal ended, or cannot go on without you. Look at what its tries gave.',
+    ask: 'Your agent wants to change something in one of your tools. Nothing is done without your « yes ».',
     signal: 'Your application online has a problem. You can ask for the repair or ignore it.',
   },
 } as const;

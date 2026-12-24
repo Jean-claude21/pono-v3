@@ -50,6 +50,8 @@ const publicLookup: LookupFunction = (hostname, options, callback) => {
 
 const MAX_BYTES = 2_000_000;
 const TIMEOUT_MS = 15_000;
+/** The only headers of an answer that are read. */
+const KEPT = ['content-type', 'mcp-session-id'];
 
 /**
  * A call to a server the person named (spec 038d), with their key in its headers: `https` only, never
@@ -89,7 +91,12 @@ export async function publicFetch(address: string, init: RequestInit = {}): Prom
           resolve(
             new Response([204, 205, 304].includes(status) ? null : Buffer.concat(chunks), {
               status,
-              headers: { 'content-type': String(answer.headers['content-type'] ?? '') },
+              headers: Object.fromEntries(
+                KEPT.flatMap((name) => {
+                  const value = answer.headers[name];
+                  return value ? [[name, String(value)]] : [];
+                }),
+              ),
             }),
           ),
         );
