@@ -402,7 +402,9 @@ export const SpecResponse = z.object({
   /** The review once on staging (spec 019), and the next spec it proposed. */
   review: SpecReview.nullable().default(null),
   /** Who proposed the spec: the person (through the assistant or the console) or a review. */
-  proposedBy: z.enum(['person', 'review', 'routine', 'production']).default('person'),
+  proposedBy: z.enum(['person', 'review', 'routine', 'production', 'member']).default('person'),
+  /** The contributor who proposed it (spec 039); null once their account is gone. */
+  proposer: z.string().nullable().default(null),
   /** Needs nothing from the specs still open: it does not wait for them (spec 038). */
   independent: z.boolean().default(false),
   /** Something was asked while the agent was busy: it goes as soon as the agent is free (038). */
@@ -564,6 +566,8 @@ export const WaitingResponse = z.object({
       held: z.enum(['no_window', 'budget']).nullable().default(null),
       /** The spec repairs what is broken online (spec 028): it comes first. */
       repairs: z.boolean().optional(),
+      /** The contributor who proposed the spec (spec 039). */
+      from: z.string().nullable().optional(),
       path: z.string(),
     }),
   ),
@@ -1172,3 +1176,77 @@ export const HandoverResponse = z.object({
   copies: z.boolean(),
 });
 export type HandoverResponse = z.infer<typeof HandoverResponse>;
+
+// Spec 039: several people on one project. What a member reads is composed field by field.
+export const MemberRole = z.enum(['reader', 'contributor']);
+export type MemberRole = z.infer<typeof MemberRole>;
+
+/** `GET /v1/projects/:slug/people`, for the owner. */
+export const PeopleResponse = z.object({
+  members: z.array(
+    z.object({ id: z.string(), login: z.string(), role: MemberRole, joinedAt: z.string() }),
+  ),
+  /** Not used yet; the link itself was shown once. */
+  invites: z.array(z.object({ id: z.string(), role: MemberRole, expiresAt: z.string() })),
+});
+export type PeopleResponse = z.infer<typeof PeopleResponse>;
+
+/** `GET /v1/invites/:token`: what a link invites to. */
+export const InviteResponse = z.object({
+  project: z.string(),
+  owner: z.string(),
+  role: MemberRole,
+  /** The reader is the project's owner: nothing to accept. */
+  own: z.boolean(),
+});
+export type InviteResponse = z.infer<typeof InviteResponse>;
+
+const SharedProject = z.object({
+  id: z.string(),
+  name: z.string(),
+  idea: z.string(),
+  owner: z.string(),
+  role: MemberRole,
+});
+export const SharedProjectsResponse = z.object({ projects: z.array(SharedProject) });
+export type SharedProjectsResponse = z.infer<typeof SharedProjectsResponse>;
+
+export const SharedSpec = z.object({
+  id: z.string(),
+  number: z.string(),
+  title: z.string(),
+  state: SpecResponse.shape.state,
+  /** The owner's word is awaited; why (a limit, an error) stays with them. */
+  waitsForOwner: z.boolean(),
+  proposer: z.string().nullable(),
+  updatedAt: z.string(),
+});
+export type SharedSpec = z.infer<typeof SharedSpec>;
+
+export const SharedProjectResponse = z.object({
+  project: SharedProject,
+  sites: z.array(z.object({ stage: z.enum(['production', 'staging']), address: z.string() })),
+  specs: z.array(SharedSpec),
+});
+export type SharedProjectResponse = z.infer<typeof SharedProjectResponse>;
+
+export const SharedSpecResponse = z.object({
+  project: z.object({ id: z.string(), name: z.string() }),
+  spec: SharedSpec.extend({
+    request: z.string(),
+    criteria: z.array(z.string()),
+    tasks: z.array(z.string()),
+    /** Its captures are at `/v1/shared/:project/works/:workId/proofs/:n`. */
+    verdict: SpecVerdict.nullable(),
+    /** What the review said once on staging. */
+    summary: z.string().nullable(),
+  }),
+});
+export type SharedSpecResponse = z.infer<typeof SharedSpecResponse>;
+
+/** The plan without any link to the code host, nor the state of the owner's agents. */
+export const SharedRoadmapResponse = z.object({
+  readable: z.boolean(),
+  roadmap: Roadmap.nullable(),
+});
+export type SharedRoadmapResponse = z.infer<typeof SharedRoadmapResponse>;

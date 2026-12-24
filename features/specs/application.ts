@@ -7,6 +7,7 @@ import {
   effectOf,
   freeAgent,
   gateOf,
+  MAX_MEMBER_PROPOSALS,
   MAX_OPEN,
   MAX_RESUMES,
   NewSpec,
@@ -60,8 +61,11 @@ interface Person {
 }
 
 export type Source = 'console' | 'assistant';
-/** Who proposes: the person through a door, the review of the spec before (019), what broke online (028). */
-type ProposedFrom = Source | 'review' | 'routine' | 'production';
+/**
+ * Who proposes: the person through a door, the review of the spec before (019), what broke online
+ * (028), a contributor of the project (039).
+ */
+type ProposedFrom = Source | 'review' | 'routine' | 'production' | 'member';
 
 export interface Spec {
   id: string;
@@ -91,7 +95,9 @@ export interface Spec {
   verdict: SpecVerdict | null;
   /** The review once on staging (spec 019). */
   review: SpecReview | null;
-  proposedBy: 'person' | 'review' | 'routine' | 'production';
+  proposedBy: 'person' | 'review' | 'routine' | 'production' | 'member';
+  /** The contributor who proposed it (spec 039); null once their account is gone. */
+  proposer: string | null;
   /** Needs nothing from the specs still open: it does not wait for them (spec 038). */
   independent: boolean;
   /** Something was asked while the agent was busy: it goes as soon as the agent is free (038). */
@@ -141,7 +147,8 @@ interface SpecRow {
   version: number;
   ci_retries: number;
   ci_red: { failed: string[]; retries: number } | null;
-  proposed_by: 'person' | 'review' | 'routine' | 'production';
+  proposed_by: 'person' | 'review' | 'routine' | 'production' | 'member';
+  proposed_member: string | null;
   resume_at: Date | null;
   resumes: number;
   autonomy: boolean;
@@ -157,7 +164,7 @@ interface SpecRow {
 
 const COLUMNS = `s.id, s.project_id, s.account_id, p.slug, s.number, s.branch, s.title, s.request,
   s.criteria, s.tasks, s.agent, s.state, s.position, s.pr_number, s.pr_url, s.failure, s.created_at, s.updated_at, s.version,
-  s.ci_retries, s.ci_red, s.proposed_by, s.resume_at, s.resumes, s.autonomy, s.starts_at, s.held,
+  s.ci_retries, s.ci_red, s.proposed_by, s.proposed_member, s.resume_at, s.resumes, s.autonomy, s.starts_at, s.held,
   s.independent, s.ask, s.due, s.catching_up,
   exists (select 1 from decisions d where d.spec_id = s.id) as decided`;
 
@@ -259,6 +266,7 @@ async function toSpec(deps: SpecsDeps, row: SpecRow): Promise<Spec> {
     verdict,
     review: row.state === 'on_staging' ? await reviewOf(deps.db, row.id) : null,
     proposedBy: row.proposed_by,
+    proposer: row.proposed_member ? ((await loginOf(deps.db, row.proposed_member)) ?? null) : null,
     independent: row.independent,
     askWaiting: row.ask !== null,
     catchingUp: row.catching_up && row.state === 'in_progress',
@@ -360,18 +368,24 @@ export async function proposeSpec(
   slug: string,
   input: unknown,
   source: ProposedFrom,
+  /** The contributor's account, when the source is « member »; `person` is always the owner. */
+  member?: string,
 ): Promise<Spec> {
   const parsed = NewSpec.safeParse(input);
   if (!parsed.success) throw new AppError('invalid_spec', 400);
-  // Neither a review nor a routine validates (B3): what they propose waits for the « yes ».
-  const own = source === 'review' || source === 'routine' || source === 'production';
+  if ((source === 'member') !== (member !== undefined)) throw new AppError('invalid_spec', 400);
+  // Neither a review, a routine nor a member validates (B3): what they propose waits for the « yes ».
+  const own =
+    source === 'review' || source === 'routine' || source === 'production' || source === 'member';
   const spec = own ? { ...parsed.data, launch: false } : parsed.data;
   const project = await findProject(deps.db, person.id, slug);
   if (source === 'routine' && (await rulesOf(deps, project.id)).level === 'signal')
     throw new AppError('autonomy_signal', 409);
   const agents = await deps.work.agents(person.id);
-  const agent = spec.agent ?? agents[0];
-  if (!agent || !agents.includes(agent)) throw new AppError('agent_not_connected', 409);
+  // A member never learns which agents the owner has: without any, the owner links one to say yes.
+  const agent = spec.agent ?? agents[0] ?? (source === 'member' ? 'claude' : undefined);
+  if (!agent || (source !== 'member' && !agents.includes(agent)))
+    throw new AppError('agent_not_connected', 409);
   const taken = await withSystem(deps.db, async (c) => {
     const found = await c.query<{ branch: string }>(
       'select branch from specs where project_id = $1',
@@ -381,6 +395,16 @@ export async function proposeSpec(
   });
   const branch = await deps.work.nextBranch(project.id, spec.request, taken);
   const id = await withAccount(deps.db, person.id, async (c) => {
+    if (member) {
+      await c.query('select 1 from projects where id = $1 for update', [project.id]);
+      const waitingYes = await c.query<{ n: number }>(
+        `select count(*)::int as n from specs
+         where project_id = $1 and proposed_member = $2 and state = 'proposed'`,
+        [project.id, member],
+      );
+      if (waitingYes.rows[0]!.n >= MAX_MEMBER_PROPOSALS)
+        throw new AppError('too_many_proposals', 409);
+    }
     if (source === 'routine') {
       // One spec at a time (036): two runs at once wait for each other here, the second is refused.
       // Specs still to review let only an independent one through, up to MAX_OPEN (038).
@@ -389,7 +413,9 @@ export async function proposeSpec(
         `select count(*) filter (where state <> 'to_review') > 0 as first,
            (count(*) filter (where state = 'to_review'))::int as open
          from specs where project_id = $1
-           and state in ('proposed', 'validated', 'in_progress', 'to_review')`,
+           and state in ('proposed', 'validated', 'in_progress', 'to_review')
+           -- What a member proposed never holds the owner's own work back (039).
+           and not (state = 'proposed' and proposed_by = 'member')`,
         [project.id],
       );
       const { first, open } = active.rows[0]!;
@@ -397,9 +423,9 @@ export async function proposeSpec(
         throw new AppError('spec_active', 409);
     }
     const inserted = await c.query<{ id: string }>(
-      `insert into specs (project_id, account_id, number, branch, title, request, criteria, tasks, agent, state, position, proposed_by, independent)
+      `insert into specs (project_id, account_id, number, branch, title, request, criteria, tasks, agent, state, position, proposed_by, independent, proposed_member)
        values ($1, $2, $3, $4, $5, $6, $7, $10, $8, $9,
-         coalesce((select max(position) from specs where project_id = $1), 0) + 1, $11, $12)
+         coalesce((select max(position) from specs where project_id = $1), 0) + 1, $11, $12, $13)
        returning id`,
       [
         project.id,
@@ -414,6 +440,7 @@ export async function proposeSpec(
         JSON.stringify(spec.tasks),
         own ? source : 'person',
         spec.independent,
+        member ?? null,
       ],
     );
     const specId = inserted.rows[0]!.id;
@@ -430,7 +457,7 @@ export async function proposeSpec(
   await journal(
     deps.db,
     row,
-    own ? 'pono' : person.login,
+    source === 'member' ? 'member' : own ? 'pono' : person.login,
     spec.launch ? 'spec.validated' : 'spec.proposed',
     { source },
   );
@@ -882,7 +909,9 @@ const levelFor = (rules: Pick<Rules, 'level' | 'production'>, row: Pick<SpecRow,
  */
 async function autoStart(deps: SpecsDeps, specId: string, now = new Date()): Promise<boolean> {
   const row = await rowOf(deps.db, specId);
-  if (!row || row.state !== 'proposed' || row.proposed_by === 'person' || row.decided) return false;
+  if (!row || row.state !== 'proposed' || row.decided) return false;
+  // Only the owner's « yes » starts what they or a member proposed (039).
+  if (row.proposed_by === 'person' || row.proposed_by === 'member') return false;
   const rules = await rulesOf(deps, row.project_id, now);
   const build = levelFor(rules, row) === 'build';
   const held = !build ? null : rules.spent ? 'budget' : rules.startsAt ? null : 'no_window';
@@ -917,7 +946,8 @@ async function autoStart(deps: SpecsDeps, specId: string, now = new Date()): Pro
 export async function replanSpecs(deps: SpecsDeps, projectId: string): Promise<void> {
   const planned = await withSystem(deps.db, async (c) => {
     const found = await c.query<{ id: string }>(
-      `select id from specs where project_id = $1 and state = 'proposed' and proposed_by <> 'person'
+      `select id from specs where project_id = $1 and state = 'proposed'
+         and proposed_by not in ('person', 'member')
        order by position`,
       [projectId],
     );

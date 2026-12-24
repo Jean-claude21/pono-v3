@@ -18,6 +18,7 @@
     "@pono/images": "workspace:*",
     "@pono/inbox": "workspace:*",
     "@pono/library": "workspace:*",
+    "@pono/members": "workspace:*",
     "@pono/methods": "workspace:*",
     "@pono/plan": "workspace:*",
     "@pono/platform": "workspace:*",

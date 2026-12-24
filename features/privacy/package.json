@@ -27,6 +27,7 @@
     "@pono/inbox": "workspace:*",
     "@pono/keys": "workspace:*",
     "@pono/images": "workspace:*",
+    "@pono/members": "workspace:*",
     "@pono/methods": "workspace:*",
     "@pono/roadmap": "workspace:*",
     "@pono/autonomy": "workspace:*",

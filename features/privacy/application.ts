@@ -56,7 +56,7 @@ export async function accountData(
         ...(part.sizes ?? []).map((column) => `octet_length(${column}) as ${column}_size`),
       ];
       const rows = await c.query(
-        `select ${columns.join(', ')} from ${part.table} where account_id = $1 order by ${part.order}`,
+        `select ${columns.join(', ')} from ${part.table} where ${part.by ?? 'account_id'} = $1 order by ${part.order}`,
         [accountId],
       );
       copy[part.key] = rows.rows;

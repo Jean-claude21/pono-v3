@@ -3,8 +3,6 @@ import { mainProof, type CriterionProof } from '@pono/contracts';
 import * as m from '@/paraglide/messages.js';
 import { shownWith } from '@/specs/shownWith.ts';
 
-const proofUrl = (workId: string, n: number) => `/v1/works/${workId}/proofs/${n}`;
-
 /** What a capture of the verifier shows, in the person's language. */
 export function proofLabel({ source }: CriterionProof): string {
   if (source.kind === 'journey') {
@@ -18,11 +16,11 @@ export function proofLabel({ source }: CriterionProof): string {
 
 /** The captures a criterion's verdict rests on: small, then large on request (spec 038c). */
 export function Proofs({
-  workId,
+  at,
   proofs,
   criterion,
   opened,
-}: Readonly<{ workId: string; proofs: CriterionProof[]; criterion: number; opened: boolean }>) {
+}: Readonly<{ at: string; proofs: CriterionProof[]; criterion: number; opened: boolean }>) {
   const [open, setOpen] = useState(opened ? (mainProof(proofs)?.n ?? null) : null);
   const id = useId();
   const large = open === null ? [] : shownWith(proofs, open);
@@ -38,7 +36,7 @@ export function Proofs({
               aria-controls={id}
               onClick={() => setOpen(large.includes(proof) ? null : proof.n)}
             >
-              <img src={proofUrl(workId, proof.n)} alt="" loading="lazy" />
+              <img src={`${at}/${proof.n}`} alt="" loading="lazy" />
               <span>{proofLabel(proof)}</span>
             </button>
           </li>
@@ -49,12 +47,12 @@ export function Proofs({
           <figure key={proof.n}>
             <a
               className="shot"
-              href={proofUrl(workId, proof.n)}
+              href={`${at}/${proof.n}`}
               target="_blank"
               rel="noreferrer"
               title={m.work_capture_open()}
             >
-              <img src={proofUrl(workId, proof.n)} alt={proofLabel(proof)} />
+              <img src={`${at}/${proof.n}`} alt={proofLabel(proof)} />
             </a>
             {large.length > 1 ? <figcaption>{proofLabel(proof)}</figcaption> : null}
           </figure>

@@ -5,6 +5,7 @@ import ponoCss from '@pono/design/pono.css?url';
 import shellCss from '@pono/design/pono-shell.css?url';
 import * as m from '@/paraglide/messages.js';
 import { getLocale } from '@/paraglide/runtime.js';
+import { Entry } from '@/shell/Entry.tsx';
 import { zone, ZONE_BOOT_SCRIPT } from '@/shell/zone.ts';
 import { getViewer } from '@/account/viewer.ts';
 
@@ -35,7 +36,23 @@ export const Route = createRootRoute({
       <Outlet />
     </Document>
   ),
+  notFoundComponent: Missing,
 });
+
+/** An address that leads nowhere, or to something the person may no longer see: never say which. */
+function Missing() {
+  return (
+    <Entry>
+      <div>
+        <h1>{m.missing_title()}</h1>
+        <p>{m.missing_text()}</p>
+      </div>
+      <a className="btn" href="/">
+        {m.missing_home()}
+      </a>
+    </Entry>
+  );
+}
 
 function Document({ children }: Readonly<{ children: ReactNode }>) {
   return (

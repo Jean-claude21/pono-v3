@@ -67,6 +67,9 @@ export const Decision = z
 /** Specs left to review at which Pono and a routine stop building more (spec 038). */
 export const MAX_OPEN = 3;
 
+/** What one member may leave waiting for the owner's « yes » (spec 039). */
+export const MAX_MEMBER_PROPOSALS = 5;
+
 /**
  * What the agent is told when the pull request conflicts with staging (spec 038). The title comes
  * first: it names the pull request.

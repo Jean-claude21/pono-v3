@@ -48,6 +48,7 @@ import {
   type InboxDeps,
 } from '@pono/inbox';
 import { dataLink, deleteAccount, privacyRoutes, type PrivacyDeps } from '@pono/privacy';
+import { membersRoutes, type MembersDeps } from '@pono/members';
 import { handoverRoutes, type HandoverDeps } from '@pono/handover';
 import { resendMailer, resendTool } from '@pono/adapter-resend';
 import {
@@ -619,6 +620,10 @@ const specs: SpecsDeps | undefined =
         },
       }
     : undefined;
+// Several people on one project (spec 039): members read and propose through their own doors.
+const members: MembersDeps | undefined = db
+  ? { db, publicUrl: config.PONO_PUBLIC_URL, specs, roadmap: { db, specs, work } }
+  : undefined;
 const autonomy: AutonomyDeps | undefined = db
   ? {
       db,
@@ -751,6 +756,7 @@ const app = createApp(
                 hostingNoticeRoutes({ deps: releases }),
               ]
             : []),
+          ...(members ? [membersRoutes({ deps: members })] : []),
           ...(handover ? [handoverRoutes({ deps: handover })] : []),
           ...(signals
             ? [
@@ -785,6 +791,7 @@ const app = createApp(
               releases,
               signals,
               handover,
+              members,
               inbox,
               autonomy,
               ...(privacy

@@ -107,6 +107,9 @@ importers:
       '@pono/library':
         specifier: workspace:*
         version: link:../../features/library
+      '@pono/members':
+        specifier: workspace:*
+        version: link:../../features/members
       '@pono/methods':
         specifier: workspace:*
         version: link:../../features/methods
@@ -304,6 +307,9 @@ importers:
       '@pono/library':
         specifier: workspace:*
         version: link:../library
+      '@pono/members':
+        specifier: workspace:*
+        version: link:../members
       '@pono/methods':
         specifier: workspace:*
         version: link:../methods
@@ -506,6 +512,61 @@ importers:
         specifier: 0.8.4
         version: 0.8.4
 
+  features/members:
+    dependencies:
+      '@pono/accounts':
+        specifier: workspace:*
+        version: link:../accounts
+      '@pono/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@pono/platform':
+        specifier: workspace:*
+        version: link:../../packages/platform
+      '@pono/projects':
+        specifier: workspace:*
+        version: link:../projects
+      '@pono/releases':
+        specifier: workspace:*
+        version: link:../releases
+      '@pono/roadmap':
+        specifier: workspace:*
+        version: link:../roadmap
+      '@pono/specs':
+        specifier: workspace:*
+        version: link:../specs
+      '@pono/work':
+        specifier: workspace:*
+        version: link:../work
+      hono:
+        specifier: ^4.13.12
+        version: 4.13.27
+      zod:
+        specifier: ^4.6.6
+        version: 4.6.7
+    devDependencies:
+      '@pono/inbox':
+        specifier: workspace:*
+        version: link:../inbox
+      '@pono/plan':
+        specifier: workspace:*
+        version: link:../plan
+      '@pono/secrets':
+        specifier: workspace:*
+        version: link:../secrets
+      '@pono/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
+      '@pono/tools':
+        specifier: workspace:*
+        version: link:../tools
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
+      pg:
+        specifier: ^8.23.0
+        version: 8.23.1
+
   features/methods:
     dependencies:
       '@pono/contracts':
@@ -610,6 +671,9 @@ importers:
       '@pono/library':
         specifier: workspace:*
         version: link:../library
+      '@pono/members':
+        specifier: workspace:*
+        version: link:../members
       '@pono/methods':
         specifier: workspace:*
         version: link:../methods

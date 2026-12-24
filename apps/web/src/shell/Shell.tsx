@@ -97,8 +97,14 @@ export function Shell({
             </span>
             <b>{viewer.login}</b>
           </a>
-          <button type="button" className="btn ghost" onClick={signOut}>
-            {m.sign_out()}
+          <button
+            type="button"
+            className="btn ghost side-out"
+            title={m.sign_out()}
+            onClick={signOut}
+          >
+            <Icon name="i-arrow" />
+            <span>{m.sign_out()}</span>
           </button>
         </div>
       </aside>

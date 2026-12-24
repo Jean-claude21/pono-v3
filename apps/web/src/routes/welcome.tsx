@@ -5,10 +5,17 @@ import { LEGAL_PATHS } from '@/legal/content.ts';
 import * as m from '@/paraglide/messages.js';
 import { Entry, ErrorLine } from '@/shell/Entry.tsx';
 
+/** The console only, never another site: the same rule as the API's after signing in. */
+const consolePath = (next: unknown): next is string =>
+  typeof next === 'string' &&
+  (/^\/(?!\/)[\w\-/]*$/.test(next) || /^\/connect\?r=[0-9a-f-]{36}$/.test(next));
+
 export const Route = createFileRoute('/welcome')({
-  beforeLoad: ({ context }) => {
+  validateSearch: (search: Record<string, unknown>): { next?: string } =>
+    consolePath(search.next) ? { next: search.next } : {},
+  beforeLoad: ({ context, search }) => {
     if (!context.viewer) throw redirect({ to: '/sign-in' });
-    if (context.viewer.termsAccepted) throw redirect({ to: '/' });
+    if (context.viewer.termsAccepted) throw redirect({ href: search.next ?? '/' });
     return { viewer: context.viewer };
   },
   head: () => ({ meta: [{ title: `${m.welcome_title()} · ${m.meta_title()}` }] }),
@@ -17,6 +24,7 @@ export const Route = createFileRoute('/welcome')({
 
 function Welcome() {
   const { viewer } = Route.useRouteContext();
+  const { next } = Route.useSearch();
   const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -27,7 +35,7 @@ function Welcome() {
     setError(null);
     const response = await postJson('/v1/me/terms', { accepted }).catch(() => null);
     if (response?.ok) {
-      window.location.href = '/';
+      window.location.href = next ?? '/';
       return;
     }
     setError(m.error_network());

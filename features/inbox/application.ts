@@ -40,6 +40,15 @@ export async function waitingFor(
   accountId: string,
 ): Promise<Waiting[]> {
   const others = (await deps.others?.(accountId)) ?? [];
+  // As the system: a member's login is on their own account (039).
+  const logins = await withSystem(deps.db, async (c) => {
+    const found = await c.query<{ id: string; login: string }>(
+      `select distinct a.id, a.login from specs s join accounts a on a.id = s.proposed_member
+       where s.account_id = $1 and s.state = 'proposed'`,
+      [accountId],
+    );
+    return new Map(found.rows.map((r) => [r.id, r.login]));
+  });
   return withAccount(deps.db, accountId, async (c) => {
     const specs = await c.query<{
       id: string;
@@ -47,6 +56,7 @@ export async function waitingFor(
       title: string;
       state: string;
       proposed_by: string;
+      proposed_member: string | null;
       updated_at: Date;
       slug: string;
       name: string;
@@ -58,7 +68,7 @@ export async function waitingFor(
       held: 'no_window' | 'budget' | null;
       items: { verdict: string }[] | null;
     }>(
-      `select s.id, s.number, s.title, s.state, s.proposed_by, s.updated_at, s.resume_at, s.starts_at, s.held, p.slug, p.name,
+      `select s.id, s.number, s.title, s.state, s.proposed_by, s.proposed_member, s.updated_at, s.resume_at, s.starts_at, s.held, p.slug, p.name,
               w.state as last_state, w.ended_at as last_ended, w.resets_at, v.items
        from specs s join projects p on p.id = s.project_id
        left join lateral (select state, ended_at, resets_at from works
@@ -110,6 +120,9 @@ export async function waitingFor(
         project: { slug: s.slug, name: s.name },
         subject: `${s.number} « ${s.title} »`,
         ...(s.proposed_by === 'production' ? { repairs: true } : {}),
+        ...(kind === 'validate' && s.proposed_by === 'member'
+          ? { from: logins.get(s.proposed_member ?? '') ?? null }
+          : {}),
         verdict: judged
           ? {
               pass: s.items!.filter((i) => i.verdict === 'pass').length,
