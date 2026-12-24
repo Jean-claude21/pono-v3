@@ -65,7 +65,7 @@ export type Source = 'console' | 'assistant';
  * Who proposes: the person through a door, the review of the spec before (019), what broke online
  * (028), a contributor of the project (039).
  */
-type ProposedFrom = Source | 'review' | 'routine' | 'production' | 'member' | 'loop';
+type ProposedFrom = Source | 'review' | 'routine' | 'production' | 'member' | 'loop' | 'goal';
 
 export interface Spec {
   id: string;
@@ -95,7 +95,7 @@ export interface Spec {
   verdict: SpecVerdict | null;
   /** The review once on staging (spec 019). */
   review: SpecReview | null;
-  proposedBy: 'person' | 'review' | 'routine' | 'production' | 'member' | 'loop';
+  proposedBy: 'person' | 'review' | 'routine' | 'production' | 'member' | 'loop' | 'goal';
   /** The contributor who proposed it (spec 039); null once their account is gone. */
   proposer: string | null;
   /** Needs nothing from the specs still open: it does not wait for them (spec 038). */
@@ -147,7 +147,7 @@ interface SpecRow {
   version: number;
   ci_retries: number;
   ci_red: { failed: string[]; retries: number } | null;
-  proposed_by: 'person' | 'review' | 'routine' | 'production' | 'member' | 'loop';
+  proposed_by: 'person' | 'review' | 'routine' | 'production' | 'member' | 'loop' | 'goal';
   loop_level: 'propose' | 'build' | null;
   proposed_member: string | null;
   resume_at: Date | null;
@@ -371,7 +371,7 @@ export async function proposeSpec(
   source: ProposedFrom,
   /** The contributor's account, when the source is « member »; `person` is always the owner. */
   member?: string,
-  /** How far the loop that proposes it may go (spec 042). */
+  /** How far the loop or the goal that proposes it may go (specs 042, 043). */
   loopLevel?: 'propose' | 'build',
 ): Promise<Spec> {
   const parsed = NewSpec.safeParse(input);
@@ -443,7 +443,7 @@ export async function proposeSpec(
         own ? source : 'person',
         spec.independent,
         member ?? null,
-        source === 'loop' ? (loopLevel ?? 'propose') : null,
+        source === 'loop' || source === 'goal' ? (loopLevel ?? 'propose') : null,
       ],
     );
     const specId = inserted.rows[0]!.id;
@@ -906,7 +906,7 @@ const levelFor = (
   rules: Pick<Rules, 'level' | 'production'>,
   row: Pick<SpecRow, 'proposed_by' | 'loop_level'>,
 ) =>
-  row.proposed_by === 'loop'
+  row.proposed_by === 'loop' || row.proposed_by === 'goal'
     ? row.loop_level
     : row.proposed_by === 'production'
       ? (rules.production ?? 'propose')

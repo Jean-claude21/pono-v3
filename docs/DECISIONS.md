@@ -1301,3 +1301,21 @@ qui casse (028).
 7. La phrase s'écrit à un seul endroit (`packages/contracts/loops.ts`) : console, chat et e-mail disent la même chose.
 
 **Conséquence** : les objectifs (043) réutilisent la même lecture et les mêmes mesures.
+
+## D-068 — Un objectif avance un essai à la fois, et sait s'arrêter (2026-12-24, spec 043)
+
+**Contexte** : une boucle (D-067) réagit quand un chiffre bouge. Rien ne tenait « 50 inscriptions par semaine » : essayer,
+regarder l'effet, recommencer, s'arrêter.
+
+**Décision** :
+
+1. Un objectif : un chiffre du projet, une cible, 7 ou 30 jours. Le sens (monter ou descendre) vient de la mesure.
+2. Deux arrêts obligatoires, choisis avant de commencer : un nombre d'essais et un dernier jour.
+3. Un seul en cours par projet : à deux, aucun effet ne se lit.
+4. Un essai est une spec. Le suivant attend qu'elle soit en ligne, puis une période entière. Il reçoit les essais
+   précédents et leur effet. Une spec abandonnée compte comme un essai sans effet mesuré.
+5. Avant et après, jamais « grâce à » : un chiffre qui bouge après un essai n'en prouve pas la cause.
+6. Même lecture que les boucles, mêmes silences, mêmes trois niveaux. Pono ne dit jamais « oui » et ne met rien en ligne.
+7. La personne est prévenue une fois, à la fin. Une fin ne relance rien.
+
+**Conséquence** : un objectif prend des semaines. L'écran dit donc toujours ce qu'il attend, et de qui.

@@ -35,6 +35,7 @@
     "@pono/connector": "workspace:*",
     "@pono/monitoring": "workspace:*",
     "@pono/releases": "workspace:*",
+    "@pono/goals": "workspace:*",
     "@pono/loops": "workspace:*",
     "@pono/measures": "workspace:*",
     "@pono/signals": "workspace:*"

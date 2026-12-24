@@ -63,6 +63,10 @@ const LEVEL: Record<Lang, Record<Sentence['level'], string>> = {
   },
 };
 
+/** A value a person wrote, in the unit of the measure: a share is in percent. */
+export const amountOf = (value: number, named: Named, lang: Lang) =>
+  named.unit === 'share' ? percent(value, lang) : amount(value, named, lang);
+
 /** « falls by more than 20% », in the unit of the measure. */
 export const conditionOf = (
   { test, value }: Pick<Sentence, 'test' | 'value'>,

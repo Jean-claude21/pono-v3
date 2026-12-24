@@ -21,6 +21,7 @@ import {
   notifyWaiting,
   releaseKey,
   signalKey,
+  goalKey,
   loopKey,
   waitingFor,
   type InboxDeps,
@@ -342,5 +343,21 @@ describe.skipIf(!adminUrl)('what waits for the person, on a real Postgres (027)'
     expect(await notifyWaiting(spoke('2026-12-23T06:00:00Z'), loop)).toBe('skipped');
     expect(await notifyWaiting(spoke('2026-12-24T06:00:00Z'), loop)).toBe('sent');
     expect(told.at(-1)).toContain('Visiteurs · 40');
+    // A goal that ended: told once (043).
+    const ended: InboxDeps = {
+      ...with025,
+      others: async () => [
+        {
+          ...failed,
+          kind: 'goal',
+          subject: 'Inscriptions · 52',
+          key: goalKey('g1', new Date('2026-12-24T06:00:00Z')),
+        },
+      ],
+    };
+    const goal = { accountId: fay.id, goalId: 'g1' };
+    expect(await notifyWaiting(ended, goal)).toBe('sent');
+    expect(await notifyWaiting(ended, goal)).toBe('skipped');
+    expect(told.at(-1)).toContain('Inscriptions · 52');
   });
 });
