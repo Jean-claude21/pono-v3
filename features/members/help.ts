@@ -312,7 +312,13 @@ export async function helpThread(
   const work = await workHere(deps, access, workId);
   const items = await workItems(deps, access.owner, work.id);
   const captures = await captureKeys(deps.db, work.id);
-  await noteLook(deps.db, person, access, 'work', cleanThread(work.request).slice(0, 80));
+  await noteLook(
+    deps.db,
+    person,
+    access,
+    'work',
+    cleanThread(work.request).split('\n')[0]!.slice(0, 80),
+  );
   return {
     project: { id: access.project.id, name: access.project.name },
     work: lineOf(work),

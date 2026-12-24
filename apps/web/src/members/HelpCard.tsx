@@ -101,10 +101,10 @@ export function HelpCard({ slug }: Readonly<{ slug: string }>) {
                 <ul className="help-l">
                   {read.looks.map((l, i) => (
                     <li key={i}>
-                      <time dateTime={l.at}>{dateTime(l.at)}</time>
-                      <span>
-                        {l.by} · {LOOK[l.what]({ ref: l.ref ?? '' })}
-                      </span>
+                      <span>{LOOK[l.what]({ ref: l.ref ?? '' })}</span>
+                      <small>
+                        {l.by} · <time dateTime={l.at}>{dateTime(l.at)}</time>
+                      </small>
                     </li>
                   ))}
                 </ul>

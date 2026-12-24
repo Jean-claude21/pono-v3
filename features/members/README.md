@@ -11,6 +11,9 @@ or a **contributor** (the same, and proposes specs).
   nothing is hidden by the screen alone.
 - `server.ts`: `/v1/projects/:slug/people…` (owner), `/v1/invites/:token…`, `/v1/shared…` (member).
   The owner's routes never know a member: they answer « not found ».
+- `help.ts` (spec 040, D-064): the owner asks who runs Pono for help and opens the project to them, to
+  read, for one to seven days. The same `accessOf` lets them in; every page they open is written in the
+  journal and shown to the owner; works' threads are cleaned; an answer is all they write.
 - `domain.ts`: roles, limits, what a proposal may hold.
 
 A member's proposal always waits for the owner's « yes », whatever the project's autonomy, because it

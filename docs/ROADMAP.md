@@ -138,7 +138,7 @@ Fin de P2 (J3) : la v3 en production, la v2 arrêtée.
 | 037 assistant-fallback | à la limite d'un agent : l'autre continue, sinon reprise à l'heure pile après la levée (D-048)                    | ✅   |
 | 038 parallel-specs     | plusieurs specs ouvertes, un agent à la fois ; demandes gardées, conflits intégrés, aperçu par spec (D-051)       | ✅   |
 | 039 project-members    | plusieurs personnes par projet, avec des rôles                                                                    | ✅   |
-| 040 operator-access    | accès de l'opérateur avec l'accord de la personne                                                                 | ⏳   |
+| 040 operator-access    | accès de l'opérateur avec l'accord de la personne                                                                 | ✅   |
 
 ### Parcours de la personne (réajusté le 22 décembre 2026)
 
