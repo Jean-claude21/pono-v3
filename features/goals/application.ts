@@ -12,7 +12,14 @@ import {
   type MeasuresResponse,
 } from '@pono/contracts';
 import { covers, figuresOf, lastReading, nextReading, readable } from '@pono/loops';
-import { AppError, recordJournal, withAccount, withSystem, type Scoped } from '@pono/platform';
+import {
+  AppError,
+  recordJournal,
+  withAccount,
+  withSystem,
+  type Database,
+  type Scoped,
+} from '@pono/platform';
 import { findProject } from '@pono/projects';
 import {
   DAY,
@@ -521,3 +528,19 @@ const tell = async (deps: GoalsDeps, goal: Due) =>
   deps
     .onWaiting?.({ accountId: goal.account_id, goalId: goal.id })
     .catch((error: unknown) => deps.onFailure?.('goal_notice', error));
+
+/** The goal that runs, as it is kept: no figure is read (spec 044). */
+export async function keptGoal(
+  db: Database,
+  accountId: string,
+  projectId: string,
+): Promise<{ id: string; measure: string; phrase: { fr: string; en: string } } | null> {
+  const found = await withAccount(db, accountId, (c) =>
+    c.query<GoalRow>(
+      `select ${COLUMNS} from goals g where g.project_id = $1 and g.outcome is null`,
+      [projectId],
+    ),
+  );
+  const row = found.rows[0];
+  return row ? { id: row.id, measure: row.measure, phrase: goalPhrase(row, row.named) } : null;
+}

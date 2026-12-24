@@ -1402,6 +1402,51 @@ export const HandoverResponse = z.object({
 });
 export type HandoverResponse = z.infer<typeof HandoverResponse>;
 
+/** The four places of a project, in the order the work goes round (spec 044). */
+export const MAP_STAGES = ['build', 'test', 'online', 'watch'] as const;
+/** `next`: chosen after the version that answers, so it serves from the next release on. */
+export const MAP_STATES = ['used', 'next', 'paused', 'problem'] as const;
+export const MapBlock = z.object({
+  id: z.string(),
+  /** What it does here. */
+  role: z.enum([
+    'agent',
+    'code',
+    'checks',
+    'site',
+    'database',
+    'domain',
+    'service',
+    'tool',
+    'pono',
+    'loop',
+    'goal',
+  ]),
+  /** For a tool: its category. */
+  category: ToolCategory.nullable(),
+  /** The brand, for its logo. */
+  kind: z.string().nullable(),
+  /** Null when the role says it all. */
+  name: InBoth.nullable(),
+  /** For a site: the tool that serves it, its name being its address. */
+  via: z.string().nullable(),
+  /** The person's own label for the account. */
+  account: z.string().nullable(),
+  atPono: z.boolean(),
+  state: z.enum(MAP_STATES),
+  /** For a loop and the goal: the block whose figures it reads; null when nothing gives them. */
+  reads: InBoth.nullable(),
+  /** Where the person sees it, or sets it. */
+  url: z.string().nullable(),
+});
+export type MapBlock = z.infer<typeof MapBlock>;
+
+/** `GET /v1/projects/:slug/map` (spec 044): what the project is really made of. */
+export const MapResponse = z.object({
+  stages: z.array(z.object({ key: z.enum(MAP_STAGES), blocks: z.array(MapBlock) })),
+});
+export type MapResponse = z.infer<typeof MapResponse>;
+
 // Spec 039: several people on one project. What a member reads is composed field by field.
 export const MemberRole = z.enum(['reader', 'contributor']);
 export type MemberRole = z.infer<typeof MemberRole>;

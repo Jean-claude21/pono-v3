@@ -1319,3 +1319,21 @@ regarder l'effet, recommencer, s'arrêter.
 7. La personne est prévenue une fois, à la fin. Une fin ne relance rien.
 
 **Conséquence** : un objectif prend des semaines. L'écran dit donc toujours ce qu'il attend, et de qui.
+
+## D-069 — Le schéma d'un projet se déduit de ce qu'il utilise (2026-12-24, spec 044)
+
+**Contexte** : la v2 dessinait six étapes fixes. Le 12 décembre, l'auteur a tranché : les blocs viennent des outils et des
+usages réels du projet, boucles comprises.
+
+**Décision** :
+
+1. Quatre lieux, dans le sens du travail : Construire, Version de test, En ligne, Surveiller. Les flèches portent les deux
+   portes de Pono, qui restent fixes.
+2. Un bloc n'existe que si un fait le dit : un agent a travaillé, un site répond, une clé nomme un service, une boucle lit
+   un chiffre. Aucune liste d'outils dans le code ; une catégorie inconnue sert l'application en ligne.
+3. « Choisi » n'est pas « en service » : ce qui a été choisi ou donné après la version en ligne prend effet à la suivante.
+4. Un problème se montre sur son bloc. Rien ne réclame un outil absent.
+5. Lecture de ce que Pono a noté : aucun appel, aucun réveil, aucune donnée nouvelle.
+6. Il s'appelle « Schéma » : « Plan » est la feuille de route.
+
+**Conséquence** : une nouvelle catégorie d'outils, ou un nouvel agent, apparaît sans toucher au schéma.

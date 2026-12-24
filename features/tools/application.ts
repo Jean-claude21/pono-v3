@@ -336,6 +336,40 @@ export async function choicesOf(
   });
 }
 
+export interface ChosenTool {
+  category: Category;
+  /** The adapter, for its logo; its name when Pono still knows it. */
+  kind: string;
+  name: string;
+  /** The person's own label for the account. */
+  account: string;
+  page: string | null;
+  /** What went wrong the last time the account was tried. */
+  problem: string | null;
+  chosenAt: Date;
+}
+
+/** The accounts a project chose, as noted here: no tool is called (spec 044). */
+export async function chosenTools(
+  deps: Pick<ToolsDeps, 'db' | 'hosts'>,
+  accountId: string,
+  projectId: string,
+): Promise<ChosenTool[]> {
+  const found = await withAccount(deps.db, accountId, (c) =>
+    c.query<Omit<ChosenTool, 'name' | 'chosenAt'> & { chosen_at: Date }>(
+      `select p.category, t.kind, t.label as account, p.page, t.problem, p.chosen_at
+       from project_tools p join tool_accounts t on t.id = p.tool_id
+       where p.project_id = $1 order by p.chosen_at, p.category`,
+      [projectId],
+    ),
+  );
+  return found.rows.map(({ chosen_at, ...row }) => ({
+    ...row,
+    name: deps.hosts.find((h) => h.id === row.kind)?.name ?? row.kind,
+    chosenAt: chosen_at,
+  }));
+}
+
 /** What a project uses in each category. */
 export async function projectTools(
   deps: Pick<ToolsDeps, 'db'>,

@@ -3,6 +3,7 @@ import type { MigrationSource } from '@pono/platform';
 
 export {
   goalSeen,
+  keptGoal,
   moveLimits,
   openGoals,
   readGoals,
