@@ -2,19 +2,30 @@ import { z } from 'zod';
 
 export const FILES_MAX = 60;
 export const BYTES_MAX = 600_000;
+/** Pictures (spec 055): one, and all those of a skill. */
+export const IMAGE_MAX = 1_000_000;
+export const IMAGES_MAX = 4_000_000;
 /** At most this many skills of their own for one person. */
 export const OWN_MAX = 50;
 
 export interface SkillFile {
   path: string;
   content: string;
+  /** An image: its bytes in base64. */
+  encoding?: 'base64' | undefined;
 }
 export interface RawFile {
   path: string;
   bytes: Uint8Array;
 }
 
-export const FileList = z.array(z.object({ path: z.string().max(400), content: z.string() }));
+export const FileList = z.array(
+  z.object({
+    path: z.string().max(400),
+    content: z.string(),
+    encoding: z.literal('base64').optional(),
+  }),
+);
 
 export const PONO_KEY = 'pono.';
 export const ponoKey = (name: string) => `${PONO_KEY}${name}`;
@@ -33,6 +44,17 @@ export function textOf(bytes: Uint8Array): string | null {
   }
 }
 
+const starts = (bytes: Uint8Array, at: number, text: string) =>
+  [...text].every((letter, i) => bytes[at + i] === letter.charCodeAt(0));
+
+/** Whether these bytes are the picture their name says: PNG, JPEG or WebP. */
+export function isImage(path: string, bytes: Uint8Array): boolean {
+  const kind = /\.(png|jpe?g|webp)$/i.exec(path)?.[1]?.toLowerCase();
+  if (kind === 'png') return bytes[0] === 0x89 && starts(bytes, 1, 'PNG\r\n\u001a\n');
+  if (kind === 'webp') return starts(bytes, 0, 'RIFF') && starts(bytes, 8, 'WEBP');
+  return !!kind && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+}
+
 /** A path inside the skill's folder and nowhere else, readable by any system. */
 export const safePath = (path: string): boolean =>
   /^[\p{L}\p{N}._ @+()-]+(\/[\p{L}\p{N}._ @+()-]+)*$/u.test(path) &&
@@ -40,7 +62,7 @@ export const safePath = (path: string): boolean =>
   !path.split('/').some((part) => /^\.+$/.test(part) || part.trim() !== part);
 
 export type SkillProblem =
-  'skill_no_file' | 'skill_no_description' | 'skill_too_large' | 'skill_path' | 'skill_several';
+  'skill_no_file' | 'skill_no_description' | 'skill_too_large' | 'skill_path' | 'skill_twice';
 
 /** The folders that hold a SKILL.md, shortest first. */
 export function skillFolders(paths: readonly string[]): string[] {
@@ -83,8 +105,8 @@ export function splitHeader(text: string): { header: string; body: string } {
 }
 
 /**
- * The files of the skill in `folder`: text only, inside the folder, within the limits. What is not
- * text is named in `left`.
+ * The files of the skill in `folder`: text and pictures, inside the folder, within the limits. What
+ * is neither, or a picture too heavy, is named in `left`.
  */
 export function filesIn(
   files: readonly RawFile[],
@@ -92,21 +114,37 @@ export function filesIn(
 ): { files: SkillFile[]; left: string[] } | { problem: SkillProblem } {
   const kept: SkillFile[] = [];
   const left: string[] = [];
+  const names = new Set<string>();
   let bytes = 0;
+  let pictures = 0;
   for (const file of files) {
     if (!file.path.startsWith(folder) || NOISE.test(file.path)) continue;
-    const path = file.path.slice(folder.length);
-    if (!safePath(path)) return { problem: 'skill_path' };
+    const said = file.path.slice(folder.length);
+    if (!safePath(said)) return { problem: 'skill_path' };
+    const path = /^SKILL\.md$/i.test(said) ? 'SKILL.md' : said;
     const content = textOf(file.bytes);
-    if (content === null) {
+    if (content === null && (file.bytes.length > IMAGE_MAX || !isImage(path, file.bytes))) {
       left.push(path);
       continue;
     }
-    bytes += file.bytes.length;
-    kept.push({ path: /^SKILL\.md$/i.test(path) ? 'SKILL.md' : path, content });
-    if (bytes > BYTES_MAX || kept.length > FILES_MAX) return { problem: 'skill_too_large' };
+    // Some systems hold « A.md » and « a.md » as one file.
+    if (names.has(path.toLowerCase())) return { problem: 'skill_twice' };
+    names.add(path.toLowerCase());
+    if (content === null) {
+      pictures += file.bytes.length;
+      kept.push({ path, content: Buffer.from(file.bytes).toString('base64'), encoding: 'base64' });
+    } else {
+      bytes += file.bytes.length;
+      kept.push({ path, content });
+    }
+    if (bytes > BYTES_MAX || pictures > IMAGES_MAX || kept.length > FILES_MAX)
+      return { problem: 'skill_too_large' };
   }
   if (!kept.some((f) => f.path === 'SKILL.md')) return { problem: 'skill_no_file' };
+  // One name cannot be a file and a folder.
+  const isFolder = (part: string, i: number, parts: string[]) =>
+    i < parts.length - 1 && names.has(parts.slice(0, i + 1).join('/'));
+  if ([...names].some((name) => name.split('/').some(isFolder))) return { problem: 'skill_twice' };
   kept.sort((a, b) =>
     a.path === 'SKILL.md' ? -1 : b.path === 'SKILL.md' ? 1 : a.path.localeCompare(b.path),
   );

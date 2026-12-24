@@ -559,13 +559,19 @@ export interface AgentSkill {
   description: string;
   /** Read before any visible change. */
   design: boolean;
-  files: readonly { path: string; content: string }[];
+  files: readonly SkillFile[];
+}
+/** A file written in the agent's home: text, or a picture in base64 (spec 055). */
+export interface SkillFile {
+  path: string;
+  content: string;
+  encoding?: 'base64' | undefined;
 }
 
 /** The files of the skills under a folder of the agent's home. */
-export const filesOfSkills = (skills: readonly AgentSkill[], root: string) =>
+export const filesOfSkills = (skills: readonly AgentSkill[], root: string): SkillFile[] =>
   skills.flatMap((s) =>
-    s.files.map((f) => ({ path: `${root}/${s.name}/${f.path}`, content: f.content })),
+    s.files.map((f) => ({ ...f, path: `${root}/${s.name}/${f.path}` })),
   );
 
 /** What the agent is told about the project's skills (specs 018 and 038e). */

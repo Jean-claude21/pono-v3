@@ -10,13 +10,14 @@
     "typecheck": "vite build --logLevel error && tsc --noEmit"
   },
   "dependencies": {
+    "@pono/contracts": "workspace:*",
+    "@pono/design": "workspace:*",
     "@tanstack/react-router": "^1.170.44",
     "@tanstack/react-start": "^1.169.2",
+    "marked": "^17.0.6",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
-    "srvx": "0.11.22",
-    "@pono/design": "workspace:*",
-    "@pono/contracts": "workspace:*"
+    "srvx": "0.11.22"
   },
   "devDependencies": {
     "@inlang/paraglide-js": "^2.25.4",

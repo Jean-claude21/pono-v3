@@ -78,11 +78,17 @@ describe('the bridge sees commits and keeps no secret in its log', () => {
         type: 'start',
         adapter: 'echo-agent.cjs',
         env: { HOME: home, PATH: process.env.PATH },
-        files: [],
+        files: [
+          { path: 'skills/a/SKILL.md', content: 'Été' },
+          { path: 'skills/a/look/b.png', content: 'iVBORw0KGgoA/w==', encoding: 'base64' },
+        ],
         cwd: work,
       }),
     );
     await until(() => entries.some((e) => e.type === 'started'));
+    // The files of a skill, its pictures byte for byte (055 C5).
+    expect(readFileSync(`${home}/skills/a/SKILL.md`, 'utf8')).toBe('Été');
+    expect(readFileSync(`${home}/skills/a/look/b.png`).toString('base64')).toBe('iVBORw0KGgoA/w==');
     await sh(
       'git init -q && git config user.name t && git config user.email t@t && echo hi > a.txt && git add . && git commit -qm "Add the home page"',
       work,

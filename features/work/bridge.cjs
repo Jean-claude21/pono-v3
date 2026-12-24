@@ -82,7 +82,8 @@ function startAgent(message) {
   for (const file of message.files || []) {
     const target = path.join(home, file.path);
     fs.mkdirSync(path.dirname(target), { recursive: true });
-    fs.writeFileSync(target, file.content, { mode: 0o600 });
+    const content = file.encoding === 'base64' ? Buffer.from(file.content, 'base64') : file.content;
+    fs.writeFileSync(target, content, { mode: 0o600 });
   }
   fs.mkdirSync(message.cwd, { recursive: true });
   watchCommits(message.cwd);

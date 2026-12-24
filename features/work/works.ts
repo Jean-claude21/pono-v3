@@ -106,6 +106,7 @@ import {
   clearSkillsCommand,
   filesOfSkills,
   type AgentSkill,
+  type SkillFile,
 } from './domain.ts';
 
 interface Person {
@@ -1327,7 +1328,7 @@ async function drive(
   session: Session,
   input: {
     env: Record<string, string>;
-    files: { path: string; content: string }[];
+    files: SkillFile[];
     dir: string;
     prompt: string;
     notes: string[];

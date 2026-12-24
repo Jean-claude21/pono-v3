@@ -1406,6 +1406,7 @@ export const SkillsResponse = z.object({
       about: SkillText,
       /** On in every project. */
       always: z.boolean(),
+      files: z.number(),
     }),
   ),
   mine: z.array(
@@ -1414,13 +1415,20 @@ export const SkillsResponse = z.object({
       name: z.string(),
       description: z.string(),
       source: z.string().nullable(),
+      files: z.number(),
       updatedAt: z.string(),
     }),
   ),
 });
 export type SkillsResponse = z.infer<typeof SkillsResponse>;
 
-const SkillFile = z.object({ path: z.string(), content: z.string() });
+/** Text as it is; an image in base64 (spec 055). */
+export const SkillFile = z.object({
+  path: z.string(),
+  content: z.string(),
+  encoding: z.literal('base64').optional(),
+});
+export type SkillFile = z.infer<typeof SkillFile>;
 export const SkillFilesResponse = z.object({ files: z.array(SkillFile) });
 export type SkillFilesResponse = z.infer<typeof SkillFilesResponse>;
 
@@ -1432,7 +1440,7 @@ export const SkillReading = z.object({
       name: z.string(),
       description: z.string(),
       files: z.array(SkillFile),
-      /** Files left out because they are not text. */
+      /** Files left out: neither text nor a picture an agent reads. */
       left: z.array(z.string()),
       source: z.string().nullable(),
     })
