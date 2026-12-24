@@ -41,8 +41,8 @@ export interface MeasuresDeps {
   audience(projectId: string): Promise<Audience | null>;
   own: OwnFigures;
   sources: readonly MeasureSource[];
-  /** What everyone sees: since when; null when nothing is online. */
-  live(projectId: string): Promise<{ since: Date; host: string | null } | null>;
+  /** What everyone sees: since when, the first time; null when nothing is online. */
+  live(projectId: string): Promise<{ since: Date; first: Date; host: string | null } | null>;
   paths(projectId: string): Promise<string[] | null>;
   /** The code of a failure at a tool. */
   problemOf(error: unknown): string;

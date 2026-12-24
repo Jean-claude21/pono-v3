@@ -6,6 +6,7 @@ export {
   forgetProjectTools,
   listTools,
   problemOf,
+  offeredMeasures,
   projectAudience,
   projectHosting,
   projectTools,

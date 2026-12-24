@@ -30,6 +30,7 @@ import {
   checkAddress,
   databaseAccess,
   forgetProjectTools,
+  offeredMeasures,
   projectAudience,
   projectTracker,
   TOOLS_MIGRATIONS,
@@ -475,6 +476,11 @@ describe.skipIf(!serverUrl)('the accounts of a person at outside tools (038d)', 
     expect(opened.at(-1)).toBe('read site/1 pono-shop');
     expect((await ask(anaCookie, 'DELETE', url)).status).toBe(204);
     expect(await projectAudience(deps, projectId)).toBeNull();
+    // What the tools Pono knows would measure, each figure once (042).
+    const offered = offeredMeasures(deps);
+    expect(offered.length).toBeGreaterThan(0);
+    expect(new Set(offered.map((o) => o.measure.key)).size).toBe(offered.length);
+    expect(offered[0]!.tools).toContain('stats');
     delete deps.liveHost;
   });
 

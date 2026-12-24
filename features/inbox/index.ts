@@ -5,6 +5,7 @@ export {
   mailOf,
   releaseKey,
   signalKey,
+  loopKey,
   secretKey,
   specKey,
   type Waiting,

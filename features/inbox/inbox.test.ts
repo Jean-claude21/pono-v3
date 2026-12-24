@@ -21,6 +21,7 @@ import {
   notifyWaiting,
   releaseKey,
   signalKey,
+  loopKey,
   waitingFor,
   type InboxDeps,
   type Waiting,
@@ -329,5 +330,17 @@ describe.skipIf(!adminUrl)('what waits for the person, on a real Postgres (027)'
     expect(await notifyWaiting(at('2026-12-23T02:00:00Z'), event)).toBe('skipped');
     expect(await notifyWaiting(at('2026-12-24T02:00:00Z'), event)).toBe('sent');
     expect(told.at(-1)).toContain('Ton application en ligne a un problème');
+    // A loop that speaks: told once each time (042).
+    const spoke = (since: string): InboxDeps => ({
+      ...with025,
+      others: async () => [
+        { ...failed, kind: 'loop', subject: 'Visiteurs · 40', key: loopKey('l1', new Date(since)) },
+      ],
+    });
+    const loop = { accountId: fay.id, loopId: 'l1' };
+    expect(await notifyWaiting(spoke('2026-12-23T06:00:00Z'), loop)).toBe('sent');
+    expect(await notifyWaiting(spoke('2026-12-23T06:00:00Z'), loop)).toBe('skipped');
+    expect(await notifyWaiting(spoke('2026-12-24T06:00:00Z'), loop)).toBe('sent');
+    expect(told.at(-1)).toContain('Visiteurs · 40');
   });
 });

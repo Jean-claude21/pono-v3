@@ -65,7 +65,7 @@ export type Source = 'console' | 'assistant';
  * Who proposes: the person through a door, the review of the spec before (019), what broke online
  * (028), a contributor of the project (039).
  */
-type ProposedFrom = Source | 'review' | 'routine' | 'production' | 'member';
+type ProposedFrom = Source | 'review' | 'routine' | 'production' | 'member' | 'loop';
 
 export interface Spec {
   id: string;
@@ -95,7 +95,7 @@ export interface Spec {
   verdict: SpecVerdict | null;
   /** The review once on staging (spec 019). */
   review: SpecReview | null;
-  proposedBy: 'person' | 'review' | 'routine' | 'production' | 'member';
+  proposedBy: 'person' | 'review' | 'routine' | 'production' | 'member' | 'loop';
   /** The contributor who proposed it (spec 039); null once their account is gone. */
   proposer: string | null;
   /** Needs nothing from the specs still open: it does not wait for them (spec 038). */
@@ -147,7 +147,8 @@ interface SpecRow {
   version: number;
   ci_retries: number;
   ci_red: { failed: string[]; retries: number } | null;
-  proposed_by: 'person' | 'review' | 'routine' | 'production' | 'member';
+  proposed_by: 'person' | 'review' | 'routine' | 'production' | 'member' | 'loop';
+  loop_level: 'propose' | 'build' | null;
   proposed_member: string | null;
   resume_at: Date | null;
   resumes: number;
@@ -164,7 +165,7 @@ interface SpecRow {
 
 const COLUMNS = `s.id, s.project_id, s.account_id, p.slug, s.number, s.branch, s.title, s.request,
   s.criteria, s.tasks, s.agent, s.state, s.position, s.pr_number, s.pr_url, s.failure, s.created_at, s.updated_at, s.version,
-  s.ci_retries, s.ci_red, s.proposed_by, s.proposed_member, s.resume_at, s.resumes, s.autonomy, s.starts_at, s.held,
+  s.ci_retries, s.ci_red, s.proposed_by, s.proposed_member, s.loop_level, s.resume_at, s.resumes, s.autonomy, s.starts_at, s.held,
   s.independent, s.ask, s.due, s.catching_up,
   exists (select 1 from decisions d where d.spec_id = s.id) as decided`;
 
@@ -370,13 +371,14 @@ export async function proposeSpec(
   source: ProposedFrom,
   /** The contributor's account, when the source is « member »; `person` is always the owner. */
   member?: string,
+  /** How far the loop that proposes it may go (spec 042). */
+  loopLevel?: 'propose' | 'build',
 ): Promise<Spec> {
   const parsed = NewSpec.safeParse(input);
   if (!parsed.success) throw new AppError('invalid_spec', 400);
   if ((source === 'member') !== (member !== undefined)) throw new AppError('invalid_spec', 400);
   // Neither a review, a routine nor a member validates (B3): what they propose waits for the « yes ».
-  const own =
-    source === 'review' || source === 'routine' || source === 'production' || source === 'member';
+  const own = source !== 'console' && source !== 'assistant';
   const spec = own ? { ...parsed.data, launch: false } : parsed.data;
   const project = await findProject(deps.db, person.id, slug);
   if (source === 'routine' && (await rulesOf(deps, project.id)).level === 'signal')
@@ -423,9 +425,9 @@ export async function proposeSpec(
         throw new AppError('spec_active', 409);
     }
     const inserted = await c.query<{ id: string }>(
-      `insert into specs (project_id, account_id, number, branch, title, request, criteria, tasks, agent, state, position, proposed_by, independent, proposed_member)
+      `insert into specs (project_id, account_id, number, branch, title, request, criteria, tasks, agent, state, position, proposed_by, independent, proposed_member, loop_level)
        values ($1, $2, $3, $4, $5, $6, $7, $10, $8, $9,
-         coalesce((select max(position) from specs where project_id = $1), 0) + 1, $11, $12, $13)
+         coalesce((select max(position) from specs where project_id = $1), 0) + 1, $11, $12, $13, $14)
        returning id`,
       [
         project.id,
@@ -441,6 +443,7 @@ export async function proposeSpec(
         own ? source : 'person',
         spec.independent,
         member ?? null,
+        source === 'loop' ? (loopLevel ?? 'propose') : null,
       ],
     );
     const specId = inserted.rows[0]!.id;
@@ -899,8 +902,15 @@ async function mayGoOn(deps: SpecsDeps, row: SpecRow, at: Date): Promise<Date | 
 }
 
 /** What breaks online has a level of its own (spec 028). */
-const levelFor = (rules: Pick<Rules, 'level' | 'production'>, row: Pick<SpecRow, 'proposed_by'>) =>
-  row.proposed_by === 'production' ? (rules.production ?? 'propose') : rules.level;
+const levelFor = (
+  rules: Pick<Rules, 'level' | 'production'>,
+  row: Pick<SpecRow, 'proposed_by' | 'loop_level'>,
+) =>
+  row.proposed_by === 'loop'
+    ? row.loop_level
+    : row.proposed_by === 'production'
+      ? (rules.production ?? 'propose')
+      : rules.level;
 
 /**
  * A spec the review or a routine proposed, with the level « build » (spec 035): started now inside a window,

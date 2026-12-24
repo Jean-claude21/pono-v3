@@ -1280,3 +1280,24 @@ La lire directement donnerait à Pono les clients de la personne, et demanderait
 
 **Conséquence** : les boucles (042) et les objectifs (043) peuvent porter sur ce qui compte pour la personne, sans que
 Pono connaisse son métier.
+
+## D-067 — Une boucle est une phrase gardée comme donnée, lue une fois par jour (2026-12-24, spec 042)
+
+**Contexte** : la personne voit ses chiffres (041, 041b), mais doit penser à les regarder. Pono n'agissait seul que sur ce
+qui casse (028).
+
+**Décision** :
+
+1. Une boucle a quatre parts : un chiffre et son test, ce que la personne veut, jusqu'où Pono va, sur quels projets. Elle ne
+   nomme aucune mesure dans le code : tout ce qu'un projet mesure peut se surveiller.
+2. Avant de garder, Pono répond : oui ; il manque un outil, lequel ; non, et les chiffres les plus proches.
+3. Une lecture par jour, à une heure pile, tous les projets ensemble. C'est la seule lecture sans personne devant l'écran, et
+   elle précise D-065 (point 4). Sans boucle active, aucun réveil.
+4. Elle parle une fois. Elle reparle quand le chiffre est revenu, ou une période entière après la fin de sa spec ou après
+   « J'ai vu ». Jamais tant que sa spec est ouverte.
+5. Un chiffre inconnu, moins de 10 avant pour un pourcentage, ou mesuré depuis trop peu de jours : elle se tait et le dit.
+6. Elle signale ou crée une spec, rien d'autre. Son niveau lui est propre ; « construire » passe par les plages et le budget
+   (D-049). Si la spec ne peut pas être proposée, elle signale.
+7. La phrase s'écrit à un seul endroit (`packages/contracts/loops.ts`) : console, chat et e-mail disent la même chose.
+
+**Conséquence** : les objectifs (043) réutilisent la même lecture et les mêmes mesures.

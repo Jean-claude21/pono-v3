@@ -15,6 +15,7 @@ import {
 } from './labels.ts';
 import { Domain } from './Domain.tsx';
 import { LiveRelease } from './LiveRelease.tsx';
+import { Loops } from './Loops.tsx';
 import { Measures } from './Measures.tsx';
 import { Signals } from './Signals.tsx';
 import { dateOf, Failure, hostOf, Progress } from './parts.tsx';
@@ -44,6 +45,7 @@ export function PublishPane({
         <Signals slug={slug} read={signals} load={load} />
       ) : null}
       {signals?.live ? <Measures slug={slug} watching={releases.watching} moved={signals} /> : null}
+      {signals?.live ? <Loops slug={slug} watching={releases.watching} moved={signals} /> : null}
       <Versions slug={slug} test={read.releases} live={live.releases} />
     </>
   );

@@ -110,6 +110,9 @@ importers:
       '@pono/library':
         specifier: workspace:*
         version: link:../../features/library
+      '@pono/loops':
+        specifier: workspace:*
+        version: link:../../features/loops
       '@pono/measures':
         specifier: workspace:*
         version: link:../../features/measures
@@ -313,6 +316,9 @@ importers:
       '@pono/library':
         specifier: workspace:*
         version: link:../library
+      '@pono/loops':
+        specifier: workspace:*
+        version: link:../loops
       '@pono/measures':
         specifier: workspace:*
         version: link:../measures
@@ -521,6 +527,34 @@ importers:
         specifier: 0.8.4
         version: 0.8.4
 
+  features/loops:
+    dependencies:
+      '@pono/accounts':
+        specifier: workspace:*
+        version: link:../accounts
+      '@pono/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@pono/platform':
+        specifier: workspace:*
+        version: link:../../packages/platform
+      '@pono/projects':
+        specifier: workspace:*
+        version: link:../projects
+      hono:
+        specifier: ^4.13.12
+        version: 4.13.27
+    devDependencies:
+      '@pono/specs':
+        specifier: workspace:*
+        version: link:../specs
+      '@pono/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
+      '@pono/work':
+        specifier: workspace:*
+        version: link:../work
+
   features/measures:
     dependencies:
       '@pono/accounts':
@@ -714,6 +748,9 @@ importers:
       '@pono/library':
         specifier: workspace:*
         version: link:../library
+      '@pono/loops':
+        specifier: workspace:*
+        version: link:../loops
       '@pono/measures':
         specifier: workspace:*
         version: link:../measures

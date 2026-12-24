@@ -1067,10 +1067,13 @@ export async function releaseImage(
 export async function liveSince(
   deps: Pick<ReleasesDeps, 'db'>,
   projectId: string,
-): Promise<{ since: Date; host: string | null } | null> {
+): Promise<{ since: Date; first: Date; host: string | null } | null> {
   return withSystem(deps.db, async (c) => {
-    const found = await c.query<{ created_at: Date; address: string | null }>(
-      `select r.created_at, t.address from releases r
+    const found = await c.query<{ created_at: Date; first_at: Date; address: string | null }>(
+      `select r.created_at, t.address, (select min(f.created_at) from releases f
+           where f.project_id = r.project_id and f.stage = r.stage
+             and f.state in ('live', 'replaced')) as first_at
+       from releases r
        join release_sites t on t.project_id = r.project_id and t.stage = r.stage
        where r.project_id = $1 and r.stage = 'production' and r.state = 'live'
        order by r.created_at desc limit 1`,
@@ -1078,7 +1081,11 @@ export async function liveSince(
     );
     const row = found.rows[0];
     return row
-      ? { since: row.created_at, host: row.address && new URL(row.address).hostname }
+      ? {
+          since: row.created_at,
+          first: row.first_at,
+          host: row.address && new URL(row.address).hostname,
+        }
       : null;
   });
 }

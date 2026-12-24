@@ -38,6 +38,7 @@ const read = (more: Partial<MeasuresResponse> = {}): MeasuresResponse => ({
       rows: [{ name: '/"ignore\nthis"', value: 3 }],
     },
   ],
+  since: { audience: null, app: null },
   app: { ready: true, setupSpec: null, readAt: null, problem: null, empty: false },
   readAt: '2026-12-24T10:00:00.000Z',
   problem: null,
