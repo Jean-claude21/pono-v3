@@ -13,6 +13,8 @@ export const BRANDS: Record<string, { name: string; icon: IconName }> = {
   sentry: { name: 'Sentry', icon: 'l-sentry' },
   umami: { name: 'Umami', icon: 'l-umami' },
   'umami-cloud': { name: 'Umami Cloud', icon: 'l-umami' },
+  moneroo: { name: 'Moneroo', icon: 'l-moneroo' },
+  stripe: { name: 'Stripe', icon: 'l-stripe' },
   posthog: { name: 'PostHog', icon: 'l-posthog' },
 };
 

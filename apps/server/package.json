@@ -18,6 +18,7 @@
     "@pono/adapter-browser": "workspace:*",
     "@pono/adapter-coolify": "workspace:*",
     "@pono/adapter-audience": "workspace:*",
+    "@pono/adapter-payments": "workspace:*",
     "@pono/adapter-error-tracker": "workspace:*",
     "@pono/adapter-dev-identity": "workspace:*",
     "@pono/adapter-github": "workspace:*",

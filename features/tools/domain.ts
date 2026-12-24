@@ -4,6 +4,8 @@ import { TOOL_CATEGORIES } from '@pono/contracts';
 export const Category = z.enum(TOOL_CATEGORIES);
 export type Category = z.infer<typeof Category>;
 
+export type Scope = 'development' | 'production';
+export type Mode = 'test' | 'live';
 const LIVE = ['production'] as const;
 /**
  * What the application receives when a project chooses a tool: how the place is chosen, then the slots
@@ -14,8 +16,10 @@ export const GIVES: Partial<
     Category,
     {
       by: 'place' | 'sender';
-      scopes: readonly ('development' | 'production')[];
+      scopes: readonly Scope[];
       names: Readonly<Record<string, string>>;
+      /** Where, on the application, the tool says something happened. */
+      bell?: string;
     }
   >
 > = {
@@ -23,6 +27,13 @@ export const GIVES: Partial<
     by: 'sender',
     scopes: ['development', 'production'],
     names: { key: 'MAIL_API_KEY', sender: 'MAIL_FROM' },
+  },
+  // The test version takes no real money, and the live one no pretend money.
+  payment: {
+    by: 'place',
+    scopes: ['development', 'production'],
+    names: { provider: 'PAYMENT_WITH', key: 'PAYMENT_SECRET_KEY' },
+    bell: '/api/payments/webhook',
   },
   // The live site only: a trial is neither a visitor nor an incident.
   errors: { by: 'place', scopes: LIVE, names: { dsn: 'ERRORS_DSN' } },
@@ -41,7 +52,9 @@ export const NewTool = z.object({
   address: text(300).default(''),
   /** For a tool that also takes a name and a password: the name, the password being the key. */
   user: text(200).default(''),
-  key: text(4000).min(1),
+  key: text(4000).default(''),
+  /** For a tool with two keys: the one for tests, `key` being the real one. */
+  testKey: text(4000).default(''),
 });
 
 /** What the person chooses for a project in one category. */
@@ -79,6 +92,12 @@ export interface Place {
 
 /** What is sealed: the key, or the name and the password on two lines. */
 export const keyOf = (user: string, key: string) => (user ? `${user}\n${key}` : key);
+
+/** The same for a real key and one for tests; a blank one keeps what was there. */
+export function keysOf(input: { key: string; testKey: string }, before = '\n'): string {
+  const [live, test] = before.split('\n');
+  return `${input.key || live}\n${input.testKey || test}`;
+}
 
 /** The place asked, or the only one there is; `undefined` when the person must choose. */
 export function placeFor(places: readonly Place[], asked: string | null | undefined) {

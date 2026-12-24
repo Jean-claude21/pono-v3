@@ -245,7 +245,7 @@ phases:
         state: todo
       - id: '047'
         name: 'app-payments'
-        state: todo
+        state: done
       - id: '048'
         name: 'any-mcp'
         state: todo

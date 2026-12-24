@@ -3064,6 +3064,16 @@ a.rm-ev:hover {
 .otl-m .st-note {
   padding: 0;
 }
+/* An address to copy at a tool: as wide as a field, shortened on a phone. */
+.otl-bell {
+  display: grid;
+  gap: 4px;
+  max-width: 640px;
+}
+.otl-bell .code-l,
+.otl-bell .code-l > span {
+  min-width: 0;
+}
 .otl-m .acts {
   gap: 4px 16px;
   margin: 0;

@@ -9,8 +9,16 @@ import {
   type ToolsResponse,
 } from '@pono/contracts';
 import * as m from '@/paraglide/messages.js';
+import { CopyLine } from '@/shell/CopyLine.tsx';
 import { AgentReads } from './AgentReads.tsx';
-import { CATEGORY_LABEL, PLACE_LABEL, placeName, planHelp, problemText } from './labels.ts';
+import {
+  bellHelp,
+  CATEGORY_LABEL,
+  PLACE_LABEL,
+  placeName,
+  planHelp,
+  problemText,
+} from './labels.ts';
 import { ToolLogo } from './ToolLogo.tsx';
 import { send, useTools } from './useTools.ts';
 
@@ -204,6 +212,13 @@ function Line({
             <>
               {category === 'email' ? <p className="st-note">{m.tool_email_given()}</p> : null}
               {category === 'hosting' ? <p className="st-note">{m.tool_hosting_kept()}</p> : null}
+              {category === 'payment' && account && choice ? (
+                <Payments
+                  account={account}
+                  choice={choice}
+                  name={kinds.find((k) => k.id === account.kind)?.name ?? ''}
+                />
+              ) : null}
               {category === 'errors' ? (
                 <p className="st-note">
                   {m.tool_errors_sent()}{' '}
@@ -269,10 +284,46 @@ function Line({
   );
 }
 
+/** Which money each version takes, and the address the tool must call when Pono cannot add it. */
+function Payments({
+  account,
+  choice,
+  name,
+}: Readonly<{ account: ToolAccount; choice: Choice; name: string }>) {
+  const todo = choice.bells.filter((b) => !b.set);
+  return (
+    <>
+      <p className="st-note">
+        {account.modes.includes('live') ? m.tool_payment_both() : m.tool_payment_test_only()}{' '}
+        {choice.page ? (
+          <a className="lnk" href={choice.page} target="_blank" rel="noreferrer">
+            {m.tool_payment_see({ name })}
+          </a>
+        ) : null}
+      </p>
+      {todo.length ? (
+        <p className="st-note">
+          {m.tool_payment_bell({ name })} {bellHelp(account.kind)}
+        </p>
+      ) : null}
+      {todo.map((b) => {
+        const version = b.scope === 'production' ? m.tool_bell_live() : m.tool_bell_test();
+        return (
+          <div key={b.scope} className="otl-bell">
+            <span className="st-note">{version}</span>
+            <CopyLine text={b.url} label={version} />
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
 const ICON = {
   hosting: 'i-store',
   database: 'i-box',
   email: 'i-msg',
+  payment: 'i-card',
   errors: 'i-alert',
   audience: 'i-chart',
 } as const;
@@ -280,6 +331,7 @@ const EMPTY: Record<ToolCategory, () => string> = {
   hosting: m.tool_none_hosting,
   database: m.tool_none_database,
   email: m.tool_none_email,
+  payment: m.tool_none_payment,
   errors: m.tool_none_errors,
   audience: m.tool_none_audience,
 };
@@ -287,6 +339,7 @@ const EMPTY: Record<ToolCategory, () => string> = {
 const LEAVE = {
   hosting: m.tool_leave_hosting,
   email: m.tool_leave_email,
+  payment: m.tool_leave_payment,
   errors: m.tool_leave_errors,
   audience: m.tool_leave_audience,
 };
@@ -294,6 +347,7 @@ const LEAVE = {
 const NO_PLACE = {
   hosting: m.tool_no_place,
   email: m.tool_no_domain,
+  payment: m.tool_no_place,
   errors: m.tool_no_team,
   audience: m.tool_no_place,
 };
@@ -373,7 +427,7 @@ function ChooseForm({
             />
           </div>
         ) : null}
-        {account.places.length ? (
+        {account.places.length && category !== 'payment' ? (
           <div className="field">
             <label htmlFor={`${id}-place`}>{PLACE_LABEL[category]()}</label>
             <select
@@ -394,6 +448,7 @@ function ChooseForm({
       {account.places.length ? null : <p className="otl-w">{NO_PLACE[category]()}</p>}
       {category === 'email' ? <p className="st-note">{m.tool_email_plan()}</p> : null}
       {category === 'errors' ? <p className="st-note">{m.tool_errors_plan()}</p> : null}
+      {category === 'payment' ? <p className="st-note">{m.tool_payment_plan()}</p> : null}
       {category === 'audience' ? (
         <p className="st-note">
           {m.tool_audience_plan()} {planHelp(account.kind)}

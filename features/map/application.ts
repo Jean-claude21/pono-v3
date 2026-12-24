@@ -46,8 +46,11 @@ export async function readMap(
     databases: owned.databases,
     domain: owned.domain,
     tools,
-    services: keys.secrets.flatMap(({ scope, host, updatedAt }) =>
-      host ? [{ scope, host, updatedAt: new Date(updatedAt) }] : [],
+    // A key given with a tool belongs to that tool's block.
+    services: keys.secrets.flatMap(({ name, scope, host, updatedAt }) =>
+      host && !tools.some((t) => t.gives.includes(name))
+        ? [{ scope, host, updatedAt: new Date(updatedAt) }]
+        : [],
     ),
     loops,
     goal,

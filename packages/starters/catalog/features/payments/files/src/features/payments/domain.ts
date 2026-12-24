@@ -1,8 +1,9 @@
-import type { VerifiedPayment } from '@/platform/payments.ts';
+import type { PaymentCheck } from '@/platform/payments.ts';
 
 export interface Order {
   id: string;
   label: string;
+  /** In the currency's smallest unit: cents of a euro, francs of a CFA franc. */
   amount: number;
   currency: string;
   email: string;
@@ -10,30 +11,15 @@ export interface Order {
   status: 'pending' | 'paid';
 }
 
-export type Decision =
-  | { pay: true }
-  | {
-      pay: false;
-      why: 'not_success' | 'no_order' | 'unknown_order' | 'currency' | 'amount' | 'already_paid';
-    };
+export type Decision = { pay: true } | { pay: false; why: 'not_paid' | 'currency' | 'amount' };
 
 /**
- * Whether a payment Moneroo verified pays this order: status success, our order in its metadata,
- * the same currency, at least the amount due. Nothing else counts.
+ * Whether a payment opened for this order pays it: paid at the provider, in the same currency, at
+ * least the amount due. An order paid twice keeps both: money really taken is never left out.
  */
-export function decide(payment: VerifiedPayment, order: Order | null): Decision {
-  if (payment.status !== 'success') return { pay: false, why: 'not_success' };
-  if (!payment.metadata.order) return { pay: false, why: 'no_order' };
-  if (!order || order.id !== payment.metadata.order) return { pay: false, why: 'unknown_order' };
+export function decide(payment: PaymentCheck, order: Order): Decision {
+  if (!payment.paid) return { pay: false, why: 'not_paid' };
   if (order.currency !== payment.currency) return { pay: false, why: 'currency' };
   if (payment.amount < order.amount) return { pay: false, why: 'amount' };
-  if (order.status === 'paid') return { pay: false, why: 'already_paid' };
   return { pay: true };
-}
-
-/** Moneroo wants a first and a last name: the last words of the name, or the name again. */
-export function splitName(name: string): { firstName: string; lastName: string } {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  const firstName = words[0] ?? '-';
-  return { firstName, lastName: words.slice(1).join(' ') || firstName };
 }

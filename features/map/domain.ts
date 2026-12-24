@@ -29,6 +29,7 @@ export interface Facts {
     account: string;
     page: string | null;
     problem: string | null;
+    modes?: readonly ('test' | 'live')[];
     chosenAt: Date;
   }[];
   /** The services the application calls with a key given by the person. */
@@ -45,6 +46,7 @@ const PLACE: Partial<Record<string, readonly ('test' | 'online' | 'watch')[]>> =
   hosting: [],
   database: [],
   email: ['test', 'online'],
+  payment: ['test', 'online'],
   errors: ['watch'],
   audience: ['watch'],
 };
@@ -73,6 +75,8 @@ export function mapOf(facts: Facts): MapResponse {
   const toolAt = (place: 'test' | 'online' | 'watch') =>
     facts.tools
       .filter((t) => (PLACE[t.category] ?? ['online']).includes(place))
+      // A tool with two keys serves a version only with the key of that version.
+      .filter((t) => !t.modes?.length || t.modes.includes(place === 'test' ? 'test' : 'live'))
       .map((t) =>
         block({
           id: `${place}-${t.category}`,

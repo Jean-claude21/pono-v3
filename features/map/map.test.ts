@@ -164,6 +164,12 @@ describe.skipIf(!adminUrl)('the map of a project, on Postgres (044)', () => {
        values ($1, $2, 'PAY_KEY', 'production', 'sealed-value', 'api.pay.example', now() - interval '1 day')`,
       [project, ana.id],
     );
+    // Given with the tool: it is part of that tool, not one more service.
+    await run(
+      `insert into app_secrets (project_id, account_id, name, scope, sealed, host)
+       values ($1, $2, 'VISITS_TO', 'production', 'sealed-value', 'stats.example')`,
+      [project, ana.id],
+    );
     expect(await seen()).toMatchObject({
       online: ['site production.example used', 'service api.pay.example used'],
       watch: ['pono Pono used', 'tool Stats next'],

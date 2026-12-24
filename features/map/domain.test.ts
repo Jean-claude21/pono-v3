@@ -56,6 +56,13 @@ describe('what a project is made of (044)', () => {
     expect(at({ databases }, 'online')).toEqual([]);
   });
 
+  it('puts a tool with two keys only where its key serves (047)', () => {
+    const paid = (modes: ('test' | 'live')[]) => ({ tools: [tool('payment', { modes })] });
+    expect(at(paid(['test']), 'test')).toHaveLength(1);
+    expect(at(paid(['test']), 'online')).toEqual([]);
+    expect(at(paid(['test', 'live']), 'online')).toHaveLength(1);
+  });
+
   it('puts what serves where it serves (M1)', () => {
     const facts = {
       agents: [{ agent: 'one', name: 'One' }],
