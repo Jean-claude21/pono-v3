@@ -3921,3 +3921,180 @@ input[type='date'] {
 .sig-past .goal {
   border-top: 1px solid var(--b1);
 }
+/* What the project is made of (044): four places going round, joined by named arrows. */
+.map {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  grid-template:
+    'build to-test test' auto
+    'to-build . to-online' auto
+    'watch to-watch online' auto / minmax(0, 1fr) 132px minmax(0, 1fr);
+}
+.map-build {
+  grid-area: build;
+}
+.map-test {
+  grid-area: test;
+}
+.map-online {
+  grid-area: online;
+}
+.map-watch {
+  grid-area: watch;
+}
+.map-from-build {
+  grid-area: to-test;
+}
+.map-from-test {
+  grid-area: to-online;
+}
+.map-from-online {
+  grid-area: to-watch;
+}
+.map-from-watch {
+  grid-area: to-build;
+}
+.map-l {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.map-l li {
+  display: flex;
+  gap: 12px;
+  padding: 11px 16px;
+}
+.map-l li + li {
+  border-top: 1px solid var(--b1);
+}
+.map-t {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+  justify-items: start;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.map-t :is(a, b) {
+  color: var(--text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.map-t a {
+  text-decoration: underline;
+  text-decoration-color: var(--b2);
+  text-underline-offset: 3px;
+}
+.map-t a:hover {
+  text-decoration-color: currentcolor;
+}
+.map-t small {
+  color: var(--text-2);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.map-e {
+  margin: 0;
+  padding: 14px 16px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+/* An arrow: its words, and a line with a head. Across by default, then up or down. */
+.map-a {
+  display: grid;
+  align-content: center;
+  gap: 8px;
+  padding: 0 10px;
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: center;
+}
+.map-a em {
+  display: none;
+  font-style: normal;
+}
+.map-l + .map-e {
+  border-top: 1px solid var(--b1);
+}
+.map-a i {
+  position: relative;
+  display: block;
+  height: 1px;
+  background: var(--text-2);
+}
+.map-a i::after {
+  position: absolute;
+  top: -3px;
+  right: 0;
+  width: 7px;
+  height: 7px;
+  border: solid var(--text-2);
+  border-width: 1px 1px 0 0;
+  content: '';
+  transform: rotate(45deg);
+}
+.map-from-online i::after {
+  right: auto;
+  left: 0;
+  transform: rotate(-135deg);
+}
+.map-a:is(.map-from-test, .map-from-watch) {
+  grid-auto-flow: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 72px;
+  padding: 8px 0;
+}
+.map-a:is(.map-from-test, .map-from-watch) i {
+  width: 1px;
+  height: 100%;
+  min-height: 56px;
+}
+.map-from-test i::after {
+  top: auto;
+  right: -3px;
+  bottom: 0;
+  transform: rotate(135deg);
+}
+.map-from-watch i::after {
+  top: 0;
+  right: -3px;
+  transform: rotate(-45deg);
+}
+@media (max-width: 860px) {
+  .map {
+    grid-template: none;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .map > li {
+    grid-area: auto;
+  }
+  .map .map-a {
+    grid-auto-flow: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    min-height: 0;
+    padding: 8px 0;
+  }
+  .map-a em {
+    display: inline;
+  }
+  .map .map-a i {
+    width: 1px;
+    height: 100%;
+    min-height: 34px;
+  }
+  .map .map-a:not(.map-from-watch) i::after {
+    top: auto;
+    right: -3px;
+    bottom: 0;
+    left: auto;
+    transform: rotate(135deg);
+  }
+}

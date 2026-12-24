@@ -1,0 +1,30 @@
+{
+  "name": "@pono/map",
+  "private": true,
+  "type": "module",
+  "description": "What a project is really made of, deduced from what it uses.",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@pono/accounts": "workspace:*",
+    "@pono/contracts": "workspace:*",
+    "@pono/goals": "workspace:*",
+    "@pono/handover": "workspace:*",
+    "@pono/loops": "workspace:*",
+    "@pono/projects": "workspace:*",
+    "@pono/releases": "workspace:*",
+    "@pono/secrets": "workspace:*",
+    "@pono/tools": "workspace:*",
+    "@pono/work": "workspace:*",
+    "hono": "^4.13.12"
+  },
+  "devDependencies": {
+    "@pono/platform": "workspace:*",
+    "@pono/specs": "workspace:*",
+    "@pono/testing": "workspace:*"
+  }
+}

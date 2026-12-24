@@ -8,6 +8,8 @@ import {
   type LiveReleasesResponse,
   type LoopsResponse,
   type GoalsResponse,
+  type MapBlock,
+  type MapResponse,
   type ProjectReleasesResponse,
   type ProjectToolsResponse,
   type ToolCategory,
@@ -453,6 +455,23 @@ export const TOOLS = [
             "For leave: the project's name exactly as the person wrote it to confirm; ask them to write it first.",
         },
         language: { type: 'string', enum: ['fr', 'en'], description: 'For sheet.' },
+      },
+      required: ['project'],
+    },
+  },
+  {
+    name: 'project_map',
+    description:
+      'What the project is really made of, going round: build (agents that worked, repository, checks), the test version, what is online (site, domain, database, tools, services called with a key), and what watches it (loops, goal and whose figures they read). Says whose account each thing is on, what serves only from the next release, and what has a problem. Read only. Use it when the person asks what runs their application, or why a tool they linked does nothing yet.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project: { type: 'string', description: "The project's name or slug." },
+        language: {
+          type: 'string',
+          enum: ['fr', 'en'],
+          description: 'For the sentences of loops.',
+        },
       },
       required: ['project'],
     },
@@ -1471,5 +1490,51 @@ export function handoverText(read: HandoverResponse, link: string): string {
     `Keys of the application: ${[...new Set(read.keys.map((k) => k.name))].join(', ') || 'none given'}`,
     next,
     `In the console: ${link}`,
+  ].join('\n');
+}
+
+const MAP_STAGE: Record<MapResponse['stages'][number]['key'], string> = {
+  build: 'Build',
+  test: 'Test version (an accepted spec comes here)',
+  online: 'Online (the person publishes)',
+  watch: 'Watch (what is seen can become a proposed spec)',
+};
+const MAP_EMPTY: Record<MapResponse['stages'][number]['key'], string> = {
+  build: 'nothing yet',
+  test: 'no test version yet',
+  online: 'nothing online yet',
+  watch: 'nothing to watch until the application is online',
+};
+const MAP_STATE: Record<MapBlock['state'], string> = {
+  used: '',
+  next: 'serves from the next release on',
+  paused: 'paused',
+  problem: 'has a problem',
+};
+
+/** What a project is made of, for the chat (spec 044). */
+export function mapText(name: string, map: MapResponse, lang: 'fr' | 'en', page: string): string {
+  const one = (b: MapBlock) =>
+    `- ${[
+      `${b.role === 'tool' ? b.category : b.role}${b.name ? ` ${JSON.stringify(b.name[lang])}` : ''}`,
+      b.via ? `served by ${b.via}` : '',
+      b.atPono ? "on Pono's account" : b.account ? `account ${JSON.stringify(b.account)}` : '',
+      b.reads
+        ? `reads ${b.reads.en}`
+        : ['loop', 'goal'].includes(b.role)
+          ? 'nobody gives its figures any more'
+          : '',
+      MAP_STATE[b.state],
+      b.url?.startsWith('http') ? b.url : '',
+    ]
+      .filter(Boolean)
+      .join(', ')}`;
+  return [
+    `What ${name} is made of:`,
+    ...map.stages.flatMap(({ key, blocks }) => [
+      `${MAP_STAGE[key]}:`,
+      ...(blocks.length ? blocks.map(one) : [`- ${MAP_EMPTY[key]}`]),
+    ]),
+    `The person sees it in the console: ${page}?tab=tools&view=map.`,
   ].join('\n');
 }

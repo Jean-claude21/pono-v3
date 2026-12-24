@@ -34,6 +34,7 @@ import { needsPerson } from '@/specs/labels.ts';
 import type { RequestDraft } from '@/specs/RequestBox.tsx';
 import { SpecsPane } from '@/specs/SpecsPane.tsx';
 import { ProjectSkills } from '@/skills/ProjectSkills.tsx';
+import { ProjectMap } from '@/tools/ProjectMap.tsx';
 import { ProjectTools } from '@/tools/ProjectTools.tsx';
 
 const loadSheet = createServerFn({ method: 'GET' })
@@ -187,6 +188,7 @@ function ProjectSheet() {
   const setView = (view: string) => at.go({ tab, view }, true);
   const tools: PageTab[] = [
     { key: 'tools', label: m.connections_tools() },
+    { key: 'map', label: m.tools_map() },
     { key: 'skills', label: m.nav_skills() },
     { key: 'owns', label: m.tools_owns() },
     { key: 'photos', label: m.photos_title() },
@@ -249,6 +251,9 @@ function ProjectSheet() {
               void releases.load();
             }}
           />
+        </Pane>
+        <Pane on={tool === 'map'}>
+          <ProjectMap slug={slug} on={tab === 'tools' && tool === 'map'} />
         </Pane>
         <Pane on={tool === 'skills'}>
           <ProjectSkills slug={slug} />

@@ -5,6 +5,7 @@ export {
   editLoop,
   feasible,
   figuresOf,
+  keptLoops,
   loopSeen,
   openLoops,
   pauseLoop,

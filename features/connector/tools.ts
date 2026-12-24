@@ -98,6 +98,7 @@ export interface ConnectorDeps {
   loops?: LoopsDeps | undefined;
   /** The figure to reach, one spec at a time (spec 043). */
   goals?: GoalsDeps | undefined;
+  map?: MapDeps | undefined;
   /** Taking a project back and leaving (spec 030). */
   handover?: HandoverDeps | undefined;
   /** Several people on one project (spec 039). */
@@ -176,6 +177,7 @@ import {
   measuresText,
   loopsText,
   goalsText,
+  mapText,
   signalsText,
   specLine,
   TOOLS,
@@ -189,6 +191,7 @@ import {
   readMeasures,
   type MeasuresDeps,
 } from '@pono/measures';
+import { readMap, type MapDeps } from '@pono/map';
 import { goalSeen, moveLimits, readGoals, stopGoal, writeGoal, type GoalsDeps } from '@pono/goals';
 import {
   editLoop,
@@ -1320,6 +1323,19 @@ export async function callTool(
           }
           return said(lines.join('\n'));
         }
+      }
+      case 'project_map': {
+        const project = await projectOf(deps, person, args.project);
+        const map = need(deps.map, 'sandbox_unconfigured');
+        const base = (deps.publicUrl ?? '').replace(/\/$/, '');
+        return text(
+          mapText(
+            project.name,
+            await readMap(map, person, project.slug),
+            args.language === 'en' ? 'en' : 'fr',
+            base ? `${base}/projects/${project.slug}` : 'the project page',
+          ),
+        );
       }
       case 'goals': {
         const project = await projectOf(deps, person, args.project);
