@@ -2,7 +2,7 @@
   "name": "@pono/contracts",
   "private": true,
   "type": "module",
-  "description": "Shapes shared across the server, the console and the chat: zod schemas, no behaviour.",
+  "description": "Shapes shared across the server, the console and the chat: zod schemas, and the words of a loop.",
   "exports": {
     ".": "./index.ts"
   },

@@ -146,6 +146,11 @@ export async function readMeasures(
       ...valued(told?.measures ?? [], 'app', told),
       ...own.flat(),
     ],
+    since: {
+      audience:
+        live && audience ? new Date(Math.max(+live.first, +audience.chosenAt)).toISOString() : null,
+      app: live ? live.first.toISOString() : null,
+    },
     app: {
       ready: tells,
       setupSpec: figureSpec,

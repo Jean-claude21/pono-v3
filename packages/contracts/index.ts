@@ -402,7 +402,9 @@ export const SpecResponse = z.object({
   /** The review once on staging (spec 019), and the next spec it proposed. */
   review: SpecReview.nullable().default(null),
   /** Who proposed the spec: the person (through the assistant or the console) or a review. */
-  proposedBy: z.enum(['person', 'review', 'routine', 'production', 'member']).default('person'),
+  proposedBy: z
+    .enum(['person', 'review', 'routine', 'production', 'member', 'loop'])
+    .default('person'),
   /** The contributor who proposed it (spec 039); null once their account is gone. */
   proposer: z.string().nullable().default(null),
   /** Needs nothing from the specs still open: it does not wait for them (spec 038). */
@@ -553,7 +555,7 @@ export type SummaryResponse = z.infer<typeof SummaryResponse>;
 export const WaitingResponse = z.object({
   items: z.array(
     z.object({
-      kind: z.enum(['validate', 'review', 'stuck', 'limit', 'secret', 'release', 'signal']),
+      kind: z.enum(['validate', 'review', 'stuck', 'limit', 'secret', 'release', 'signal', 'loop']),
       project: z.object({ slug: z.string(), name: z.string() }),
       subject: z.string(),
       verdict: z
@@ -1125,6 +1127,8 @@ export const MeasuresResponse = z.object({
       rows: z.array(z.object({ name: z.string(), value: z.number() })),
     }),
   ),
+  /** Since when each source counts: before, a low figure only says that it is new (042). */
+  since: z.object({ audience: z.string().nullable(), app: z.string().nullable() }),
   /** The application's own figures (041b): whether it can tell them, the spec under way, the last reading. */
   app: z.object({
     ready: z.boolean(),
@@ -1140,6 +1144,69 @@ export const MeasuresResponse = z.object({
   empty: z.boolean(),
 });
 export type MeasuresResponse = z.infer<typeof MeasuresResponse>;
+
+/** `below` and `above` compare with a value; `falls` and `rises` with the period before, in percent. */
+export const LOOP_TESTS = ['below', 'above', 'falls', 'rises'] as const;
+export const LOOP_LEVELS = ['signal', 'propose', 'build'] as const;
+export const MAX_LOOP_ASK = 500;
+
+/** When a figure moves, what Pono does (spec 042). A share is written in percent. */
+export const NewLoop = z.object({
+  /** « source:key » of a measure of the project. */
+  measure: z.string().min(3).max(80),
+  test: z.enum(LOOP_TESTS),
+  value: z.number().min(0).max(1e12),
+  days: z.literal(MEASURE_PERIODS),
+  ask: z.string().trim().max(MAX_LOOP_ASK).default(''),
+  level: z.enum(LOOP_LEVELS).default('propose'),
+  locale: z.enum(['fr', 'en']).default('fr'),
+});
+export type NewLoop = z.infer<typeof NewLoop>;
+
+const LoopMeasure = Measure.extend({ id: z.string() });
+export const LoopSentence = NewLoop.omit({ locale: true });
+export type LoopSentence = z.infer<typeof LoopSentence>;
+export { compares, conditionOf, phraseOf, readingOf, valueFits, type LoopNamed } from './loops.ts';
+
+/** `GET /v1/projects/:slug/loops` (spec 042). */
+export const LoopsResponse = z.object({
+  /** What can be read in this project, with its figures. */
+  measures: z.array(
+    LoopMeasure.extend({
+      source: z.enum(['audience', 'app', 'pono']),
+      days: z.array(
+        z.object({ days: z.number(), now: z.number().nullable(), before: z.number().nullable() }),
+      ),
+    }),
+  ),
+  /** What a tool that is not chosen here would give. */
+  missing: z.array(z.object({ name: InBoth, tools: z.array(z.string()) })),
+  /** Ready phrases on the measures of this project. */
+  templates: z.array(LoopSentence.extend({ phrase: InBoth })),
+  /** The other projects of the person, where the same phrase may be kept. */
+  others: z.array(z.object({ slug: z.string(), name: z.string() })),
+  loops: z.array(
+    LoopSentence.extend({
+      id: z.string(),
+      phrase: InBoth,
+      writtenIn: z.enum(['console', 'assistant']),
+      paused: z.boolean(),
+      last: z
+        .object({
+          at: z.string(),
+          text: InBoth,
+          result: z.enum(['quiet', 'met', 'unknown', 'small', 'early']),
+        })
+        .nullable(),
+      firedAt: z.string().nullable(),
+      /** « Tell me »: it waits to be seen. */
+      waits: z.boolean(),
+      spec: z.object({ id: z.string(), number: z.string(), state: z.string() }).nullable(),
+    }),
+  ),
+  nextReadAt: z.string(),
+});
+export type LoopsResponse = z.infer<typeof LoopsResponse>;
 
 const SkillText = z.object({ fr: z.string(), en: z.string() });
 export const SKILL_FAMILIES = ['design', 'safety', 'features', 'ways'] as const;

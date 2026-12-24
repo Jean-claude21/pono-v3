@@ -660,6 +660,21 @@ export async function projectTracker(
   return row?.page ? { name: hostOf(deps, row.kind).name, page: row.page } : null;
 }
 
+/** What the audience tools Pono knows would measure, each figure with the tools that give it (spec 042). */
+export function offeredMeasures(deps: Pick<ToolsDeps, 'hosts'>) {
+  const offered = new Map<
+    string,
+    { measure: ProjectAudience['measures'][number]; tools: string[] }
+  >();
+  for (const { name, audience } of deps.hosts)
+    for (const measure of audience?.measures ?? []) {
+      const known = offered.get(measure.key);
+      if (known) known.tools.push(name);
+      else offered.set(measure.key, { measure, tools: [name] });
+    }
+  return [...offered.values()];
+}
+
 /** The audience tool a project chose, ready to be read (spec 041); null when none. */
 export interface ProjectAudience {
   name: string;

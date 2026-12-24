@@ -209,7 +209,7 @@ describe.skipIf(!adminUrl)('the figures of a project, on Postgres (041)', () => 
       sources: [
         { measures: [measure('faults')], read: async () => ({ now: { faults: 2 }, before: {} }) },
       ],
-      live: async () => ({ since, host }),
+      live: async () => ({ since, first: since, host }),
       own: {
         pass: (context) => `pass of ${context}`,
         fetch: async (address, init) => {
@@ -313,7 +313,11 @@ describe.skipIf(!adminUrl)('the figures of a project, on Postgres (041)', () => 
     deps.live = async () => null;
     expect((await read()).body).toMatchObject({ live: false, sending: false });
     expect(reads).toBe(0);
-    deps.live = async () => ({ since: new Date('2026-12-19T00:00:00Z'), host });
+    deps.live = async () => ({
+      since: new Date('2026-12-19T00:00:00Z'),
+      first: new Date('2026-12-19T00:00:00Z'),
+      host,
+    });
     // Released before the choice: the visits are told from the next release on.
     expect((await read()).body.sending).toBe(false);
     audience = null;

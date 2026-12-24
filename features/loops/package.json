@@ -1,0 +1,24 @@
+{
+  "name": "@pono/loops",
+  "private": true,
+  "type": "module",
+  "description": "A phrase kept as data: when a figure moves, what Pono does (spec 042).",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@pono/accounts": "workspace:*",
+    "@pono/contracts": "workspace:*",
+    "@pono/platform": "workspace:*",
+    "@pono/projects": "workspace:*",
+    "hono": "^4.13.12"
+  },
+  "devDependencies": {
+    "@pono/specs": "workspace:*",
+    "@pono/testing": "workspace:*",
+    "@pono/work": "workspace:*"
+  }
+}

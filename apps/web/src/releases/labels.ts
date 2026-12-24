@@ -99,6 +99,18 @@ const SIGNAL_PROBLEM: Record<string, () => string> = {
 export const signalProblem = (code: string): string =>
   (SIGNAL_PROBLEM[code] ?? m.release_problem_other)();
 
+const LOOP_PROBLEM: Record<string, () => string> = {
+  invalid_loop: m.loops_problem_invalid,
+  loop_offline: m.loops_problem_offline,
+  loop_measure: m.loops_problem_measure,
+  loop_value: m.loops_value_wrong,
+  loops_full: m.loops_problem_full,
+  not_found: m.loops_problem_gone,
+};
+/** Why a loop was not kept (spec 042). */
+export const loopProblem = (code: string): string =>
+  (LOOP_PROBLEM[code] ?? m.release_problem_other)();
+
 /** Failures before anything moved at the host: the text already says that nothing went live. */
 export const NOTHING_ONLINE: ReadonlySet<string> = new Set([
   'release_database_failed',
