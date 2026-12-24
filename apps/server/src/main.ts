@@ -48,6 +48,7 @@ import {
   type InboxDeps,
 } from '@pono/inbox';
 import { dataLink, deleteAccount, privacyRoutes, type PrivacyDeps } from '@pono/privacy';
+import { handoverRoutes, type HandoverDeps } from '@pono/handover';
 import { resendMailer, resendTool } from '@pono/adapter-resend';
 import {
   chooseDatabase,
@@ -81,6 +82,7 @@ import {
   hostingNoticeRoutes,
   liveSites,
   releaseMoved,
+  releasesSettled,
   releasesRoutes,
   releaseTool,
   lookAtDomains,
@@ -155,6 +157,7 @@ import {
   createDatabase,
   createLogger,
   createVault,
+  databaseCopies,
   loadConfig,
   pingDatabase,
   publicDns,
@@ -398,6 +401,11 @@ const tools: ToolsDeps | undefined =
           glitchtipTool({ fetch: publicFetch }),
           sentryTool(),
         ],
+        ...(databaseHost ? { offerDatabase: (id: string) => databaseHost.offer(id) } : {}),
+        settled: async (projectId) => {
+          if (await projectBusy({ db }, projectId)) throw new AppError('work_running', 409);
+          await releasesSettled(db, projectId);
+        },
         onFailure: (code, error) => incident('tools', code, error),
       }
     : undefined;
@@ -527,6 +535,31 @@ if (projects)
     if (releases) await forgetReleases(releases, input);
     if (tools) await forgetProjectTools(tools, input);
   };
+
+// Taking a project back and leaving (spec 030): only what Pono runs itself is stopped.
+const handover: HandoverDeps | undefined =
+  db && vault && tools && secrets && releases
+    ? {
+        db,
+        vault,
+        publicUrl: config.PONO_PUBLIC_URL,
+        tools,
+        secrets,
+        releases,
+        ...(config.PONO_PG_DUMP_PATH
+          ? {
+              copies: databaseCopies({
+                executable: config.PONO_PG_DUMP_PATH,
+                onFailure: (error) => incident('handover', 'copy_failed', error),
+              }),
+            }
+          : {}),
+        beforeLeave: async (input) => {
+          if (work) await forgetProjectWork(work, input);
+          releases.watch?.gone(input.projectId);
+        },
+      }
+    : undefined;
 
 // Specs drive works (spec 009); works tell specs when they end and when a pull request closes.
 // Specs stopped by a usage limit (037), waiting for a window (035), and the summaries (036): one
@@ -718,6 +751,7 @@ const app = createApp(
                 hostingNoticeRoutes({ deps: releases }),
               ]
             : []),
+          ...(handover ? [handoverRoutes({ deps: handover })] : []),
           ...(signals
             ? [
                 signalsRoutes({ deps: signals, publicUrl: config.PONO_PUBLIC_URL }),
@@ -750,6 +784,7 @@ const app = createApp(
               library,
               releases,
               signals,
+              handover,
               inbox,
               autonomy,
               ...(privacy

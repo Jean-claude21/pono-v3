@@ -164,7 +164,7 @@ phases:
         state: done
       - id: '030'
         name: 'handover'
-        state: todo
+        state: done
       - id: '031'
         name: 'data-protection'
         state: done

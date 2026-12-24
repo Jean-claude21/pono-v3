@@ -347,6 +347,8 @@ export const SKIPPED: Readonly<Record<string, string>> = {
   oauth_tokens: 'only the hash of an access token',
   bench_captures: 'images of a benchmark, listed in bench_entries',
   data_links: 'only the hash of the link that gives this copy',
+  database_moves: 'only databases on their way to the account of the person, for a few seconds',
+  copy_links: 'only the hash of the link that gives a copy of a database',
   signal_setups: 'only which spec adds the reporting of errors, listed in specs',
 };
 

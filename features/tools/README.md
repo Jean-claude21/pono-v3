@@ -7,9 +7,10 @@ The person's own accounts at outside services (spec 038d, D-054).
 - An **account** is a kind, a label, an address when self-hosted, and a key sealed by the vault. It is
   kept only after `probe` answered. No route, journal line or data copy gives the key back.
 - A **project** uses one account per category (`project_tools`): hosting (kept for the release),
-  database (chosen at creation, fixed afterwards), email (a sending-only key made for the project,
+  database (chosen at creation, or taken from Pono later: `takeDatabases`, spec 030), email (a sending-only key made for the project,
   given to its application as `MAIL_API_KEY` and `MAIL_FROM`), errors (a project made or found again at the
   tracker, its address given to the live application as `ERRORS_DSN`; leaving removes nothing there).
 - An account in use is not removed; its key can be replaced by one that reaches the same places.
 - `databaseAccess` gives the key a project's databases were made with: null means Pono's own.
+  Half-way through a move, each database is reached through the account it is on (`database_moves`).
 - Checks run when the person asks, never on a timer.

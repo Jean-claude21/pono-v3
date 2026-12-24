@@ -1135,3 +1135,40 @@ export const ProjectSkillsResponse = z.object({
   ),
 });
 export type ProjectSkillsResponse = z.infer<typeof ProjectSkillsResponse>;
+
+/** `GET /v1/projects/:slug/handover`: whose each thing of a project is (spec 030). Never a value. */
+export const HandoverResponse = z.object({
+  repository: z.object({ name: z.string(), url: z.string() }).nullable(),
+  databases: z.array(
+    z.object({
+      stage: z.enum(['production', 'staging']),
+      owner: z.enum(['person', 'pono']),
+      /** The person's own label for the account, and where they see the database there. */
+      account: z.string().nullable(),
+      page: z.string().nullable(),
+    }),
+  ),
+  /** The databases stopped half-way to this account: taking them again finishes. */
+  moving: z.object({ tool: z.string(), place: z.string(), account: z.string() }).nullable(),
+  sites: z.array(
+    z.object({
+      stage: z.enum(['production', 'staging']),
+      address: z.string(),
+      account: z.string(),
+    }),
+  ),
+  domain: z.object({ name: z.string(), inService: z.boolean() }).nullable(),
+  /** The names of the application's keys, production ones apart. */
+  keys: z.array(z.object({ name: z.string(), scope: z.enum(['development', 'production']) })),
+  /** The accounts that can take the databases. */
+  accounts: z.array(
+    z.object({
+      tool: z.string(),
+      label: z.string(),
+      places: z.array(z.object({ id: z.string(), name: z.string() })),
+    }),
+  ),
+  /** This server can copy a database. */
+  copies: z.boolean(),
+});
+export type HandoverResponse = z.infer<typeof HandoverResponse>;

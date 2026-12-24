@@ -83,6 +83,18 @@ export function neonDatabases(options: {
       const response = await http(`${API}/projects?limit=1&org_id=${options.orgId}`, { headers });
       if (!response.ok) throw new Error(`database host: ${response.status}`);
     },
+    /** Lets a database go to another account (spec 030); the id it is accepted with, for an hour. */
+    async offer(id: string): Promise<string> {
+      const response = await http(`${API}/projects/${encodeURIComponent(id)}/transfer_requests`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ ttl_seconds: 3600 }),
+        signal: AbortSignal.timeout(30_000),
+      });
+      const made = (await response.json().catch(() => ({}))) as { id?: string };
+      if (!response.ok || !made.id) throw new Error(`Neon offer project: ${response.status}`);
+      return made.id;
+    },
     async delete(id: string): Promise<void> {
       const response = await http(`${API}/projects/${id}`, { method: 'DELETE', headers });
       if (response.status !== 200 && response.status !== 404) {

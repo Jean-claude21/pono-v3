@@ -1196,3 +1196,21 @@ au bon moment. L'hébergeur essayé n'accepte que trois changements de domaine p
 
 **Conséquence** : un domaine par projet, sur la version en ligne. Après un retour en arrière, il attend la mise en
 ligne suivante.
+
+## D-062 — Quitter Pono ne supprime rien (2026-12-24, spec 030)
+
+**Contexte** : le code, le site et le domaine étaient déjà à la personne. Ses bases étaient sur le compte de Pono, et la
+seule façon de partir était d'effacer le projet, donc ses bases et son site.
+
+**Décision** :
+
+1. Pono dit à qui est chaque chose, dans les réglages du projet et dans le chat.
+2. Reprendre les bases est un changement de propriétaire chez l'hôte, pas une copie : même adresse, site jamais coupé.
+   La base de staging passe d'abord : si le compte refuse, celle des clients n'a pas bougé.
+3. Entre les deux, chaque base est jointe par la clé du compte où elle est ; recommencer finit le travail.
+4. Quitter et effacer sont deux gestes. Quitter est refusé tant qu'une base est chez Pono.
+5. Une copie SQL va droit à la personne, par un lien qui sert une fois. Pono ne l'écrit nulle part.
+6. La fiche de passation ne contient que des faits du projet et des noms de clés, jamais une valeur.
+
+**Conséquence** : une base se choisit toujours à la création, et ne va ensuite que de Pono vers la personne. `pg_dump` 17
+devient nécessaire sur le serveur (034).

@@ -1,0 +1,27 @@
+{
+  "name": "@pono/handover",
+  "private": true,
+  "type": "module",
+  "description": "Taking a project back and leaving: whose each thing is, a copy of its databases, leaving with everything kept.",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@pono/accounts": "workspace:*",
+    "@pono/contracts": "workspace:*",
+    "@pono/platform": "workspace:*",
+    "@pono/projects": "workspace:*",
+    "@pono/releases": "workspace:*",
+    "@pono/secrets": "workspace:*",
+    "@pono/tools": "workspace:*",
+    "hono": "^4.13.12"
+  },
+  "devDependencies": {
+    "@pono/testing": "workspace:*",
+    "@types/pg": "^8.23.1",
+    "pg": "^8.23.0"
+  }
+}

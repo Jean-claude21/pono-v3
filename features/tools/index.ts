@@ -12,6 +12,7 @@ export {
   type ProjectHosting,
   type ToolsDeps,
 } from './application.ts';
+export { databaseMove, takeDatabases, type DatabaseMove } from './move.ts';
 export { agentTools, callAgentTool, setAgentReads } from './agent.ts';
 export { checkAddress, type Category, type Place } from './domain.ts';
 export type {

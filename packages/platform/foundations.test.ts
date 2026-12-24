@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest';
 import { createTestDatabase, type TestDatabase } from '@pono/testing';
 import {
   bypassesRowLevelSecurity,
@@ -50,6 +50,7 @@ describe.skipIf(!adminUrl)('platform foundations on a real Postgres', () => {
 
   it('refuses a migration edited after it was applied (C2)', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'pono-mig-'));
+    onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
     writeFileSync(join(dir, '0001_x.sql'), 'create table probe (id int);');
     await runMigrations(db, [{ scope: 'probe', dir }]);
     writeFileSync(join(dir, '0001_x.sql'), 'create table probe (id bigint);');
@@ -58,6 +59,7 @@ describe.skipIf(!adminUrl)('platform foundations on a real Postgres', () => {
 
   it('rolls back a failing migration entirely (C3)', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'pono-mig-'));
+    onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
     writeFileSync(join(dir, '0001_bad.sql'), 'create table half (id int); select nope();');
     await expect(runMigrations(db, [{ scope: 'bad', dir }])).rejects.toThrow();
     const left = await db.query("select to_regclass('half') as t");
