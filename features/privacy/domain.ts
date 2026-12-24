@@ -11,6 +11,8 @@ export interface CopiedTable {
   columns: readonly string[];
   /** The column that orders the rows, oldest first. */
   order: string;
+  /** The column that names the person, when they are not the owner of the row (spec 039). */
+  by?: string;
   /** Binary columns (images): the copy says their size in bytes, never their content. */
   sizes?: readonly string[];
 }
@@ -330,6 +332,32 @@ export const COPIED: readonly CopiedTable[] = [
       'created_at',
       'judged_at',
     ],
+  },
+  {
+    table: 'project_invites',
+    key: 'project_invites',
+    order: 'created_at',
+    columns: ['id', 'project_id', 'role', 'expires_at', 'created_at'],
+  },
+  {
+    table: 'project_members',
+    key: 'project_members',
+    order: 'joined_at',
+    columns: ['project_id', 'member_id', 'role', 'joined_at'],
+  },
+  {
+    table: 'project_members',
+    key: 'shared_with_me',
+    order: 'joined_at',
+    by: 'member_id',
+    columns: ['project_id', 'role', 'joined_at'],
+  },
+  {
+    table: 'specs',
+    key: 'my_proposals',
+    order: 'created_at',
+    by: 'proposed_member',
+    columns: ['project_id', 'number', 'title', 'request', 'criteria', 'state', 'created_at'],
   },
   {
     table: 'journal',

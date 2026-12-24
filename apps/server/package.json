@@ -35,6 +35,7 @@
     "@pono/inbox": "workspace:*",
     "@pono/keys": "workspace:*",
     "@pono/library": "workspace:*",
+    "@pono/members": "workspace:*",
     "@pono/methods": "workspace:*",
     "@pono/monitoring": "workspace:*",
     "@pono/platform": "workspace:*",

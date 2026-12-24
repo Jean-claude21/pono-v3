@@ -1,0 +1,33 @@
+{
+  "name": "@pono/members",
+  "private": true,
+  "type": "module",
+  "description": "Several people on one project: one-time invitations, two roles, and what a member may see and propose.",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@pono/accounts": "workspace:*",
+    "@pono/contracts": "workspace:*",
+    "@pono/platform": "workspace:*",
+    "@pono/projects": "workspace:*",
+    "@pono/releases": "workspace:*",
+    "@pono/roadmap": "workspace:*",
+    "@pono/specs": "workspace:*",
+    "@pono/work": "workspace:*",
+    "hono": "^4.13.12",
+    "zod": "^4.6.6"
+  },
+  "devDependencies": {
+    "@pono/inbox": "workspace:*",
+    "@pono/plan": "workspace:*",
+    "@pono/secrets": "workspace:*",
+    "@pono/testing": "workspace:*",
+    "@pono/tools": "workspace:*",
+    "@types/pg": "^8.23.1",
+    "pg": "^8.23.0"
+  }
+}

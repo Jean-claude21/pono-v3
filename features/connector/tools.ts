@@ -19,6 +19,7 @@ import { addPhoto, photosOfProject, type ImagesDeps } from '@pono/images';
 import { listSecrets, requestSecretFor, type SecretsDeps } from '@pono/secrets';
 import { listSkills, projectSkills, turnSkill, type LibraryDeps } from '@pono/library';
 import { listTools, projectTools, takeDatabases, type ToolsDeps } from '@pono/tools';
+import type { MembersDeps } from '@pono/members';
 import {
   copyLink,
   handoverSheet,
@@ -93,6 +94,8 @@ export interface ConnectorDeps {
   signals?: SignalsDeps | undefined;
   /** Taking a project back and leaving (spec 030). */
   handover?: HandoverDeps | undefined;
+  /** Several people on one project (spec 039). */
+  members?: MembersDeps | undefined;
   /** How far Pono goes without the person (spec 035). */
   autonomy?: AutonomyDeps | undefined;
   /** The summary of what waits and moved (spec 036). */
@@ -135,6 +138,7 @@ import {
 import { readAutonomy, setAutonomy, type AutonomyDeps } from '@pono/autonomy';
 import { askSetup, ignoreSignal, readSignals, repairSignal, type SignalsDeps } from '@pono/signals';
 import { readSummary, setSummary, summaryOf, summaryWords, type InboxDeps } from '@pono/inbox';
+import { memberProjects, membersRefusal, ownerPeople } from './members.ts';
 import { routineRun, routineSetup, type RoutineProject } from './routine.ts';
 
 export { INSTRUCTIONS, TOOLS };
@@ -381,6 +385,7 @@ async function screenData(
               }
             : null,
           proposedBy: spec.proposedBy,
+          proposer: spec.proposer,
           failure: spec.failure,
         }
       : null,
@@ -713,6 +718,26 @@ export async function callTool(
           return { ...(await said(`Not done: ${why}.`)), isError: true };
         }
       }
+      case 'project_members':
+      case 'shared_projects': {
+        const members = need(deps.members, 'not_found');
+        try {
+          return text(
+            name === 'shared_projects'
+              ? await memberProjects(members, person, args)
+              : await ownerPeople(
+                  members,
+                  person,
+                  await projectOf(deps, person, args.project),
+                  args,
+                ),
+          );
+        } catch (error) {
+          const why = membersRefusal(error);
+          if (!why) throw error;
+          return { ...text(`Not done: ${why}.`), isError: true };
+        }
+      }
       case 'my_data': {
         const link = await need(deps.privacy, 'privacy_unconfigured').link(person);
         return text(
@@ -828,8 +853,11 @@ export async function callTool(
           const reading = specs.filter((s) => s.state === 'to_review');
           // Specs to review let an independent one through, up to the same number as in Pono (038).
           const active =
-            specs.find((s) => ACTIVE.includes(s.state)) ??
-            (reading.length >= MAX_OPEN ? reading[0] : undefined);
+            specs.find(
+              // What a member proposed never holds the person's own work back (039).
+              (s) =>
+                ACTIVE.includes(s.state) && !(s.state === 'proposed' && s.proposedBy === 'member'),
+            ) ?? (reading.length >= MAX_OPEN ? reading[0] : undefined);
           // The plan is read from the code host only when it can be of use.
           const files = level === 'signal' || active ? null : await filesOf(deps, p.id);
           const map = roadmapNow(files, specs);

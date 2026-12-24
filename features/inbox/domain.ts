@@ -16,6 +16,8 @@ export interface Waiting {
   held: 'no_window' | 'budget' | null;
   /** A spec that repairs what is broken online (spec 028). */
   repairs?: boolean;
+  /** The contributor who proposed the spec (spec 039); null once their account is gone. */
+  from?: string | null;
   /** Where the person decides, from the console's root. */
   path: string;
   /** One e-mail per wait: which spec at which gate, or which secret. */
@@ -87,6 +89,12 @@ const HELD = {
     budget: 'This week’s autonomous work budget is used up: Pono did not start it.',
   },
 } as const;
+const FROM = {
+  fr: (login: string | null) =>
+    `${login ?? 'Un ancien membre du projet'} propose cette spec. Rien ne part sans ton « oui ».`,
+  en: (login: string | null) =>
+    `${login ?? 'A former member of the project'} proposes this spec. Nothing starts without your « yes ».`,
+};
 const RESUMES = {
   fr: (at: string) => `Possible à partir du ${at} UTC.`,
   en: (at: string) => `Possible from ${at} UTC.`,
@@ -119,7 +127,7 @@ export function mailOf(
   const part = (lang: 'fr' | 'en') =>
     [
       `${item.project.name} — ${item.subject}`,
-      LEAD[lang][item.kind],
+      item.from === undefined ? LEAD[lang][item.kind] : FROM[lang](item.from),
       ...(item.held ? [HELD[lang][item.held]] : []),
       ...(item.resumesAt ? [RESUMES[lang](utc(item.resumesAt, lang))] : []),
       ...(item.verdict ? [VERDICT[lang](item.verdict)] : []),
