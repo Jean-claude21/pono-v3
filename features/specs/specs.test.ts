@@ -1066,6 +1066,39 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
     delete deps.onAbandoned;
   });
 
+  it('what a loop proposes follows the level of that loop, and only starts in a window (042: C5)', async () => {
+    const p = await autonomous('loulou', { level: 'signal', opensAt: past });
+    const ask = (request: string, level: 'propose' | 'build') =>
+      proposeSpec(
+        deps,
+        { id: p.account.id, login: 'loulou' },
+        p.slug,
+        { request, criteria: ['It works'] },
+        'loop',
+        undefined,
+        level,
+      );
+    const waits = await ask('Look at the visitors', 'propose');
+    expect(await p.read(waits.id)).toMatchObject({
+      proposedBy: 'loop',
+      gate: 'validate',
+      autostart: null,
+    });
+    await call(p.cookie, `/v1/specs/${waits.id}/decide`, { answer: 'abandon' });
+    p.rules.level = 'propose';
+    p.rules.opensAt = new Date(Date.now() + 3_600_000);
+    const later = await ask('Look at the sales', 'build');
+    expect((await p.read(later.id)).autostart!.at).toBe(p.rules.opensAt.toISOString());
+    await call(p.cookie, `/v1/specs/${later.id}/decide`, { answer: 'abandon' });
+    p.rules.spent = true;
+    const broke = await ask('Look at the budget', 'build');
+    expect((await p.read(broke.id)).autostart).toMatchObject({ at: null, held: 'budget' });
+    await call(p.cookie, `/v1/specs/${broke.id}/decide`, { answer: 'abandon' });
+    Object.assign(p.rules, { spent: false, opensAt: past });
+    const now = await ask('Look at the orders', 'build');
+    expect(await p.read(now.id)).toMatchObject({ state: 'in_progress', gate: null });
+  });
+
   it('« build » inside a window starts at once and stops at « to review », never merged (035: C2)', async () => {
     const p = await autonomous('uma', { level: 'build', opensAt: past });
     const told = waitingCalls.length;

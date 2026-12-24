@@ -1,6 +1,6 @@
 /** What waits for the person's word (spec 027). */
 export type WaitingKind =
-  'validate' | 'review' | 'stuck' | 'limit' | 'secret' | 'release' | 'signal';
+  'validate' | 'review' | 'stuck' | 'limit' | 'secret' | 'release' | 'signal' | 'loop';
 
 export interface Waiting {
   kind: WaitingKind;
@@ -32,6 +32,9 @@ export const releaseKey = (releaseId: string) => `release:${releaseId}`;
 /** A fault that comes back is a new wait. */
 export const signalKey = (signalId: string, since: Date) => `signal:${signalId}:${since.getTime()}`;
 
+/** A loop that speaks again is a new wait. */
+export const loopKey = (loopId: string, since: Date) => `loop:${loopId}:${since.getTime()}`;
+
 const WHAT = {
   fr: {
     validate: 'une spec à valider',
@@ -41,6 +44,7 @@ const WHAT = {
     secret: 'un secret demandé',
     release: 'publication en échec',
     signal: 'un problème en ligne',
+    loop: 'un chiffre à regarder',
   },
   en: {
     validate: 'a spec to validate',
@@ -50,6 +54,7 @@ const WHAT = {
     secret: 'a secret asked',
     release: 'release failed',
     signal: 'a problem online',
+    loop: 'a figure to look at',
   },
 } as const;
 
@@ -61,6 +66,7 @@ const LEAD = {
     limit: 'Ton agent a atteint sa limite d’usage avant de livrer. Relance-le avec « changer ».',
     secret: 'Ton agent a besoin d’un secret de ton application. Tu le donnes dans la console.',
     release: 'La publication ne s’est pas terminée. Tu peux demander la correction ou réessayer.',
+    loop: 'Un chiffre a fait parler une de tes boucles. Regarde-le, puis dis à Pono que tu l’as vu.',
     signal: 'Ton application en ligne a un problème. Tu peux demander la correction ou l’ignorer.',
   },
   en: {
@@ -70,6 +76,7 @@ const LEAD = {
     limit: 'Your agent reached its usage limit before delivering. Start it again with « change ».',
     secret: 'Your agent needs a secret of your application. You give it in the console.',
     release: 'The release did not finish. You can ask for the repair or try again.',
+    loop: 'A figure set off one of your loops. Look at it, then tell Pono you have seen it.',
     signal: 'Your application online has a problem. You can ask for the repair or ignore it.',
   },
 } as const;

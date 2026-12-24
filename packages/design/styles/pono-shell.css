@@ -3750,3 +3750,96 @@ select.in-t option {
     padding-right: 16px;
   }
 }
+/* The loops of a project (042): a sentence with holes, on one line when it fits. */
+.loop-i,
+.loop-f .st-note,
+.loop-f .field,
+.loop-r p {
+  max-width: 72ch;
+}
+.loop-x ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.loop-x li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+  padding: 10px 0;
+  border-top: 1px solid var(--b1);
+}
+.loop-x .btn {
+  flex: none;
+}
+.loop-f {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.loop-f .st-note {
+  margin: -10px 0 0;
+  padding: 0;
+}
+.loop-f :is(.auto-f, .field) .st-note {
+  margin: 0;
+}
+.loop-s {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.loop-s select.in-t {
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+}
+.loop-v {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.loop-v .in-t {
+  width: 96px;
+}
+.loop-v [aria-invalid='true'] {
+  border-color: var(--red);
+}
+.loop-f .loop-wrong {
+  color: var(--red);
+}
+.loop-o {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px 16px;
+}
+.loop-o span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.loop-r {
+  padding-top: 16px;
+  border-top: 1px solid var(--b1);
+}
+.loop-r p {
+  margin: 6px 0 0;
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 560px) {
+  .loop-x li {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .loop-s select.in-t {
+    flex: 1 1 100%;
+  }
+  .loop-s > span:first-child {
+    flex: 1 1 100%;
+  }
+}

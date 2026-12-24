@@ -27,6 +27,7 @@ import { LIBRARY_MIGRATIONS } from '@pono/library';
 import { createTestDatabase, type TestDatabase } from '@pono/testing';
 import { WORK_MIGRATIONS } from '@pono/work';
 import { RELEASES_MIGRATIONS } from '@pono/releases';
+import { LOOPS_MIGRATIONS } from '@pono/loops';
 import { MEASURES_MIGRATIONS } from '@pono/measures';
 import { SIGNALS_MIGRATIONS } from '@pono/signals';
 import {
@@ -92,6 +93,7 @@ describe.skipIf(!adminUrl)('the person’s rights on a real Postgres (031)', () 
       RELEASES_MIGRATIONS,
       SIGNALS_MIGRATIONS,
       MEASURES_MIGRATIONS,
+      LOOPS_MIGRATIONS,
       MEMBERS_MIGRATIONS,
       CONNECTOR_MIGRATIONS,
       MONITORING_MIGRATIONS,

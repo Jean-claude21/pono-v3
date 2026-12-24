@@ -6,7 +6,8 @@ import { devIdentity } from '@pono/adapter-dev-identity';
 import { githubIdentity, publicArchives } from '@pono/adapter-github';
 import { publicSkillDirectory } from '@pono/adapter-skills-directory';
 import { libraryRoutes, projectSkillSet, type LibraryDeps } from '@pono/library';
-import { figuresVariables, measuresRoutes, type MeasuresDeps } from '@pono/measures';
+import { loopsRoutes, openLoops, runLoops, type LoopsDeps } from '@pono/loops';
+import { figuresVariables, measuresRoutes, readMeasures, type MeasuresDeps } from '@pono/measures';
 import { effectiveMethod } from '@pono/methods';
 import { keysRoutes } from '@pono/keys';
 import { githubApp, githubRepositories } from '@pono/adapter-github';
@@ -46,6 +47,7 @@ import {
   notifyWaiting,
   releaseKey,
   sendSummaries,
+  loopKey,
   signalKey,
   type InboxDeps,
 } from '@pono/inbox';
@@ -62,6 +64,7 @@ import {
   callAgentTool,
   projectHosting,
   problemOf,
+  offeredMeasures,
   projectAudience,
   projectTracker,
   type ToolsDeps,
@@ -309,6 +312,17 @@ const inbox: InboxDeps | undefined = db
           path: `/projects/${s.slug}?tab=publish#signals`,
           key: signalKey(s.id, s.since),
         })),
+        ...(await openLoops({ db }, accountId)).map((l) => ({
+          kind: 'loop' as const,
+          project: { slug: l.slug, name: l.name },
+          subject: l.subject,
+          verdict: null,
+          since: l.since,
+          resumesAt: null,
+          held: null,
+          path: `/projects/${l.slug}?tab=publish#loops`,
+          key: loopKey(l.id, l.since),
+        })),
       ],
       wakeAt: (at) => alarmClock.wakeAt(at),
     }
@@ -525,6 +539,27 @@ const measures: MeasuresDeps | undefined =
         onFailure: (code, error) => incident('measures', code, error),
       }
     : undefined;
+// The phrases a person wrote on those figures (spec 042): read once a day, together; none, no alarm.
+const loops: LoopsDeps | undefined =
+  db && measures
+    ? {
+        db,
+        figures: (person, slug, days) => readMeasures(measures, person, slug, days),
+        offered: tools ? offeredMeasures(tools) : [],
+        propose: async (person, slug, input, level) => {
+          if (!specs) throw new AppError('sandbox_unconfigured', 503);
+          return proposeSpec(specs, person, slug, input, 'loop', undefined, level);
+        },
+        onWaiting: async (event) => (inbox ? notifyWaiting(inbox, event) : undefined),
+        onMoved: releaseMoved,
+        wakeAt: (at) => loopsClock.wakeAt(at),
+        onFailure: (code, error) => incident('loops', code, error),
+      }
+    : undefined;
+const loopsClock = alarm(
+  async () => (loops ? runLoops(loops) : null),
+  (error) => incident('loops', 'loops_failed', error),
+);
 // The domains that wait for their records (spec 029); with none, no alarm.
 const domainClock = alarm(
   async () => (releases ? lookAtDomains(releases) : null),
@@ -806,6 +841,7 @@ const app = createApp(
                 signalNoticeRoutes({ deps: signals }),
               ]
             : []),
+          ...(loops ? [loopsRoutes({ deps: loops, publicUrl: config.PONO_PUBLIC_URL })] : []),
           ...(measures
             ? [measuresRoutes({ deps: measures, publicUrl: config.PONO_PUBLIC_URL })]
             : []),
@@ -836,6 +872,7 @@ const app = createApp(
               releases,
               signals,
               measures,
+              loops,
               handover,
               members,
               inbox,
@@ -895,6 +932,8 @@ serve({ fetch: app.fetch, port: config.PORT, hostname: '0.0.0.0' }, ({ port }) =
         (count) => log.info('sites watched', { count }),
         (error) => incident('signals', 'watch_start', error),
       );
+  // The loops written by people: a daily reading missed meanwhile is done now, the next one planned (042).
+  if (loops) void loopsClock.ring();
   // New skills start a bench pass once, when PONO_BENCH=auto (spec 024); never on a timer.
   if (bench) {
     autoBench(bench).then(
