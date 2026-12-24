@@ -1354,3 +1354,20 @@ liste des usages.
 6. Deux exceptions gardées : la base (fixée à la création, reprise par « handover ») et l'hébergement tant qu'un site y vit.
 
 **Conséquence** : une nouvelle catégorie demande une ligne de catalogue, ses mots et un adaptateur, sans migration.
+
+## D-071 — Le paiement d'une application est un outil comme un autre (2026-12-24, spec 047)
+
+**Contexte** : la fonctionnalité prête ne connaissait que Moneroo, et ses clés se collaient à la main dans chaque projet.
+
+**Décision** :
+
+1. Une catégorie « Paiements » ; Moneroo et Stripe d'abord. L'argent va sur le compte de la personne, jamais par Pono.
+2. Un compte porte une clé de test et une clé réelle. La version de test ne reçoit que la première, le site en ligne que la seconde.
+3. L'application ne connaît qu'un contrat ; un seul de ses fichiers sait quel prestataire répond.
+4. L'avis de paiement est une sonnette : seul le numéro est lu, pour un paiement ouvert ici, et le prestataire est interrogé. Il
+   n'y a donc pas de secret de signature à garder.
+5. Pono pose cette sonnette quand l'outil le permet, et sinon donne l'adresse exacte. Un refus n'arrête jamais une mise en ligne.
+6. Remplacer la clé d'un compte la remplace dans les projets : c'est la seule clé qu'une application partage avec son compte.
+
+**Conséquence** : un prestataire de plus demande un adaptateur et une entrée dans la fonctionnalité prête. Remboursements et
+abonnements restent à faire quand une application en aura besoin.

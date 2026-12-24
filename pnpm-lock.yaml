@@ -77,6 +77,9 @@ importers:
       '@pono/adapter-openai':
         specifier: workspace:*
         version: link:../../packages/adapters/openai
+      '@pono/adapter-payments':
+        specifier: workspace:*
+        version: link:../../packages/adapters/payments
       '@pono/adapter-resend':
         specifier: workspace:*
         version: link:../../packages/adapters/resend
@@ -1184,6 +1187,8 @@ importers:
   packages/adapters/netlify: {}
 
   packages/adapters/openai: {}
+
+  packages/adapters/payments: {}
 
   packages/adapters/resend: {}
 

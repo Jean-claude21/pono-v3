@@ -35,6 +35,7 @@ import {
   offeredMeasures,
   projectAudience,
   projectTracker,
+  setBells,
   TOOLS_MIGRATIONS,
   toolsRoutes,
   type AgentTool,
@@ -107,6 +108,9 @@ describe.skipIf(!serverUrl)('the accounts of a person at outside tools (038d)', 
   let ivoCookie: string;
   const mailKeys = new Map<string, string>();
   const opened: string[] = [];
+  /** The addresses the payment tool calls, by version and key. */
+  const bells = new Map<string, string>();
+  let bellRefused = false;
   let places = [{ id: 'team', name: 'Team' }];
   let created: string[] = [];
 
@@ -216,6 +220,47 @@ describe.skipIf(!serverUrl)('the accounts of a person at outside tools (038d)', 
               }),
             },
             audience: { open: async () => ({ values: { to: { value: 'both https://b 1' } } }) },
+          },
+        }),
+        host('pay', 'payment', {
+          testKey: true,
+          probe: async ({ key }) => {
+            const [live, test] = key.split('\n');
+            if (live?.startsWith('test-') || test?.startsWith('live-'))
+              throw Object.assign(new Error('no'), { code: 'tool_key_mode' });
+            return {
+              identity: '',
+              places: [{ id: 'account', name: '' }],
+              modes: [...(test ? ['test' as const] : []), ...(live ? ['live' as const] : [])],
+            };
+          },
+          opens: {
+            payment: {
+              holdsKey: true,
+              open: async ({ key }) => {
+                const [live, test] = key.split('\n');
+                const by = (a?: string, b?: string) => ({
+                  ...(a ? { development: a } : {}),
+                  ...(b ? { production: b } : {}),
+                });
+                return {
+                  values: {
+                    provider: { value: by(test && 'pay', live && 'pay') },
+                    key: { value: by(test, live), host: 'api.pay.example' },
+                  },
+                };
+              },
+              bell: {
+                set: async ({ key }, { scope, url }) => {
+                  if (bellRefused)
+                    throw Object.assign(new Error('no'), { code: 'tool_key_limited' });
+                  bells.set(`${scope} ${key.split('\n')[scope === 'production' ? 0 : 1]}`, url);
+                  return `b-${scope}`;
+                },
+                remove: async ({ key }, { scope }) =>
+                  void bells.delete(`${scope} ${key.split('\n')[scope === 'production' ? 0 : 1]}`),
+              },
+            },
           },
         }),
         host('watch', 'errors', {
@@ -373,6 +418,7 @@ describe.skipIf(!serverUrl)('the accounts of a person at outside tools (038d)', 
         place: 'team',
         sender: null,
         page: null,
+        bells: [],
         agentReads: true,
       },
     ]);
@@ -567,6 +613,69 @@ describe.skipIf(!serverUrl)('the accounts of a person at outside tools (038d)', 
       (await ask(anaCookie, 'GET', '/v1/projects/shop/tools')).text,
     ) as ProjectToolsResponse;
     expect(choices[0]!.sender).toBe('hi@mail.example');
+  });
+
+  it('gives each version its own payment key, and has the tool call it (047 C1, C2, C7, C8)', async () => {
+    await project('shop');
+    const link = (keys: object) => ask(anaCookie, 'POST', '/v1/tools', { kind: 'pay', ...keys });
+    expect((await link({})).code).toBe('tool_invalid');
+    expect((await link({ key: 'test-1' })).code).toBe('tool_key_mode');
+    const { id: tool } = JSON.parse((await link({ testKey: 'test-1' })).text) as { id: string };
+    expect((await list()).accounts[0]!.modes).toEqual(['test']);
+    const url = '/v1/projects/shop/tools/payment';
+    const { rows } = await withSystem(db, (c) =>
+      c.query<{ id: string }>('select id from projects'),
+    );
+    const projectId = rows[0]!.id;
+    const sites: { development?: string; production?: string } = {};
+    deps.addresses = async () => sites;
+    const seen = async () => {
+      const said = await ask(anaCookie, 'GET', '/v1/projects/shop/tools');
+      expect(said.text).not.toMatch(/test-1|live-1/);
+      return (JSON.parse(said.text) as ProjectToolsResponse).choices[0]!.bells;
+    };
+    expect((await ask(anaCookie, 'PUT', url, { tool })).status).toBe(204);
+    const values = async (stage: 'development' | 'production') =>
+      (await releaseSecrets(deps.secrets, ana.id, projectId, stage)) as unknown;
+    const given = (key: string) => ({ PAYMENT_WITH: 'pay', PAYMENT_SECRET_KEY: key });
+    expect(await values('development')).toMatchObject(given('test-1'));
+    expect(JSON.stringify(await values('production'))).not.toContain('PAYMENT');
+    expect(await seen()).toEqual([]);
+
+    // The versions answer: the test one is told, the live one has no key yet.
+    Object.assign(sites, { development: 'https://t.example', production: 'https://shop.example/' });
+    await setBells(deps, ana.id, projectId);
+    await setBells(deps, ana.id, projectId);
+    const at = '/api/payments/webhook';
+    expect([...bells]).toEqual([['development test-1', `https://t.example${at}`]]);
+    expect(await seen()).toEqual([
+      { scope: 'development', url: `https://t.example${at}`, set: true },
+    ]);
+
+    // The real key comes later: the test one stays, the application receives both.
+    const replaced = await ask(anaCookie, 'PUT', `/v1/tools/${tool}/key`, { key: 'live-1' });
+    expect(replaced.status).toBe(204);
+    expect((await list()).accounts[0]!.modes).toEqual(['test', 'live']);
+    expect(await values('development')).toMatchObject(given('test-1'));
+    expect(await values('production')).toMatchObject(given('live-1'));
+    expect([...bells.keys()].sort()).toEqual(['development test-1', 'production live-1']);
+
+    // The site moves; the tool refuses: the person is given the address.
+    sites.production = 'https://new.example';
+    bellRefused = true;
+    await setBells(deps, ana.id, projectId);
+    bellRefused = false;
+    expect((await seen())[1]).toEqual({
+      scope: 'production',
+      url: `https://new.example${at}`,
+      set: false,
+    });
+    expect((await ask(anaCookie, 'DELETE', url)).status).toBe(204);
+    expect(bells.size).toBe(0);
+    expect(JSON.stringify(await values('development'))).not.toContain('PAYMENT');
+    const journal = await withSystem(db, (c) => c.query('select * from journal'));
+    expect(JSON.stringify(journal.rows)).not.toMatch(/test-1|live-1/);
+    delete deps.addresses;
   });
 
   it('takes over the accounts kept before, two of a name included (045 C5)', async () => {

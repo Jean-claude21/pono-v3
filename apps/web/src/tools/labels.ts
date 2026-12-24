@@ -5,6 +5,7 @@ export const CATEGORY_LABEL: Record<ToolCategory, () => string> = {
   hosting: m.tool_hosting,
   database: m.tool_database,
   email: m.tool_email,
+  payment: m.tool_payment,
   errors: m.tool_errors,
   audience: m.tool_audience,
 };
@@ -14,6 +15,7 @@ export const CATEGORY_NOTE: Record<ToolCategory, () => string> = {
   hosting: m.tool_hosting_note,
   database: m.tool_database_note,
   email: m.tool_email_note,
+  payment: m.tool_payment_note,
   errors: m.tool_errors_note,
   audience: m.tool_audience_note,
 };
@@ -23,6 +25,7 @@ export const PLACE_LABEL: Record<ToolCategory, () => string> = {
   hosting: m.tool_place_hosting,
   database: m.tool_place_database,
   email: m.tool_place_email,
+  payment: m.tool_account,
   errors: m.tool_place_errors,
   audience: m.tool_place_audience,
 };
@@ -31,6 +34,7 @@ export const PLACE_LABEL: Record<ToolCategory, () => string> = {
 const PROBLEM: Record<string, () => string> = {
   tool_key_refused: m.tool_error_key_refused,
   tool_key_limited: m.tool_error_key_limited,
+  tool_key_mode: m.tool_error_key_mode,
   tool_api_off: m.tool_error_api_off,
   tool_address_refused: m.tool_error_address,
   tool_unreachable: m.tool_error_unreachable,
@@ -49,6 +53,12 @@ export const problemText = (code: string | null | undefined): string =>
 export function readLabel(what: string): string {
   const text = (m as unknown as Record<string, unknown>)[`tool_read_${what}`];
   return typeof text === 'function' ? (text as () => string)() : what;
+}
+
+/** What the page where a webhook is added asks for besides the address, when that needs saying. */
+export function bellHelp(kind: string): string | null {
+  const text = (m as unknown as Record<string, unknown>)[`tool_bell_${kind.replace('-', '_')}`];
+  return typeof text === 'function' ? (text as () => string)() : null;
 }
 
 /** What Pono does at this kind of tool when a project chooses it, when that needs saying. */

@@ -876,7 +876,14 @@ export const SecretsResponse = z.object({
 export type SecretsResponse = z.infer<typeof SecretsResponse>;
 
 /** The categories of outside tools a project can use (spec 038d). */
-export const TOOL_CATEGORIES = ['hosting', 'database', 'email', 'errors', 'audience'] as const;
+export const TOOL_CATEGORIES = [
+  'hosting',
+  'database',
+  'email',
+  'payment',
+  'errors',
+  'audience',
+] as const;
 const ToolCategory = z.enum(TOOL_CATEGORIES);
 export type ToolCategory = z.infer<typeof ToolCategory>;
 
@@ -900,6 +907,8 @@ export const ToolAccount = z.object({
       fresh: z.boolean().optional(),
     }),
   ),
+  /** For a kind with two keys: those it holds. */
+  modes: z.array(z.enum(['test', 'live'])),
   /** What went wrong at the last check, as a code. */
   problem: z.string().nullable(),
   checkedAt: z.string(),
@@ -917,6 +926,8 @@ export const ToolsResponse = z.object({
       selfHosted: z.boolean(),
       /** It also takes a name and a password. */
       signIn: z.boolean(),
+      /** It has a key for tests and a real one (spec 047). */
+      testKey: z.boolean(),
       /** Where the key is made: an address, or a path on the person's own server. */
       keyPage: z.string(),
       /** What a project's agent can read there, through Pono (spec 038f); empty when nothing. */
@@ -937,6 +948,17 @@ export const ProjectToolsResponse = z.object({
       sender: z.string().nullable(),
       /** Where the person sees this project at the tool. */
       page: z.string().nullable(),
+      /**
+       * The addresses the tool must call on the application (spec 047); `set`: Pono did it, else the
+       * person adds it at the tool.
+       */
+      bells: z.array(
+        z.object({
+          scope: z.enum(['development', 'production']),
+          url: z.string(),
+          set: z.boolean(),
+        }),
+      ),
       /** The project's agent may read it, through Pono. */
       agentReads: z.boolean(),
     }),

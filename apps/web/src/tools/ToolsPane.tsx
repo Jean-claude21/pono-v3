@@ -95,7 +95,14 @@ function KeyField({
   label = m.tool_key(),
   value,
   onChange,
-}: Readonly<{ id: string; label?: string; value: string; onChange: (value: string) => void }>) {
+  required = true,
+}: Readonly<{
+  id: string;
+  label?: string;
+  value: string;
+  onChange: (value: string) => void;
+  required?: boolean;
+}>) {
   const [shown, setShown] = useState(false);
   return (
     <div className="field">
@@ -109,7 +116,7 @@ function KeyField({
           onChange={(e) => onChange(e.target.value)}
           spellCheck={false}
           autoComplete="off"
-          required
+          required={required}
         />
         <button
           type="button"
@@ -159,9 +166,12 @@ function KeyHelp({ kind, address }: Readonly<{ kind: Kind; address: string | nul
 /** What opens the account: its key or, for a kind that also signs in, a name and a password. */
 interface Opening {
   key: string;
+  /** For a kind with two keys. */
+  testKey: string;
   user: string;
 }
-const CLOSED: Opening = { key: '', user: '' };
+const CLOSED: Opening = { key: '', testKey: '', user: '' };
+const given = (opening: Opening) => Boolean(opening.key.trim() || opening.testKey.trim());
 
 function OpeningFields({
   id,
@@ -215,9 +225,19 @@ function OpeningFields({
       ) : (
         <KeyHelp kind={kind} address={address} />
       )}
+      {kind.testKey ? (
+        <KeyField
+          id={`${id}-test`}
+          label={m.tool_test_key()}
+          value={value.testKey}
+          onChange={(testKey) => onChange({ ...value, testKey })}
+          required={false}
+        />
+      ) : null}
       <KeyField
         id={`${id}-key`}
         {...(byName ? { label: m.tool_password() } : {})}
+        {...(kind.testKey ? { label: m.tool_live_key(), required: false } : {})}
         value={value.key}
         onChange={(key) => onChange({ ...value, key })}
       />
@@ -295,7 +315,7 @@ function LinkForm({
         </div>
         <Problem code={problem} />
         <div className="acts">
-          <button type="submit" className="btn pri" disabled={busy || !opening.key.trim()}>
+          <button type="submit" className="btn pri" disabled={busy || !given(opening)}>
             {busy ? m.tool_trying() : m.tool_try_and_link()}
           </button>
           <button type="button" className="btn ghost" onClick={onClose}>
@@ -326,11 +346,14 @@ function Account({
   const path = `/v1/tools/${account.id}`;
   // Some tools only say who it is by its places.
   const places = account.places.map((p) => p.name).join(', ');
+  const modes = account.modes.map((mode) =>
+    mode === 'live' ? m.tool_mode_live() : m.tool_mode_test(),
+  );
   const about =
     // Every site of the account: a long list that says nothing of whose it is.
     account.categories.includes('audience') && account.identity
       ? account.identity
-      : [...new Set([account.identity, places])].filter(Boolean).join(' · ');
+      : [...new Set([account.identity, places, ...modes])].filter(Boolean).join(' · ');
 
   async function act(call: () => Promise<string | null>) {
     setBusy(true);
@@ -385,7 +408,7 @@ function Account({
             />
             <Problem code={problem} />
             <div className="acts">
-              <button type="submit" className="btn pri" disabled={busy || !opening.key.trim()}>
+              <button type="submit" className="btn pri" disabled={busy || !given(opening)}>
                 {busy ? m.tool_trying() : m.tool_try_and_replace()}
               </button>
               <button type="button" className="btn ghost" onClick={() => setMode('rest')}>

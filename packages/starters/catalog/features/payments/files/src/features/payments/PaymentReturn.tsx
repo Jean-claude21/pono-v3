@@ -3,7 +3,7 @@ import { useT } from '@/platform/i18n.ts';
 import { payOrder, type OrderState } from './server.ts';
 import { paymentTexts } from './texts.ts';
 
-/** After Moneroo: « confirmed » only once the payment is verified; never on the address alone. */
+/** Back from the provider: « confirmed » only once the payment is verified; never on the address alone. */
 export function PaymentReturn({
   state,
   label = '',
@@ -24,7 +24,7 @@ export function PaymentReturn({
   );
 }
 
-/** A « Pay » button for an order the server created; sends the buyer to Moneroo's checkout. */
+/** A « Pay » button for an order the server created; sends the buyer to the provider's checkout. */
 export function PayButton({ order }: Readonly<{ order: string }>) {
   const t = useT(paymentTexts);
   const [busy, setBusy] = useState(false);

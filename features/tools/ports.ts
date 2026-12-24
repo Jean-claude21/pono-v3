@@ -1,5 +1,5 @@
 import type { Measure } from '@pono/contracts';
-import type { Category, Place } from './domain.ts';
+import type { Category, Mode, Place, Scope } from './domain.ts';
 
 export interface MeasurePeriod {
   from: Date;
@@ -23,6 +23,8 @@ export type ToolProblem =
   | 'tool_key_refused'
   /** The key is known but lacks rights. */
   | 'tool_key_limited'
+  /** A real key given for tests, or the reverse. */
+  | 'tool_key_mode'
   /** The tool's API is turned off (self-hosted). */
   | 'tool_api_off'
   /** Private, unencrypted or redirecting address. */
@@ -33,12 +35,14 @@ export type ToolProblem =
 export const TOOL_PROBLEMS: readonly ToolProblem[] = [
   'tool_key_refused',
   'tool_key_limited',
+  'tool_key_mode',
   'tool_api_off',
   'tool_address_refused',
   'tool_unreachable',
 ];
 
 export interface ToolAccess {
+  /** Two lines when the tool takes two values: name and password, or real key and test key. */
   key: string;
   /** The address of a self-hosted tool; null for a service with a single address. */
   address: string | null;
@@ -146,10 +150,16 @@ export interface SiteHost {
   remove(access: ToolAccess, made: { id: string | null; keyId: string | null }): Promise<void>;
 }
 
+/** A value for the application: the same everywhere, or one per version (absent: that one has none). */
+export interface Given {
+  value: string | Readonly<Partial<Record<Scope, string>>>;
+  host?: string;
+}
+
 /** What a tool made or found for a project. */
 export interface Opened {
   /** What the application receives, by the slots of `GIVES`; `host` is where that value may be sent. */
-  values: Readonly<Record<string, { value: string; host?: string }>>;
+  values: Readonly<Record<string, Given>>;
   /** Where it really is, when that is not the place asked: a site just made. */
   place?: Place;
   /** Where the person sees the project there. */
@@ -171,6 +181,16 @@ export interface Opening {
   ): Promise<Opened>;
   /** Undoes what `open` made. Absent: what is there is the person's and stays. Already gone is done. */
   close?(access: ToolAccess, issuedId: string): Promise<void>;
+  /** What it gives is the account's own key: given again when that key is replaced. */
+  holdsKey?: boolean;
+  /**
+   * Makes the tool call the application at `url`; answers its id there. Absent, or refused: the
+   * person adds the address at the tool.
+   */
+  bell?: {
+    set(access: ToolAccess, input: { scope: Scope; url: string }): Promise<string>;
+    remove(access: ToolAccess, input: { scope: Scope; id: string }): Promise<void>;
+  };
 }
 
 /** One kind of tool Pono can use, as its adapter gives it. Errors carry a `ToolProblem` as `code`. */
@@ -183,10 +203,12 @@ export interface ToolHost {
   selfHosted: boolean;
   /** It also takes a name and a password: for the versions that make no key. */
   signIn?: boolean;
+  /** It has a real key and one for tests; at least one is given. */
+  testKey?: boolean;
   /** Where the key is made; for a self-hosted tool, a path added to its address. */
   keyPage: string;
   /** Tries the key: whose account it is, and where it can put things. */
-  probe(access: ToolAccess): Promise<{ identity: string; places: Place[] }>;
+  probe(access: ToolAccess): Promise<{ identity: string; places: Place[]; modes?: Mode[] }>;
   /** Databases: taking one that Pono's account made for a project (spec 030). */
   databases?: {
     /** `offer` is what Pono's account gave. Code `database_not_allowed`: the plan has no room. */

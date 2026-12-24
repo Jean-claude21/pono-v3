@@ -1,30 +1,21 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { confirmPayment } from '@/features/payments/store.ts';
 import { db } from '@/platform/db.ts';
-import { signed } from '@/platform/payments.ts';
+import { paymentIn } from '@/platform/payments.ts';
 
 /**
- * Moneroo's webhook. A wrong signature gets 400; a payment.success is verified again with Moneroo
- * and recorded once. 502 when Moneroo cannot be asked: it sends the event again later.
+ * The provider's webhook, used as a doorbell: only the payment's id is read, and the provider itself is
+ * asked. An invented or repeated call therefore pays nothing. 200 once heard (some providers count any
+ * other answer as a failure); 502 when the provider cannot be asked: it calls again later.
  */
 export const Route = createFileRoute('/api/payments/webhook')({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const raw = await request.text();
-        if (
-          !signed(
-            raw,
-            request.headers.get('x-moneroo-signature'),
-            process.env.MONEROO_WEBHOOK_SECRET,
-          )
-        )
-          return new Response('bad signature', { status: 400 });
-        const event = JSON.parse(raw) as { event?: string; data?: { id?: string } };
-        if (event.event !== 'payment.success' || !event.data?.id)
-          return new Response(null, { status: 204 });
-        const state = await confirmPayment(db(), event.data.id);
-        return new Response(null, { status: state ? 204 : 502 });
+        const id = paymentIn(await request.text());
+        if (!id) return new Response('no payment named', { status: 400 });
+        const state = await confirmPayment(db(), id);
+        return new Response(null, { status: state === null ? 502 : 200 });
       },
     },
   },
