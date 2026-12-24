@@ -7,6 +7,20 @@ const API = 'https://api.github.com';
 const b64url = (value: Buffer | string) =>
   Buffer.from(value).toString('base64').replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
 
+interface PullFile {
+  filename: string;
+  status: string;
+  additions: number;
+  deletions: number;
+  patch?: string;
+}
+const FILE_STATE: Record<string, 'added' | 'changed' | 'removed' | 'renamed'> = {
+  added: 'added',
+  copied: 'added',
+  removed: 'removed',
+  renamed: 'renamed',
+};
+
 /**
  * Pono's GitHub App (proof E4): one-hour installation tokens limited to one repository, with
  * explicit permissions (contents and pull requests in write, nothing on workflows), revoked after
@@ -181,6 +195,30 @@ export function githubApp(options: {
         .filter((run) => !['success', 'neutral', 'skipped'].includes(run.conclusion ?? ''))
         .map((run) => run.name);
       return { state: failed.length ? 'failure' : 'success', url, failed };
+    },
+    async files(token: string, fullName: string, number: number) {
+      // A hundred per page; past three pages nobody reads the rest here.
+      const pages = 3;
+      const found: PullFile[] = [];
+      for (let page = 1; page <= pages; page += 1) {
+        const read = await call<PullFile[]>(
+          'GET',
+          `/repos/${fullName}/pulls/${number}/files?per_page=100&page=${page}`,
+          `Bearer ${token}`,
+        );
+        found.push(...read);
+        if (read.length < 100) break;
+      }
+      return {
+        files: found.map((file) => ({
+          path: file.filename,
+          state: FILE_STATE[file.status] ?? ('changed' as const),
+          added: file.additions,
+          removed: file.deletions,
+          patch: file.patch && file.patch.length <= 60_000 ? file.patch : null,
+        })),
+        more: found.length === pages * 100,
+      };
     },
     async merge(
       token: string,

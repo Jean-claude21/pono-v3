@@ -1,5 +1,10 @@
+import { useRouter } from '@tanstack/react-router';
 import type { SpecListResponse, SpecResponse, WorkListResponse } from '@pono/contracts';
+import { Board } from '@/board/Board.tsx';
+import { plannedCards } from '@/board/labels.ts';
+import { useBoard } from '@/board/useBoard.ts';
 import * as m from '@/paraglide/messages.js';
+import type { RoadmapRead } from '@/roadmap/useRoadmap.ts';
 import { tabOf, Views } from '@/shell/Tabs.tsx';
 import { gateNote, needsPerson, SPEC_STATE_LABEL, specStateClass } from '@/specs/labels.ts';
 import { RequestBox, type RequestDraft } from '@/specs/RequestBox.tsx';
@@ -25,9 +30,14 @@ function SpecRow({ slug, spec }: Readonly<{ slug: string; spec: SpecResponse }>)
   );
 }
 
-/** The project's specs by what they ask of the person, and the works of the agent (spec 038b). */
+/** The board is what opens; each list keeps its own address (spec 053). */
+export const isBoard = (view: string | undefined) => view === undefined || view === 'board';
+
+/** The project's board (spec 053), or its specs as lists, and the works of the agent (spec 038b). */
 export function SpecsPane({
-  slug,
+  project,
+  read,
+  on,
   list,
   works,
   view,
@@ -35,7 +45,11 @@ export function SpecsPane({
   draft,
   onDraft,
 }: Readonly<{
-  slug: string;
+  project: { slug: string; name: string };
+  /** The plan, for what it alone holds. */
+  read: RoadmapRead;
+  /** The board is on screen. */
+  on: boolean;
   list: SpecListResponse;
   works: WorkListResponse | null;
   view: string | undefined;
@@ -43,6 +57,30 @@ export function SpecsPane({
   draft: RequestDraft;
   onDraft: (next: RequestDraft) => void;
 }>) {
+  const { slug } = project;
+  const router = useRouter();
+  const board = useBoard(slug, on, null);
+  const choice = (
+    <Views
+      label={m.board_view()}
+      items={[
+        { key: 'board', label: m.home_tab_board() },
+        { key: 'list', label: m.board_list() },
+      ]}
+      current={isBoard(view) ? 'board' : 'list'}
+      onSelect={(key) => onView(key === 'board' ? 'board' : 'decide')}
+    />
+  );
+  if (isBoard(view))
+    return (
+      <Board
+        read={board}
+        slug={slug}
+        planned={read === 'loading' || read === 'failed' ? [] : plannedCards(project, read.roadmap)}
+        bar={choice}
+        onChanged={() => void router.invalidate()}
+      />
+    );
   const groups = {
     decide: list.specs.filter(needsPerson),
     open: list.specs.filter(
@@ -63,7 +101,10 @@ export function SpecsPane({
   return (
     <div className="g-main">
       <div className="g-col">
-        <Views label={m.specs_views()} items={items} current={current} onSelect={onView} />
+        <div className="kbar">
+          {choice}
+          <Views label={m.specs_views()} items={items} current={current} onSelect={onView} />
+        </div>
         {current === 'works' ? (
           <WorksList slug={slug} works={works?.works ?? []} />
         ) : specs.length ? (

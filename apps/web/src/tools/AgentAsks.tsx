@@ -43,7 +43,7 @@ export function AgentAsks({
       {now.length ? (
         <ul className="box-b otl">
           {now.map((ask) => (
-            <Line
+            <AskLine
               key={ask.id}
               ask={ask}
               slug={slug}
@@ -60,7 +60,7 @@ export function AgentAsks({
           <summary>{m.asks_past({ count: String(past.length) })}</summary>
           <ul className="box-b otl">
             {past.map((ask) => (
-              <Line key={ask.id} ask={ask} slug={slug} />
+              <AskLine key={ask.id} ask={ask} slug={slug} />
             ))}
           </ul>
         </details>
@@ -69,7 +69,7 @@ export function AgentAsks({
   );
 }
 
-function Line({
+export function AskLine({
   ask,
   slug,
   onAnswered,

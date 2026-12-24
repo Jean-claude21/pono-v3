@@ -44,6 +44,7 @@ export {
   stagingPaths,
   refreshAppSecrets,
   pullRequestChecks,
+  pullRequestFiles,
   shareProgress,
   worksOfSpec,
   captureKeys,

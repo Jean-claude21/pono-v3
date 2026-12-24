@@ -6,7 +6,7 @@ import { devIdentity } from '@pono/adapter-dev-identity';
 import { githubIdentity, publicArchives } from '@pono/adapter-github';
 import { publicSkillDirectory } from '@pono/adapter-skills-directory';
 import { libraryRoutes, projectSkillSet, type LibraryDeps } from '@pono/library';
-import { goalsRoutes, openGoals, runGoals, type GoalsDeps } from '@pono/goals';
+import { goalsRoutes, openGoals, readEffects, runGoals, type GoalsDeps } from '@pono/goals';
 import { loopsRoutes, openLoops, runLoops, type LoopsDeps } from '@pono/loops';
 import { figuresVariables, measuresRoutes, readMeasures, type MeasuresDeps } from '@pono/measures';
 import { effectiveMethod } from '@pono/methods';
@@ -99,6 +99,7 @@ import {
   hostingNoticeRoutes,
   liveSince,
   onlineSince,
+  specsOnline,
   liveSites,
   releaseMeasures,
   releaseMoved,
@@ -124,6 +125,7 @@ import {
   nextSpecBranch,
   projectBusy,
   pullRequestChecks,
+  pullRequestFiles,
   startVerify,
   startJudge,
   startReview,
@@ -357,6 +359,10 @@ const inbox: InboxDeps | undefined = db
         })),
       ],
       wakeAt: (at) => alarmClock.wakeAt(at),
+      board: {
+        online: (accountId) => specsOnline({ db }, accountId),
+        effects: (accountId) => readEffects({ db }, accountId),
+      },
     }
   : undefined;
 
@@ -742,6 +748,7 @@ const specs: SpecsDeps | undefined =
           release: (projectId, branch) => releaseBranch(work, projectId, branch),
           looks: (specId, merged) => specLooksClosed(work, specId, merged),
           checks: (projectId, number) => pullRequestChecks(work, projectId, number),
+          files: (projectId, number) => pullRequestFiles(work, projectId, number),
           verify: (person, input) => startVerify(work, person, input),
           review: (person, input) => startReview(work, person, input),
           works: async (specId) =>

@@ -89,6 +89,7 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
         continue: async () => ({ id: 'x' }),
         merge: async () => ({ merged: true }),
         checks: async () => ({ state: 'none', url: null }),
+        files: async () => ({ files: [], more: false }),
         works: async (specId) => [...works.values()].filter((w) => w.specId === specId),
       },
     };

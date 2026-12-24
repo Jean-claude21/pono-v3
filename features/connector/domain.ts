@@ -695,7 +695,7 @@ export const TOOLS = [
   {
     name: 'queue',
     description:
-      'Changes how a spec not started yet waits: first (before the others), or independent (it needs nothing from the specs still open, so it does not wait for them; false takes it back). Only when the person asked for it or agreed.',
+      'Changes how a spec not started yet waits: first (before the others), independent (it needs nothing from the specs still open, so it does not wait for them; false takes it back), or start_at (the person chose when it may start: it leaves on that full hour, in its turn; null takes the date back). Only when the person asked for it or agreed.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -703,6 +703,11 @@ export const TOOLS = [
         spec: { type: 'string', description: 'The spec number (such as 003) or its title.' },
         first: { type: 'boolean' },
         independent: { type: 'boolean' },
+        start_at: {
+          type: ['string', 'null'],
+          description:
+            "ISO date and time with the person's offset, such as 2027-01-05T09:00:00+01:00.",
+        },
       },
       required: ['project', 'spec'],
     },
@@ -710,7 +715,7 @@ export const TOOLS = [
   {
     name: 'decide',
     description:
-      "The person's word on a spec: « yes » (validate a proposed spec, or keep a spec to review: it joins the test version), « change » with what to change (a proposed spec then starts with that remark in its request; propose it again when its criteria must change), or « abandon ». Only with what the person said.",
+      "The person's word on a spec: « yes » (validate a proposed spec, or keep a spec to review: it joins the test version), « change » with what to change (a proposed spec then starts with that remark in its request; propose it again when its criteria must change; while the agent works, it reads those words as soon as it ends its turn), or « abandon ». Only with what the person said.",
     inputSchema: {
       type: 'object',
       properties: {

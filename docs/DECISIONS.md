@@ -1390,3 +1390,20 @@ abonnements restent à faire quand une application en aura besoin.
 
 **Conséquence** : un outil qui a un serveur MCP n'a plus besoin d'adaptateur pour servir à l'agent. Les adaptateurs restent pour
 ce que l'application reçoit (clés, adresses). La connexion par page de consentement vient avec la 048b.
+
+## D-073 — Un tableau calculé, jamais rangé à la main (2026-12-24, spec 053)
+
+**Contexte** : l'Accueil disait ce qui attendait la personne, pas ce qui se construisait ni ce qui était livré ; le Plan et les Specs
+montraient le même travail de deux façons.
+
+**Décision** :
+
+1. La colonne d'une carte se calcule à la lecture, depuis l'état réel. Personne ne déplace une carte à la main : il n'y a donc
+   jamais deux vérités.
+2. Cinq colonnes : Prévu, En cours, À toi, Livré, Effet. « À toi » est exactement « À décider ».
+3. L'Accueil s'ouvre sur ce tableau ; un projet n'a qu'un tableau, dans Specs, et celui du Plan le rejoint.
+4. Une seule date se choisit : celle du départ d'une spec prévue, à l'heure pile. Pono n'affiche aucune date de fin.
+5. Un mot écrit pendant que l'agent travaille est gardé et part à la fin de son tour, avant toute relecture.
+6. « Effet » ne montre qu'un essai dont le chiffre a été relu, et dit que la spec n'est pas forcément la seule cause.
+
+**Conséquence** : une nouvelle sorte d'attente entre dans « À décider » et apparaît d'elle-même dans le tableau.

@@ -206,6 +206,10 @@ function fakeWork() {
         throw new Error('the host may fail: the decision still stands');
       },
       checks: async () => ({ state: 'success' as const, url: 'https://code.test/checks' }),
+      files: async () => ({
+        files: [{ path: 'src/a.ts', state: 'changed' as const, added: 2, removed: 1, patch: '@@' }],
+        more: false,
+      }),
       verify: async (
         _person: unknown,
         input: { slug: string; specId: string; criteria: readonly string[] },
@@ -1393,6 +1397,95 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
     expect(
       await json<P>(call(p.cookie, `/v1/specs/${a.id}/decide`, { answer: 'yes' })),
     ).toMatchObject({ state: 'on_staging' });
+  });
+
+  it('words said while the agent works go at its next turn, once, before any reading (053: C5)', async () => {
+    const p = await person('say', 'talk');
+    const a = await launch(p.cookie, 'talk', 'Alpha page', { criteria: ['The page is there'] });
+    const say = (comment: string) =>
+      call(p.cookie, `/v1/specs/${a.id}/decide`, { answer: 'change', comment });
+    expect((await say('In blue')).status).toBe(200);
+    expect(await json<P>(say('And a menu'))).toMatchObject({ gate: 'queued', askWaiting: true });
+    // « yes » means nothing yet, and nobody else may speak.
+    const yes = await call(p.cookie, `/v1/specs/${a.id}/decide`, { answer: 'yes' });
+    expect(yes.status).toBe(409);
+    const verified = work.verifies.length;
+    const told = waitingCalls.length;
+    const started = work.started.length;
+    await workEnded(deps, work.end(a.lastWork!.id, 71));
+    expect(work.started.slice(started)).toMatchObject([
+      { specId: a.id, prompt: 'In blue\n\nAnd a menu' },
+    ]);
+    expect(work.verifies).toHaveLength(verified);
+    expect(waitingCalls).toHaveLength(told);
+    const now = await read(p.cookie, a.id);
+    expect(now).toMatchObject({
+      state: 'in_progress',
+      gate: null,
+      askWaiting: false,
+      prNumber: 71,
+    });
+    await workEnded(deps, work.end(now.lastWork!.id, 71));
+    expect(await read(p.cookie, a.id)).toMatchObject({ state: 'to_review', prNumber: 71 });
+    expect(work.verifies).toHaveLength(verified + 1);
+  });
+
+  it('a chosen date holds a spec, not the others, and starts it once (053: C6)', async () => {
+    const p = await person('dat', 'agenda');
+    const a = await launch(p.cookie, 'agenda', 'Alpha page');
+    const b = await launch(p.cookie, 'agenda', 'Beta page', { independent: true });
+    const c = await launch(p.cookie, 'agenda', 'Gamma page', { independent: true });
+    const startOn = (cookie: string, id: string, at: unknown) =>
+      call(cookie, `/v1/specs/${id}/start-on`, { at });
+    const soon = new Date(Date.now() + 5 * 3_600_000);
+    const hour = new Date(Math.ceil(+soon / 3_600_000) * 3_600_000);
+    const dated = await json<P & { notBefore: string }>(
+      startOn(p.cookie, b.id, soon.toISOString()),
+    );
+    expect(dated).toMatchObject({ state: 'validated', notBefore: hour.toISOString() });
+    expect(+wakes.at(-1)!).toBe(+hour);
+    for (const wrong of ['2020-01-01T00:00:00Z', '2099-01-01T00:00:00Z', 'soon', undefined])
+      expect((await startOn(p.cookie, b.id, wrong)).status).toBe(400);
+    expect((await startOn(p.cookie, a.id, soon.toISOString())).status).toBe(409);
+    const other = await person('not', 'other-agenda');
+    expect((await startOn(other.cookie, b.id, null)).status).toBe(404);
+
+    // Its turn comes before its date: the next one goes.
+    await workEnded(deps, work.end(a.lastWork!.id, 81));
+    expect((await read(p.cookie, c.id)).state).toBe('in_progress');
+    await workEnded(deps, work.end((await read(p.cookie, c.id)).lastWork!.id, 82));
+    expect((await read(p.cookie, b.id)).state).toBe('validated');
+    const started = work.started.length;
+    expect(+(await wakeSpecs(deps))!).toBeLessThanOrEqual(+hour);
+    expect(work.started).toHaveLength(started);
+    const at = new Date(+hour + 1000);
+    await Promise.all([wakeSpecs(deps, at), wakeSpecs(deps, at)]);
+    expect(work.started.slice(started).filter((w) => w.specId === b.id)).toHaveLength(1);
+
+    // « Now » takes the date away.
+    const q = await person('now', 'at-once');
+    const first = await launch(q.cookie, 'at-once', 'Alpha page');
+    const second = await launch(q.cookie, 'at-once', 'Beta page', { independent: true });
+    await startOn(q.cookie, second.id, soon.toISOString());
+    await workEnded(deps, work.end(first.lastWork!.id, 83));
+    expect((await read(q.cookie, second.id)).state).toBe('validated');
+    await call(q.cookie, `/v1/specs/${second.id}/first`, {});
+    expect((await read(q.cookie, second.id)).state).toBe('in_progress');
+  });
+
+  it('gives the files of a pull request to its owner only (053: C7)', async () => {
+    const p = await person('fil', 'code');
+    const a = await launch(p.cookie, 'code', 'Alpha page');
+    expect(await json(call(p.cookie, `/v1/specs/${a.id}/files`))).toEqual({
+      files: [],
+      more: false,
+    });
+    await workEnded(deps, work.end(a.lastWork!.id, 91));
+    expect(await json(call(p.cookie, `/v1/specs/${a.id}/files`))).toMatchObject({
+      files: [{ path: 'src/a.ts', added: 2, removed: 1 }],
+    });
+    const other = await person('spy', 'other-code');
+    expect((await call(other.cookie, `/v1/specs/${a.id}/files`)).status).toBe(404);
   });
 
   it('two pumps at once start one spec only (038: C2)', async () => {

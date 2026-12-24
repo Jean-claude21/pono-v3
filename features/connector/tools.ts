@@ -11,6 +11,7 @@ import {
   listSpecs,
   MAX_OPEN,
   moveFirst,
+  startOn,
   proposeSpec,
   setIndependent,
   type SpecsDeps,
@@ -1741,6 +1742,8 @@ export async function callTool(
         if (args.first === true) spec = await moveFirst(specsDeps, person, spec.id);
         if (typeof args.independent === 'boolean')
           spec = await setIndependent(specsDeps, person, spec.id, args.independent);
+        if (args.start_at !== undefined)
+          spec = await startOn(specsDeps, person, spec.id, { at: args.start_at }, 'assistant');
         return text(`${specLine(spec)}.`);
       }
       case 'decide': {
