@@ -26,6 +26,7 @@ describe('the starter and the ready features (023)', () => {
         'src/start.ts',
         'src/platform/errors.ts',
         'src/platform/visits.ts',
+        'src/figures.ts',
       ]),
     );
     expect(new Set(files.map((f) => f.path)).size).toBe(files.length);
@@ -39,6 +40,7 @@ describe('the starter and the ready features (023)', () => {
       { id: 'database', summary: 'a Postgres database for the application' },
       { id: 'emails', summary: 'send an e-mail from the application' },
       { id: 'errors', summary: 'tell Pono what breaks online' },
+      { id: 'figures', summary: "tell the application's own figures" },
       { id: 'hosting', summary: 'put the application online' },
       { id: 'payments', summary: 'take payments with Moneroo' },
     ]);

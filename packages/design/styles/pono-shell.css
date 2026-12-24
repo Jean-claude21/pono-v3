@@ -3670,6 +3670,21 @@ select.in-t option {
 .fig thead tr:last-child th {
   border-bottom: 1px solid var(--b1);
 }
+.fig .fig-g th {
+  padding-top: 18px;
+  color: var(--text);
+  font-weight: 600;
+}
+.fig-ask {
+  display: grid;
+  grid-template-columns: minmax(0, 420px) auto;
+  gap: 8px 10px;
+  align-items: end;
+  justify-content: start;
+}
+.fig-ask .st-note {
+  grid-column: 1 / -1;
+}
 .fig .good {
   color: var(--green);
 }
@@ -3712,6 +3727,9 @@ select.in-t option {
 @media (max-width: 560px) {
   .fig {
     font-size: 12.5px;
+  }
+  .fig-ask {
+    grid-template-columns: minmax(0, 1fr);
   }
   .fig thead th {
     white-space: normal;

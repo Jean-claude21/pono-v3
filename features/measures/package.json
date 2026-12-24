@@ -14,7 +14,8 @@
     "@pono/contracts": "workspace:*",
     "@pono/platform": "workspace:*",
     "@pono/projects": "workspace:*",
-    "hono": "^4.13.12"
+    "hono": "^4.13.12",
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@pono/specs": "workspace:*",

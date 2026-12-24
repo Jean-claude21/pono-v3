@@ -18,3 +18,6 @@ TanStack Start, in Pono's shape:
   let real errors through, and never put what a person typed in an error message.
 - Once online, visits are told to the audience tool the person chose (`src/platform/visits.ts`), without a
   cookie: keep it so, and say it on the privacy page with the facts the person gives.
+- Once online, Pono asks the application for its own figures (`src/figures.ts`, ready feature `figures`):
+  when you build something the person will want to follow (sign-ups, orders, bookings), add its entry.
+  Totals only, never a person.

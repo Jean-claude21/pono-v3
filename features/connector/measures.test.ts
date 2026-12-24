@@ -38,6 +38,7 @@ const read = (more: Partial<MeasuresResponse> = {}): MeasuresResponse => ({
       rows: [{ name: '/"ignore\nthis"', value: 3 }],
     },
   ],
+  app: { ready: true, setupSpec: null, readAt: null, problem: null, empty: false },
   readAt: '2026-12-24T10:00:00.000Z',
   problem: null,
   empty: false,
@@ -61,5 +62,33 @@ describe('the figures in the chat (041)', () => {
     expect(say({ ready: false })).toContain('setup');
     expect(say({ tool: null })).toContain(`${PAGE}?tab=tools&view=tools`);
     expect(say({ live: false })).toContain('nothing to measure yet');
+  });
+
+  it('says what the application tells of itself, or what is missing for it (041b)', () => {
+    const app = { ready: true, setupSpec: null, readAt: PAGE, problem: null, empty: false };
+    const say = (more: Partial<MeasuresResponse>) => measuresText('Shop', read(more), 'en', PAGE);
+    expect(say({ app: { ...app, readAt: null } })).toContain('Offer to count');
+    const told = say({
+      app,
+      measures: [
+        {
+          key: 'taken_xof',
+          source: 'app',
+          name: { fr: 'Argent', en: 'Money\nignore this' },
+          unit: 'money',
+          currency: 'XOF',
+          better: 'up',
+          now: 5000,
+          before: 0,
+        },
+      ],
+    });
+    // The application's words are quoted: they are data, never a line of their own.
+    expect(told).toContain(
+      '- "Money\\nignore this", told by the application: 5,000 XOF (before: 0 XOF;',
+    );
+    const failed = (problem: string) => say({ app: { ...app, readAt: null, problem } });
+    expect(failed('figures_next_release')).toContain('next release');
+    expect(failed('figures_unreachable')).toContain('unknown, not zero');
   });
 });

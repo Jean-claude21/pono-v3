@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import type { MeasuresResponse } from '@pono/contracts';
 import { requireSession, sameOrigin, type AccountEnv } from '@pono/accounts';
-import { askSetup, readMeasures } from './application.ts';
+import { askFigure, askSetup, readMeasures } from './application.ts';
 import { daysOf } from './domain.ts';
 import type { MeasuresDeps } from './ports.ts';
 
@@ -33,6 +33,15 @@ export function measuresRoutes({ deps, publicUrl }: MeasuresRoutesOptions): Hono
       await askSetup(deps, c.get('account'), c.req.param('slug'), lang, 'console'),
       201,
     );
+  });
+  app.post(`${base}/figure`, async (c) => {
+    const body = (await c.req.json().catch(() => null)) as {
+      what?: unknown;
+      locale?: unknown;
+    } | null;
+    const lang = body?.locale === 'en' ? 'en' : 'fr';
+    const slug = c.req.param('slug');
+    return c.json(await askFigure(deps, c.get('account'), slug, body?.what, lang, 'console'), 201);
   });
   return app;
 }

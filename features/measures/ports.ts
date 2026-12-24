@@ -17,6 +17,14 @@ export interface Audience {
   read(now: Period, before: Period): Promise<Figures>;
 }
 
+/** The live application, asked for its own figures. */
+export interface OwnFigures {
+  /** What a site recognises Pono by, the same each time; never kept. */
+  pass(context: string): string;
+  /** `https` only, never a private address nor a redirect. */
+  fetch(address: string, init: RequestInit): Promise<Response>;
+}
+
 /** Figures Pono already has: a feature declares its measures and gives their values. */
 export interface MeasureSource {
   measures: readonly Measure[];
@@ -31,9 +39,10 @@ export interface MeasureSource {
 export interface MeasuresDeps {
   db: Database;
   audience(projectId: string): Promise<Audience | null>;
+  own: OwnFigures;
   sources: readonly MeasureSource[];
   /** What everyone sees: since when; null when nothing is online. */
-  live(projectId: string): Promise<{ since: Date } | null>;
+  live(projectId: string): Promise<{ since: Date; host: string | null } | null>;
   paths(projectId: string): Promise<string[] | null>;
   /** The code of a failure at a tool. */
   problemOf(error: unknown): string;

@@ -91,6 +91,8 @@ const SIGNAL_PROBLEM: Record<string, () => string> = {
   signal_closed: m.signals_problem_closed,
   measures_ready: m.measures_problem_ready,
   measures_no_tool: m.measures_problem_no_tool,
+  figure_what: m.figures_problem_what,
+  figure_asked: m.figures_problem_asked,
   signals_ready: m.signals_problem_ready,
 };
 /** Why asking for a repair was refused. */

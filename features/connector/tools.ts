@@ -139,7 +139,13 @@ import {
   type SpecView,
 } from './domain.ts';
 import { readAutonomy, setAutonomy, type AutonomyDeps } from '@pono/autonomy';
-import { askSetup as askMeasures, daysOf, readMeasures, type MeasuresDeps } from '@pono/measures';
+import {
+  askFigure,
+  askSetup as askMeasures,
+  daysOf,
+  readMeasures,
+  type MeasuresDeps,
+} from '@pono/measures';
 import { askSetup, ignoreSignal, readSignals, repairSignal, type SignalsDeps } from '@pono/signals';
 import { readSummary, setSummary, summaryOf, summaryWords, type InboxDeps } from '@pono/inbox';
 import { memberProjects, membersRefusal, ownerHelp, ownerPeople } from './members.ts';
@@ -1143,15 +1149,21 @@ export async function callTool(
         const page = base ? `${base}/projects/${project.slug}` : 'the project page';
         const lang = args.language === 'en' ? 'en' : 'fr';
         let first: string | null = null;
-        if (args.action === 'setup')
+        const count = typeof args.count === 'string' && args.count.trim() ? args.count : null;
+        if (count || args.action === 'setup')
           try {
-            await askMeasures(measures, person, project.slug, lang, 'assistant');
-            first = 'The spec that counts the visits is started.';
+            if (count) await askFigure(measures, person, project.slug, count, lang, 'assistant');
+            else await askMeasures(measures, person, project.slug, lang, 'assistant');
+            first = count
+              ? 'The spec that makes the application tell this figure is started.'
+              : 'The spec that counts the visits is started.';
           } catch (error) {
             const code = error instanceof AppError ? error.code : '';
             const why: Record<string, string> = {
               measures_no_tool: 'no audience tool is chosen for this project',
               measures_ready: 'the application counts its visits already',
+              figure_what: 'say what to count in 3 to 200 characters',
+              figure_asked: 'this figure is being asked already',
               agent_not_connected: 'no coding agent is connected',
             };
             if (!why[code]) throw error;
