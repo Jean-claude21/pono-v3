@@ -18,12 +18,12 @@ et effacer le projet efface aussi ses bases et son site.
 
 ## Ce que l'essai a montré (23 décembre 2026, projets jetables chez Neon)
 
-| Fait                                                              | Conséquence                                         |
-| ----------------------------------------------------------------- | --------------------------------------------------- |
-| Le compte de Pono peut demander le transfert d'un projet (201)    | la base change de propriétaire, sans copie          |
-| Une demande s'accepte avec une autre clé que celle de Pono (204)  | un seul geste pour qui a relié son compte           |
-| Adresse et mot de passe ne changent pas (documentation de l'hôte) | le site continue ; rien à remettre en ligne         |
-| Transfert entre deux organisations                                | **pas encore essayé**, à prouver avant de fusionner |
+| Fait                                                              | Conséquence                                              |
+| ----------------------------------------------------------------- | -------------------------------------------------------- |
+| Le compte de Pono peut demander le transfert d'un projet (201)    | la base change de propriétaire, sans copie               |
+| Une demande s'accepte avec une autre clé que celle de Pono (204)  | un seul geste pour qui a relié son compte                |
+| Adresse et mot de passe ne changent pas (documentation de l'hôte) | le site continue ; rien à remettre en ligne              |
+| Transfert entre deux organisations                                | **non essayé** : l'essai reste dans Kete, dit au rapport |
 
 ## Choix
 
@@ -31,7 +31,7 @@ et effacer le projet efface aussi ses bases et son site.
 2. **« Reprendre les bases »** : la personne choisit son compte de base relié ; Pono transfère les deux bases. Le
    projet continue dans Pono, qui passe désormais par la clé de la personne.
 3. **Transfert interrompu** : ce qui est déjà passé n'est pas refait ; recommencer finit le travail. Tant que les
-   deux bases ne sont pas du même côté, le projet le dit et ne met rien en ligne.
+   deux bases ne sont pas du même côté, le projet le dit, et chacune est jointe par la clé du compte où elle est.
 4. **« Télécharger une copie »** : la base de production ou de staging, en SQL standard, sans compte à relier.
 5. **« Quitter Pono en gardant tout »** : Pono oublie le projet et ne supprime ni dépôt, ni base, ni site, ni clé.
    Refusé tant que les bases sont chez Pono. Confirmé en écrivant le nom du projet.
