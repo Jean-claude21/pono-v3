@@ -38,6 +38,7 @@ export {
   specLooksClosed,
   nextSpecBranch,
   previewSpec,
+  projectAgents,
   projectBusy,
   projectFiles,
   stagingPaths,

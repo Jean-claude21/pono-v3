@@ -4,7 +4,7 @@ import {
   type LoopsResponse,
   type MeasuresResponse,
 } from '@pono/contracts';
-import { AppError, recordJournal, withAccount, withSystem } from '@pono/platform';
+import { AppError, recordJournal, withAccount, withSystem, type Database } from '@pono/platform';
 import { findProject } from '@pono/projects';
 import {
   covers,
@@ -461,4 +461,24 @@ async function speak(
   await deps
     .onWaiting?.({ accountId: person.id, loopId: loop.id })
     .catch((error: unknown) => deps.onFailure?.('loop_notice', error));
+}
+
+/** The loops of a project as they are kept: no figure is read (spec 044). */
+export async function keptLoops(
+  db: Database,
+  accountId: string,
+  projectId: string,
+): Promise<{ id: string; measure: string; phrase: { fr: string; en: string }; paused: boolean }[]> {
+  const found = await withAccount(db, accountId, (c) =>
+    c.query<LoopRow>(
+      `select ${COLUMNS} from ${FROM} where l.project_id = $1 order by l.created_at, l.id`,
+      [projectId],
+    ),
+  );
+  return found.rows.map((row) => ({
+    id: row.id,
+    measure: row.measure,
+    phrase: phraseOf(row, row.named),
+    paused: row.paused,
+  }));
 }

@@ -2701,3 +2701,20 @@ export async function refreshAppSecrets(
   if (!written.ok)
     deps.onFailure?.('app_env_mismatch', new Error(`not whole: ${written.mismatches.join(', ')}`));
 }
+
+/** The agents that built something in a project, the last one first (spec 044). */
+export async function projectAgents(
+  db: Database,
+  accountId: string,
+  projectId: string,
+): Promise<{ agent: string; works: number; lastAt: Date }[]> {
+  return withAccount(db, accountId, async (c) => {
+    const found = await c.query<{ agent: string; works: number; lastAt: Date }>(
+      `select agent, count(*)::int as works, max(created_at) as "lastAt" from works
+       where project_id = $1 and kind = 'build' and started_at is not null
+       group by agent order by max(created_at) desc`,
+      [projectId],
+    );
+    return found.rows;
+  });
+}

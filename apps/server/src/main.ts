@@ -56,6 +56,7 @@ import {
 import { dataLink, deleteAccount, privacyRoutes, type PrivacyDeps } from '@pono/privacy';
 import { membersRoutes, type MembersDeps } from '@pono/members';
 import { handoverRoutes, type HandoverDeps } from '@pono/handover';
+import { mapRoutes, type MapDeps } from '@pono/map';
 import { resendMailer, resendTool } from '@pono/adapter-resend';
 import {
   chooseDatabase,
@@ -668,6 +669,15 @@ const handover: HandoverDeps | undefined =
       }
     : undefined;
 
+// What each project is really made of (spec 044): read from what is noted, nothing is called.
+const map: MapDeps | undefined = handover && {
+  db: handover.db,
+  publicUrl: config.PONO_PUBLIC_URL,
+  handover,
+  code: 'github',
+  agents: { claude: 'Claude Code', codex: 'Codex' },
+};
+
 // Specs drive works (spec 009); works tell specs when they end and when a pull request closes.
 // Specs stopped by a usage limit (037), waiting for a window (035), and the summaries (036): one
 // alarm, on the earliest.
@@ -871,6 +881,7 @@ const app = createApp(
             : []),
           ...(members ? [membersRoutes({ deps: members })] : []),
           ...(handover ? [handoverRoutes({ deps: handover })] : []),
+          ...(map ? [mapRoutes(map)] : []),
           ...(signals
             ? [
                 signalsRoutes({ deps: signals, publicUrl: config.PONO_PUBLIC_URL }),
@@ -912,6 +923,7 @@ const app = createApp(
               loops,
               goals,
               handover,
+              map,
               members,
               inbox,
               autonomy,

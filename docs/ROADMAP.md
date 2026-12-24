@@ -170,7 +170,7 @@ Fin de P3 (J4) : une plage de travail autonome réelle livre des specs qui atten
 | 041b own-measures | l'application dit ses propres chiffres (inscriptions, commandes)        | ✅   |
 | 042 written-loops | boucle écrite en phrase, faisabilité en trois réponses, modèles ; écran | ✅   |
 | 043 goals         | objectifs chiffrés, arrêt sur critères ou limite                        | ✅   |
-| 044 derived-plan  | plan déduit des outils réellement utilisés                              | ⏳   |
+| 044 derived-plan  | plan déduit des outils réellement utilisés                              | ✅   |
 
 Fin de P4 (J5) : une boucle écrite par la personne produit une spec utile.
 

@@ -1,4 +1,4 @@
-import { AppError, withSystem, type Database } from '@pono/platform';
+import { AppError, withAccount, withSystem, type Database } from '@pono/platform';
 import { ownVariables, type ReleasesDeps } from './application.ts';
 import { OPEN, type Stage } from './domain.ts';
 
@@ -38,6 +38,25 @@ export async function projectSites(
       domain: named ? { name: named.name, inService: named.state === 'set' } : null,
       variables: ownVariables(deps, accountId, projectId),
     };
+  });
+}
+
+/** The versions that answer now, with the tool that serves each and since when (spec 044). */
+export async function servedSites(
+  deps: Pick<ReleasesDeps, 'db'>,
+  accountId: string,
+  projectId: string,
+): Promise<(OnlineSite & { kind: string; problem: string | null; since: Date })[]> {
+  return withAccount(deps.db, accountId, async (c) => {
+    const found = await c.query<OnlineSite & { kind: string; problem: string | null; since: Date }>(
+      `select s.stage, s.address, t.label as account, t.kind, t.problem, max(r.created_at) as since
+       from release_sites s join tool_accounts t on t.id = s.tool_id
+       join releases r on r.project_id = s.project_id and r.stage = s.stage and r.state = 'live'
+       where s.project_id = $1 and s.address is not null
+       group by s.stage, s.address, t.label, t.kind, t.problem`,
+      [projectId],
+    );
+    return found.rows;
   });
 }
 

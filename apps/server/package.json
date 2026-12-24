@@ -47,6 +47,7 @@
     "@pono/secrets": "workspace:*",
     "@pono/goals": "workspace:*",
     "@pono/loops": "workspace:*",
+    "@pono/map": "workspace:*",
     "@pono/measures": "workspace:*",
     "@pono/signals": "workspace:*",
     "@pono/skills": "workspace:*",
