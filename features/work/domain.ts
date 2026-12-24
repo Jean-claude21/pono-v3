@@ -570,9 +570,7 @@ export interface SkillFile {
 
 /** The files of the skills under a folder of the agent's home. */
 export const filesOfSkills = (skills: readonly AgentSkill[], root: string): SkillFile[] =>
-  skills.flatMap((s) =>
-    s.files.map((f) => ({ ...f, path: `${root}/${s.name}/${f.path}` })),
-  );
+  skills.flatMap((s) => s.files.map((f) => ({ ...f, path: `${root}/${s.name}/${f.path}` })));
 
 /** What the agent is told about the project's skills (specs 018 and 038e). */
 export function skillsNote(skills: readonly AgentSkill[], home: string): string {
