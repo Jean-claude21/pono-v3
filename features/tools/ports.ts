@@ -146,11 +146,39 @@ export interface SiteHost {
   remove(access: ToolAccess, made: { id: string | null; keyId: string | null }): Promise<void>;
 }
 
+/** What a tool made or found for a project. */
+export interface Opened {
+  /** What the application receives, by the slots of `GIVES`; `host` is where that value may be sent. */
+  values: Readonly<Record<string, { value: string; host?: string }>>;
+  /** Where it really is, when that is not the place asked: a site just made. */
+  place?: Place;
+  /** Where the person sees the project there. */
+  page?: string;
+  /** What `close` needs to undo it. */
+  issuedId?: string;
+}
+export interface Opening {
+  open(
+    access: ToolAccess,
+    input: {
+      name: string;
+      place: string;
+      /** The address everyone sees, once there is one. */
+      domain: string | null;
+      /** The person's sender, when the category asks for one. */
+      sender: string | null;
+    },
+  ): Promise<Opened>;
+  /** Undoes what `open` made. Absent: what is there is the person's and stays. Already gone is done. */
+  close?(access: ToolAccess, issuedId: string): Promise<void>;
+}
+
 /** One kind of tool Pono can use, as its adapter gives it. Errors carry a `ToolProblem` as `code`. */
 export interface ToolHost {
   id: string;
   name: string;
-  category: Category;
+  /** What it can do for a project; one account serves each (spec 045). */
+  categories: readonly Category[];
   /** The person gives the address of their own server. */
   selfHosted: boolean;
   /** It also takes a name and a password: for the versions that make no key. */
@@ -159,17 +187,6 @@ export interface ToolHost {
   keyPage: string;
   /** Tries the key: whose account it is, and where it can put things. */
   probe(access: ToolAccess): Promise<{ identity: string; places: Place[] }>;
-  /** E-mails: a key that only sends, from one domain, made and removed for a project. */
-  mail?: {
-    /** The service the application calls, opened in the sandbox's network. */
-    host: string;
-    issue(
-      access: ToolAccess,
-      input: { name: string; place: string },
-    ): Promise<{ id: string; key: string }>;
-    /** Already gone counts as done. */
-    revoke(access: ToolAccess, id: string): Promise<void>;
-  };
   /** Databases: taking one that Pono's account made for a project (spec 030). */
   databases?: {
     /** `offer` is what Pono's account gave. Code `database_not_allowed`: the plan has no room. */
@@ -178,22 +195,11 @@ export interface ToolHost {
     /** Where its owner sees it. */
     page(id: string): string;
   };
-  /** Errors (spec 028b): where a project's live application sends its errors. */
-  errors?: {
-    /** Made at the first call, found again afterwards: nothing is ever removed there. */
-    open(
-      access: ToolAccess,
-      input: { name: string; place: string },
-    ): Promise<{ dsn: string; page: string }>;
-  };
-  /** Audience (spec 041): the visits of a project's live application. */
+  /** What it opens for a project that chooses it, by category: the same contract for all (spec 045). */
+  opens?: Partial<Record<Category, Opening>>;
+  /** Audience (spec 041): the figures of a project's live application. */
   audience?: {
     measures: readonly Measure[];
-    /** The site chosen, or one of this name, made at the first call only. `to`: `VISITS_TO`. */
-    open(
-      access: ToolAccess,
-      input: { name: string; place: string; domain: string | null },
-    ): Promise<{ place: Place; page: string; to: string }>;
     /** The figures of this site alone. */
     read(
       access: ToolAccess,

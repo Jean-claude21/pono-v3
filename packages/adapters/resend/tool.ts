@@ -31,7 +31,7 @@ export function resendTool(options: { fetch?: Fetch } = {}) {
   return {
     id: 'resend',
     name: 'Resend',
-    category: 'email' as const,
+    categories: ['email'] as const,
     selfHosted: false,
     /** What an agent may read, through Pono (spec 038f): the state of the project's own domain. */
     agent: {
@@ -63,23 +63,31 @@ export function resendTool(options: { fetch?: Fetch } = {}) {
         .map((d) => ({ id: d.id, name: d.name }));
       return { identity: places.map((p) => p.name).join(', ') || 'Resend', places };
     },
-    mail: {
-      host: 'api.resend.com',
-      async issue(
-        { key }: { key: string; address: string | null },
-        input: { name: string; place: string },
-      ) {
-        const made = await call<{ id: string; token: string }>(key, 'POST', '/api-keys', {
-          name: input.name.slice(0, 50),
-          permission: 'sending_access',
-          domain_id: input.place,
-        });
-        return { id: made.id, key: made.token };
-      },
-      async revoke({ key }: { key: string; address: string | null }, id: string) {
-        await call(key, 'DELETE', `/api-keys/${encodeURIComponent(id)}`).catch((error) => {
-          if ((error as { status?: number }).status !== 404) throw error;
-        });
+    opens: {
+      /** A key that only sends, from one domain, made and removed with the choice. */
+      email: {
+        async open(
+          { key }: { key: string; address: string | null },
+          input: { name: string; place: string; sender: string | null },
+        ) {
+          const made = await call<{ id: string; token: string }>(key, 'POST', '/api-keys', {
+            name: input.name.slice(0, 50),
+            permission: 'sending_access',
+            domain_id: input.place,
+          });
+          return {
+            issuedId: made.id,
+            values: {
+              key: { value: made.token, host: 'api.resend.com' },
+              sender: { value: input.sender ?? '' },
+            },
+          };
+        },
+        async close({ key }: { key: string; address: string | null }, id: string) {
+          await call(key, 'DELETE', `/api-keys/${encodeURIComponent(id)}`).catch((error) => {
+            if ((error as { status?: number }).status !== 404) throw error;
+          });
+        },
       },
     },
   };

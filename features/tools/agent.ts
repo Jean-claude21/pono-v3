@@ -44,12 +44,14 @@ async function openTools(deps: AgentDeps, projectId: string): Promise<OpenTool[]
 /** What the agent is offered (C1): Pono's words, never the tool's own. */
 export async function agentTools(deps: AgentDeps, projectId: string) {
   const open = await openTools(deps, projectId);
-  return open.flatMap((row) =>
+  const offered = open.flatMap((row) =>
     usable(
       deps.hosts.find((h) => h.id === row.kind),
       row.scope,
     ).map(({ name, description, inputSchema }) => ({ name, description, inputSchema })),
   );
+  // A tool that serves two categories of the project offers each reading once.
+  return offered.filter((t, i) => offered.findIndex((o) => o.name === t.name) === i);
 }
 
 /**

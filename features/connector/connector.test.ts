@@ -12,6 +12,7 @@ import { SPECS_MIGRATIONS, workEnded, type SpecsDeps, type SpecWork } from '@pon
 import { WORK_MIGRATIONS, type WorkDeps } from '@pono/work';
 import { IMAGES_MIGRATIONS, type ImagesDeps } from '@pono/images';
 import { SECRETS_MIGRATIONS, setSecret, type SecretsDeps } from '@pono/secrets';
+import { TOOLS_MIGRATIONS, toolsRoutes, type ToolsDeps } from '@pono/tools';
 import {
   createDatabase,
   createVault,
@@ -50,6 +51,7 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
       CONNECTOR_MIGRATIONS,
       IMAGES_MIGRATIONS,
       SECRETS_MIGRATIONS,
+      TOOLS_MIGRATIONS,
       AUTONOMY_MIGRATIONS,
       INBOX_MIGRATIONS,
     ]);
@@ -114,6 +116,32 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
       },
     };
     secrets = { db, vault: createVault(randomBytes(32).toString('base64')) };
+    const tools: ToolsDeps = {
+      db,
+      vault: secrets.vault,
+      secrets,
+      hosts: [
+        {
+          id: 'stats',
+          name: 'Stats',
+          categories: ['audience'],
+          selfHosted: false,
+          keyPage: 'https://stats.example/keys',
+          probe: async () => ({
+            identity: 'dia',
+            places: [
+              { id: 'site/1', name: 'Shop' },
+              { id: 'site/2', name: 'Blog' },
+            ],
+          }),
+          opens: {
+            audience: {
+              open: async (_access, { place }) => ({ values: { to: { value: `stats ${place}` } } }),
+            },
+          },
+        },
+      ],
+    };
     app.route(
       '/',
       connectorRoutes({
@@ -123,6 +151,7 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
           work,
           images,
           secrets,
+          tools,
           autonomy: { db },
           inbox: { db },
           // Stands for main.ts's privacy (spec 031), tested on its own in @pono/privacy.
@@ -138,6 +167,7 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
         toolMeta: { add_photo: { 'files/params': ['file'] } },
       }),
     );
+    app.route('/', toolsRoutes({ deps: tools, publicUrl: PUBLIC }));
     app.onError((error, c) => {
       const { status, body } = toErrorBody(error);
       return c.json(body, status as 400);
@@ -360,6 +390,7 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
       'start_project',
       'delete_project',
       'handover',
+      'choose_tool',
       'project_map',
       'project_members',
       'ask_help',
@@ -666,6 +697,50 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
     expect((await call(tokens.access_token, 'summary', { off: true })).content[0]!.text).toContain(
       'stopped',
     );
+  });
+
+  it('chooses an outside tool from the chat, by its name, never a key (045: C6, C7)', async () => {
+    const dia = await person('dia', 'florist');
+    const { tokens } = await connect(dia.cookie);
+    const ask = async (args: Record<string, unknown>) => {
+      const said = await call(tokens.access_token, 'choose_tool', {
+        project: 'florist',
+        category: 'audience',
+        ...args,
+      });
+      expect(JSON.stringify(said)).not.toContain('key-of-dia');
+      return { text: said.content[0]!.text!, refused: said.isError === true };
+    };
+    expect((await ask({})).text).toContain('No linked account can serve');
+    await console_(dia.cookie, '/v1/tools', {
+      kind: 'stats',
+      key: 'key-of-dia',
+      label: 'My figures',
+    });
+    expect((await ask({})).text).toContain('- My figures: Shop, Blog');
+    const which = await ask({ account: 'my figures' });
+    expect(which.refused).toBe(true);
+    expect(which.text).toMatch(/say which place.*\n[^]*Shop, Blog/);
+    expect((await ask({ account: 'Nobody' })).refused).toBe(true);
+    expect((await ask({ account: 'my figures', category: 'email' })).refused).toBe(true);
+    expect((await ask({ account: 'my figures', category: 'database' })).text).toContain('handover');
+    const done = await ask({ account: 'my figures', place: 'blog' });
+    expect(done.refused).toBe(false);
+    expect(done.text).toContain('(used now)');
+    const kept = await db.query('select place from project_tools where account_id = $1', [
+      dia.account.id,
+    ]);
+    expect(kept.rows).toEqual([{ place: 'site/2' }]);
+    // Someone else's project is not reached.
+    const eli = await connect((await person('eli', 'garage')).cookie);
+    const other = await call(eli.tokens.access_token, 'choose_tool', {
+      project: 'florist',
+      category: 'audience',
+      remove: true,
+    });
+    expect(other.isError).toBe(true);
+    expect((await ask({ remove: true })).refused).toBe(false);
+    expect((await ask({ remove: true })).text).toContain('Not done');
   });
 
   it('lists and asks for the secrets of the application from the chat, never a value (021: C7)', async () => {

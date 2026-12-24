@@ -79,21 +79,22 @@ describe('Umami as the audience tool (041)', () => {
   });
 
   it('makes the site once, takes it again, or takes the one chosen (C2)', async () => {
-    const input = { name: 'pono-shop', place: 'new/own', domain: null };
+    const input = { name: 'pono-shop', place: 'new/own', domain: null, sender: null };
     const made = server({ ...reading, 'POST /api/websites': mine });
     const site = {
       place: { id: 'site/w1', name: 'pono-shop · shop.example' },
       page: 'https://stats.example/websites/w1',
-      to: 'umami https://stats.example/api/send w1',
+      values: { to: { value: 'umami https://stats.example/api/send w1' } },
     };
-    expect(await umamiTool(made).audience.open(access, input)).toEqual(site);
+    expect(await umamiTool(made).opens.audience.open(access, input)).toEqual(site);
     expect(made.calls.at(-1)!.body).toEqual({ name: 'pono-shop', domain: 'pono-shop' });
     const known = server({ ...reading, 'GET /api/websites?': { data: [other, mine] } });
-    expect(await umamiTool(known).audience.open(access, input)).toEqual(site);
+    expect(await umamiTool(known).opens.audience.open(access, input)).toEqual(site);
     expect(known.calls.some((c) => c.at === 'POST /api/websites')).toBe(false);
     const chosen = server({ ...reading, 'GET /api/websites/w-other': other });
     expect(
-      (await umamiTool(chosen).audience.open(access, { ...input, place: 'site/w-other' })).to,
+      (await umamiTool(chosen).opens.audience.open(access, { ...input, place: 'site/w-other' }))
+        .values.to.value,
     ).toBe('umami https://stats.example/api/send w-other');
   });
 
@@ -169,14 +170,14 @@ describe('PostHog as the audience tool (041)', () => {
   });
 
   it('turns on the count without a cookie, or the visits would be lost (C3, C4)', async () => {
-    const input = { name: 'pono-shop', place: 'eu/7', domain: null };
+    const input = { name: 'pono-shop', place: 'eu/7', domain: null, sender: null };
     const off = region({ 'GET /api/projects/7/': project, 'PATCH /api/projects/7/': project });
-    expect(await posthogTool(off).audience.open(key, input)).toMatchObject({
-      to: 'posthog https://eu.i.posthog.com/i/v0/e/ phc_1 pono-shop',
+    expect(await posthogTool(off).opens.audience.open(key, input)).toMatchObject({
+      values: { to: { value: 'posthog https://eu.i.posthog.com/i/v0/e/ phc_1 pono-shop' } },
     });
     expect(off.calls.at(-1)!.body).toEqual({ cookieless_server_hash_mode: 2 });
     const on = region({ 'GET /api/projects/7/': { ...project, cookieless_server_hash_mode: 1 } });
-    await posthogTool(on).audience.open(key, input);
+    await posthogTool(on).opens.audience.open(key, input);
     expect(on.calls).toHaveLength(1);
   });
 

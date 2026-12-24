@@ -145,7 +145,7 @@ describe.skipIf(!serverUrl)('taking a project back and leaving (030)', () => {
         {
           id: 'base',
           name: 'Base',
-          category: 'database',
+          categories: ['database'],
           selfHosted: false,
           keyPage: 'https://base.example/keys',
           probe: async () => ({ identity: 'Ana', places: [{ id: 'org', name: 'Studio' }] }),

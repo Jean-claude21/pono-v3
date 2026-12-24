@@ -884,7 +884,8 @@ export type ToolCategory = z.infer<typeof ToolCategory>;
 export const ToolAccount = z.object({
   id: z.string(),
   kind: z.string(),
-  category: ToolCategory,
+  /** What it can do for a project: one key may serve several (spec 045). */
+  categories: z.array(ToolCategory),
   label: z.string(),
   /** A self-hosted tool's address. */
   address: z.string().nullable(),
@@ -912,7 +913,7 @@ export const ToolsResponse = z.object({
     z.object({
       id: z.string(),
       name: z.string(),
-      category: ToolCategory,
+      categories: z.array(ToolCategory),
       selfHosted: z.boolean(),
       /** It also takes a name and a password. */
       signIn: z.boolean(),
