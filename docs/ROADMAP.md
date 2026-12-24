@@ -174,6 +174,20 @@ Fin de P3 (J4) : une plage de travail autonome réelle livre des specs qui atten
 
 Fin de P4 (J5) : une boucle écrite par la personne produit une spec utile.
 
+### Bilan de P2, P3 et P4 (24 décembre 2026)
+
+| Jalon                                         | État      | Pourquoi                                                                                  |
+| --------------------------------------------- | --------- | ----------------------------------------------------------------------------------------- |
+| J3 : la v3 en production, la v2 arrêtée       | pas tenu  | le code est prêt ; la bascule (034) attend l'accord de l'auteur                           |
+| J4 : une plage livre des specs qui attendent  | tenu      | essai réel de la 035 : la spec est partie seule à 03:00 et a attendu le « oui »           |
+| J5 : une boucle écrite produit une spec utile | en partie | boucle et objectif réels ont proposé leurs specs ; aucune n'a été construite par un agent |
+
+- **Reste à prouver avec un agent réel** : une mesure demandée (041b), une spec de boucle (042), un essai d'objectif (043).
+  Le tunnel de développement a atteint sa limite mensuelle ; la bascule (034) lève aussi ce blocage.
+- **Reste à prouver avec d'autres comptes** : deux personnes sur un projet (039), un transfert de base (030), PostHog (041).
+- **Mis de côté par l'auteur** : le paiement (032), qui revient avant l'ouverture au public.
+- **Attend l'auteur** : l'accord pour la 034, la suite du J2 dans ChatGPT (J2-9), le choix du modèle par projet (019b, proposé).
+
 ## Essais à chaque fin de phase
 
 Connecteur et écrans essayés dans ChatGPT, claude.ai, Claude Code et Codex, avec critères
