@@ -105,7 +105,7 @@ describe('config', () => {
 
 describe('vault', () => {
   it('seals and opens, and refuses another context, a tampered value or a wrong key (004 C1)', async () => {
-    const { createVault } = await import('./vault.ts');
+    const { createPasses, createVault } = await import('./vault.ts');
     const { randomBytes } = await import('node:crypto');
     const key = randomBytes(32).toString('base64');
     const vault = createVault(key);
@@ -119,5 +119,14 @@ describe('vault', () => {
       createVault(randomBytes(32).toString('base64')).open(sealed, 'account-a:claude'),
     ).toThrow();
     expect(() => createVault('short')).toThrow(/32 bytes/);
+    // A pass is said again, the same, and is another one for each context and each key.
+    const pass = createPasses(key);
+    expect(pass('figures a')).toBe(createPasses(key)('figures a'));
+    expect(pass('figures a')).toMatch(/^[\w-]{43}$/);
+    expect(pass('figures b')).not.toBe(pass('figures a'));
+    expect(createPasses(randomBytes(32).toString('base64'))('figures a')).not.toBe(
+      pass('figures a'),
+    );
+    expect(() => createPasses('')).toThrow(/32 bytes/);
   });
 });

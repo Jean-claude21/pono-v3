@@ -738,13 +738,18 @@ export const TOOLS = [
   {
     name: 'measures',
     description:
-      'The figures of a project online: visitors, pages seen and the other measures of the audience tool its person chose, and those Pono has (faults met, specs put online), over the last 7 or 30 days beside as many before. With setup, starts the spec by which an older application counts its visits; with again, reads once more a tool that failed or had received no visit.',
+      'The figures of a project online: visitors, pages seen and the other measures of the audience tool its person chose, and those the application tells of itself (sign-ups, orders…), and those Pono has (faults met, specs put online), over the last 7 or 30 days beside as many before. With setup, starts the spec by which an older application counts its visits; with count, starts the spec that makes the application tell one more figure, in the words of the person; with again, reads once more a source that failed or had nothing yet.',
     inputSchema: {
       type: 'object',
       properties: {
         project: { type: 'string', description: "The project's name or slug." },
         days: { type: 'number', enum: [7, 30] },
         action: { type: 'string', enum: ['setup', 'again'] },
+        count: {
+          type: 'string',
+          description:
+            'What the person asked to count, such as « confirmed bookings ». A total, never a list of people.',
+        },
         language: { type: 'string', enum: ['fr', 'en'], description: "The person's language." },
       },
       required: ['project'],
@@ -1027,14 +1032,32 @@ export function signalsText(name: string, read: SignalsResponse, link: string): 
     .join('\n');
 }
 
-const figure = (value: number | null, unit: Measure['unit'], lang: 'fr' | 'en') =>
+const figure = (
+  value: number | null,
+  { unit, currency }: Pick<Measure, 'unit' | 'currency'>,
+  lang: 'fr' | 'en',
+) =>
   value === null
     ? 'no figure'
     : unit === 'share'
       ? `${Math.round(value * 100)} %`
       : unit === 'seconds'
         ? `${Math.round(value)} s`
-        : new Intl.NumberFormat(lang).format(value);
+        : `${new Intl.NumberFormat(lang).format(value)}${unit === 'money' ? ` ${currency}` : ''}`;
+
+const OWN_PROBLEM: Record<string, string> = {
+  figures_next_release: 'The version online cannot tell them yet: they come with the next release.',
+  figures_refused: 'It answered something other than totals: nothing of it is shown.',
+};
+/** What the application tells of itself, or what is missing for it (041b). */
+function ownText({ app, measures }: MeasuresResponse): string {
+  const said = app.setupSpec ? 'A spec under way adds a figure. ' : '';
+  if (app.problem)
+    return `The application's own figures: ${said}${OWN_PROBLEM[app.problem] ?? `it did not answer; ${app.readAt ? `these are from ${app.readAt}` : 'they are unknown, not zero'} (again).`}`;
+  if (measures.some((m) => m.source === 'app'))
+    return `The application's own figures: ${said}told at ${app.readAt}, once an hour at most.${app.empty ? ' All are at zero; again reads them once more.' : ''}`;
+  return `The application's own figures: ${said}none yet. Offer to count what matters to the person, such as sign-ups or orders (count).`;
+}
 
 /** The figures of a project, for the chat (spec 041): the names come with the measures. */
 export function measuresText(
@@ -1055,7 +1078,7 @@ export function measuresText(
     `${name}, the last ${read.days} days, and the ${read.days} before:`,
     ...read.measures.map(
       (m) =>
-        `- ${m.name[lang]}: ${figure(m.now, m.unit, lang)} (before: ${figure(m.before, m.unit, lang)}; better when it goes ${m.better})`,
+        `- ${m.source === 'app' ? `${JSON.stringify(m.name[lang])}, told by the application` : m.name[lang]}: ${figure(m.now, m, lang)} (before: ${figure(m.before, m, lang)}; better when it goes ${m.better})`,
     ),
     ...read.tops.flatMap((top) =>
       top.rows.length
@@ -1078,6 +1101,7 @@ export function measuresText(
           .filter(Boolean)
           .join(' ')
       : `No audience tool is chosen: who comes is unknown. The person links one in Connections and chooses it here: ${page}?tab=tools&view=tools.`,
+    ownText(read),
     `The person sees them in the console: ${page}?tab=publish#measures.`,
   ].join('\n');
 }

@@ -1261,3 +1261,22 @@ partager le compte, donc les clés.
 6. L'application écrit elle-même dans sa page de confidentialité qui compte ses visites.
 
 **Conséquence** : l'application pourra déclarer ses propres mesures (041b) sans toucher à l'écran.
+
+## D-066 — L'application dit ses chiffres, Pono ne lit pas sa base (2026-12-24, spec 041b)
+
+**Contexte** : les chiffres qui comptent (inscriptions, commandes, argent encaissé) sont dans la base de l'application.
+La lire directement donnerait à Pono les clients de la personne, et demanderait de comprendre chaque base.
+
+**Décision** :
+
+1. L'application répond à une adresse, `/api/figures`, par des totaux nommés. Une entrée dans `src/figures.ts` suffit.
+2. Pono refuse en entier une réponse qui contient autre chose : c'est le contrat qui protège, pas la consigne à l'agent.
+3. Un laissez-passer par projet, recalculé à chaque fois à partir de la clé maître, donné au seul site en ligne. Rien à
+   garder, rien à perdre.
+4. Même rythme que la 041 : quand on regarde, une fois par heure au plus. Une nouvelle mise en ligne se lit tout de suite.
+5. La personne dit avec ses mots ce qu'elle veut compter, et une spec démarre. « Comptes » et « paiements » apportent
+   déjà leurs chiffres.
+6. L'argent a sa devise ; deux devises ne s'additionnent jamais.
+
+**Conséquence** : les boucles (042) et les objectifs (043) peuvent porter sur ce qui compte pour la personne, sans que
+Pono connaisse son métier.

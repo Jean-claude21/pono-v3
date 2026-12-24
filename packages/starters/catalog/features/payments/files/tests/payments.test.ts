@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { testDb } from '../src/platform/db.ts';
+import { paidOver } from '../src/features/payments/figures.ts';
 import {
   signed,
   startCheckout,
@@ -133,5 +134,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('payments, on a real Postgres', 
     expect(after!.paid_at).toBeInstanceOf(Date);
 
     expect(await confirmPayment(db!, 'nothing', async () => null)).toBeNull();
+
+    // The figures: what was paid in the period, one currency at a time.
+    const day = 86_400_000;
+    const last = { from: new Date(Date.now() - day), to: new Date(Date.now() + day) };
+    expect(await paidOver(db!, last)).toEqual({ orders: 1, amount: 5000 });
+    expect(await paidOver(db!, last, 'XOF')).toEqual({ orders: 1, amount: 5000 });
+    expect(await paidOver(db!, last, 'EUR')).toEqual({ orders: 0, amount: 0 });
+    const before = { from: new Date(Date.now() - 2 * day), to: last.from };
+    expect(await paidOver(db!, before)).toEqual({ orders: 0, amount: 0 });
   });
 });

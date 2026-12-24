@@ -14,8 +14,22 @@ import { PROJECTS_MIGRATIONS } from '@pono/projects';
 import { SPECS_MIGRATIONS } from '@pono/specs';
 import { createTestDatabase, type TestDatabase } from '@pono/testing';
 import { WORK_MIGRATIONS } from '@pono/work';
-import { daysOf, periods, TELLER, valued, type Figures } from './domain.ts';
-import { MEASURES_MIGRATIONS, measuresRoutes, type MeasuresDeps } from './index.ts';
+import {
+  appFigures,
+  daysOf,
+  FIGURES_TELLER,
+  periods,
+  TELLER,
+  valued,
+  whatOf,
+  type Figures,
+} from './domain.ts';
+import {
+  figuresVariables,
+  MEASURES_MIGRATIONS,
+  measuresRoutes,
+  type MeasuresDeps,
+} from './index.ts';
 import type { Audience } from './ports.ts';
 
 const measure = (key: string): Measure => ({
@@ -41,6 +55,49 @@ describe('the figures of a project (041)', () => {
   });
 });
 
+const signUps = {
+  key: 'sign_ups',
+  name: { fr: 'Inscriptions', en: 'Sign-ups' },
+  unit: 'count',
+  better: 'up',
+  now: 4,
+  before: 1,
+};
+
+describe('what an application may say (041b)', () => {
+  const says = (more: object) => appFigures({ figures: [{ ...signUps, ...more }] });
+  it('takes totals with their names', () => {
+    expect(says({})).toMatchObject({ now: { sign_ups: 4 }, before: { sign_ups: 1 } });
+    expect(says({ now: null })!.now).toEqual({ sign_ups: null });
+    expect(says({ unit: 'money', currency: 'XOF' })!.measures![0]).toMatchObject({
+      currency: 'XOF',
+    });
+    expect(appFigures({ figures: [] })).toMatchObject({ measures: [], now: {} });
+  });
+  it('refuses the rest whole (C4)', () => {
+    const wrong = [
+      { rows: ['ada@example.org'] },
+      { name: { fr: 'x'.repeat(61), en: 'x' } },
+      { name: { fr: ' ', en: 'x' } },
+      { key: 'Sign Ups' },
+      { unit: 'people' },
+      { unit: 'money' },
+      { currency: 'XOF' },
+      { unit: 'share', now: 67 },
+      { now: '4' },
+    ];
+    for (const more of wrong) expect(says(more)).toBeNull();
+    expect(appFigures({ figures: [signUps, signUps] })).toBeNull();
+    const many = Array.from({ length: 21 }, (_, i) => ({ ...signUps, key: `k${String(i)}` }));
+    expect(appFigures({ figures: many })).toBeNull();
+    expect(appFigures(null)).toBeNull();
+  });
+  it('keeps what the person wants counted on one line', () => {
+    expect(whatOf('  bookings\n confirmed ')).toBe('bookings confirmed');
+    expect([whatOf('  '), whatOf(3), whatOf('x'.repeat(201))]).toEqual([null, null, null]);
+  });
+});
+
 const adminUrl = process.env.PONO_TEST_DATABASE_URL;
 const ORIGIN = 'https://pono.test';
 
@@ -58,6 +115,10 @@ describe.skipIf(!adminUrl)('the figures of a project, on Postgres (041)', () => 
   let audience: Audience | null;
   let paths: string[] | null;
   let asked: string[];
+  let since: Date;
+  let host: string | null;
+  let calls: { address: string; pass: string | null }[];
+  let answer: () => Response;
 
   const figures = (visitors: number): Figures => ({
     now: { visitors, pageviews: visitors * 2 },
@@ -70,11 +131,11 @@ describe.skipIf(!adminUrl)('the figures of a project, on Postgres (041)', () => 
     });
     return { status: response.status, body: (await response.json()) as MeasuresResponse };
   };
-  const post = async (path: string) => {
+  const post = async (path: string, body: object = {}) => {
     const response = await app.request(`${ORIGIN}/v1/projects/shop/measures/${path}`, {
       method: 'POST',
       headers: { cookie, origin: ORIGIN, 'content-type': 'application/json' },
-      body: '{}',
+      body: JSON.stringify(body),
     });
     const text = await response.text();
     return { status: response.status, code: /"code":"(\w+)"/.exec(text)?.[1] };
@@ -126,6 +187,10 @@ describe.skipIf(!adminUrl)('the figures of a project, on Postgres (041)', () => 
     failing = null;
     paths = [TELLER];
     asked = [];
+    since = new Date('2026-12-21T00:00:00Z');
+    host = 'shop.example';
+    calls = [];
+    answer = () => Response.json({ figures: [signUps] });
     audience = {
       name: 'Stats',
       page: 'https://stats.example/w1',
@@ -144,7 +209,14 @@ describe.skipIf(!adminUrl)('the figures of a project, on Postgres (041)', () => 
       sources: [
         { measures: [measure('faults')], read: async () => ({ now: { faults: 2 }, before: {} }) },
       ],
-      live: async () => ({ since: new Date('2026-12-21T00:00:00Z') }),
+      live: async () => ({ since, host }),
+      own: {
+        pass: (context) => `pass of ${context}`,
+        fetch: async (address, init) => {
+          calls.push({ address, pass: new Headers(init.headers).get('authorization') });
+          return answer();
+        },
+      },
       paths: async () => paths,
       problemOf: (error) => (error as { code: string }).code,
       ask: async (_who, _slug, { title }) => {
@@ -241,7 +313,7 @@ describe.skipIf(!adminUrl)('the figures of a project, on Postgres (041)', () => 
     deps.live = async () => null;
     expect((await read()).body).toMatchObject({ live: false, sending: false });
     expect(reads).toBe(0);
-    deps.live = async () => ({ since: new Date('2026-12-19T00:00:00Z') });
+    deps.live = async () => ({ since: new Date('2026-12-19T00:00:00Z'), host });
     // Released before the choice: the visits are told from the next release on.
     expect((await read()).body.sending).toBe(false);
     audience = null;
@@ -266,5 +338,95 @@ describe.skipIf(!adminUrl)('the figures of a project, on Postgres (041)', () => 
     await read();
     const ivo = await person('ivo');
     expect((await read('', ivo.cookie)).status).toBe(404);
+  });
+
+  describe('told by the application (041b)', () => {
+    beforeEach(() => {
+      paths = [TELLER, FIGURES_TELLER];
+    });
+    const own = (body: MeasuresResponse) => body.measures.filter((m) => m.source === 'app');
+
+    it('asks the live address with its pass, once an hour, and shows what it names (C1, C6)', async () => {
+      const { body } = await read();
+      expect(own(body)).toEqual([{ ...signUps, source: 'app' }]);
+      expect(body.app).toMatchObject({ ready: true, problem: null, empty: false });
+      expect(calls).toHaveLength(2);
+      const url = new URL(calls[0]!.address);
+      expect(url.origin + url.pathname).toBe('https://shop.example/api/figures');
+      expect(Object.fromEntries(url.searchParams)).toEqual({
+        from: '2026-12-10T10:00:00.000Z',
+        middle: '2026-12-17T10:00:00.000Z',
+        to: '2026-12-24T10:00:00.000Z',
+      });
+      const given = figuresVariables(deps.own, project).PONO_FIGURES_TOKEN;
+      expect(calls[0]!.pass).toBe(`Bearer ${given!}`);
+      await read('?days=30');
+      await post('again');
+      expect(calls).toHaveLength(2);
+      // A new release is read at once.
+      since = new Date('2026-12-24T09:00:00Z');
+      await read();
+      expect(calls).toHaveLength(4);
+      // Neither the pass nor the address of a call is kept (C3).
+      const kept = await withAccount(db, ana, (c) => c.query('select * from measure_readings'));
+      expect(kept.rows).toHaveLength(2);
+      expect(JSON.stringify(kept.rows)).not.toContain('pass of');
+    });
+
+    it('asks nothing of an application that cannot tell, nor of a site without address', async () => {
+      paths = [TELLER];
+      expect((await read()).body.app).toMatchObject({ ready: false, readAt: null });
+      paths = [FIGURES_TELLER];
+      host = null;
+      await read();
+      expect(calls).toHaveLength(0);
+    });
+
+    it('says why there is no figure, and keeps the last ones (C4)', async () => {
+      const problemWith = async (made: () => Response) => {
+        answer = made;
+        since = new Date(+since + 1000);
+        const { body } = await read();
+        expect(own(body)).toEqual([]);
+        return body.app.problem;
+      };
+      const status = (n: number) => () => new Response('no', { status: n });
+      expect(await problemWith(status(404))).toBe('figures_next_release');
+      expect(await problemWith(status(401))).toBe('figures_next_release');
+      expect(await problemWith(status(500))).toBe('figures_unreachable');
+      expect(await problemWith(() => new Response('<html>'))).toBe('figures_refused');
+      expect(await problemWith(() => new Response(`"${'x'.repeat(70_000)}"`))).toBe(
+        'figures_refused',
+      );
+      expect(
+        await problemWith(() => {
+          throw new Error('address refused');
+        }),
+      ).toBe('figures_unreachable');
+      // Read again when the person asks; the audience's own figures were never touched.
+      answer = () => Response.json({ figures: [signUps] });
+      await post('again');
+      expect(own((await read()).body)).toHaveLength(1);
+      answer = status(500);
+      clock += 3_600_001;
+      const { body } = await read();
+      expect(own(body)).toHaveLength(1);
+      expect(body.app).toMatchObject({ problem: 'figures_unreachable' });
+      expect(body.problem).toBeNull();
+    });
+
+    it('starts a spec with the words of the person (C8)', async () => {
+      expect(await post('figure', { what: ' ' })).toMatchObject({
+        status: 400,
+        code: 'figure_what',
+      });
+      expect((await post('figure', { what: 'x'.repeat(201) })).status).toBe(400);
+      expect(asked).toEqual([]);
+      expect((await post('figure', { what: 'les réservations' })).status).toBe(201);
+      expect(asked).toEqual(['Compter : les réservations']);
+      const { body } = await read();
+      expect(body.app.setupSpec).not.toBeNull();
+      expect(body.setupSpec).toBeNull();
+    });
   });
 });

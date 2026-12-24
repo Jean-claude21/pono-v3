@@ -31,6 +31,11 @@ In the header of `src/routes/__root.tsx`, add the link, read from the cookie onl
 // in Header: <AccountLink signedIn={Route.useRouteContext().signedIn} />
 ```
 
+## Its figure
+
+`src/features/accounts/figures.ts` needs the ready feature **figures** (there already in Pono's
+application). Add `signUps` to the list of `src/figures.ts`: Pono then shows the sign-ups.
+
 ## Legal
 
 In `src/site.ts`, add to `cookies`:

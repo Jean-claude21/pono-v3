@@ -1088,7 +1088,9 @@ const InBoth = z.object({ fr: z.string(), en: z.string() });
 export const Measure = z.object({
   key: z.string(),
   name: InBoth,
-  unit: z.enum(['count', 'share', 'seconds']),
+  unit: z.enum(['count', 'share', 'seconds', 'money']),
+  /** With `money`: XOF, EUR… */
+  currency: z.string().optional(),
   /** Which way is good news. */
   better: z.enum(['up', 'down']),
 });
@@ -1111,7 +1113,7 @@ export const MeasuresResponse = z.object({
   /** Each says its own name: what shows them knows none. `now` null means no figure. */
   measures: z.array(
     Measure.extend({
-      source: z.enum(['audience', 'pono']),
+      source: z.enum(['audience', 'app', 'pono']),
       now: z.number().nullable(),
       before: z.number().nullable(),
     }),
@@ -1123,6 +1125,14 @@ export const MeasuresResponse = z.object({
       rows: z.array(z.object({ name: z.string(), value: z.number() })),
     }),
   ),
+  /** The application's own figures (041b): whether it can tell them, the spec under way, the last reading. */
+  app: z.object({
+    ready: z.boolean(),
+    setupSpec: z.string().nullable(),
+    readAt: z.string().nullable(),
+    problem: z.string().nullable(),
+    empty: z.boolean(),
+  }),
   /** When the tool was last read, and why the last reading failed, as a tool's code. */
   readAt: z.string().nullable(),
   problem: z.string().nullable(),
