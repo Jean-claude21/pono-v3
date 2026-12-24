@@ -133,9 +133,9 @@ describe('what a project is made of (044)', () => {
       goal: { id: 'g1', measure: 'app:sign_ups', phrase },
     };
     expect(at(facts, 'watch').slice(1)).toMatchObject([
-      { role: 'goal', state: 'used', reads: { en: 'your application' }, url: '?tab=publish#goals' },
+      { role: 'goal', state: 'used', reads: { en: 'your application' }, url: '?tab=improve#goals' },
       { role: 'loop', state: 'paused', reads: { en: 'The audience' } },
-      { role: 'loop', state: 'used', reads: { en: 'Pono' }, url: '?tab=publish#loops' },
+      { role: 'loop', state: 'used', reads: { en: 'Pono' }, url: '?tab=improve#loops' },
     ]);
   });
 });

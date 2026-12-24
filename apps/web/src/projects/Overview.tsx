@@ -1,14 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BRANDS, Icon } from '@pono/design';
 import type {
+  LiveReleasesResponse,
   ProjectSummary,
   SecretsResponse,
   ShotsResponse,
   SpecListResponse,
 } from '@pono/contracts';
+import { longDay } from '@/board/labels.ts';
 import { ProjectShot, type LatestShot } from '@/inbox/ProjectShot.tsx';
 import { keyName } from '@/inbox/waiting.ts';
 import * as m from '@/paraglide/messages.js';
+import { stepsOf, type StepKey } from './steps.ts';
 import { RoadmapCard } from '@/roadmap/RoadmapCard.tsx';
 import type { RoadmapRead } from '@/roadmap/useRoadmap.ts';
 import { Score } from '@/specs/Criteria.tsx';
@@ -72,64 +75,89 @@ function useLatestShot(slug: string): LatestShot | undefined {
   return shot;
 }
 
-/** From the idea to the application under test: where the project is (spec 038b). */
+/** From the idea to the application its visitors use: where the project is (specs 038b, 054). */
 function Steps({
   project,
   specs,
   read,
-}: Readonly<{ project: ProjectSummary; specs: readonly Spec[]; read: RoadmapRead }>) {
+  live,
+  test,
+}: Readonly<{
+  project: ProjectSummary;
+  specs: readonly Spec[];
+  read: RoadmapRead;
+  live: LiveReleasesResponse | null;
+  test: string | null;
+}>) {
   const map = typeof read === 'object' ? read.roadmap : null;
-  const kept = specs.filter((s) => s.state !== 'abandoned');
-  const done = kept.filter((s) => s.state === 'on_staging').length;
-  const waiting = kept.filter(needsPerson).length;
-  const planned = Boolean(map?.specs.total) || kept.length > 0;
-  const total = Math.max(map?.specs.total ?? 0, kept.length);
-  const finished = planned && done === kept.length && (!map || map.specs.done === map.specs.total);
-  const now = !planned ? 'plan' : finished ? 'test' : 'build';
-  const steps = [
-    {
-      key: 'idea',
-      label: m.step_idea(),
-      note: project.idea ? m.step_idea_told() : m.step_idea_todo(),
-      done: Boolean(project.idea) || planned,
-    },
-    {
-      key: 'plan',
-      label: m.step_plan(),
-      note: map
+  const some = specs.filter((s) => s.state !== 'abandoned');
+  const kept = some.filter((s) => s.state === 'on_staging').length;
+  const doing = some.filter((s) => s.lastWork && isLive(s.lastWork.state as WorkState));
+  const waiting = some.filter(needsPerson).length;
+  const planned = Boolean(map?.specs.total) || some.length > 0;
+  const online = live?.releases.find((release) => release.state === 'live');
+  const at = stepsOf({
+    told: Boolean(project.idea),
+    planned,
+    doing: doing.length,
+    waiting,
+    kept,
+    finished: planned && kept === some.length && (!map || map.specs.done === map.specs.total),
+    online: Boolean(online),
+    tested: Boolean(test),
+  });
+  const said: [StepKey, string, string][] = [
+    ['idea', m.step_idea(), at.idea.is === 'did' ? m.step_idea_told() : m.step_idea_todo()],
+    [
+      'plan',
+      m.step_plan(),
+      map?.phases.length
         ? m.step_plan_size({ phases: String(map.phases.length), specs: String(map.specs.total) })
         : read === 'loading'
           ? '…'
-          : m.step_plan_none(),
-      done: planned,
-    },
-    {
-      key: 'build',
-      label: m.step_build(),
-      note: waiting
-        ? m.step_build_waiting({ count: String(waiting) })
-        : m.step_build_done({ done: String(done), total: String(total) }),
-      done: finished,
-    },
-    {
-      key: 'test',
-      label: m.step_test(),
-      note: done ? m.step_test_kept({ count: String(done) }) : m.step_test_none(),
-      done: false,
-    },
+          : some.length
+            ? m.step_plan_none_specs({ count: String(some.length) })
+            : m.step_plan_none(),
+    ],
+    [
+      'build',
+      m.step_build(),
+      doing.length
+        ? m.step_build_doing({ numbers: doing.map((s) => s.number).join(', ') })
+        : waiting
+          ? m.step_build_waiting({ count: String(waiting) })
+          : m.step_build_done({
+              done: String(kept),
+              total: String(Math.max(map?.specs.total ?? 0, some.length)),
+            }),
+    ],
+    [
+      'test',
+      m.step_test(),
+      kept
+        ? m.step_test_kept({ count: String(kept) })
+        : at.test.is === 'did'
+          ? m.step_test_start()
+          : m.step_test_none(),
+    ],
+    [
+      'live',
+      m.step_live(),
+      online ? m.step_live_at({ date: longDay(online.at) }) : m.step_live_none(),
+    ],
   ];
   return (
-    <ol className="steps-x" aria-label={m.steps_label()}>
-      {steps.map((step) => (
+    <ol className="steps-x s5" aria-label={m.steps_label()}>
+      {said.map(([key, label, note]) => (
         <li
-          key={step.key}
-          className={step.key === now ? 'now' : step.done ? undefined : 'todo'}
-          aria-current={step.key === now ? 'step' : undefined}
+          key={key}
+          className={at[key].is === 'did' ? undefined : at[key].is}
+          aria-current={at[key].is === 'now' ? 'step' : undefined}
         >
-          <Icon name={step.done ? 'i-check' : step.key === now ? 'i-eye' : 'i-minus'} />
+          <Icon name={at[key].icon} />
           <span>
-            <b>{step.label}</b>
-            <small>{step.note}</small>
+            <b>{label}</b>
+            <small>{note}</small>
           </span>
         </li>
       ))}
@@ -145,6 +173,7 @@ export function Overview({
   draft,
   onDraft,
   test,
+  live: releases,
 }: Readonly<{
   project: ProjectSummary;
   list: SpecListResponse;
@@ -153,6 +182,7 @@ export function Overview({
   onDraft: (next: RequestDraft) => void;
   /** Where the test release answers. */
   test: string | null;
+  live: LiveReleasesResponse | null;
 }>) {
   const slug = project.slug;
   const mine = list.specs.filter(needsPerson);
@@ -181,7 +211,7 @@ export function Overview({
   return (
     <>
       {project.idea ? <p className="msg">{project.idea}</p> : null}
-      <Steps project={project} specs={list.specs} read={read} />
+      <Steps project={project} specs={list.specs} read={read} live={releases} test={test} />
       <div className="g-main">
         <section className="box" aria-labelledby="app-h">
           <header className="box-h">
@@ -275,18 +305,10 @@ export function Overview({
             </div>
           </section>
 
-          <RequestBox
-            id="overview-request"
-            slug={slug}
-            agents={list.agents}
-            draft={draft}
-            onDraft={onDraft}
-          />
-
-          {shown?.lastWork && brand && workState ? (
+          {live && shown?.lastWork && brand && workState ? (
             <section className="box" aria-labelledby="agent-h">
               <header className="box-h">
-                <h2 id="agent-h">{m.overview_agent()}</h2>
+                <h2 id="agent-h">{m.overview_now()}</h2>
                 <span className="sp" />
                 <span className="works-agent">
                   <Icon name={brand.icon} />
@@ -300,7 +322,7 @@ export function Overview({
                   </a>
                 </p>
                 <span className={workStateClass(workState)}>
-                  {live ? <span className="live" aria-hidden="true" /> : <i aria-hidden="true" />}
+                  <span className="live" aria-hidden="true" />
                   {WORK_STATE_LABEL[workState]()}
                 </span>
                 {lines.length && detail ? (
@@ -316,6 +338,14 @@ export function Overview({
               </div>
             </section>
           ) : null}
+
+          <RequestBox
+            id="overview-request"
+            slug={slug}
+            agents={list.agents}
+            draft={draft}
+            onDraft={onDraft}
+          />
 
           <RoadmapCard slug={slug} read={read} />
         </div>

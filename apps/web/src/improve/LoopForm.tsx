@@ -15,7 +15,7 @@ import {
 import { sendJson } from '@/account/viewer.ts';
 import { getLocale } from '@/paraglide/runtime.js';
 import * as m from '@/paraglide/messages.js';
-import { loopProblem } from './labels.ts';
+import { loopProblem } from '@/releases/labels.ts';
 import {
   firstOf,
   MeasureSelect,
@@ -134,7 +134,7 @@ export function LoopForm({
           onChange={setMeasure}
         />
         <select
-          className="in-t"
+          className="sel"
           aria-label={m.loops_test()}
           value={test}
           onChange={(event) => setTest(event.target.value as LoopSentence['test'])}

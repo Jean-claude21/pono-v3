@@ -9,7 +9,7 @@ import { sendJson } from '@/account/viewer.ts';
 import { keyName } from '@/inbox/waiting.ts';
 import * as m from '@/paraglide/messages.js';
 import { getLocale } from '@/paraglide/runtime.js';
-import { figure } from '@/releases/figures.ts';
+import { figure } from '@/improve/figures.ts';
 import { dayLabel } from '@/roadmap/labels.ts';
 import { tabOf, Views, type PageTab } from '@/shell/Tabs.tsx';
 import { Criteria, Score } from '@/specs/Criteria.tsx';
@@ -237,7 +237,7 @@ function SpecPanel({ card, onClose, onChanged }: Readonly<PanelProps>) {
           : null}
       </>
     ) : card.effect ? (
-      <a className="btn" href={`/projects/${slug}?tab=publish#goals`}>
+      <a className="btn" href={`/projects/${slug}?tab=improve#goals`}>
         {m.board_see_goal()}
       </a>
     ) : delivered ? (

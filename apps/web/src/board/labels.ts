@@ -43,6 +43,7 @@ export const FROM_LABEL: Record<NonNullable<BoardCard['by']>, () => string> = {
 const format = (at: string, options: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat(getLocale(), { ...options, timeZone: zone() }).format(new Date(at));
 export const shortDate = (at: string) => format(at, { day: '2-digit', month: '2-digit' });
+export const longDay = (at: string) => format(at, { day: 'numeric', month: 'long' });
 export const moment = (at: string) =>
   format(at, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 

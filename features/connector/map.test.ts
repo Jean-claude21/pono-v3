@@ -38,7 +38,7 @@ describe('the map in the chat (044: M7)', () => {
             name: { fr: 'Stats', en: 'Stats' },
             state: 'next',
           }),
-          block({ role: 'loop', name: phrase, state: 'problem', url: '?tab=publish#loops' }),
+          block({ role: 'loop', name: phrase, state: 'problem', url: '?tab=improve#loops' }),
         ],
       },
     ],

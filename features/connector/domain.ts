@@ -1272,7 +1272,7 @@ export function measuresText(
           .join(' ')
       : `No audience tool is chosen: who comes is unknown. The person links one in Connections and chooses it here: ${page}?tab=tools&view=tools.`,
     ownText(read),
-    `The person sees them in the console: ${page}?tab=publish#measures.`,
+    `The person sees them in the console: ${page}?tab=improve&view=figures.`,
   ].join('\n');
 }
 
@@ -1316,7 +1316,7 @@ export function loopsText(
       ? `With an audience tool linked and chosen for this project: ${read.missing.map((x) => x.name[lang]).join(', ')}.`
       : null,
     `Figures are read once a day; the next time at ${read.nextReadAt}.`,
-    `The person sees them in the console: ${page}?tab=publish#loops.`,
+    `The person sees them in the console: ${page}?tab=improve#loops.`,
   ]
     .filter(Boolean)
     .join('\n');
@@ -1363,7 +1363,7 @@ export function goalsText(
       ? `Figures a goal can aim at: ${read.measures.map((m) => namedMeasure(m, lang)).join(', ')}.`
       : 'Nothing can be aimed at: the project is not online yet.',
     `Figures are read once a day; the next time at ${read.nextReadAt}.`,
-    `The person sees it in the console: ${page}?tab=publish#goals.`,
+    `The person sees it in the console: ${page}?tab=improve#goals.`,
   ].join('\n');
 }
 

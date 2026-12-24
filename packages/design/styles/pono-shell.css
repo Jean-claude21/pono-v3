@@ -2350,6 +2350,9 @@ a.rm-ev:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.steps-x.s5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
 .steps-x .ico {
   flex: none;
   color: var(--green);
@@ -2768,6 +2771,25 @@ a.rm-ev:hover {
   }
   .pg {
     padding: 14px 14px 24px;
+  }
+  .steps-x.s5 {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .steps-x.s5 li + li {
+    border-top: 1px solid var(--b1);
+    border-left: 0;
+  }
+  .steps-x.s5 li > span {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 12px;
+  }
+  .steps-x.s5 small {
+    display: block;
   }
   .steps-x {
     display: flex;
@@ -3803,7 +3825,7 @@ select.in-t option {
   gap: 8px;
   font-size: 14px;
 }
-.loop-s select.in-t {
+.loop-s .sel {
   width: auto;
   min-width: 0;
   max-width: 100%;
@@ -3846,7 +3868,7 @@ select.in-t option {
     align-items: flex-start;
     flex-direction: column;
   }
-  .loop-s select.in-t {
+  .loop-s .sel {
     flex: 1 1 100%;
   }
   .loop-s > span:first-child {
@@ -3856,35 +3878,13 @@ select.in-t option {
 /* The goal of a project (043): where it stands, then what each try gave. */
 .goal {
   display: grid;
-  gap: 16px;
+  gap: 14px;
   font-size: 13px;
-}
-.goal + .goal,
-.goal + .box-b {
-  border-top: 1px solid var(--b1);
-}
-.goal > div:first-child b {
-  display: block;
-  max-width: 80ch;
-  font-weight: 600;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-.goal > div:first-child p {
-  margin: 6px 0 0;
-  color: var(--text-2);
-}
-.goal > div:first-child .state {
-  margin-right: 8px;
-}
-.goal > .st-note {
-  margin: -6px 0 0;
-  padding: 0;
 }
 .goal-n {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px 40px;
+  gap: 10px 48px;
   margin: 0;
 }
 .goal-n dt {
@@ -3893,17 +3893,127 @@ select.in-t option {
 .goal-n dd {
   margin: 2px 0 0;
   color: var(--text);
-  font-size: 18px;
+  font-size: 22px;
   font-weight: 600;
 }
-.goal-t {
-  max-width: 860px;
+.goal-n dd,
+.try li > .num,
+.ll li > .num {
+  font-family: inherit;
 }
-.goal-t :is(th, td):first-child {
-  padding-left: 0;
+/* What happened to it, oldest first; the last line is what comes, or how it ended. */
+.try {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-.goal-t th a {
+.try li {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--b1);
+}
+.try time {
+  padding-top: 1px;
+  color: var(--text-3);
+  font: 450 12px/1.5 var(--mono);
+}
+.try b {
+  font-weight: 600;
   overflow-wrap: anywhere;
+}
+.try p {
+  max-width: 80ch;
+  margin: 2px 0 0;
+  color: var(--text-2);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.try li > .num {
+  font-size: 16px;
+  font-weight: 600;
+  text-align: right;
+}
+.try .end b {
+  color: var(--green);
+}
+/* « I want this figure to reach… »: the sentence reads on one line when it fits. */
+.wish {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 8px;
+  font-size: 15px;
+}
+.wish :is(.in-t, .sel) {
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+}
+.wish input.num {
+  width: 84px;
+}
+.goal-more summary,
+.goal-past > summary {
+  cursor: pointer;
+  font-size: 13px;
+}
+.goal-more[open] summary,
+.goal-past[open] > summary {
+  margin-bottom: 14px;
+}
+.imp-back {
+  justify-self: start;
+}
+/* A short list in a narrow card: what it is, then its state or its value. */
+.ll {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.ll + .box-b,
+.ll li + li {
+  border-top: 1px solid var(--b1);
+}
+.ll li:not(.ll-d),
+.ll summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 12px 16px;
+}
+.ll li > div,
+.ll summary b {
+  flex: 1;
+  min-width: 0;
+}
+.ll b {
+  font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.ll small {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.ll summary {
+  cursor: pointer;
+}
+.ll summary .state {
+  flex: none;
+}
+.ll details > :not(summary) {
+  margin: 0 16px 14px;
+}
+.ll details > p {
+  color: var(--text-2);
+  line-height: 1.5;
 }
 /* The browser draws the calendar of a date field: say which theme it stands on. */
 input[type='date'] {
@@ -3911,9 +4021,6 @@ input[type='date'] {
 }
 [data-theme='light'] input[type='date'] {
   color-scheme: light;
-}
-.goal-w {
-  white-space: nowrap;
 }
 .goal-x {
   display: flex;
@@ -3923,9 +4030,6 @@ input[type='date'] {
 .goal-x .in-t {
   width: auto;
   min-width: 120px;
-}
-.sig-past .goal {
-  border-top: 1px solid var(--b1);
 }
 /* What the project is made of (044): four places going round, joined by named arrows. */
 .map {
@@ -4281,6 +4385,9 @@ input[type='date'] {
   display: block;
   width: 16px;
   height: 16px;
+}
+/* A logo keeps its own colours: no outline drawn over it. */
+svg:has(> use[href^='#l-']) {
   stroke: none;
 }
 .kn {

@@ -57,7 +57,7 @@ const KIND = {
     release: 'publication en échec',
     signal: 'problème en ligne',
     loop: 'une boucle a parlé',
-    goal: 'des nouvelles d’un objectif',
+    goal: 'des nouvelles d’un but',
     ask: 'ton agent demande un accord',
     staging: 'arrivée sur staging',
     planned: 'prévue',
