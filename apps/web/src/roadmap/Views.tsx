@@ -21,8 +21,10 @@ import {
 
 type Map = NonNullable<RoadmapResponse['roadmap']>;
 
-const specHref = (slug: string, spec: RoadmapSpec) =>
-  spec.pono ? `/projects/${slug}/specs/${spec.pono.id}` : null;
+/** `home`: the project's own page, or the one shared with a member (spec 039). */
+const hrefIn = (home: string, spec: RoadmapSpec) =>
+  spec.pono ? `${home}/specs/${spec.pono.id}` : null;
+const specHref = (slug: string, spec: RoadmapSpec) => hrefIn(`/projects/${slug}`, spec);
 
 /** One cell per spec, coloured by where it stands: the phase read at a glance. */
 export function Cells({ specs }: Readonly<{ specs: RoadmapSpec[] }>) {
@@ -138,8 +140,8 @@ function SpecDates({ spec }: Readonly<{ spec: RoadmapSpec }>) {
   return parts.length ? <span className="rm-dates">{parts.join(' · ')}</span> : null;
 }
 
-function SpecRow({ slug, spec }: Readonly<{ slug: string; spec: RoadmapSpec }>) {
-  const href = specHref(slug, spec);
+function SpecRow({ home, spec }: Readonly<{ home: string; spec: RoadmapSpec }>) {
+  const href = hrefIn(home, spec);
   return (
     <li className={spec.column === 'abandoned' ? 'is-off' : undefined}>
       <span className="num rm-id">{spec.id}</span>
@@ -159,7 +161,7 @@ function SpecRow({ slug, spec }: Readonly<{ slug: string; spec: RoadmapSpec }>) 
   );
 }
 
-export function PhasesView({ slug, map }: Readonly<{ slug: string; map: Map }>) {
+export function PhasesView({ home, map }: Readonly<{ home: string; map: Map }>) {
   if (!map.phases.length && !map.outside.length)
     return <p className="rm-empty">{m.roadmap_no_phase()}</p>;
   return (
@@ -207,7 +209,7 @@ export function PhasesView({ slug, map }: Readonly<{ slug: string; map: Map }>) 
           {phase.specs.length ? (
             <ul className="rm-list">
               {phase.specs.map((spec) => (
-                <SpecRow key={spec.id} slug={slug} spec={spec} />
+                <SpecRow key={spec.id} home={home} spec={spec} />
               ))}
             </ul>
           ) : (
@@ -222,7 +224,7 @@ export function PhasesView({ slug, map }: Readonly<{ slug: string; map: Map }>) 
           </div>
           <ul className="rm-list">
             {map.outside.map((spec) => (
-              <SpecRow key={spec.id} slug={slug} spec={spec} />
+              <SpecRow key={spec.id} home={home} spec={spec} />
             ))}
           </ul>
         </article>

@@ -42,7 +42,14 @@ export function Score({ spec }: Readonly<{ spec: Pick<SpecResponse, 'verdict'> }
 }
 
 /** Each criterion, with the verifier's verdict, its reason and the captures it rests on. */
-export function Criteria({ spec }: Readonly<{ spec: SpecResponse }>) {
+export function Criteria({
+  spec,
+  works = '/v1/works',
+}: Readonly<{
+  spec: Pick<SpecResponse, 'criteria' | 'verdict'>;
+  /** Where the captures are read: a member has their own door (spec 039). */
+  works?: string;
+}>) {
   const byCriterion = new Map(judgedOf(spec).map((item) => [item.criterion, item]));
   return (
     <ol className="chk">
@@ -63,7 +70,7 @@ export function Criteria({ spec }: Readonly<{ spec: SpecResponse }>) {
             {judged?.proofs && spec.verdict?.workId ? (
               <Proofs
                 key={spec.verdict.workId}
-                workId={spec.verdict.workId}
+                at={`${works}/${spec.verdict.workId}/proofs`}
                 proofs={judged.proofs}
                 criterion={judged.criterion}
                 opened={judged.verdict === 'fail'}

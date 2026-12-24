@@ -8,7 +8,8 @@ export function requireMember(viewer: MeResponse | null, next?: string): MeRespo
       ? redirect({ href: `/sign-in?next=${encodeURIComponent(next)}` })
       : redirect({ to: '/sign-in' });
   }
-  if (!viewer.termsAccepted) throw redirect({ to: '/welcome' });
+  if (!viewer.termsAccepted)
+    throw redirect({ href: next ? `/welcome?next=${encodeURIComponent(next)}` : '/welcome' });
   return viewer;
 }
 

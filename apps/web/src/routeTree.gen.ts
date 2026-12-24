@@ -18,15 +18,18 @@ import { Route as ConnectionsRouteImport } from './routes/connections'
 import { Route as HealthRouteImport } from './routes/health'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as WelcomeRouteImport } from './routes/welcome'
+import { Route as InviteTokenRouteImport } from './routes/invite.$token'
 import { Route as LegalPageRouteImport } from './routes/legal.$page'
 import { Route as ProjectsIndexRouteImport } from './routes/projects.index'
 import { Route as ProjectsSlugRouteImport } from './routes/projects.$slug'
 import { Route as ProjectsNewRouteImport } from './routes/projects.new'
+import { Route as SharedProjectRouteImport } from './routes/shared.$project'
 import { Route as SkillsIndexRouteImport } from './routes/skills.index'
 import { Route as SkillsKeyRouteImport } from './routes/skills.$key'
 import { Route as ProjectsSlugRoadmapRouteImport } from './routes/projects.$slug_.roadmap'
 import { Route as ProjectsSlugSpecsIdRouteImport } from './routes/projects.$slug_.specs.$id'
 import { Route as ProjectsSlugWorksIdRouteImport } from './routes/projects.$slug_.works.$id'
+import { Route as SharedProjectSpecsIdRouteImport } from './routes/shared.$project_.specs.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -73,6 +76,11 @@ const WelcomeRoute = WelcomeRouteImport.update({
   path: '/welcome',
   getParentRoute: () => rootRouteImport,
 } as any)
+const InviteTokenRoute = InviteTokenRouteImport.update({
+  id: '/invite/$token',
+  path: '/invite/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LegalPageRoute = LegalPageRouteImport.update({
   id: '/legal/$page',
   path: '/legal/$page',
@@ -91,6 +99,11 @@ const ProjectsSlugRoute = ProjectsSlugRouteImport.update({
 const ProjectsNewRoute = ProjectsNewRouteImport.update({
   id: '/projects/new',
   path: '/projects/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SharedProjectRoute = SharedProjectRouteImport.update({
+  id: '/shared/$project',
+  path: '/shared/$project',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SkillsIndexRoute = SkillsIndexRouteImport.update({
@@ -118,6 +131,11 @@ const ProjectsSlugWorksIdRoute = ProjectsSlugWorksIdRouteImport.update({
   path: '/projects/$slug/works/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SharedProjectSpecsIdRoute = SharedProjectSpecsIdRouteImport.update({
+  id: '/shared/$project_/specs/$id',
+  path: '/shared/$project/specs/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -129,15 +147,18 @@ export interface FileRoutesByFullPath {
   '/health': typeof HealthRoute
   '/sign-in': typeof SignInRoute
   '/welcome': typeof WelcomeRoute
+  '/invite/$token': typeof InviteTokenRoute
   '/legal/$page': typeof LegalPageRoute
   '/projects/$slug': typeof ProjectsSlugRoute
   '/projects/new': typeof ProjectsNewRoute
+  '/shared/$project': typeof SharedProjectRoute
   '/skills/$key': typeof SkillsKeyRoute
   '/projects/': typeof ProjectsIndexRoute
   '/skills/': typeof SkillsIndexRoute
   '/projects/$slug/roadmap': typeof ProjectsSlugRoadmapRoute
   '/projects/$slug/specs/$id': typeof ProjectsSlugSpecsIdRoute
   '/projects/$slug/works/$id': typeof ProjectsSlugWorksIdRoute
+  '/shared/$project/specs/$id': typeof SharedProjectSpecsIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -149,15 +170,18 @@ export interface FileRoutesByTo {
   '/health': typeof HealthRoute
   '/sign-in': typeof SignInRoute
   '/welcome': typeof WelcomeRoute
+  '/invite/$token': typeof InviteTokenRoute
   '/legal/$page': typeof LegalPageRoute
   '/projects/$slug': typeof ProjectsSlugRoute
   '/projects/new': typeof ProjectsNewRoute
+  '/shared/$project': typeof SharedProjectRoute
   '/skills/$key': typeof SkillsKeyRoute
   '/projects': typeof ProjectsIndexRoute
   '/skills': typeof SkillsIndexRoute
   '/projects/$slug/roadmap': typeof ProjectsSlugRoadmapRoute
   '/projects/$slug/specs/$id': typeof ProjectsSlugSpecsIdRoute
   '/projects/$slug/works/$id': typeof ProjectsSlugWorksIdRoute
+  '/shared/$project/specs/$id': typeof SharedProjectSpecsIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -170,15 +194,18 @@ export interface FileRoutesById {
   '/health': typeof HealthRoute
   '/sign-in': typeof SignInRoute
   '/welcome': typeof WelcomeRoute
+  '/invite/$token': typeof InviteTokenRoute
   '/legal/$page': typeof LegalPageRoute
   '/projects/$slug': typeof ProjectsSlugRoute
   '/projects/new': typeof ProjectsNewRoute
+  '/shared/$project': typeof SharedProjectRoute
   '/skills/$key': typeof SkillsKeyRoute
   '/projects/': typeof ProjectsIndexRoute
   '/skills/': typeof SkillsIndexRoute
   '/projects/$slug_/roadmap': typeof ProjectsSlugRoadmapRoute
   '/projects/$slug_/specs/$id': typeof ProjectsSlugSpecsIdRoute
   '/projects/$slug_/works/$id': typeof ProjectsSlugWorksIdRoute
+  '/shared/$project_/specs/$id': typeof SharedProjectSpecsIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -192,15 +219,18 @@ export interface FileRouteTypes {
     | '/health'
     | '/sign-in'
     | '/welcome'
+    | '/invite/$token'
     | '/legal/$page'
     | '/projects/$slug'
     | '/projects/new'
+    | '/shared/$project'
     | '/skills/$key'
     | '/projects/'
     | '/skills/'
     | '/projects/$slug/roadmap'
     | '/projects/$slug/specs/$id'
     | '/projects/$slug/works/$id'
+    | '/shared/$project/specs/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -212,15 +242,18 @@ export interface FileRouteTypes {
     | '/health'
     | '/sign-in'
     | '/welcome'
+    | '/invite/$token'
     | '/legal/$page'
     | '/projects/$slug'
     | '/projects/new'
+    | '/shared/$project'
     | '/skills/$key'
     | '/projects'
     | '/skills'
     | '/projects/$slug/roadmap'
     | '/projects/$slug/specs/$id'
     | '/projects/$slug/works/$id'
+    | '/shared/$project/specs/$id'
   id:
     | '__root__'
     | '/'
@@ -232,15 +265,18 @@ export interface FileRouteTypes {
     | '/health'
     | '/sign-in'
     | '/welcome'
+    | '/invite/$token'
     | '/legal/$page'
     | '/projects/$slug'
     | '/projects/new'
+    | '/shared/$project'
     | '/skills/$key'
     | '/projects/'
     | '/skills/'
     | '/projects/$slug_/roadmap'
     | '/projects/$slug_/specs/$id'
     | '/projects/$slug_/works/$id'
+    | '/shared/$project_/specs/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -253,15 +289,18 @@ export interface RootRouteChildren {
   HealthRoute: typeof HealthRoute
   SignInRoute: typeof SignInRoute
   WelcomeRoute: typeof WelcomeRoute
+  InviteTokenRoute: typeof InviteTokenRoute
   LegalPageRoute: typeof LegalPageRoute
   ProjectsSlugRoute: typeof ProjectsSlugRoute
   ProjectsNewRoute: typeof ProjectsNewRoute
+  SharedProjectRoute: typeof SharedProjectRoute
   SkillsKeyRoute: typeof SkillsKeyRoute
   ProjectsIndexRoute: typeof ProjectsIndexRoute
   SkillsIndexRoute: typeof SkillsIndexRoute
   ProjectsSlugRoadmapRoute: typeof ProjectsSlugRoadmapRoute
   ProjectsSlugSpecsIdRoute: typeof ProjectsSlugSpecsIdRoute
   ProjectsSlugWorksIdRoute: typeof ProjectsSlugWorksIdRoute
+  SharedProjectSpecsIdRoute: typeof SharedProjectSpecsIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -329,6 +368,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WelcomeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/invite/$token': {
+      id: '/invite/$token'
+      path: '/invite/$token'
+      fullPath: '/invite/$token'
+      preLoaderRoute: typeof InviteTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/legal/$page': {
       id: '/legal/$page'
       path: '/legal/$page'
@@ -355,6 +401,13 @@ declare module '@tanstack/react-router' {
       path: '/projects/new'
       fullPath: '/projects/new'
       preLoaderRoute: typeof ProjectsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/shared/$project': {
+      id: '/shared/$project'
+      path: '/shared/$project'
+      fullPath: '/shared/$project'
+      preLoaderRoute: typeof SharedProjectRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/skills/': {
@@ -392,6 +445,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProjectsSlugWorksIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/shared/$project_/specs/$id': {
+      id: '/shared/$project_/specs/$id'
+      path: '/shared/$project/specs/$id'
+      fullPath: '/shared/$project/specs/$id'
+      preLoaderRoute: typeof SharedProjectSpecsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -405,15 +465,18 @@ const rootRouteChildren: RootRouteChildren = {
   HealthRoute: HealthRoute,
   SignInRoute: SignInRoute,
   WelcomeRoute: WelcomeRoute,
+  InviteTokenRoute: InviteTokenRoute,
   LegalPageRoute: LegalPageRoute,
   ProjectsSlugRoute: ProjectsSlugRoute,
   ProjectsNewRoute: ProjectsNewRoute,
+  SharedProjectRoute: SharedProjectRoute,
   SkillsKeyRoute: SkillsKeyRoute,
   ProjectsIndexRoute: ProjectsIndexRoute,
   SkillsIndexRoute: SkillsIndexRoute,
   ProjectsSlugRoadmapRoute: ProjectsSlugRoadmapRoute,
   ProjectsSlugSpecsIdRoute: ProjectsSlugSpecsIdRoute,
   ProjectsSlugWorksIdRoute: ProjectsSlugWorksIdRoute,
+  SharedProjectSpecsIdRoute: SharedProjectSpecsIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

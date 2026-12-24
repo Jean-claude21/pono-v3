@@ -139,7 +139,12 @@ export function accountsRoutes(options: AccountsRoutesOptions): Hono<Env> {
     const { token, account } = await signIn(db, identity, { adminLogins });
     if (identity.grant && vault) await keepGrant(db, vault, account.id, p.id, identity.grant);
     setCookie(c, SESSION_COOKIE, token, { ...cookieBase, maxAge: SESSION_DAYS * 24 * 60 * 60 });
-    return c.redirect(needsTerms(account) ? '/welcome' : back || '/');
+    return c.redirect(
+      needsTerms(account)
+        ? // An invitation brings people who never signed in: the way back outlives the terms (039).
+          `/welcome${back ? `?next=${encodeURIComponent(back)}` : ''}`
+        : back || '/',
+    );
   });
 
   app.post('/auth/sign-out', async (c) => {

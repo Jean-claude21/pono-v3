@@ -500,7 +500,9 @@ export async function callTool(
         }
         const projects = await listProjects(deps.db, person.id);
         if (!projects.length)
-          return text('No project yet. Offer to create one with start_project.');
+          return text(
+            'No project of their own yet. Offer to create one with start_project; projects someone shared with them are in shared_projects.',
+          );
         const lines = [];
         for (const p of projects) {
           const specs =

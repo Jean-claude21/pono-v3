@@ -3503,3 +3503,59 @@ select.in-t option {
   background: var(--bg);
   color: var(--text);
 }
+
+/* People of a project (039): a role and one action per line, then two roles to choose from. */
+.ppl-a {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.ppl-a .in-t {
+  width: auto;
+}
+.ppl-c {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.ppl-c legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.ppl-c label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  cursor: pointer;
+}
+.ppl-c input {
+  margin: 2px 0 0;
+  accent-color: var(--text);
+}
+.ppl-c span {
+  display: grid;
+  gap: 2px;
+  max-width: 60ch;
+  font-size: 13px;
+}
+.ppl-c small {
+  color: var(--text-2);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+@media (max-width: 720px) {
+  .ppl-r .ppl-a {
+    grid-column: 1 / -1;
+  }
+}
+/* What a member reads under a spec is the reason it waits: whole, on two lines if needed. */
+.is-shared .projects-idea {
+  overflow: visible;
+  white-space: normal;
+}

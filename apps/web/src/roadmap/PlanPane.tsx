@@ -55,7 +55,7 @@ export function PlanPane({
         ) : view === 'milestones' ? (
           <MilestonesView map={map} />
         ) : (
-          <PhasesView slug={slug} map={map} />
+          <PhasesView home={`/projects/${slug}`} map={map} />
         )}
       </div>
     </>

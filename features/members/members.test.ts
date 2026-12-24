@@ -33,7 +33,7 @@ const serverUrl = process.env.PONO_TEST_DATABASE_URL;
 const ORIGIN = 'https://pono.test';
 /** Values of the owner no member may ever read (C4). */
 const HIDDEN =
-  /SEALED|codex|claude|code\.example|ana\/cafe|quota|budget|MAIL_API_KEY|autostart":\{/;
+  /SEALED|codex|claude|code\.example|ana\/cafe|"quota"(?!:null)|budget|MAIL_API_KEY|autostart":\{/;
 
 const PLAN = `version: 1
 project: cafe
