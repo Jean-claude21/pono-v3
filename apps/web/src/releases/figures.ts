@@ -11,7 +11,7 @@ export function figure(value: number | null, unit: Measure['unit'], lang: string
   if (unit === 'count') return number(lang, { maximumFractionDigits: 0 }).format(value);
   const seconds = Math.round(value);
   const part = (n: number, of: 'minute' | 'second') =>
-    number(lang, { style: 'unit', unit: of, unitDisplay: 'narrow' }).format(n);
+    number(lang, { style: 'unit', unit: of, unitDisplay: 'short' }).format(n);
   return seconds < 60
     ? part(seconds, 'second')
     : `${part(Math.floor(seconds / 60), 'minute')} ${part(seconds % 60, 'second')}`;
@@ -47,7 +47,7 @@ export function changeOf(
     shown = Math.round(now) - Math.round(before);
     text =
       unit === 'seconds'
-        ? number(lang, { ...sign, style: 'unit', unit: 'second', unitDisplay: 'narrow' }).format(
+        ? number(lang, { ...sign, style: 'unit', unit: 'second', unitDisplay: 'short' }).format(
             shown,
           )
         : number(lang, sign).format(shown);

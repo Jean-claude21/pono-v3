@@ -605,6 +605,15 @@ describe.skipIf(!adminUrl)('the test release on Postgres (025)', () => {
     await until(ana, 'live');
   });
 
+  it('asks no notice for an address the host cannot reach', async () => {
+    callsBack = true;
+    deps.publicUrl = 'http://localhost:3099';
+    const ana = await person();
+    await ana.call('POST');
+    await until(ana, 'building');
+    expect(made.variables.__secret).toBeUndefined();
+  });
+
   it('waits without touching the database (C9)', async () => {
     const ana = await person();
     await ana.call('POST');

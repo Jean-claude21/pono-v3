@@ -109,10 +109,10 @@ function Table({ read, stale }: Readonly<{ read: MeasuresResponse; stale: boolea
             <tr key={`${measure.source} ${measure.key}`}>
               <th scope="row">{measure.name[lang]}</th>
               <td className="r num">
-                <b>{figure(measure.now, measure.unit, lang) ?? m.measures_unknown()}</b>
+                <Figure text={figure(measure.now, measure.unit, lang)} strong />
               </td>
               <td className="r num">
-                {figure(measure.before, measure.unit, lang) ?? m.measures_unknown()}
+                <Figure text={figure(measure.before, measure.unit, lang)} />
               </td>
               <td className={`r num ${change.way}`}>
                 {change.text ?? <span aria-label={m.measures_no_change()}>–</span>}
@@ -129,6 +129,11 @@ function Table({ read, stale }: Readonly<{ read: MeasuresResponse; stale: boolea
       </tbody>
     </table>
   );
+}
+
+function Figure({ text, strong }: Readonly<{ text: string | null; strong?: boolean }>) {
+  if (text === null) return <span className="none">{m.measures_unknown()}</span>;
+  return strong ? <b>{text}</b> : text;
 }
 
 function Top({ top }: Readonly<{ top: MeasuresResponse['tops'][number] }>) {

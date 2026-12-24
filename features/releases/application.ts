@@ -483,6 +483,10 @@ async function serveAgain(deps: ReleasesDeps, row: ReleaseRow, hosting: ProjectH
 const messageOf = (error: unknown) =>
   error instanceof Error && !(error instanceof AppError) ? error.message : null;
 
+/** A host only calls an address it can reach: a Pono on this machine asks instead. */
+const callsBack = (deps: ReleasesDeps, hosting: ProjectHosting) =>
+  Boolean(hosting.sites.notices) && deps.publicUrl.startsWith('https://');
+
 async function siteReady(
   deps: ReleasesDeps,
   row: ReleaseRow,
@@ -528,7 +532,7 @@ async function siteReady(
     id = made.id;
     address = open;
   }
-  if (sites.notices && !site.notice_sealed) {
+  if (sites.notices && callsBack(deps, hosting) && !site.notice_sealed) {
     const secret = randomBytes(32).toString('base64url');
     await sites.notices.ask(access, id, {
       url: `${deps.publicUrl.replace(/\/$/, '')}/webhooks/hosting/${row.project_id}/${row.stage}`,
@@ -556,7 +560,7 @@ function follow(deps: ReleasesDeps, row: ReleaseRow, hosting: ProjectHosting, si
   const loop = async () => {
     let waited = 0;
     while (!over && waited < GIVE_UP_MS) {
-      const next = nextLook(waited, Boolean(hosting.sites.notices));
+      const next = nextLook(waited, callsBack(deps, hosting));
       await wait(deps, next);
       waited = deps.pause ? waited + next : Date.now() - began;
       if (over) return;

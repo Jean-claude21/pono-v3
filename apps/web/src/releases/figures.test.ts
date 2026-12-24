@@ -7,7 +7,7 @@ describe('the figures shown (041)', () => {
   it('writes each unit, and nothing for what is unknown', () => {
     expect(plain(figure(1200, 'count', 'fr'))).toBe('1 200');
     expect(plain(figure(0.254, 'share', 'fr'))).toBe('25 %');
-    expect(figure(75.4, 'seconds', 'en')).toBe('1m 15s');
+    expect(figure(75.4, 'seconds', 'en')).toBe('1 min 15 sec');
     expect(figure(0, 'count', 'en')).toBe('0');
     expect(figure(null, 'count', 'en')).toBeNull();
   });

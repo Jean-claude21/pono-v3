@@ -1243,3 +1243,21 @@ partager le compte, donc les clés.
 2. Elle lit ce que lit un membre (D-063), et le fil des travaux, nettoyé. Elle ne change rien ; elle écrit une réponse.
 3. Chaque page ouverte est écrite dans le journal, que personne ne peut modifier, et montrée au propriétaire.
 4. Un seul contrôle d'accès pour les membres et pour l'aide, relu à chaque requête.
+
+## D-065 — Une mesure est une donnée, lue quand on regarde (2026-12-24, spec 041)
+
+**Contexte** : Pono savait si un site répond et ce qui casse, pas si quelqu'un vient. Les boucles (042) et les objectifs
+(043) auront besoin de chiffres réels, venus de sources qu'on ne connaît pas toutes.
+
+**Décision** :
+
+1. Une mesure se déclare là où elle naît (clé, nom fr et en, unité, sens du mieux). L'écran, le chat et la feature
+   `measures` n'en nomment aucune.
+2. Nouvelle catégorie d'outil, l'audience : Umami, sur son serveur ou en ligne, et PostHog. Un site par projet.
+3. Seul le site en ligne envoie des visites, sans cookie, sans bibliothèque. Un navigateur piloté (les captures de Pono,
+   les robots) ou qui refuse d'être suivi n'est pas compté.
+4. L'outil est lu quand quelqu'un regarde, une fois par heure au plus. Aucune tâche de fond.
+5. Toujours deux périodes. Une source muette donne « inconnu », jamais zéro.
+6. L'application écrit elle-même dans sa page de confidentialité qui compte ses visites.
+
+**Conséquence** : l'application pourra déclarer ses propres mesures (041b) sans toucher à l'écran.

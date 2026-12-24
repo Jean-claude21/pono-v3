@@ -3660,6 +3660,16 @@ select.in-t option {
   color: var(--text);
   font-weight: 600;
 }
+.fig .none {
+  color: var(--text-3);
+  font-family: inherit;
+}
+.fig tr:last-child th {
+  border-bottom: 0;
+}
+.fig thead tr:last-child th {
+  border-bottom: 1px solid var(--b1);
+}
 .fig .good {
   color: var(--green);
 }
@@ -3694,7 +3704,7 @@ select.in-t option {
 .fig-top i {
   grid-column: 1 / -1;
   height: 3px;
-  background: var(--text-3);
+  background: var(--sec-h);
 }
 #measures .box-b.stack {
   border-top: 1px solid var(--b1);
