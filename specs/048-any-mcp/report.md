@@ -8,20 +8,20 @@ l'action une seule fois, avec les valeurs montrées.
 
 ## Critères
 
-| #   | Résultat | Preuve                                                                                                        |
-| --- | -------- | ------------------------------------------------------------------------------------------------------------- |
+| #   | Résultat | Preuve                                                                                                         |
+| --- | -------- | -------------------------------------------------------------------------------------------------------------- |
 | C1  | réussi   | tests ; neuf adresses réelles : cinq serveurs lus sans clé, trois disent qu'il en faut une, un faux refusé     |
 | C2  | réussi   | tests sur des noms et indices contradictoires ; GitHub : 27 lire, 22 écrire, 1 supprimer                       |
-| C3  | réussi   | tests ; relais réel                                                                                           |
+| C3  | réussi   | tests ; relais réel                                                                                            |
 | C4  | réussi   | tests : fermé, inconnu, apparu après l'essai, autre projet                                                     |
 | C5  | réussi   | tests ; essai réel : aucun ticket avant le « oui »                                                             |
 | C6  | réussi   | test de deux « oui » en même temps : un appel ; essai réel : un seul ticket                                    |
 | C7  | réussi   | tests ; l'agent réel a lu la réponse au travail suivant                                                        |
-| C8  | réussi   | tests                                                                                                         |
+| C8  | réussi   | tests                                                                                                          |
 | C9  | réussi   | tests ; une clé renvoyée par un serveur est masquée                                                            |
 | C10 | réussi   | accueil, chat (test), résumé ; l'e-mail passe par le même envoi que les autres attentes, son arrivée non relue |
 | C11 | réussi   | 1920 et 390, français et anglais, clavier ; un débordement au téléphone trouvé et corrigé                      |
-| C12 | réussi   | voir ci-dessous                                                                                               |
+| C12 | réussi   | voir ci-dessous                                                                                                |
 | C13 | en cours | tout est vert en local ; la CI de GitHub ne démarre pas (facturation du compte)                                |
 
 ## Essai réel
@@ -36,11 +36,11 @@ l'action une seule fois, avec les valeurs montrées.
 
 ## Défauts trouvés par l'essai, corrigés
 
-| Défaut                                                                | Correction                             |
-| --------------------------------------------------------------------- | -------------------------------------- |
-| L'agent cherche deux actions à la fois : aucune réponse               | tous les mots, sinon l'un des mots     |
-| Liste des actions illisible et trop large au téléphone                | une colonne, menus à la largeur        |
-| Une prise à la place du logo de GitHub                                | le logo quand la console le connaît    |
+| Défaut                                                  | Correction                          |
+| ------------------------------------------------------- | ----------------------------------- |
+| L'agent cherche deux actions à la fois : aucune réponse | tous les mots, sinon l'un des mots  |
+| Liste des actions illisible et trop large au téléphone  | une colonne, menus à la largeur     |
+| Une prise à la place du logo de GitHub                  | le logo quand la console le connaît |
 
 ## Pas prouvé, pas fait
 
