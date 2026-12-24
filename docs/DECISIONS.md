@@ -1436,3 +1436,17 @@ montraient le même travail de deux façons.
 5. Une liste de skills ne lit pas leurs fichiers.
 
 **Conséquence** : l'agent reçoit une image comme un vrai fichier ; tout ce qui transporte un fichier de skill garde son `encoding`.
+
+## D-076 — Une pile par personne, reprise à la création (2026-12-24, spec 046)
+
+**Contexte** : chaque projet choisissait ses outils un par un ; créé depuis le chat, il naissait sans hébergement.
+
+**Décision** :
+
+1. La pile garde un outil par besoin, même avant que son compte soit relié ; Pono ne demande que ce qui n'est pas évident.
+2. Un projet créé la prend par le même déroulement qu'un choix à la main. Rien de neuf à apprendre à un adaptateur.
+3. Un outil qui refuse n'arrête pas la création : le manque est gardé avec sa raison et se reprend d'un clic.
+4. La base fait exception, car son lieu est définitif : si la pile ne peut pas être suivie, rien n'est créé.
+5. Changer la pile ne touche aucun projet existant ; un dépôt importé garde ses outils.
+
+**Conséquence** : `database` absent veut dire « ce que dit la pile », et `null` « chez Pono ».

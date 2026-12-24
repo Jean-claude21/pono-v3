@@ -264,6 +264,8 @@ const TOOL_REFUSED: Record<string, string> = {
   tool_database_fixed:
     'the databases are chosen when the project is created, then moved with handover',
   not_found: 'the project uses no tool for that',
+  stack_database_missing:
+    "the person's stack puts the databases on an account that is not ready: complete it with choose_tool, or start with database tool 'pono' on their word",
   stack_link: 'its account is not linked yet: the person links it in Connections',
   stack_account: 'several accounts can serve: say which one with choose_tool',
   stack_place: 'say where in the account with choose_tool',
@@ -1963,6 +1965,7 @@ export async function callTool(
     }
   } catch (error) {
     const code = error instanceof AppError ? error.code : 'unexpected';
-    return { content: [{ type: 'text', text: `Pono refused: ${code}.` }], isError: true };
+    const why = code.startsWith('stack_') ? ` (${TOOL_REFUSED[code]})` : '';
+    return { content: [{ type: 'text', text: `Pono refused: ${code}${why}.` }], isError: true };
   }
 }

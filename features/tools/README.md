@@ -12,6 +12,8 @@ The person's own accounts at outside services (spec 038d, D-054).
   says under which names and in which scopes. A failure closes what was opened.
 - Two are held: the database (chosen at creation, or taken later: `takeDatabases`, spec 030) and the
   hosting (while a site lives on it).
+- **The stack** (spec 046, D-076, `stack.ts`): one default tool per need, linked or not. A project just
+  created takes them with `chooseTool`; what it could not take stays in `stack_misses` with its reason.
 - **Any MCP server** (spec 048, D-072) is an account with no category (`any-server.ts`): `gestures.ts` ranks
   what it says it can do, `servers.ts` keeps the person's rules per project, `asks.ts` is the agent's two
   tools and its requests. A « yes » makes one call with the exact values shown, never a second one.

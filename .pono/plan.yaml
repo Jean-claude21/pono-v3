@@ -242,7 +242,7 @@ phases:
         state: done
       - id: '046'
         name: 'tool-stacks'
-        state: todo
+        state: done
       - id: '047'
         name: 'app-payments'
         state: done

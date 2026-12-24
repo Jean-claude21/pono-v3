@@ -853,7 +853,7 @@
   "stack_error_database": "Your stack puts the databases on an account that is not ready. Complete it in Connections, tab “My stack”, or choose “At Pono”.",
   "stack_missed": "Your stack proposed {name}. {reason}",
   "stack_retry": "Take {name}",
-  "stack_new_tools": "The tools of your stack: {names}",
+  "stack_new_tools": "the tools of your stack: {names}",
   "stack_new_missing": "Not ready yet in your stack: {names}. The project is created without them.",
   "stack_new_database": "Your stack puts the databases at {name}, but that account is not ready: they would go to Pono, for good.",
   "stack_open": "Open your stack",

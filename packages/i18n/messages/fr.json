@@ -853,7 +853,7 @@
   "stack_error_database": "Ta pile met les bases sur un compte qui n'est pas prêt. Complète-le dans Connexions, onglet « Ma pile », ou choisis « Chez Pono ».",
   "stack_missed": "Ta pile proposait {name}. {reason}",
   "stack_retry": "Reprendre {name}",
-  "stack_new_tools": "Les outils de ta pile : {names}",
+  "stack_new_tools": "les outils de ta pile : {names}",
   "stack_new_missing": "Pas encore prêts dans ta pile : {names}. Le projet se crée sans eux.",
   "stack_new_database": "Ta pile met les bases chez {name}, mais ce compte n'est pas prêt : elles iraient chez Pono, définitivement.",
   "stack_open": "Ouvrir ta pile",
