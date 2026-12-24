@@ -269,7 +269,7 @@ phases:
         state: done
       - id: '054'
         name: 'improve-tab'
-        state: todo
+        state: done
       - id: '055'
         name: 'skill-files'
         state: todo

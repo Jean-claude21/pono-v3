@@ -1407,3 +1407,17 @@ montraient le même travail de deux façons.
 6. « Effet » ne montre qu'un essai dont le chiffre a été relu, et dit que la spec n'est pas forcément la seule cause.
 
 **Conséquence** : une nouvelle sorte d'attente entre dans « À décider » et apparaît d'elle-même dans le tableau.
+
+## D-074 — « Améliorer » est un moment à part (2026-12-24, spec 054)
+
+**Contexte** : Publier portait aussi les chiffres, le but et les boucles, donc deux moments différents dans une seule page.
+
+**Décision** :
+
+1. Un projet se lit dans l'ordre où on le vit : Plan, Specs, Publier, Améliorer.
+2. Le mot est « but », partout.
+3. Un but se raconte : fixé, essayé, atteint ou arrêté, avec les dates réelles.
+4. Ce qu'on change rarement est plié, jamais retiré.
+5. Une lecture ne tient jamais une connexion à la base pendant qu'elle en demande une autre.
+
+**Conséquence** : les anciennes adresses mènent au nouvel endroit ; elles restent dans des e-mails et des conversations.
