@@ -57,7 +57,7 @@ export function posthogTool(options: { fetch?: Fetch } = {}) {
   return {
     id: 'posthog',
     name: 'PostHog',
-    category: 'audience' as const,
+    categories: ['audience'] as const,
     selfHosted: false,
     keyPage: 'https://app.posthog.com/settings/user-api-keys',
     async probe(access: Access): Promise<{ identity: string; places: Place[] }> {
@@ -95,6 +95,26 @@ export function posthogTool(options: { fetch?: Fetch } = {}) {
       if (places[0]) await query(access, places[0].id, 'select 1');
       return { identity: known.map((k) => k.region.id.toUpperCase()).join(', '), places };
     },
+    opens: {
+      audience: {
+        async open(access: Access, input: { name: string; place: string; domain: string | null }) {
+          const { url, send, project } = regionOf(input.place);
+          const path = `${url}/api/projects/${project}/`;
+          const found = await ask<Project>(fetcher, access.key, 'GET', path);
+          // Off, PostHog throws these visits away without a word.
+          if (!found.cookieless_server_hash_mode)
+            await ask(fetcher, access.key, 'PATCH', path, {
+              cookieless_server_hash_mode: COOKIELESS,
+            });
+          if (!found.api_token) throw problem('tool_unreachable', 200);
+          return {
+            place: { id: input.place, name: found.name },
+            page: `${url}/project/${project}/web`,
+            values: { to: { value: `posthog ${send} ${found.api_token} ${input.name}` } },
+          };
+        },
+      },
+    },
     audience: {
       // Without a cookie, the same person counts again the next day there: the name says it.
       measures: MEASURES.map((m) =>
@@ -102,22 +122,6 @@ export function posthogTool(options: { fetch?: Fetch } = {}) {
           ? { ...m, name: { fr: 'Visiteurs, comptés par jour', en: 'Visitors, counted by day' } }
           : m,
       ),
-      async open(access: Access, input: { name: string; place: string; domain: string | null }) {
-        const { url, send, project } = regionOf(input.place);
-        const path = `${url}/api/projects/${project}/`;
-        const found = await ask<Project>(fetcher, access.key, 'GET', path);
-        // Off, PostHog throws these visits away without a word.
-        if (!found.cookieless_server_hash_mode)
-          await ask(fetcher, access.key, 'PATCH', path, {
-            cookieless_server_hash_mode: COOKIELESS,
-          });
-        if (!found.api_token) throw problem('tool_unreachable', 200);
-        return {
-          place: { id: input.place, name: found.name },
-          page: `${url}/project/${project}/web`,
-          to: `posthog ${send} ${found.api_token} ${input.name}`,
-        };
-      },
       async read(
         access: Access,
         input: { name: string; place: string; now: Period; before: Period },

@@ -233,7 +233,7 @@ export function netlifyTool(options: { fetch?: Fetch } = {}) {
     sites,
     id: 'netlify',
     name: 'Netlify',
-    category: 'hosting' as const,
+    categories: ['hosting'] as const,
     selfHosted: false,
     /** What an agent may read, through Pono (spec 038f): the official guides for its code. */
     agent: {

@@ -18,7 +18,15 @@ import {
 import { addPhoto, photosOfProject, type ImagesDeps } from '@pono/images';
 import { listSecrets, requestSecretFor, type SecretsDeps } from '@pono/secrets';
 import { listSkills, projectSkills, turnSkill, type LibraryDeps } from '@pono/library';
-import { listTools, projectTools, takeDatabases, type ToolsDeps } from '@pono/tools';
+import {
+  chooseTool,
+  leaveTool,
+  listTools,
+  projectTools,
+  takeDatabases,
+  type ToolsDeps,
+} from '@pono/tools';
+import { TOOL_CATEGORIES } from '@pono/contracts';
 import type { MembersDeps } from '@pono/members';
 import {
   copyLink,
@@ -170,6 +178,7 @@ import {
   doubtProofs,
   handoverText,
   INSTRUCTIONS,
+  toolOptionsText,
   projectToolsText,
   proofText,
   liveText,
@@ -210,6 +219,22 @@ import { memberProjects, membersRefusal, ownerHelp, ownerPeople } from './member
 import { routineRun, routineSetup, type RoutineProject } from './routine.ts';
 
 export { INSTRUCTIONS, TOOLS };
+
+/** Why an outside tool was not chosen, in words an assistant can pass on (spec 045). */
+const TOOL_REFUSED: Record<string, string> = {
+  tool_invalid: 'this account cannot serve for that; say which one, among those listed',
+  tool_place_missing: 'say which place of the account, among those listed',
+  tool_sender_refused:
+    'say the address the application sends from, on a verified domain among those listed',
+  tool_site_exists: 'a site of this project already lives on its hosting account',
+  tool_key_refused: 'the account refuses its key: it must be replaced in Connections',
+  tool_key_limited: "the account's key lacks rights: it must be replaced in Connections",
+  tool_unreachable: 'the tool did not answer as expected: try again later',
+  tool_address_refused: "the account's address no longer answers as a public site",
+  tool_database_fixed:
+    'the databases are chosen when the project is created, then moved with handover',
+  not_found: 'the project uses no tool for that',
+};
 
 const HANDOVER_REFUSED: Record<string, string> = {
   tool_invalid: 'say which account takes the databases, among those listed',
@@ -727,6 +752,53 @@ export async function callTool(
               : ''
           }`.trim(),
         );
+      }
+      case 'choose_tool': {
+        const tools = need(deps.tools, 'projects_unconfigured');
+        const project = await projectOf(deps, person, args.project);
+        const category = TOOL_CATEGORIES.find((c) => c === args.category);
+        if (!category)
+          return { ...text(`Say for what: ${TOOL_CATEGORIES.join(', ')}.`), isError: true };
+        const base = (deps.publicUrl ?? '').replace(/\/$/, '');
+        const known = await listTools(tools, person);
+        const said = async (first?: string) =>
+          text(
+            [
+              first,
+              toolOptionsText(
+                known,
+                await projectTools(tools, person, project.slug),
+                category,
+                base ? `${base}/connections?tab=tools` : 'Connections',
+              ),
+            ]
+              .filter(Boolean)
+              .join('\n'),
+          );
+        const wanted = String(args.account ?? '').trim();
+        try {
+          if (args.remove === true) {
+            await leaveTool(tools, person, project.slug, category);
+            return await said('Done: the project no longer uses a tool for this.');
+          }
+          if (!wanted) return await said();
+          const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+          const account = known.accounts.find((a) => a.id === wanted || same(a.label, wanted));
+          if (!account) throw new AppError('tool_invalid', 422);
+          const place = String(args.place ?? '').trim();
+          await chooseTool(tools, person, project.slug, category, {
+            tool: account.id,
+            place: place
+              ? (account.places.find((p) => p.id === place || same(p.name, place))?.id ?? place)
+              : null,
+            sender: args.sender ?? null,
+          });
+          return await said(`Done: « ${project.name} » uses ${account.label}.`);
+        } catch (error) {
+          const why = TOOL_REFUSED[error instanceof AppError ? error.code : ''];
+          if (!why) throw error;
+          return { ...(await said(`Not done: ${why}.`)), isError: true };
+        }
       }
       case 'handover': {
         const project = await projectOf(deps, person, args.project);

@@ -74,7 +74,7 @@ function umami(options: {
   return {
     id: options.id,
     name: options.name,
-    category: 'audience' as const,
+    categories: ['audience'] as const,
     selfHosted: options.selfHosted,
     // Older versions have no key: the person's own name and password instead.
     signIn: options.selfHosted,
@@ -97,30 +97,34 @@ function umami(options: {
         ],
       };
     },
+    opens: {
+      audience: {
+        /** The site chosen, or the one of this name, made only when it is not there yet. */
+        async open(access: Access, input: { name: string; place: string; domain: string | null }) {
+          const call = await open(access);
+          const [state, id] = input.place.split('/');
+          if (!id || (state !== 'new' && state !== 'site')) throw problem('tool_unreachable', 0);
+          const team = state === 'new' && id !== 'own' ? id : null;
+          const site =
+            state === 'site'
+              ? await call<Site>('GET', `/websites/${encodeURIComponent(id)}`)
+              : ((await sitesOf(call, team)).find((s) => s.name === input.name) ??
+                (await call<Site>('POST', '/websites', {
+                  name: input.name,
+                  domain: input.domain ?? input.name,
+                  ...(team ? { teamId: team } : {}),
+                })));
+          if (!site.id) throw problem('tool_unreachable', 200);
+          return {
+            place: asPlace(site),
+            page: `${options.console(access)}/websites/${site.id}`,
+            values: { to: { value: `umami ${options.send(access)} ${site.id}` } },
+          };
+        },
+      },
+    },
     audience: {
       measures: MEASURES,
-      /** The site chosen, or the one of this name, made only when it is not there yet. */
-      async open(access: Access, input: { name: string; place: string; domain: string | null }) {
-        const call = await open(access);
-        const [state, id] = input.place.split('/');
-        if (!id || (state !== 'new' && state !== 'site')) throw problem('tool_unreachable', 0);
-        const team = state === 'new' && id !== 'own' ? id : null;
-        const site =
-          state === 'site'
-            ? await call<Site>('GET', `/websites/${encodeURIComponent(id)}`)
-            : ((await sitesOf(call, team)).find((s) => s.name === input.name) ??
-              (await call<Site>('POST', '/websites', {
-                name: input.name,
-                domain: input.domain ?? input.name,
-                ...(team ? { teamId: team } : {}),
-              })));
-        if (!site.id) throw problem('tool_unreachable', 200);
-        return {
-          place: asPlace(site),
-          page: `${options.console(access)}/websites/${site.id}`,
-          to: `umami ${options.send(access)} ${site.id}`,
-        };
-      },
       async read(access: Access, input: { place: string; now: Period; before: Period }) {
         const id = /^site\/([\w-]+)$/.exec(input.place)?.[1];
         if (!id) throw problem('tool_unreachable', 0);

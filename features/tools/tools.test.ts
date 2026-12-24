@@ -1,4 +1,6 @@
 import { randomBytes } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { Hono } from 'hono';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ACCOUNTS_MIGRATIONS, signIn } from '@pono/accounts';
@@ -110,12 +112,12 @@ describe.skipIf(!serverUrl)('the accounts of a person at outside tools (038d)', 
 
   const host = (
     id: string,
-    category: ToolHost['category'],
+    categories: ToolHost['categories'][number] | ToolHost['categories'],
     more: Partial<ToolHost> = {},
   ): ToolHost => ({
     id,
     name: id,
-    category,
+    categories: typeof categories === 'string' ? [categories] : categories,
     selfHosted: false,
     keyPage: `https://${id}.example/keys`,
     probe: async ({ key }) => {
@@ -175,41 +177,78 @@ describe.skipIf(!serverUrl)('the accounts of a person at outside tools (038d)', 
         host('beta', 'hosting', { selfHosted: true, keyPage: '/keys' }),
         host('base', 'database'),
         host('post', 'email', {
-          mail: {
-            host: 'api.post.example',
-            issue: async (_access, { name }) => {
-              const id = `k${mailKeys.size + 1}`;
-              mailKeys.set(id, name);
-              return { id, key: `send-only-${id}` };
+          opens: {
+            email: {
+              open: async (_access, { name, sender }) => {
+                const id = `k${mailKeys.size + 1}`;
+                mailKeys.set(id, name);
+                return {
+                  issuedId: id,
+                  values: {
+                    key: { value: `send-only-${id}`, host: 'api.post.example' },
+                    // A tool that forgets one of its values (C4).
+                    ...(sender === 'half@mail.example' ? {} : { sender: { value: sender ?? '' } }),
+                  },
+                };
+              },
+              close: async (_access, id) => void mailKeys.delete(id),
             },
-            revoke: async (_access, id) => void mailKeys.delete(id),
+          },
+        }),
+        host('both', ['errors', 'audience'], {
+          agent: {
+            address: 'https://both.example/mcp',
+            tools: [
+              {
+                name: 'both_guide',
+                description: 'Its guide.',
+                reads: 'docs',
+                inputSchema: { type: 'object', properties: {} },
+                remote: () => ({ name: 'guide', arguments: {} }),
+              },
+            ],
+          },
+          opens: {
+            errors: {
+              open: async () => ({
+                values: { dsn: { value: 'https://dsn@both.example/1' } },
+                page: 'https://both.example/errors',
+              }),
+            },
+            audience: { open: async () => ({ values: { to: { value: 'both https://b 1' } } }) },
           },
         }),
         host('watch', 'errors', {
-          errors: {
-            open: async (_access, { name, place }) => {
-              if (place === 'closed')
-                throw Object.assign(new Error('no'), { code: 'tool_key_limited' });
-              opened.push(`${place}/${name}`);
-              return {
-                dsn: 'https://sending-pass@watch.example/7',
-                page: 'https://watch.example/7',
-              };
+          opens: {
+            errors: {
+              open: async (_access, { name, place }) => {
+                if (place === 'closed')
+                  throw Object.assign(new Error('no'), { code: 'tool_key_limited' });
+                opened.push(`${place}/${name}`);
+                return {
+                  values: { dsn: { value: 'https://sending-pass@watch.example/7' } },
+                  page: 'https://watch.example/7',
+                };
+              },
             },
           },
         }),
         host('stats', 'audience', {
           signIn: true,
+          opens: {
+            audience: {
+              open: async ({ key }, { name, place, domain }) => {
+                opened.push(`${key.replace('\n', ':')} ${place} ${name} ${domain}`);
+                return {
+                  place: { id: 'site/1', name },
+                  page: 'https://stats.example/1',
+                  values: { to: { value: 'stats https://stats.example 1' } },
+                };
+              },
+            },
+          },
           audience: {
             measures: [{ key: 'v', name: { fr: 'v', en: 'v' }, unit: 'count', better: 'up' }],
-            open: async ({ key }, { name, place, domain }) => {
-              opened.push(`${key.replace('\n', ':')} ${place} ${name} ${domain}`);
-              return {
-                place: { id: 'site/1', name },
-                page: 'https://stats.example/1',
-                to: 'stats https://stats.example 1',
-              };
-            },
             read: async (_access, { name, place }) => {
               opened.push(`read ${place} ${name}`);
               return { now: { v: 1 }, before: { v: null }, tops: [] };
@@ -482,6 +521,80 @@ describe.skipIf(!serverUrl)('the accounts of a person at outside tools (038d)', 
     expect(new Set(offered.map((o) => o.measure.key)).size).toBe(offered.length);
     expect(offered[0]!.tools).toContain('stats');
     delete deps.liveHost;
+  });
+
+  it('links a tool once for its two categories, each served apart (045 C1, C2)', async () => {
+    await project('shop');
+    const both = await connect('both', 'account-key');
+    expect((await list()).accounts).toHaveLength(1);
+    expect((await list()).accounts[0]!.categories).toEqual(['errors', 'audience']);
+    const at = (category: string) => `/v1/projects/shop/tools/${category}`;
+    expect((await ask(anaCookie, 'PUT', at('hosting'), { tool: both })).code).toBe('tool_invalid');
+    for (const category of ['errors', 'audience'])
+      expect((await ask(anaCookie, 'PUT', at(category), { tool: both })).status).toBe(204);
+    const names = async () =>
+      (
+        await withSystem(db, (c) =>
+          c.query<{ name: string }>('select name from app_secrets order by name'),
+        )
+      ).rows.map((r) => r.name);
+    expect(await names()).toEqual(['ERRORS_DSN', 'VISITS_TO']);
+    const { rows } = await withSystem(db, (c) =>
+      c.query<{ id: string }>('select id from projects'),
+    );
+    expect(await agentTools(deps, rows[0]!.id)).toHaveLength(1);
+    expect((await ask(anaCookie, 'DELETE', at('errors'))).status).toBe(204);
+    expect(await names()).toEqual(['VISITS_TO']);
+    expect((await ask(anaCookie, 'DELETE', `/v1/tools/${both}`)).code).toBe('tool_in_use');
+    await ask(anaCookie, 'DELETE', at('audience'));
+    expect((await ask(anaCookie, 'DELETE', `/v1/tools/${both}`)).status).toBe(204);
+  });
+
+  it('leaves nothing behind when a choice fails half-way, and keeps the one before (045 C4)', async () => {
+    await project('shop');
+    places = [{ id: 'd1', name: 'mail.example' }];
+    const tool = await connect('post');
+    const url = '/v1/projects/shop/tools/email';
+    await ask(anaCookie, 'PUT', url, { tool, sender: 'hi@mail.example' });
+    const id = (await withSystem(db, (c) => c.query<{ id: string }>('select id from projects')))
+      .rows[0]!.id;
+    const before = await secretValues(deps.secrets, ana.id, id);
+    const failed = await ask(anaCookie, 'PUT', url, { tool, sender: 'half@mail.example' });
+    expect(failed.code).toBe('tool_unreachable');
+    expect([...mailKeys.keys()]).toEqual(['k1']);
+    expect(await secretValues(deps.secrets, ana.id, id)).toEqual(before);
+    const { choices } = JSON.parse(
+      (await ask(anaCookie, 'GET', '/v1/projects/shop/tools')).text,
+    ) as ProjectToolsResponse;
+    expect(choices[0]!.sender).toBe('hi@mail.example');
+  });
+
+  it('takes over the accounts kept before, two of a name included (045 C5)', async () => {
+    const sql = await readFile(join(TOOLS_MIGRATIONS.dir, '0006_tool_roles.sql'), 'utf8');
+    const c = await db.connect();
+    try {
+      await c.query('begin');
+      await c.query('alter table tool_accounts drop constraint tool_accounts_label');
+      await c.query("alter table tool_accounts add column category text not null default 'email'");
+      for (const [label, category, age] of [
+        ['Client', 'hosting', 3],
+        ['Client', 'email', 2],
+        ['Client 2', 'errors', 1],
+      ])
+        await c.query(
+          `insert into tool_accounts (account_id, kind, category, label, sealed, identity, created_at)
+           values ($1, 'alpha', $2, $3, 'x', 'me', now() - make_interval(days => $4))`,
+          [ana.id, category, label, age],
+        );
+      await c.query(sql);
+      const kept = await c.query<{ label: string }>(
+        'select label from tool_accounts order by created_at',
+      );
+      expect(kept.rows.map((r) => r.label)).toEqual(['Client', 'Client 3', 'Client 2']);
+    } finally {
+      await c.query('rollback');
+      c.release();
+    }
   });
 
   it("creates and deletes a project's databases with the person's key, then fixes them (C7, C8)", async () => {

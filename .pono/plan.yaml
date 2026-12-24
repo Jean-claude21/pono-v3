@@ -233,3 +233,34 @@ phases:
       - id: '044'
         name: 'derived-plan'
         state: done
+  - id: p5
+    title: "P5 · L'usine"
+    exit: "Une usine partie d'un modèle fait progresser une vraie application vers son but."
+    specs:
+      - id: '045'
+        name: 'tool-roles'
+        state: done
+      - id: '046'
+        name: 'tool-stacks'
+        state: todo
+      - id: '047'
+        name: 'app-payments'
+        state: todo
+      - id: '048'
+        name: 'any-mcp'
+        state: todo
+      - id: '049'
+        name: 'wake-ups'
+        state: todo
+      - id: '050'
+        name: 'engineering-steps'
+        state: todo
+      - id: '051'
+        name: 'load-check'
+        state: todo
+      - id: '052'
+        name: 'second-reviewer'
+        state: todo
+      - id: '053'
+        name: 'factory-screens'
+        state: todo

@@ -1337,3 +1337,20 @@ usages réels du projet, boucles comprises.
 6. Il s'appelle « Schéma » : « Plan » est la feuille de route.
 
 **Conséquence** : une nouvelle catégorie d'outils, ou un nouvel agent, apparaît sans toucher au schéma.
+
+## D-070 — Un outil dit les rôles qu'il remplit (2026-12-24, spec 045)
+
+**Contexte** : un compte relié ne servait qu'à un usage, chaque usage avait son bloc de code, et la base de données tenait la
+liste des usages.
+
+**Décision** :
+
+1. L'adaptateur déclare ses catégories. Le compte ne les note pas : un outil qui apprend un rôle l'offre à tous ses comptes.
+2. Un seul déroulement pour choisir : le lieu, ce que l'outil ouvre, ses valeurs données à l'application, puis le choix. Une
+   table dit les noms et les environnements.
+3. Tout ou rien : une valeur manquante arrête avant d'écrire, et ce qui a été ouvert est refermé.
+4. Un nom de compte est unique par personne, pour être dit dans le chat.
+5. `choose_tool` choisit parmi les comptes déjà reliés, sur la parole de la personne. Relier un compte reste dans la console.
+6. Deux exceptions gardées : la base (fixée à la création, reprise par « handover ») et l'hébergement tant qu'un site y vit.
+
+**Conséquence** : une nouvelle catégorie demande une ligne de catalogue, ses mots et un adaptateur, sans migration.

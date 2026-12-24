@@ -1,8 +1,33 @@
 import { z } from 'zod';
+import { TOOL_CATEGORIES } from '@pono/contracts';
 
-export const CATEGORIES = ['hosting', 'database', 'email', 'errors', 'audience'] as const;
-export const Category = z.enum(CATEGORIES);
+export const Category = z.enum(TOOL_CATEGORIES);
 export type Category = z.infer<typeof Category>;
+
+const LIVE = ['production'] as const;
+/**
+ * What the application receives when a project chooses a tool: how the place is chosen, then the slots
+ * a tool fills, each with the name the starter reads. A category absent from here gives nothing.
+ */
+export const GIVES: Partial<
+  Record<
+    Category,
+    {
+      by: 'place' | 'sender';
+      scopes: readonly ('development' | 'production')[];
+      names: Readonly<Record<string, string>>;
+    }
+  >
+> = {
+  email: {
+    by: 'sender',
+    scopes: ['development', 'production'],
+    names: { key: 'MAIL_API_KEY', sender: 'MAIL_FROM' },
+  },
+  // The live site only: a trial is neither a visitor nor an incident.
+  errors: { by: 'place', scopes: LIVE, names: { dsn: 'ERRORS_DSN' } },
+  audience: { by: 'place', scopes: LIVE, names: { to: 'VISITS_TO' } },
+};
 
 /** At most this many accounts for one person. */
 export const TOOL_LIMIT = 30;

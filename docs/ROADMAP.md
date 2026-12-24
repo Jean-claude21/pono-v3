@@ -174,6 +174,25 @@ Fin de P3 (J4) : une plage de travail autonome réelle livre des specs qui atten
 
 Fin de P4 (J5) : une boucle écrite par la personne produit une spec utile.
 
+## P5 · L'usine
+
+Validée dans son principe le 24 décembre 2026 : une seule usine, trois niveaux de contrôle, une boucle réglable, des
+outils rangés par rôle. Schéma : `pono-strategie/v3/usine-pono.html`. Les écrans attendent la maquette.
+
+| Spec                  | Contenu                                                                          | État |
+| --------------------- | -------------------------------------------------------------------------------- | ---- |
+| 045 tool-roles        | un outil remplit plusieurs rôles ; un seul déroulement ; choix par le chat       | ✅   |
+| 046 tool-stacks       | « Ma pile » : ses outils par défaut, repris par chaque projet (écran : maquette) | ⏳   |
+| 047 app-payments      | le paiement de l'application comme un rôle : Moneroo et Stripe                   | ⏳   |
+| 048 any-mcp           | brancher n'importe quel MCP : lire, écrire, supprimer ; par projet               | ⏳   |
+| 049 wake-ups          | sonnette générique, issues et remarques de PR, un seul tri                       | ⏳   |
+| 050 engineering-steps | étapes de contrôle en données : coupée, avertit, bloque ; tests réglables        | ⏳   |
+| 051 load-check        | montée en charge sur la version de test, à la demande                            | ⏳   |
+| 052 second-reviewer   | relecture du code et de l'architecture par une autre session                     | ⏳   |
+| 053 factory-screens   | Kanban global et par projet, usine dessinée, skills à plusieurs fichiers         | ⏳   |
+
+Fin de P5 : une usine partie d'un modèle, réglée par la personne, fait progresser une vraie application vers son but.
+
 ### Bilan de P2, P3 et P4 (24 décembre 2026)
 
 | Jalon                                         | État      | Pourquoi                                                                                  |

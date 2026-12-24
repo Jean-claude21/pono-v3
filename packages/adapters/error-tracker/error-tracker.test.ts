@@ -54,19 +54,22 @@ describe('the error trackers (028b)', () => {
       'POST /teams/studio/web/projects/': project,
       'GET /projects/studio/pono-shop/keys/': keys,
     });
-    const input = { name: 'pono-shop', place: 'main/studio/web' };
-    expect(await glitchtipTool(first).errors.open(access, input)).toEqual({
-      dsn: 'https://abc@errors.example/7',
+    const input = { name: 'pono-shop', place: 'main/studio/web', domain: null, sender: null };
+    expect(await glitchtipTool(first).opens.errors.open(access, input)).toEqual({
+      values: { dsn: { value: 'https://abc@errors.example/7' } },
       page: 'https://errors.example/studio/issues?project=7',
     });
     const again = server({
       'GET /projects/studio/pono-shop/': project,
       'GET /projects/studio/pono-shop/keys/': keys,
     });
-    await glitchtipTool(again).errors.open(access, input);
+    await glitchtipTool(again).opens.errors.open(access, input);
     expect(again.calls.some((c) => c.startsWith('POST'))).toBe(false);
     await expect(
-      glitchtipTool(server({ 'GET /projects/studio/pono-shop/': 403 })).errors.open(access, input),
+      glitchtipTool(server({ 'GET /projects/studio/pono-shop/': 403 })).opens.errors.open(
+        access,
+        input,
+      ),
     ).rejects.toMatchObject({ code: 'tool_key_limited' });
   });
 

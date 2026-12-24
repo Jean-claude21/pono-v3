@@ -72,7 +72,7 @@ export function ProjectTools({
             key={category}
             category={category}
             base={base}
-            accounts={tools.accounts.filter((a) => a.category === category)}
+            accounts={tools.accounts.filter((a) => a.categories.includes(category))}
             choice={chosen.choices.find((c) => c.category === category)}
             kinds={tools.kinds}
             onChanged={async () => {

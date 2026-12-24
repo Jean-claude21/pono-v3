@@ -2,9 +2,11 @@ import { join } from 'node:path';
 import type { MigrationSource } from '@pono/platform';
 export {
   chooseDatabase,
+  chooseTool,
   chosenTools,
   databaseAccess,
   forgetProjectTools,
+  leaveTool,
   listTools,
   problemOf,
   offeredMeasures,
@@ -27,6 +29,8 @@ export type {
   DeployState,
   MeasurePeriod,
   MeasureReading,
+  Opened,
+  Opening,
   SiteHost,
   SiteRepository,
   ToolAccess,

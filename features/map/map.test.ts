@@ -80,7 +80,7 @@ describe.skipIf(!adminUrl)('the map of a project, on Postgres (044)', () => {
     const host = (id: string, name: string, category: 'hosting' | 'audience') => ({
       id,
       name,
-      category,
+      categories: [category],
       selfHosted: false,
       keyPage: 'https://example.com',
       probe: called,
@@ -122,14 +122,14 @@ describe.skipIf(!adminUrl)('the map of a project, on Postgres (044)', () => {
     );
     expect(await seen()).toEqual({ build: [], test: [], online: [], watch: [] });
 
-    const made = (kind: string, category: string) =>
+    const made = (kind: string, label: string) =>
       run(
-        `insert into tool_accounts (account_id, kind, category, label, sealed, identity)
-         values ($1, $2, $3, 'Studio', 'sealed-key', 'Ana') returning id`,
-        [ana.id, kind, category],
+        `insert into tool_accounts (account_id, kind, label, sealed, identity)
+         values ($1, $2, $3, 'sealed-key', 'Ana') returning id`,
+        [ana.id, kind, label],
       );
-    const box = await made('box', 'hosting');
-    const stats = await made('stats', 'audience');
+    const box = await made('box', 'Studio');
+    const stats = await made('stats', 'Figures');
     await run(
       `insert into works (project_id, account_id, agent, request, state, started_at)
        values ($1, $2, 'claude', 'Make it', 'done', now())`,
