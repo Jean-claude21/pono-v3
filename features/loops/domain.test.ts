@@ -31,7 +31,7 @@ describe('a loop, as a phrase (042)', () => {
     const below = { ...loop, test: 'below', value: 50_000, level: 'signal' } as const;
     expect(plain(phraseOf(below, money).fr)).toContain('passe sous 50 000 F CFA');
     expect(phraseOf({ ...below, value: 40 }, { ...visitors, unit: 'share' }).en).toContain(
-      'goes under 40%',
+      'goes below 40%',
     );
   });
 

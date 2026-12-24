@@ -45,21 +45,21 @@ qu'elle a fait ; Mettre en pause, Modifier, Retirer. « Écrire une boucle » ou
 
 ## Critères (réussi / échoué)
 
-| #   | Critère                                                                                                 |
-| --- | ------------------------------------------------------------------------------------------------------- |
-| C1  | Une boucle s'écrit dans la console et dans le chat, et se relit en une phrase, fr et en                 |
-| C2  | Trois réponses : oui ; l'outil à relier ou le chiffre à demander ; non et les mesures les plus proches  |
-| C3  | Le test est juste aux limites ; un chiffre inconnu ou trop petit ne déclenche rien et le dit            |
-| C4  | Signaler : « À décider » et un e-mail. Proposer : une spec avec la demande et les chiffres              |
-| C5  | Construire : seulement dans une plage et le budget ; la spec attend toujours le « oui »                 |
-| C6  | Une boucle parle une fois ; elle reparle après le retour du chiffre ou la fin de sa spec                |
-| C7  | Une lecture par jour à l'heure pile, regroupée ; aucun réveil sans boucle active ; reprise au démarrage |
-| C8  | Une nouvelle mesure, d'un outil ou de l'application, se choisit sans changer le code des boucles        |
-| C9  | Pause, modification, retrait ; la boucle d'une autre personne n'est ni vue ni touchée                   |
-| C10 | Copie et suppression du compte ; confidentialité et traitement des données à jour                       |
-| C11 | Console : bureau et téléphone, clavier, aucun débordement, Impeccable                                   |
-| C12 | Essai réel : un vrai chiffre d'une application en ligne déclenche une vraie spec                        |
-| C13 | Contrôles, tests et CI verts                                                                            |
+| #   | Critère                                                                                                              |
+| --- | -------------------------------------------------------------------------------------------------------------------- |
+| C1  | Une boucle s'écrit dans la console et dans le chat, et se relit en une phrase, fr et en                              |
+| C2  | Trois réponses : oui ; l'outil à relier ou le chiffre à demander ; non et les mesures les plus proches               |
+| C3  | Le test est juste aux limites ; un chiffre inconnu ou trop petit ne déclenche rien et le dit                         |
+| C4  | Signaler : « À décider » et un e-mail. Proposer : une spec avec la demande et les chiffres                           |
+| C5  | Construire : seulement dans une plage et le budget ; la spec attend toujours le « oui »                              |
+| C6  | Une boucle parle une fois ; elle reparle au retour du chiffre, ou une période après la fin de sa spec ou « J'ai vu » |
+| C7  | Une lecture par jour à l'heure pile, regroupée ; aucun réveil sans boucle active ; reprise au démarrage              |
+| C8  | Une nouvelle mesure, d'un outil ou de l'application, se choisit sans changer le code des boucles                     |
+| C9  | Pause, modification, retrait ; la boucle d'une autre personne n'est ni vue ni touchée                                |
+| C10 | Copie et suppression du compte ; confidentialité et traitement des données à jour                                    |
+| C11 | Console : bureau et téléphone, clavier, aucun débordement, Impeccable                                                |
+| C12 | Essai réel : un vrai chiffre d'une application en ligne déclenche une vraie spec                                     |
+| C13 | Contrôles, tests et CI verts                                                                                         |
 
 ## Hors de cette spec
 

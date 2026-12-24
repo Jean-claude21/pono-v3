@@ -44,8 +44,8 @@ const TEST: Record<Lang, Record<Sentence['test'], (value: string) => string>> = 
     rises: (v) => `monte de plus de ${v}`,
   },
   en: {
-    below: (v) => `goes under ${v}`,
-    above: (v) => `goes over ${v}`,
+    below: (v) => `goes below ${v}`,
+    above: (v) => `goes above ${v}`,
     falls: (v) => `falls by more than ${v}`,
     rises: (v) => `rises by more than ${v}`,
   },

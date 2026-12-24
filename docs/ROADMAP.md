@@ -168,7 +168,7 @@ Fin de P3 (J4) : une plage de travail autonome réelle livre des specs qui atten
 | ----------------- | ----------------------------------------------------------------------- | ---- |
 | 041 measures      | catalogue de mesures en données, outil d'audience (Umami, PostHog)      | ✅   |
 | 041b own-measures | l'application dit ses propres chiffres (inscriptions, commandes)        | ✅   |
-| 042 written-loops | boucle écrite en phrase, faisabilité en trois réponses, modèles ; écran | ⏳   |
+| 042 written-loops | boucle écrite en phrase, faisabilité en trois réponses, modèles ; écran | ✅   |
 | 043 goals         | objectifs chiffrés, arrêt sur critères ou limite                        | ⏳   |
 | 044 derived-plan  | plan déduit des outils réellement utilisés                              | ⏳   |
 

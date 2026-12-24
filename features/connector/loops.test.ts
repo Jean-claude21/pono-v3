@@ -114,12 +114,12 @@ describe.skipIf(!adminUrl)('loops in the chat (042)', () => {
     const kept = await say(wanted);
     expect(kept.isError).toBe(false);
     expect(kept.text).toContain(
-      '"When “Sign-ups” goes under 1 over 7 days, propose a spec: review the form"',
+      '"When “Sign-ups” goes below 1 over 7 days, propose a spec: review the form"',
     );
     expect(kept.text).toContain('"Sign-ups" (app:sign_ups)');
     const id = idOf(kept.text);
     const changed = await say({ ...wanted, id, value: 3, days: 30, level: 'signal', ask: '' });
-    expect(changed.text).toContain('goes under 3 over 30 days, tell me');
+    expect(changed.text).toContain('goes below 3 over 30 days, tell me');
     expect(idOf(changed.text)).toBe(id);
     expect((await say({ action: 'pause', id })).text).toContain('] paused');
     expect((await say({ action: 'resume', id })).text).not.toContain('] paused');

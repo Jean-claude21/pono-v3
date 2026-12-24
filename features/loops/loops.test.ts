@@ -256,7 +256,7 @@ describe.skipIf(!adminUrl)('the loops of a project, on Postgres (042)', () => {
     extra = [figure('app', 'filled_baskets', 3)];
     await write({ measure: 'app:filled_baskets', test: 'below', value: 5 });
     await readAgain(90);
-    expect(proposed[0]!.title).toBe('filled_baskets: goes under 5');
+    expect(proposed[0]!.title).toBe('filled_baskets: goes below 5');
   });
 
   it('proposes one spec with the figures, then waits for the figure to come back (C4, C6)', async () => {

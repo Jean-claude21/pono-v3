@@ -226,7 +226,7 @@ phases:
         state: done
       - id: '042'
         name: 'written-loops'
-        state: todo
+        state: done
       - id: '043'
         name: 'goals'
         state: todo

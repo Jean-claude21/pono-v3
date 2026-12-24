@@ -177,19 +177,21 @@ export function LoopForm({
           />
           {unit ? <span aria-hidden="true">{unit}</span> : null}
         </span>
-        <span>{m.loops_over()}</span>
-        <select
-          className="in-t"
-          aria-label={m.loops_period()}
-          value={days}
-          onChange={(event) => setDays(Number(event.target.value) as Days)}
-        >
-          {MEASURE_PERIODS.map((n) => (
-            <option key={n} value={n}>
-              {m.loops_days({ count: String(n) })}
-            </option>
-          ))}
-        </select>
+        <span className="loop-v">
+          <span>{m.loops_over()}</span>
+          <select
+            className="in-t"
+            aria-label={m.loops_period()}
+            value={days}
+            onChange={(event) => setDays(Number(event.target.value) as Days)}
+          >
+            {MEASURE_PERIODS.map((n) => (
+              <option key={n} value={n}>
+                {m.loops_days({ count: String(n) })}
+              </option>
+            ))}
+          </select>
+        </span>
       </div>
       <p id="loop-today" className={wrong ? 'st-note loop-wrong' : 'st-note'}>
         {wrong

@@ -3498,6 +3498,9 @@ label.sk-on {
 }
 
 /* A list keeps the browser's own black text unless told: unreadable on the dark theme. */
+textarea.in-ta {
+  color: var(--text);
+}
 select.in-t,
 select.in-t option {
   background: var(--bg);
@@ -3776,6 +3779,7 @@ select.in-t option {
 }
 .loop-f {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
   min-width: 0;
 }
