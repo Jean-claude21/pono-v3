@@ -6,7 +6,7 @@ import { devIdentity } from '@pono/adapter-dev-identity';
 import { githubIdentity, publicArchives } from '@pono/adapter-github';
 import { publicSkillDirectory } from '@pono/adapter-skills-directory';
 import { libraryRoutes, projectSkillSet, type LibraryDeps } from '@pono/library';
-import { measuresRoutes, type MeasuresDeps } from '@pono/measures';
+import { figuresVariables, measuresRoutes, type MeasuresDeps } from '@pono/measures';
 import { effectiveMethod } from '@pono/methods';
 import { keysRoutes } from '@pono/keys';
 import { githubApp, githubRepositories } from '@pono/adapter-github';
@@ -164,6 +164,7 @@ import {
   bypassesRowLevelSecurity,
   createDatabase,
   createLogger,
+  createPasses,
   createVault,
   databaseCopies,
   loadConfig,
@@ -504,12 +505,17 @@ const signals: SignalsDeps | undefined =
         onFailure: (code, error) => incident('signals', code, error),
       }
     : undefined;
+// How Pono asks a live application for its own totals (spec 041b).
+const ownFigures = config.PONO_SECRETS_KEY
+  ? { pass: createPasses(config.PONO_SECRETS_KEY), fetch: publicFetch }
+  : undefined;
 // The figures of a project (spec 041): its audience tool's, and those Pono already has.
 const measures: MeasuresDeps | undefined =
-  db && tools && releases && signals
+  db && tools && releases && signals && ownFigures
     ? {
         db,
         audience: (projectId) => projectAudience(tools, projectId),
+        own: ownFigures,
         sources: [signalMeasures(signals), releaseMeasures(releases)],
         live: (projectId) => liveSince(releases, projectId),
         paths: releases.code.paths,
@@ -530,7 +536,10 @@ const watchClock = alarm(
 );
 if (signals && releases)
   releases.watch = {
-    variables: (accountId, projectId) => signalVariables(signals, accountId, projectId),
+    variables: (accountId, projectId) => ({
+      ...signalVariables(signals, accountId, projectId),
+      ...(ownFigures ? figuresVariables(ownFigures, projectId) : {}),
+    }),
     online: (site) => siteLive(signals, site),
     gone: (projectId) => siteGone(signals, projectId),
   };

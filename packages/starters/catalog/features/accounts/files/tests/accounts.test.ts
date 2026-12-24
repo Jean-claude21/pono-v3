@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { testDb } from '../src/platform/db.ts';
 import { checkNewPassword, checkSignUp } from '../src/features/accounts/domain.ts';
 import { hashPassword, tokenHash, verifyPassword } from '../src/features/accounts/crypto.ts';
+import { countSignUps } from '../src/features/accounts/figures.ts';
 import {
   accountOfSession,
   checkCredentials,
@@ -54,6 +55,18 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('accounts, on a real Postgres', 
   });
   afterAll(async () => {
     await db?.drop();
+  });
+
+  it('counts the sign-ups of a period, its last instant left out', async () => {
+    const [from, to] = [new Date('2020-01-08T00:00:00Z'), new Date('2020-01-15T00:00:00Z')];
+    for (const at of ['2020-01-07T23:59:59Z', from, '2020-01-10T12:00:00Z', to])
+      await db!.query(
+        `insert into accounts (email, password_hash, terms_version, terms_accepted_at, created_at)
+         values ($1, 'x', '1', $2, $2)`,
+        [`${String(+new Date(at))}@example.org`, new Date(at)],
+      );
+    expect(await countSignUps(db!, { from, to })).toBe(2);
+    await db!.query('delete from accounts');
   });
 
   it('signs up with dated terms, signs in, resets the password once', async () => {

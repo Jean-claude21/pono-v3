@@ -23,6 +23,12 @@ taken), `src/platform/payments.ts`, `src/features/payments/`, `src/routes/paymen
 `src/routes/api.payments.webhook.ts`, `tests/payments.test.ts`. Then write the part of the app that
 sells: it creates the order on the server and shows `PayButton`.
 
+## Its figures
+
+`src/features/payments/figures.ts` needs the ready feature **figures** (there already in Pono's
+application). Add to the list of `src/figures.ts` `paidOrders`, and `takenIn('XOF')` for each currency
+the application sells in: Pono then shows them.
+
 ## Secrets (ask with `request_secret`, never in the chat; service `api.moneroo.io`)
 
 | Name                     | What                                                        |

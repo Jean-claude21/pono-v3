@@ -45,8 +45,8 @@ export function starterFiles(project: { name: string; idea: string }): {
         .replace("'{{idea}}'", JSON.stringify(project.idea));
     files.push({ path: path === 'gitignore.txt' ? '.gitignore' : path, content });
   }
-  // Ready to go online (025), to tell what breaks there (028) and who comes (041): the features' files.
-  for (const id of ['hosting', 'errors', 'audience']) {
+  // Ready to go online (025), to tell what breaks there (028), who comes (041) and its own figures (041b).
+  for (const id of ['hosting', 'errors', 'audience', 'figures']) {
     const root = join(FEATURES, id, 'files');
     for (const file of walk(root))
       files.push({ path: posix(relative(root, file)), content: readFileSync(file, 'utf8') });
