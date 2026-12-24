@@ -367,6 +367,20 @@ describe.skipIf(!adminUrl)('the goals of a project, on Postgres (043)', () => {
     await readAgain(55);
     const goal = await current();
     expect(goal).toMatchObject({ outcome: 'reached', now: { en: '55' } });
-    expect(goal.attempts).toMatchObject([{ before: { en: '24' }, measured: false }]);
+    expect(goal.attempts).toMatchObject([
+      { at: expect.any(String) as string, before: { en: '24' }, measured: false },
+    ]);
+  });
+
+  it('answers more people at once than there are connections (054)', async () => {
+    await write();
+    await readAgain(20);
+    // The real one asks the database too: held twice, a full pool waits for itself.
+    deps.onlineSince = async () => {
+      await db.query('select 1');
+      return new Map();
+    };
+    const seen = await Promise.all(Array.from({ length: 12 }, () => send('GET')));
+    expect(seen.map((one) => one.status)).toEqual(Array<number>(12).fill(200));
   });
 });

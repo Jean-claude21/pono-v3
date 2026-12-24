@@ -52,6 +52,7 @@ interface GoalRow extends GoalSentence {
   created_at: Date;
 }
 interface AttemptRow {
+  created_at: Date;
   id: string;
   goal_id: string;
   spec_id: string | null;
@@ -71,24 +72,28 @@ const COLUMNS = `g.id, g.project_id, g.account_id, g.measure, g.named, g.target,
 
 const nowOf = (deps: Pick<GoalsDeps, 'now'>) => deps.now?.() ?? new Date();
 
-async function attemptsOf(
-  deps: Pick<GoalsDeps, 'onlineSince'>,
-  c: Scoped,
-  projectId: string,
-  goalIds: readonly string[],
-): Promise<Map<string, Tried[]>> {
+const attemptRows = async (c: Scoped, goalIds: readonly string[]): Promise<AttemptRow[]> => {
   const found = await c.query<AttemptRow>(
     `select t.*, s.number as spec_number, s.state as spec_state
      from goal_attempts t left join specs s on s.id = t.spec_id
      where t.goal_id = any ($1::uuid[]) order by t.goal_id, t.number`,
     [goalIds],
   );
+  return found.rows;
+};
+
+/** Asked once the rows are read: a connection held while asking for another blocks a full pool. */
+async function triedOf(
+  deps: Pick<GoalsDeps, 'onlineSince'>,
+  projectId: string,
+  rows: readonly AttemptRow[],
+): Promise<Map<string, Tried[]>> {
   const online = await deps.onlineSince(
     projectId,
-    found.rows.flatMap((row) => row.spec_id ?? []),
+    rows.flatMap((row) => row.spec_id ?? []),
   );
   const kept = new Map<string, Tried[]>();
-  for (const row of found.rows)
+  for (const row of rows)
     kept.set(row.goal_id, [
       ...(kept.get(row.goal_id) ?? []),
       {
@@ -251,15 +256,16 @@ export async function readGoals(
       MEASURE_PERIODS.map(async (days) => [days, await deps.figures(person, slug, days)] as const),
     ),
   );
-  const { rows, attempts } = await withAccount(deps.db, person.id, async (c) => {
+  const { rows, tries } = await withAccount(deps.db, person.id, async (c) => {
     const found = await c.query<GoalRow>(
       `select ${COLUMNS} from goals g where g.project_id = $1
        order by (g.outcome is null) desc, g.created_at desc limit 20`,
       [project.id],
     );
     const ids = found.rows.map((row) => row.id);
-    return { rows: found.rows, attempts: await attemptsOf(deps, c, project.id, ids) };
+    return { rows: found.rows, tries: await attemptRows(c, ids) };
   });
+  const attempts = await triedOf(deps, project.id, tries);
   const first = reads.get(MEASURE_PERIODS[0])!;
   return {
     measures: readable(first).map(({ id, key, name, unit, currency, better, source }) => ({
@@ -311,6 +317,7 @@ export async function readGoals(
           spec: one.spec_id
             ? { id: one.spec_id, number: one.spec_number!, state: one.spec_state! }
             : null,
+          at: one.created_at.toISOString(),
           onlineAt: one.onlineAt?.toISOString() ?? null,
           before: valueText(row.named, one.before_value),
           after: valueText(row.named, one.after_value),
@@ -329,7 +336,7 @@ const waitOf = (row: GoalRow, step: Step) =>
 
 const TOLD = {
   fr: {
-    reached: 'objectif atteint',
+    reached: 'but atteint',
     tries: 'essais épuisés',
     date: 'date passée',
     failure: 'la spec suivante n’a pas pu être proposée',
@@ -434,10 +441,8 @@ export async function runGoals(deps: GoalsDeps): Promise<Date | null> {
 async function advance(deps: GoalsDeps, goal: Due, at: Date): Promise<boolean> {
   const person = { id: goal.account_id, login: goal.login };
   const read = await deps.figures(person, goal.slug, goal.days);
-  const tried = await withSystem(
-    deps.db,
-    async (c) => (await attemptsOf(deps, c, goal.project_id, [goal.id])).get(goal.id) ?? [],
-  );
+  const rows = await withSystem(deps.db, (c) => attemptRows(c, [goal.id]));
+  const tried = (await triedOf(deps, goal.project_id, rows)).get(goal.id) ?? [];
   let { figures, step } = look(goal, read, tried, at);
   const last = tried.at(-1);
   // The person may have stopped it or moved its limits meanwhile: their word goes first.

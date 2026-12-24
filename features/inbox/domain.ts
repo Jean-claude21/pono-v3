@@ -60,7 +60,7 @@ const WHAT = {
     release: 'publication en échec',
     signal: 'un problème en ligne',
     loop: 'un chiffre à regarder',
-    goal: 'des nouvelles d’un objectif',
+    goal: 'des nouvelles d’un but',
     ask: 'ton agent demande un accord',
   },
   en: {
@@ -86,7 +86,7 @@ const LEAD = {
     secret: 'Ton agent a besoin d’un secret de ton application. Tu le donnes dans la console.',
     release: 'La publication ne s’est pas terminée. Tu peux demander la correction ou réessayer.',
     loop: 'Un chiffre a fait parler une de tes boucles. Regarde-le, puis dis à Pono que tu l’as vu.',
-    goal: 'Ton objectif est terminé, ou ne peut plus avancer sans toi. Regarde le bilan de ses essais.',
+    goal: 'Ton but est terminé, ou ne peut plus avancer sans toi. Regarde le bilan de ses essais.',
     ask: 'Ton agent veut changer quelque chose dans un de tes outils. Rien n’est fait sans ton « oui ».',
     signal: 'Ton application en ligne a un problème. Tu peux demander la correction ou l’ignorer.',
   },

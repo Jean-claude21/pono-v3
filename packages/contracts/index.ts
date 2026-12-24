@@ -1377,6 +1377,8 @@ export const GoalsResponse = z.object({
           number: z.number(),
           title: z.string(),
           spec: z.object({ id: z.string(), number: z.string(), state: z.string() }).nullable(),
+          /** When it was proposed. */
+          at: z.string(),
           onlineAt: z.string().nullable(),
           before: InBoth,
           after: InBoth,
