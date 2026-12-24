@@ -565,6 +565,7 @@ export const WaitingResponse = z.object({
         'signal',
         'loop',
         'goal',
+        'ask',
       ]),
       project: z.object({ slug: z.string(), name: z.string() }),
       subject: z.string(),
@@ -887,6 +888,11 @@ export const TOOL_CATEGORIES = [
 const ToolCategory = z.enum(TOOL_CATEGORIES);
 export type ToolCategory = z.infer<typeof ToolCategory>;
 
+/** What a gesture at a linked server does, the least strict first (spec 048). */
+export const GESTURE_KINDS = ['read', 'write', 'delete'] as const;
+/** What the person allows: at once, after their « yes », never. */
+export const GESTURE_LEVELS = ['open', 'ask', 'closed'] as const;
+
 /** One of the person's own accounts at a tool: never its key. */
 export const ToolAccount = z.object({
   id: z.string(),
@@ -909,6 +915,8 @@ export const ToolAccount = z.object({
   ),
   /** For a kind with two keys: those it holds. */
   modes: z.array(z.enum(['test', 'live'])),
+  /** For a linked server: how many gestures of each kind it has (spec 048). */
+  gestures: z.object({ read: z.number(), write: z.number(), delete: z.number() }).nullable(),
   /** What went wrong at the last check, as a code. */
   problem: z.string().nullable(),
   checkedAt: z.string(),
@@ -926,6 +934,8 @@ export const ToolsResponse = z.object({
       selfHosted: z.boolean(),
       /** It also takes a name and a password. */
       signIn: z.boolean(),
+      /** It may ask no key at all; one with no category is a server, opened project by project (048). */
+      keyless: z.boolean(),
       /** It has a key for tests and a real one (spec 047). */
       testKey: z.boolean(),
       /** Where the key is made: an address, or a path on the person's own server. */
@@ -965,6 +975,47 @@ export const ProjectToolsResponse = z.object({
   ),
 });
 export type ProjectToolsResponse = z.infer<typeof ProjectToolsResponse>;
+
+/** `GET /v1/projects/:slug/servers`: the MCP servers its agent may use, and what it asked (048). */
+const GestureLevel = z.enum(GESTURE_LEVELS);
+const GestureKind = z.enum(GESTURE_KINDS);
+export const ProjectServersResponse = z.object({
+  servers: z.array(
+    z.object({
+      tool: z.string(),
+      rules: z.object({ read: GestureLevel, write: GestureLevel, delete: GestureLevel }),
+      gestures: z.array(
+        z.object({
+          name: z.string(),
+          title: z.string(),
+          description: z.string(),
+          kind: GestureKind,
+          level: GestureLevel,
+          /** The person set it apart from its kind. */
+          apart: z.boolean(),
+        }),
+      ),
+    }),
+  ),
+  /** Those that wait first, then the last ones decided. */
+  asks: z.array(
+    z.object({
+      id: z.string(),
+      server: z.string(),
+      gesture: z.string(),
+      kind: GestureKind,
+      /** The exact values that would be sent. */
+      arguments: z.record(z.string(), z.unknown()),
+      reason: z.string(),
+      state: z.enum(['waiting', 'running', 'done', 'failed', 'unknown', 'refused']),
+      /** What the server answered. */
+      answer: z.string().nullable(),
+      askedAt: z.string(),
+      decidedAt: z.string().nullable(),
+    }),
+  ),
+});
+export type ProjectServersResponse = z.infer<typeof ProjectServersResponse>;
 
 /** The test release of a project (spec 025): where it is, what it holds, how it went. */
 export const RELEASE_STATES = [

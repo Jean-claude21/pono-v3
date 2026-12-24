@@ -12,7 +12,7 @@ import { SPECS_MIGRATIONS, workEnded, type SpecsDeps, type SpecWork } from '@pon
 import { WORK_MIGRATIONS, type WorkDeps } from '@pono/work';
 import { IMAGES_MIGRATIONS, type ImagesDeps } from '@pono/images';
 import { SECRETS_MIGRATIONS, setSecret, type SecretsDeps } from '@pono/secrets';
-import { TOOLS_MIGRATIONS, toolsRoutes, type ToolsDeps } from '@pono/tools';
+import { callAgentTool, TOOLS_MIGRATIONS, toolsRoutes, type ToolsDeps } from '@pono/tools';
 import {
   createDatabase,
   createVault,
@@ -34,6 +34,9 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
   let db: Database;
   let app: Hono;
   let secrets: SecretsDeps;
+  let tools: ToolsDeps;
+  /** What reached the server the person linked. */
+  const gestures: string[] = [];
   const ended: string[] = [];
   const works = new Map<string, SpecWork & { specId: string }>();
 
@@ -116,7 +119,7 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
       },
     };
     secrets = { db, vault: createVault(randomBytes(32).toString('base64')) };
-    const tools: ToolsDeps = {
+    tools = {
       db,
       vault: secrets.vault,
       secrets,
@@ -137,6 +140,25 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
           opens: {
             audience: {
               open: async (_access, { place }) => ({ values: { to: { value: `stats ${place}` } } }),
+            },
+          },
+        },
+        {
+          id: 'any',
+          name: 'Any',
+          categories: [],
+          selfHosted: true,
+          keyless: true,
+          keyPage: '',
+          probe: async () => ({
+            identity: 'Tickets',
+            places: [],
+            gestures: [{ name: 'create_ticket' }, { name: 'delete_ticket' }],
+          }),
+          server: {
+            call: async (_access, { gesture, arguments: args }) => {
+              gestures.push(`${gesture} ${JSON.stringify(args)}`);
+              return { text: 'ticket 7', failed: false };
             },
           },
         },
@@ -391,6 +413,8 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
       'delete_project',
       'handover',
       'choose_tool',
+      'project_servers',
+      'answer_request',
       'project_map',
       'project_members',
       'ask_help',
@@ -741,6 +765,54 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
     expect(other.isError).toBe(true);
     expect((await ask({ remove: true })).refused).toBe(false);
     expect((await ask({ remove: true })).text).toContain('Not done');
+  });
+
+  it('opens a server to the agent and answers its requests from the chat (048: C10)', async () => {
+    const noa = await person('noa', 'pottery');
+    const { tokens } = await connect(noa.cookie);
+    const ask = async (name: string, args: Record<string, unknown> = {}) => {
+      const said = await call(tokens.access_token, name, { project: 'pottery', ...args });
+      expect(JSON.stringify(said)).not.toContain('key-of-noa');
+      return { text: said.content[0]!.text!, refused: said.isError === true };
+    };
+    await console_(noa.cookie, '/v1/tools', {
+      kind: 'any',
+      address: 'https://mcp.tickets.example',
+      key: 'key-of-noa',
+    });
+    expect((await ask('project_servers')).text).toContain('Connected, not open here: Tickets.');
+    expect((await ask('project_servers', { server: 'Nobody' })).refused).toBe(true);
+    expect((await ask('project_servers', { server: 'tickets' })).text).toContain(
+      'Tickets: read open (0), write ask (1), delete closed (1)',
+    );
+    const { rows } = await db.query<{ id: string }>(
+      "select id from projects where slug = 'pottery'",
+    );
+    await callAgentTool(tools, rows[0]!.id, 'use_connected_tool', {
+      server: 'Tickets',
+      gesture: 'create_ticket',
+      arguments: { title: 'Ovens' },
+      why: 'The person asked',
+    });
+    expect((await ask('project_status')).text).toContain('1 request(s) of the agent wait');
+    const seen = (await ask('project_servers')).text;
+    expect(seen).toContain('The person asked\n  values: {"title":"Ovens"}');
+    const request = /- ([0-9a-f-]{36}): /.exec(seen)![1]!;
+    expect((await ask('answer_request', { request })).refused).toBe(true);
+    expect((await ask('answer_request', { request, yes: true })).text).toContain('ticket 7');
+    expect((await ask('answer_request', { request, yes: true })).refused).toBe(true);
+    expect(gestures).toEqual(['create_ticket {"title":"Ovens"}']);
+
+    const apart = { server: 'Tickets', gesture: 'create_ticket', level: 'open' };
+    expect((await ask('project_servers', apart)).text).toContain('Set apart: create_ticket open');
+    expect((await ask('project_servers', { ...apart, gesture: 'nope' })).refused).toBe(true);
+    expect((await ask('project_servers', { ...apart, level: 'same' })).text).not.toContain('apart');
+    expect((await ask('project_servers', { server: 'Tickets', write: 'maybe' })).refused).toBe(
+      true,
+    );
+    expect((await ask('project_servers', { server: 'Tickets', close: true })).text).toContain(
+      'No server is open here',
+    );
   });
 
   it('lists and asks for the secrets of the application from the chat, never a value (021: C7)', async () => {

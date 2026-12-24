@@ -1,5 +1,6 @@
 import { withAccount, withSystem, type Database } from '@pono/platform';
 import {
+  askKey,
   mailOf,
   releaseKey,
   secretKey,
@@ -201,6 +202,7 @@ export async function notifyWaiting(
     signalId?: string;
     loopId?: string;
     goalId?: string;
+    askId?: string;
   },
 ): Promise<'sent' | 'skipped'> {
   try {
@@ -219,7 +221,9 @@ export async function notifyWaiting(
               ? `loop:${event.loopId}:`
               : event.goalId
                 ? `goal:${event.goalId}:`
-                : null;
+                : event.askId
+                  ? askKey(event.askId)
+                  : null;
     if (!prefix) return 'skipped';
     const item = (await waitingFor(deps, event.accountId)).find((w) => w.key.startsWith(prefix));
     if (!item) return 'skipped';

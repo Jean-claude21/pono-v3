@@ -77,6 +77,7 @@ const KIND: Record<Decision['kind'], { label: () => string; tone: string }> = {
   signal: { label: m.inbox_kind_signal, tone: 'state bad' },
   loop: { label: m.inbox_kind_loop, tone: 'state wait' },
   goal: { label: m.inbox_kind_goal, tone: 'state wait' },
+  ask: { label: m.inbox_kind_ask, tone: 'state wait' },
 };
 
 function Home() {
