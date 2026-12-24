@@ -1,0 +1,19 @@
+import { join } from 'node:path';
+import type { MigrationSource } from '@pono/platform';
+
+export {
+  goalSeen,
+  moveLimits,
+  openGoals,
+  readGoals,
+  removeGoal,
+  runGoals,
+  stopGoal,
+  writeGoal,
+} from './application.ts';
+export type { GoalsDeps } from './ports.ts';
+export { goalsRoutes } from './server.ts';
+export const GOALS_MIGRATIONS: MigrationSource = {
+  scope: 'goals',
+  dir: join(import.meta.dirname, 'migrations'),
+};

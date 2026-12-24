@@ -3847,3 +3847,67 @@ select.in-t option {
     flex: 1 1 100%;
   }
 }
+/* The goal of a project (043): where it stands, then what each try gave. */
+.goal {
+  display: grid;
+  gap: 16px;
+  font-size: 13px;
+}
+.goal + .goal,
+.goal + .box-b {
+  border-top: 1px solid var(--b1);
+}
+.goal > div:first-child b {
+  display: block;
+  max-width: 80ch;
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.goal > div:first-child p {
+  margin: 6px 0 0;
+  color: var(--text-2);
+}
+.goal > div:first-child .state {
+  margin-right: 8px;
+}
+.goal > .st-note {
+  margin: -6px 0 0;
+  padding: 0;
+}
+.goal-n {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 40px;
+  margin: 0;
+}
+.goal-n dt {
+  color: var(--text-2);
+}
+.goal-n dd {
+  margin: 2px 0 0;
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 600;
+}
+.goal-t {
+  max-width: 860px;
+}
+.goal-t :is(th, td):first-child {
+  padding-left: 0;
+}
+.goal-t th a {
+  overflow-wrap: anywhere;
+}
+.goal-x {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+}
+.goal-x .in-t {
+  width: auto;
+  min-width: 120px;
+}
+.sig-past .goal {
+  border-top: 1px solid var(--b1);
+}

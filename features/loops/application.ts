@@ -55,13 +55,13 @@ const ENDED = ['on_staging', 'abandoned'];
 const nowOf = (deps: Pick<LoopsDeps, 'now'>) => deps.now?.() ?? new Date();
 
 type Read = MeasuresResponse;
-type Readable = Read['measures'][number] & { id: string };
+export type Readable = Read['measures'][number] & { id: string };
 
-const readable = (read: Read): Readable[] =>
+export const readable = (read: Read): Readable[] =>
   read.live ? read.measures.map((m) => ({ ...m, id: `${m.source}:${m.key}` })) : [];
 
 /** The figures of a measure now; those kept from before a failed reading are not today's. */
-function figuresOf(read: Read, id: string) {
+export function figuresOf(read: Read, id: string) {
   const measure = readable(read).find((m) => m.id === id);
   const silent =
     measure?.source === 'audience'
@@ -86,7 +86,7 @@ export type Answer =
   | { kind: 'no'; near: Readable[] };
 
 export async function feasible(
-  deps: LoopsDeps,
+  deps: Pick<LoopsDeps, 'figures' | 'offered'>,
   person: Person,
   slug: string,
   said: string,
@@ -95,7 +95,7 @@ export async function feasible(
   return answerOf(deps, read, said);
 }
 
-function answerOf(deps: LoopsDeps, read: Read, said: string): Answer {
+function answerOf(deps: Pick<LoopsDeps, 'offered'>, read: Read, said: string): Answer {
   if (!read.live) return { kind: 'offline' };
   const here = readable(read);
   const { found, near } = findMeasure(here, said);

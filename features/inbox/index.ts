@@ -6,6 +6,7 @@ export {
   releaseKey,
   signalKey,
   loopKey,
+  goalKey,
   secretKey,
   specKey,
   type Waiting,

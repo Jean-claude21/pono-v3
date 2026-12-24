@@ -1090,6 +1090,25 @@ export async function liveSince(
   });
 }
 
+/** When each of these specs came online for everyone, the first time; absent while it has not (spec 043). */
+export async function onlineSince(
+  deps: Pick<ReleasesDeps, 'db'>,
+  projectId: string,
+  specIds: readonly string[],
+): Promise<Map<string, Date>> {
+  if (!specIds.length) return new Map();
+  return withSystem(deps.db, async (c) => {
+    const found = await c.query<{ spec: string; at: Date }>(
+      `select spec::text as spec, min(r.created_at) as at
+       from releases r, unnest(r.spec_ids) as spec
+       where r.project_id = $1 and r.stage = 'production' and r.state in ('live', 'replaced')
+         and spec::text = any ($2::text[]) group by spec`,
+      [projectId, specIds],
+    );
+    return new Map(found.rows.map((row) => [row.spec, row.at]));
+  });
+}
+
 const DELIVERED: Measure = {
   key: 'specs_online',
   name: { fr: 'Specs mises en ligne', en: 'Specs put online' },

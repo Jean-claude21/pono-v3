@@ -1,0 +1,25 @@
+{
+  "name": "@pono/goals",
+  "private": true,
+  "type": "module",
+  "description": "A figure to reach, one spec at a time, with two ways to stop (spec 043).",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@pono/accounts": "workspace:*",
+    "@pono/contracts": "workspace:*",
+    "@pono/loops": "workspace:*",
+    "@pono/platform": "workspace:*",
+    "@pono/projects": "workspace:*",
+    "hono": "^4.13.12"
+  },
+  "devDependencies": {
+    "@pono/specs": "workspace:*",
+    "@pono/testing": "workspace:*",
+    "@pono/work": "workspace:*"
+  }
+}

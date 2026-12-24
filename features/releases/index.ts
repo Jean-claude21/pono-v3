@@ -7,6 +7,7 @@ export {
   followReleases,
   forgetReleases,
   liveSince,
+  onlineSince,
   liveSites,
   releaseMeasures,
   moved as releaseMoved,

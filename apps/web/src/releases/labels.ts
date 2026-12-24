@@ -111,6 +111,20 @@ const LOOP_PROBLEM: Record<string, () => string> = {
 export const loopProblem = (code: string): string =>
   (LOOP_PROBLEM[code] ?? m.release_problem_other)();
 
+const GOAL_PROBLEM: Record<string, () => string> = {
+  invalid_goal: m.loops_problem_invalid,
+  goal_offline: m.loops_problem_offline,
+  goal_measure: m.loops_problem_measure,
+  goal_target: m.goals_problem_target,
+  goal_day: m.goals_problem_day,
+  goal_reached: m.goals_problem_reached,
+  goal_running: m.goals_problem_running,
+  not_found: m.goals_problem_gone,
+};
+/** Why a goal was not kept or changed (spec 043). */
+export const goalProblem = (code: string): string =>
+  (GOAL_PROBLEM[code] ?? m.release_problem_other)();
+
 /** Failures before anything moved at the host: the text already says that nothing went live. */
 export const NOTHING_ONLINE: ReadonlySet<string> = new Set([
   'release_database_failed',

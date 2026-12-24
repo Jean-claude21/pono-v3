@@ -229,7 +229,7 @@ phases:
         state: done
       - id: '043'
         name: 'goals'
-        state: todo
+        state: done
       - id: '044'
         name: 'derived-plan'
         state: todo
