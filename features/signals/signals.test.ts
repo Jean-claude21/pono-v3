@@ -127,14 +127,18 @@ describe.skipIf(!adminUrl)('what breaks online, on Postgres (028)', () => {
   });
   beforeEach(() => {
     level = 'propose';
-    proposed = [];
-    told = [];
+    // Held by this test's own deps: what the test before left under way must not write in here.
+    const mine = {
+      proposed: [] as typeof proposed,
+      told: [] as string[],
+      failures: [] as string[],
+    };
+    ({ proposed, told, failures } = mine);
     refuses = null;
     paths = REPORTS;
     answers = [];
     visits = 0;
     queries = 0;
-    failures = [];
     clock = Date.parse('2026-12-23T10:12:00Z');
     const counting = new Proxy(db, {
       get(target, key) {
@@ -163,7 +167,7 @@ describe.skipIf(!adminUrl)('what breaks online, on Postgres (028)', () => {
       level: async () => level,
       propose: async (person, slug, input) => {
         if (refuses) throw new AppError(refuses, 409);
-        proposed.push(input);
+        mine.proposed.push(input);
         return make(person, slug, 'proposed', input.title);
       },
       ask: async (person, slug, input) => make(person, slug, 'in_progress', input.title),
@@ -175,8 +179,8 @@ describe.skipIf(!adminUrl)('what breaks online, on Postgres (028)', () => {
         if (status === 0) throw new Error('no answer');
         return status;
       },
-      onWaiting: async ({ signalId }) => void told.push(signalId),
-      onFailure: (code) => void failures.push(code),
+      onWaiting: async ({ signalId }) => void mine.told.push(signalId),
+      onFailure: (code) => void mine.failures.push(code),
       pause: async () => undefined,
       now: () => new Date(clock),
     };
