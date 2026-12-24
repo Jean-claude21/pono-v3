@@ -33,6 +33,7 @@ import {
   callReleaseTool,
   goLive,
   failedReleases,
+  onlineSince,
   forgetReleases,
   hostingNoticeRoutes,
   liveSites,
@@ -846,6 +847,22 @@ describe.skipIf(!adminUrl)('the test release on Postgres (025)', () => {
       ),
     );
     expect(written.rows).toMatchObject([{ data: { accepted: ['keys', 'migrations'] } }]);
+  });
+
+  it('says since when each spec is online, and keeps the first date (043: G4)', async () => {
+    const ana = await person();
+    const first = await spec(ana.account.id, 'shop', '001');
+    expect((await onlineSince({ db }, ana.project, [first])).size).toBe(0);
+    await tested(ana);
+    // In test only: not online for everyone.
+    expect((await onlineSince({ db }, ana.project, [first])).size).toBe(0);
+    await live(ana);
+    const since = (await onlineSince({ db }, ana.project, [first])).get(first);
+    expect(since).toBeInstanceOf(Date);
+    await spec(ana.account.id, 'shop', '002');
+    await tested(ana);
+    await live(ana);
+    expect((await onlineSince({ db }, ana.project, [first])).get(first)).toEqual(since);
   });
 
   it('merges nothing when the database cannot be copied, nor twice after a stop (026: C5, C10)', async () => {

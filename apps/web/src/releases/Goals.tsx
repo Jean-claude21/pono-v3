@@ -30,6 +30,7 @@ export function Goals({
   const [problem, setProblem] = useState<string | null>(null);
   const [writing, setWriting] = useState(false);
   const box = useRef<HTMLElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const base = `/v1/projects/${slug}/goals`;
   const load = useCallback(async () => {
@@ -75,7 +76,9 @@ export function Goals({
   return (
     <section id="goals" ref={box} className="box" aria-labelledby="goals-h">
       <header className="box-h">
-        <h2 id="goals-h">{m.goals_title()}</h2>
+        <h2 id="goals-h" ref={title} tabIndex={-1}>
+          {m.goals_title()}
+        </h2>
       </header>
       {read ? (
         <>
@@ -90,12 +93,12 @@ export function Goals({
                   onKept={async () => {
                     await load();
                     setWriting(false);
-                    box.current?.focus();
+                    title.current?.focus();
                   }}
                 />
               ) : (
                 <>
-                  <p className="msg loop-i">{m.goals_intro()}</p>
+                  {read.goals.length ? null : <p className="msg loop-i">{m.goals_intro()}</p>}
                   <div className="acts">
                     <button
                       ref={opener}
@@ -149,7 +152,7 @@ function waitText(goal: Goal, nextReadAt: string): string {
     case 'figure':
       return m.goals_wait_figure();
     case 'early':
-      return m.goals_wait_early();
+      return m.goals_wait_early({ date: dateOf(goal.waitsUntil!) });
     case 'failure':
       return m.goals_wait_failure();
     default:
@@ -235,14 +238,16 @@ function GoalView({
                     )}
                   </th>
                   <td className="r num">{one.before[lang]}</td>
-                  <td className="r num">
+                  <td className={one.measured ? 'r num' : 'r goal-w'}>
                     {one.measured ? (
                       <b>{one.after[lang]}</b>
                     ) : (
                       <span className="none">
                         {!one.spec || one.spec.state === 'abandoned'
                           ? m.goals_dropped()
-                          : m.goals_not_yet()}
+                          : end
+                            ? m.goals_not_measured()
+                            : m.goals_not_yet()}
                       </span>
                     )}
                   </td>
@@ -250,7 +255,9 @@ function GoalView({
               ))}
             </tbody>
           </table>
-          <p className="st-note">{m.goals_no_proof()}</p>
+          {goal.attempts.some((one) => one.measured) ? (
+            <p className="st-note">{m.goals_no_proof()}</p>
+          ) : null}
         </>
       ) : null}
       {asking === 'limits' ? (

@@ -1279,7 +1279,7 @@ export const GoalsResponse = z.object({
       /** Its end, or its failure, waits to be seen. */
       unseen: z.boolean(),
       waits: z.enum(GOAL_WAITS).nullable(),
-      /** For `effect`: when it can be read. */
+      /** For `effect` and `early`: when it can be read. */
       waitsUntil: z.string().nullable(),
       attempts: z.array(
         z.object({

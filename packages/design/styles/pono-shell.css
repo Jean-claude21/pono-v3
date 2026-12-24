@@ -3899,6 +3899,16 @@ select.in-t option {
 .goal-t th a {
   overflow-wrap: anywhere;
 }
+/* The browser draws the calendar of a date field: say which theme it stands on. */
+input[type='date'] {
+  color-scheme: dark;
+}
+[data-theme='light'] input[type='date'] {
+  color-scheme: light;
+}
+.goal-w {
+  white-space: nowrap;
+}
 .goal-x {
   display: flex;
   flex-wrap: wrap;

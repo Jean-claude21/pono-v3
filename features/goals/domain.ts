@@ -12,7 +12,7 @@ export type Outcome = 'reached' | 'tries' | 'date' | 'stopped';
 export type Wait = (typeof GOAL_WAITS)[number];
 type Lang = 'fr' | 'en';
 
-const DAY = 86_400_000;
+export const DAY = 86_400_000;
 /** A goal holds a year at most: past that, it is another plan. */
 export const MAX_DAYS = 366;
 

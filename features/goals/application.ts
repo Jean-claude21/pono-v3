@@ -15,6 +15,7 @@ import { covers, figuresOf, lastReading, nextReading, readable } from '@pono/loo
 import { AppError, recordJournal, withAccount, withSystem, type Scoped } from '@pono/platform';
 import { findProject } from '@pono/projects';
 import {
+  DAY,
   dayFits,
   dropped,
   stepOf,
@@ -98,7 +99,10 @@ function look(goal: GoalRow, read: MeasuresResponse, attempts: readonly Tried[],
   const figures = figuresOf(read, goal.measure);
   // « Down to » is only true once the whole period is measured, and a first try needs its start.
   const covered = covers({ test: 'below', days: goal.days }, figures.since, at);
-  return { figures, step: stepOf(goal, figures.now, covered, attempts, at) };
+  const step = stepOf(goal, figures.now, covered, attempts, at);
+  if (step.kind === 'wait' && step.for === 'early' && figures.since)
+    step.until = new Date(+figures.since + goal.days * DAY);
+  return { figures, step };
 }
 
 /** Keeps a goal as said by the person; what it lacks to be one is said before. */
@@ -404,8 +408,8 @@ async function advance(deps: GoalsDeps, goal: Due, at: Date): Promise<boolean> {
       [goal.id, at, figures.now, goal.tries, goal.until],
     );
     if (!kept.rowCount) return false;
-    // Until the spec is online, each reading is the « before » of its effect.
-    if (last && !last.onlineAt && !dropped(last) && figures.now !== null)
+    // Until the spec is online, each reading is the « before » of its effect; the one that ends it is not.
+    if (last && step.kind !== 'end' && !last.onlineAt && !dropped(last) && figures.now !== null)
       await c.query('update goal_attempts set before_value = $2 where id = $1', [
         last.id,
         figures.now,

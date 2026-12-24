@@ -31,6 +31,7 @@ describe.skipIf(!adminUrl)('the goals of a project, on Postgres (043)', () => {
   let clock: number;
   let now: number | null;
   let live: boolean;
+  let since: string;
   let refuse: Error | null;
   let proposed: { level: string; title: string; request: string; id: string }[];
   let online: Map<string, Date>;
@@ -121,6 +122,7 @@ describe.skipIf(!adminUrl)('the goals of a project, on Postgres (043)', () => {
     clock = Date.parse('2026-12-24T06:00:10Z');
     now = 20;
     live = true;
+    since = '2026-12-01T00:00:00Z';
     refuse = null;
     proposed = [];
     online = new Map();
@@ -148,7 +150,7 @@ describe.skipIf(!adminUrl)('the goals of a project, on Postgres (043)', () => {
               before: 10,
             },
           ],
-          since: { audience: null, app: '2026-12-01T00:00:00Z' },
+          since: { audience: null, app: since },
           app: { ready: true, setupSpec: null, readAt: null, problem: null, empty: false },
         } as unknown as MeasuresResponse;
       },
@@ -343,5 +345,28 @@ describe.skipIf(!adminUrl)('the goals of a project, on Postgres (043)', () => {
       });
       expect(seen.rowCount).toBe(0);
     }
+  });
+
+  it('waits for a start on a site measured for too few days, and says until when (G3)', async () => {
+    since = '2026-12-23T04:00:00Z';
+    await write();
+    await readAgain(20);
+    expect(proposed).toEqual([]);
+    expect(await current()).toMatchObject({
+      waits: 'early',
+      waitsUntil: '2026-12-30T04:00:00.000Z',
+    });
+    await readAgain(20, 6);
+    expect(proposed).toHaveLength(1);
+  });
+
+  it('keeps the « before » of a try that never went online when the goal is reached (G6)', async () => {
+    await write();
+    await readAgain(20);
+    await readAgain(24);
+    await readAgain(55);
+    const goal = await current();
+    expect(goal).toMatchObject({ outcome: 'reached', now: { en: '55' } });
+    expect(goal.attempts).toMatchObject([{ before: { en: '24' }, measured: false }]);
   });
 });
