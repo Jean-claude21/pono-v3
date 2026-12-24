@@ -18,7 +18,14 @@ import {
 import { addPhoto, photosOfProject, type ImagesDeps } from '@pono/images';
 import { listSecrets, requestSecretFor, type SecretsDeps } from '@pono/secrets';
 import { listSkills, projectSkills, turnSkill, type LibraryDeps } from '@pono/library';
-import { listTools, projectTools, type ToolsDeps } from '@pono/tools';
+import { listTools, projectTools, takeDatabases, type ToolsDeps } from '@pono/tools';
+import {
+  copyLink,
+  handoverSheet,
+  leaveProject,
+  readHandover,
+  type HandoverDeps,
+} from '@pono/handover';
 import {
   askForFix,
   askToPrepare,
@@ -84,6 +91,8 @@ export interface ConnectorDeps {
   releases?: ReleasesDeps | undefined;
   /** What breaks once online (spec 028). */
   signals?: SignalsDeps | undefined;
+  /** Taking a project back and leaving (spec 030). */
+  handover?: HandoverDeps | undefined;
   /** How far Pono goes without the person (spec 035). */
   autonomy?: AutonomyDeps | undefined;
   /** The summary of what waits and moved (spec 036). */
@@ -112,6 +121,7 @@ import {
   autonomyText,
   databaseChoices,
   doubtProofs,
+  handoverText,
   INSTRUCTIONS,
   projectToolsText,
   proofText,
@@ -128,6 +138,26 @@ import { readSummary, setSummary, summaryOf, summaryWords, type InboxDeps } from
 import { routineRun, routineSetup, type RoutineProject } from './routine.ts';
 
 export { INSTRUCTIONS, TOOLS };
+
+const HANDOVER_REFUSED: Record<string, string> = {
+  tool_invalid: 'say which account takes the databases, among those listed',
+  tool_place_missing: 'say which place of the account, among those listed',
+  tool_key_refused: 'the account refuses its key: it must be replaced in Connections',
+  tool_key_limited: "the account's key lacks rights: it must be replaced in Connections",
+  tool_unreachable: 'the host did not answer as expected: call it again to finish',
+  database_not_allowed: "the account's plan has no room for this database",
+  databases_taken: "the databases are on the person's account already",
+  databases_moving: 'the databases are being moved right now',
+  databases_at_pono: "the databases are still on Pono's account: take them first, or copy them",
+  work_running: 'an agent works on this project: wait for it, or stop it',
+  release_busy: 'a release is under way: wait for its end',
+  confirmation_mismatch: "what was written is not the project's name",
+  copy_invalid: 'say which database: production or staging',
+  copy_unavailable: 'this Pono cannot copy databases',
+  copy_no_database: 'this project has no such database',
+  copy_unreachable: 'the database did not open; its password may have been changed at its host',
+  project_not_ready: 'the project is not ready',
+};
 
 type Content = { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string };
 export interface ToolResult {
@@ -622,6 +652,66 @@ export async function callTool(
               : ''
           }`.trim(),
         );
+      }
+      case 'handover': {
+        const project = await projectOf(deps, person, args.project);
+        const handover = need(deps.handover, 'projects_unconfigured');
+        const base = (deps.publicUrl ?? '').replace(/\/$/, '');
+        const link = base
+          ? `${base}/projects/${project.slug}?tab=settings#handover`
+          : 'the project page';
+        const said = async (first?: string) =>
+          text(
+            [first, handoverText(await readHandover(handover, person, project.slug), link)]
+              .filter(Boolean)
+              .join('\n'),
+          );
+        try {
+          if (args.action === 'take_databases') {
+            const { accounts } = await readHandover(handover, person, project.slug);
+            // One account with one place: nothing to ask.
+            const only = accounts.length === 1 ? accounts[0]!.tool : undefined;
+            await takeDatabases(handover.tools, person, project.slug, {
+              tool: args.account ?? only,
+              place: args.place,
+            });
+            return await said("Done: both databases are on the person's account.");
+          }
+          if (args.action === 'copy') {
+            const url = await copyLink(handover, person, project.slug, args.database);
+            return text(
+              `A copy of the ${String(args.database)} database (SQL): ${url}\nThe link opens once, within ten minutes. The file holds the application's data: the person keeps it private.`,
+            );
+          }
+          if (args.action === 'sheet')
+            return text(
+              await handoverSheet(
+                handover,
+                person,
+                project.slug,
+                args.language === 'en' ? 'en' : 'fr',
+              ),
+            );
+          if (args.action === 'leave') {
+            const { facts } = await leaveProject(handover, person, project.slug, args.confirm);
+            return text(
+              [
+                `Pono no longer has « ${project.name} ». Nothing was deleted at the person's accounts.`,
+                facts.repository ? `Repository: ${facts.repository.url}` : '',
+                ...facts.sites.map((s) => `Site (${s.stage}): ${s.address}`),
+                "Advise them to change the databases' password at their host, then DATABASE_URL in the site's variables.",
+              ]
+                .filter(Boolean)
+                .join('\n'),
+            );
+          }
+          return await said();
+        } catch (error) {
+          const code = error instanceof AppError ? error.code : '';
+          const why = HANDOVER_REFUSED[code];
+          if (!why) throw error;
+          return { ...(await said(`Not done: ${why}.`)), isError: true };
+        }
       }
       case 'my_data': {
         const link = await need(deps.privacy, 'privacy_unconfigured').link(person);

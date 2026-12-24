@@ -92,6 +92,9 @@ importers:
       '@pono/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@pono/handover':
+        specifier: workspace:*
+        version: link:../../features/handover
       '@pono/images':
         specifier: workspace:*
         version: link:../../features/images
@@ -286,6 +289,9 @@ importers:
       '@pono/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@pono/handover':
+        specifier: workspace:*
+        version: link:../handover
       '@pono/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
@@ -344,6 +350,43 @@ importers:
       '@pono/testing':
         specifier: workspace:*
         version: link:../../packages/testing
+
+  features/handover:
+    dependencies:
+      '@pono/accounts':
+        specifier: workspace:*
+        version: link:../accounts
+      '@pono/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@pono/platform':
+        specifier: workspace:*
+        version: link:../../packages/platform
+      '@pono/projects':
+        specifier: workspace:*
+        version: link:../projects
+      '@pono/releases':
+        specifier: workspace:*
+        version: link:../releases
+      '@pono/secrets':
+        specifier: workspace:*
+        version: link:../secrets
+      '@pono/tools':
+        specifier: workspace:*
+        version: link:../tools
+      hono:
+        specifier: ^4.13.12
+        version: 4.13.27
+    devDependencies:
+      '@pono/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
+      pg:
+        specifier: ^8.23.0
+        version: 8.23.1
 
   features/images:
     dependencies:
@@ -552,6 +595,9 @@ importers:
       '@pono/connector':
         specifier: workspace:*
         version: link:../connector
+      '@pono/handover':
+        specifier: workspace:*
+        version: link:../handover
       '@pono/images':
         specifier: workspace:*
         version: link:../images

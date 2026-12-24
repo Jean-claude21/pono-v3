@@ -4,6 +4,7 @@ import { KEYS_MIGRATIONS } from '@pono/keys';
 import { METHODS_MIGRATIONS } from '@pono/methods';
 import { ROADMAP_MIGRATIONS } from '@pono/roadmap';
 import { INBOX_MIGRATIONS } from '@pono/inbox';
+import { HANDOVER_MIGRATIONS } from '@pono/handover';
 import { PRIVACY_MIGRATIONS } from '@pono/privacy';
 import { IMAGES_MIGRATIONS } from '@pono/images';
 import { AUTONOMY_MIGRATIONS } from '@pono/autonomy';
@@ -36,6 +37,7 @@ export const MIGRATIONS = [
   LIBRARY_MIGRATIONS,
   RELEASES_MIGRATIONS,
   SIGNALS_MIGRATIONS,
+  HANDOVER_MIGRATIONS,
   AUTONOMY_MIGRATIONS,
   CONNECTOR_MIGRATIONS,
   MONITORING_MIGRATIONS,

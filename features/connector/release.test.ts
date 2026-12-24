@@ -4,7 +4,7 @@ import type {
   LiveReleasesResponse,
   ProjectReleasesResponse,
 } from '@pono/contracts';
-import { liveText, releaseText } from './domain.ts';
+import { handoverText, liveText, releaseText } from './domain.ts';
 
 type Release = ProjectReleasesResponse['releases'][number];
 const LINK = 'https://pono.test/projects/shop?tab=publish';
@@ -167,5 +167,29 @@ describe('what the assistant reads of the release everyone sees (026)', () => {
     expect(told).toContain('(checks)');
     expect(told).toContain('(MAIL_API_KEY)');
     expect(told).not.toContain('Ready to go live');
+  });
+});
+
+describe('what the assistant reads of taking a project back (030: C1)', () => {
+  const taken = { stage: 'staging', owner: 'person', account: 'Mine', page: null } as const;
+  const base = {
+    repository: { name: 'ana/shop', url: 'https://code.example/ana/shop' },
+    databases: [{ stage: 'production', owner: 'pono', account: null, page: null }, taken] as const,
+    moving: null,
+    sites: [],
+    domain: null,
+    keys: [],
+    accounts: [{ tool: 't1', label: 'Mine', places: [{ id: 'p1', name: 'Studio' }] }],
+    copies: true,
+  };
+  const said = (patch: object = {}) =>
+    handoverText({ ...base, databases: [...base.databases], ...patch }, LINK);
+
+  it('gives the owner of each thing and the one next step', () => {
+    expect(said()).toContain("Database (production): on Pono's account");
+    expect(said()).toContain('account t1, place p1');
+    expect(said({ accounts: [] })).toContain('links a database account in Connections');
+    expect(said({ moving: { tool: 't1', place: 'p1', account: 'Mine' } })).toContain('half-way');
+    expect(said({ databases: [taken] })).toContain("Everything is the person's");
   });
 });

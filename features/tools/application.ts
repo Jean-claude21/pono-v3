@@ -40,14 +40,18 @@ export interface ToolsDeps {
   onFailure?: (code: string, error: unknown) => void;
   /** Whether a site of this project lives on its hosting account (spec 025): it goes first. */
   siteExists?: (projectId: string) => Promise<boolean>;
+  /** Pono's own account lets a database go (spec 030); what the other account accepts it with. */
+  offerDatabase?: (databaseId: string) => Promise<string>;
+  /** Refuses while an agent works or a release is under way: their databases must not move. */
+  settled?: (projectId: string) => Promise<void>;
 }
 
-interface Person {
+export interface Person {
   id: string;
   login: string;
 }
 
-interface ToolRow {
+export interface ToolRow {
   id: string;
   account_id: string;
   kind: string;
@@ -75,7 +79,7 @@ const GIVEN: Partial<
   errors: [{ name: ERRORS_DSN, scope: 'production' }],
 };
 
-function problemOf(error: unknown): ToolProblem {
+export function problemOf(error: unknown): ToolProblem {
   const code = (error as { code?: unknown } | null)?.code;
   if (code === 'address_refused') return 'tool_address_refused';
   return TOOL_PROBLEMS.find((p) => p === code) ?? 'tool_unreachable';
@@ -88,18 +92,22 @@ const refuse = (error: unknown): never => {
   throw new AppError(problem, 422);
 };
 
-function hostOf(deps: Pick<ToolsDeps, 'hosts'>, kind: string): ToolHost {
+export function hostOf(deps: Pick<ToolsDeps, 'hosts'>, kind: string): ToolHost {
   const host = deps.hosts.find((h) => h.id === kind);
   if (!host) throw new AppError('tool_unknown', 404);
   return host;
 }
 
-const accessOf = (deps: Pick<ToolsDeps, 'vault'>, row: ToolRow): ToolAccess => ({
+export const accessOf = (deps: Pick<ToolsDeps, 'vault'>, row: ToolRow): ToolAccess => ({
   key: deps.vault.open(row.sealed, sealContext(row.account_id, row.id)),
   address: row.address,
 });
 
-async function toolRow(db: Database, person: Pick<Person, 'id'>, id: string): Promise<ToolRow> {
+export async function toolRow(
+  db: Database,
+  person: Pick<Person, 'id'>,
+  id: string,
+): Promise<ToolRow> {
   if (!/^[0-9a-f-]{36}$/.test(id)) throw new AppError('not_found', 404);
   const row = await withAccount(db, person.id, async (c) => {
     const found = await c.query<ToolRow>(
@@ -124,8 +132,8 @@ export async function listTools(
       `select t.id, t.account_id, t.kind, t.category, t.label, t.address, t.identity, t.places,
          t.problem, t.checked_at,
          coalesce((select jsonb_agg(jsonb_build_object('slug', p.slug, 'name', p.name) order by p.name)
-           from project_tools u join projects p on p.id = u.project_id
-           where u.tool_id = t.id), '[]') as projects
+           from projects p where p.id in (select project_id from project_tools where tool_id = t.id
+             union select project_id from database_moves where tool_id = t.id)), '[]') as projects
        from tool_accounts t where t.account_id = $1 order by t.created_at, t.id`,
       [person.id],
     );
@@ -245,7 +253,8 @@ export async function replaceKey(
     .catch(refuse);
   await withAccount(deps.db, person.id, async (c) => {
     const used = await c.query<{ place: string | null }>(
-      'select distinct place from project_tools where tool_id = $1 and place is not null',
+      `select place from project_tools where tool_id = $1 and place is not null
+       union select place from database_moves where tool_id = $1`,
       [row.id],
     );
     if (used.rows.some((u) => !probe.places.some((p) => p.id === u.place)))
@@ -276,7 +285,8 @@ export async function removeTool(deps: ToolsDeps, person: Person, id: string): P
   await withAccount(deps.db, person.id, async (c) => {
     const removed = await c.query(
       `delete from tool_accounts t where t.id = $1
-         and not exists (select 1 from project_tools u where u.tool_id = t.id)`,
+         and not exists (select 1 from project_tools u where u.tool_id = t.id)
+         and not exists (select 1 from database_moves v where v.tool_id = t.id)`,
       [row.id],
     );
     if (!removed.rowCount) throw new AppError('tool_in_use', 409);
@@ -300,7 +310,11 @@ interface ChoiceRow {
   agent_reads: boolean;
 }
 
-async function choicesOf(db: Database, accountId: string, projectId: string): Promise<ChoiceRow[]> {
+export async function choicesOf(
+  db: Database,
+  accountId: string,
+  projectId: string,
+): Promise<ChoiceRow[]> {
   return withAccount(db, accountId, async (c) => {
     const found = await c.query<ChoiceRow>(
       'select category, tool_id, place, sender, issued_id, page, agent_reads from project_tools where project_id = $1',
@@ -337,7 +351,7 @@ export async function projectTools(
   };
 }
 
-async function saveChoice(
+export async function saveChoice(
   deps: ToolsDeps,
   person: Person,
   project: { id: string; slug: string },
@@ -350,7 +364,7 @@ async function saveChoice(
        values ($1, $2, $3, $4, $5, $6, $7, $8)
        on conflict (project_id, category) do update set tool_id = excluded.tool_id,
          place = excluded.place, sender = excluded.sender, issued_id = excluded.issued_id,
-         page = excluded.page,         chosen_at = now()`,
+         page = excluded.page, chosen_at = now()`,
       [
         project.id,
         person.id,
@@ -391,7 +405,7 @@ export async function chooseTool(
   category: Category,
   input: unknown,
 ): Promise<void> {
-  // The databases exist from the creation on: another account would mean moving the data (C8).
+  // The databases exist from the creation on: taking them from Pono is `takeDatabases` (spec 030).
   if (category === 'database') throw new AppError('tool_database_fixed', 409);
   const parsed = ToolChoice.safeParse(input);
   if (!parsed.success) throw new AppError('tool_invalid', 422);
@@ -530,13 +544,16 @@ export async function databaseAccess(
 ): Promise<DatabaseAccess | null> {
   const row = await withSystem(deps.db, async (c) => {
     const found = await c.query<ToolRow & { place: string }>(
-      `select t.*, u.place from project_tools u join tool_accounts t on t.id = u.tool_id
-       where u.category = 'database' and ${
-         'projectId' in of
-           ? 'u.project_id = $1'
-           : `u.project_id = (select r.project_id from project_resources r where r.external_id = $1
-                and r.step in ('database_production', 'database_staging') limit 1)`
-       }`,
+      'projectId' in of
+        ? `select t.*, u.place from project_tools u join tool_accounts t on t.id = u.tool_id
+           where u.category = 'database' and u.project_id = $1`
+        : // Half-way to the person's account (spec 030), only the databases already there.
+          `select t.*, u.place from (
+             select tool_id, place from project_tools where category = 'database' and project_id =
+               (select r.project_id from project_resources r where r.external_id = $1
+                and r.step in ('database_production', 'database_staging') limit 1)
+             union all select tool_id, place from database_moves where $1 = any (moved)
+           ) u join tool_accounts t on t.id = u.tool_id limit 1`,
       ['projectId' in of ? of.projectId : of.databaseId],
     );
     return found.rows[0];

@@ -13,6 +13,7 @@ import * as m from '@/paraglide/messages.js';
 import { AutonomyCard } from '@/projects/AutonomyCard.tsx';
 import { DeleteCard } from '@/projects/DeleteCard.tsx';
 import { FailedCard } from '@/projects/FailedCard.tsx';
+import { HandoverCard } from '@/projects/HandoverCard.tsx';
 import { STATE_LABEL, stateClass } from '@/projects/labels.ts';
 import { Overview } from '@/projects/Overview.tsx';
 import { OwnsCard } from '@/projects/OwnsCard.tsx';
@@ -122,6 +123,8 @@ function ProjectSheet() {
   const [draft, setDraft] = useState<RequestDraft>({ text: '', agent: null, sent: [] });
   // Choosing an e-mail account changes the application's keys: their list is read again.
   const [keysRead, setKeysRead] = useState(0);
+  // Taking the databases changes the account the project uses.
+  const [toolsRead, setToolsRead] = useState(0);
   useEffect(() => {
     const target = ANCHOR[window.location.hash];
     if (ready && target) at.go(target, true);
@@ -135,6 +138,7 @@ function ProjectSheet() {
       name={project.name}
       repository={repository.done ? repository.externalId : null}
       imported={project.origin === 'imported'}
+      ready={ready}
     />
   );
   const frame = {
@@ -235,6 +239,7 @@ function ProjectSheet() {
         <Views label={m.tab_tools()} items={tools} current={tool} onSelect={setView} />
         <Pane on={tool === 'tools'}>
           <ProjectTools
+            key={toolsRead}
             slug={slug}
             repository={repository}
             onChanged={() => {
@@ -261,7 +266,14 @@ function ProjectSheet() {
       </Pane>
       <Pane on={tab === 'settings'}>
         <div className="g-main">
-          <AutonomyCard slug={slug} />
+          <div className="stack">
+            <AutonomyCard slug={slug} />
+            <HandoverCard
+              slug={slug}
+              name={project.name}
+              onTaken={() => setToolsRead((n) => n + 1)}
+            />
+          </div>
           <div className="stack">
             <StepsCard project={project} steps={steps} />
             {remove}

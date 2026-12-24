@@ -36,6 +36,8 @@ const Env = z.object({
   PONO_MIRRORS_DIR: z.string().default('./data/mirrors'),
   // A Chromium executable that photographs the works' applications (spec 010); empty: no images.
   PONO_BROWSER_PATH: optional,
+  // PostgreSQL's `pg_dump`, version 17 or later: the copies of a project's database (spec 030).
+  PONO_PG_DUMP_PATH: optional,
   /** `auto`: a server starting on skills no bench pass was made on starts one (spec 024). */
   PONO_BENCH: z.enum(['off', 'auto']).default('off'),
   /** The agent the bench always builds with, so that two passes compare (spec 024). */

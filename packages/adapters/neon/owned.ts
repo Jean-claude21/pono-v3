@@ -26,6 +26,7 @@ export function ownedDatabases(
     usage: async (id: string) => (await hostFor({ databaseId: id })).usage(id),
     /** Pono's own account only. */
     check: () => host.check(),
+    offer: (id: string) => host.offer(id),
   };
 }
 

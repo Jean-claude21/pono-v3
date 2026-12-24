@@ -39,6 +39,15 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
+      # The copies of a database need a pg_dump as recent as it: the one of the service's own image.
+      - run: |
+          for tool in pg_dump psql; do
+            printf '%s\n' '#!/bin/sh' \
+              "exec docker run --rm -i --network host -v /tmp:/tmp:ro -e PGHOST -e PGPORT -e PGUSER -e PGPASSWORD -e PGDATABASE postgres:17 $tool \"\$@\"" \
+              > "$RUNNER_TEMP/$tool"
+            chmod +x "$RUNNER_TEMP/$tool"
+          done
+          echo "PONO_PG_DUMP_PATH=$RUNNER_TEMP/pg_dump" >> "$GITHUB_ENV"
       - run: pnpm test
       # No secret in the history (constitution III).
       - uses: gitleaks/gitleaks-action@v2

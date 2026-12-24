@@ -13,11 +13,14 @@ export function DeleteCard({
   name,
   repository,
   imported,
+  ready,
 }: {
   slug: string;
   name: string;
   repository: string | null;
   imported: boolean;
+  /** Created: it can be left instead (spec 030). */
+  ready: boolean;
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -58,9 +61,11 @@ export function DeleteCard({
             <p>{m.delete_goes()}</p>
             <ul>
               <li>{m.delete_goes_databases()}</li>
+              <li>{m.delete_goes_sites()}</li>
               <li>{m.delete_goes_sandbox()}</li>
               <li>{m.delete_goes_rows()}</li>
             </ul>
+            {ready ? <p>{m.delete_keep()}</p> : null}
           </div>
           {repository ? (
             <label className="terms" htmlFor={`${id}-repo`}>
