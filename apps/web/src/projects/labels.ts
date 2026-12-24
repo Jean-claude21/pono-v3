@@ -37,6 +37,7 @@ export const PROJECT_PROBLEM: Record<string, () => string> = {
   work_running: m.project_error_work_running,
   tool_place_missing: m.tool_error_place,
   tool_unknown: m.tool_error_failed,
+  stack_database_missing: m.stack_error_database,
 };
 
 /** Database regions as people know them. */

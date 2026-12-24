@@ -24,7 +24,10 @@ import {
   chooseTool,
   closeServer,
   leaveTool,
+  clearStack,
   listTools,
+  readStack,
+  setStack,
   projectServers,
   projectTools,
   setServer,
@@ -184,6 +187,8 @@ import {
   handoverText,
   INSTRUCTIONS,
   serversText,
+  stackText,
+  takenText,
   toolOptionsText,
   projectToolsText,
   proofText,
@@ -259,7 +264,73 @@ const TOOL_REFUSED: Record<string, string> = {
   tool_database_fixed:
     'the databases are chosen when the project is created, then moved with handover',
   not_found: 'the project uses no tool for that',
+  stack_link: 'its account is not linked yet: the person links it in Connections',
+  stack_account: 'several accounts can serve: say which one with choose_tool',
+  stack_place: 'say where in the account with choose_tool',
+  stack_sender: 'say the address the application sends from with choose_tool',
 };
+
+/** The databases said in the chat: an account, « pono », or nothing, which leaves it to the stack. */
+const databaseSaid = (said: unknown) =>
+  said === undefined
+    ? {}
+    : { database: (said as { tool?: unknown } | null)?.tool === 'pono' ? null : said };
+
+/** `choose_tool` without a project: the person's default tools (spec 046). */
+async function stackTool(
+  deps: ConnectorDeps,
+  tools: ToolsDeps,
+  person: Person,
+  args: Record<string, unknown>,
+) {
+  const base = (deps.publicUrl ?? '').replace(/\/$/, '');
+  const known = await listTools(tools, person);
+  const said = async (first?: string) =>
+    text(
+      [
+        first,
+        stackText(
+          known,
+          await readStack(tools, person),
+          base ? `${base}/connections?tab=stack` : 'Connections',
+        ),
+      ]
+        .filter(Boolean)
+        .join('\n'),
+    );
+  const category = TOOL_CATEGORIES.find((c) => c === args.category);
+  const wanted = String(args.account ?? '')
+    .trim()
+    .toLowerCase();
+  if (!category || (!wanted && args.remove !== true)) return said();
+  if (args.remove === true) {
+    await clearStack(tools, person, category);
+    return said('Done: the stack no longer has a tool for this.');
+  }
+  try {
+    const account = known.accounts.find((a) => a.id === wanted || a.label.toLowerCase() === wanted);
+    const kind =
+      account?.kind ??
+      known.kinds.find((k) => k.id === wanted || k.name.toLowerCase() === wanted)?.id;
+    if (!kind) throw new AppError('tool_invalid', 422);
+    const place = String(args.place ?? '').trim();
+    const only = account ?? known.accounts.find((a) => a.kind === kind);
+    await setStack(tools, person, category, {
+      kind,
+      tool: (place || args.sender ? only : account)?.id ?? null,
+      place: place
+        ? (only?.places.find((p) => p.id === place || p.name.toLowerCase() === place.toLowerCase())
+            ?.id ?? place)
+        : null,
+      sender: args.sender ?? null,
+    });
+    return await said('Done.');
+  } catch (error) {
+    const why = TOOL_REFUSED[error instanceof AppError ? error.code : ''];
+    if (!why) throw error;
+    return { ...(await said(`Not done: ${why}.`)), isError: true };
+  }
+}
 
 const HANDOVER_REFUSED: Record<string, string> = {
   tool_invalid: 'say which account takes the databases, among those listed',
@@ -714,7 +785,7 @@ export async function callTool(
                 repository: args.repository,
                 ...(typeof args.idea === 'string' ? { idea: args.idea } : {}),
                 ...(args.method !== undefined ? { method: args.method } : {}),
-                ...(args.database !== undefined ? { database: args.database } : {}),
+                ...databaseSaid(args.database),
               })
             : await createProject(projectsDeps, person, {
                 name: args.name,
@@ -723,7 +794,7 @@ export async function callTool(
                 ...(args.brief !== undefined ? { brief: args.brief } : {}),
                 ...(args.phases !== undefined ? { phases: args.phases } : {}),
                 ...(args.starter !== undefined ? { starter: args.starter } : {}),
-                ...(args.database !== undefined ? { database: args.database } : {}),
+                ...databaseSaid(args.database),
               });
         if (project.origin === 'imported' && project.state === 'ready')
           return text(
@@ -747,6 +818,13 @@ export async function callTool(
                     .map((f) => f.id)
                     .join(', ')}).`,
                 ]
+              : []),
+            ...(deps.tools
+              ? takenText(
+                  await listTools(deps.tools, person),
+                  await projectTools(deps.tools, person, project.slug),
+                  (problem) => TOOL_REFUSED[problem] ?? 'the tool did not answer as expected',
+                )
               : []),
             ...(project.frame?.method ? [`Method: ${project.frame.method.label}`] : []),
             ...(brief?.audience ? [`For whom: ${brief.audience}`] : []),
@@ -846,6 +924,7 @@ export async function callTool(
       }
       case 'choose_tool': {
         const tools = need(deps.tools, 'projects_unconfigured');
+        if (!String(args.project ?? '').trim()) return await stackTool(deps, tools, person, args);
         const project = await projectOf(deps, person, args.project);
         const category = TOOL_CATEGORIES.find((c) => c === args.category);
         if (!category)

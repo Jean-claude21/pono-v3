@@ -132,9 +132,14 @@ export async function stackDatabase(
  * A project just created takes the person's stack, need by need, the way a choice by hand does. A
  * tool that refuses never spoils the project: it is noted with its reason, to be taken again (C5).
  */
-export async function takeStack(deps: ToolsDeps, person: Person, slug: string): Promise<void> {
+export async function takeStack(
+  deps: ToolsDeps,
+  person: Person,
+  slug: string,
+  only?: Category,
+): Promise<void> {
   const { stack } = await readStack(deps, person);
-  const wanted = stack.filter((s) => s.category !== 'database');
+  const wanted = stack.filter((s) => s.category !== 'database' && (!only || s.category === only));
   if (!wanted.length) return;
   const project = await findProject(deps.db, person.id, slug);
   const chosen = await choicesOf(deps.db, person.id, project.id);

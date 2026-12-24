@@ -5,7 +5,7 @@ import type {
   StackResponse,
   ToolsResponse,
 } from '@pono/contracts';
-import { clearStack, readStack, setStack } from './stack.ts';
+import { clearStack, readStack, setStack, takeStack } from './stack.ts';
 import { requireSession, sameOrigin, type AccountEnv } from '@pono/accounts';
 import { AppError } from '@pono/platform';
 import {
@@ -102,6 +102,11 @@ export function toolsRoutes({ deps, publicUrl }: ToolsRoutesOptions): Hono<Accou
       category(c.req.param('category')),
       on,
     );
+    return c.body(null, 204);
+  });
+  // The stack's tool for one need, tried again (spec 046).
+  app.post('/v1/projects/:slug/tools/:category/stack', async (c) => {
+    await takeStack(deps, c.get('account'), c.req.param('slug'), category(c.req.param('category')));
     return c.body(null, 204);
   });
   app.delete('/v1/projects/:slug/tools/:category', async (c) => {
