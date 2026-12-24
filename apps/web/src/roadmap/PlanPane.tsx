@@ -2,7 +2,6 @@ import * as m from '@/paraglide/messages.js';
 import { asView, type View } from './labels.ts';
 import type { RoadmapRead } from './useRoadmap.ts';
 import {
-  BoardView,
   CalendarView,
   DecisionBanner,
   MilestonesView,
@@ -32,7 +31,9 @@ export function PlanPane({
     return <p className="rm-empty">{m.roadmap_unreadable()}</p>;
   if (read.text === null) return <p className="rm-empty">{m.roadmap_no_plan()}</p>;
   const map = read.roadmap;
-  const view = map ? asView(asked) : 'text';
+  // The plan's board is the project's (spec 053).
+  const shown = asView(asked);
+  const view = map ? (shown === 'board' ? 'phases' : shown) : 'text';
   return (
     <>
       <div className="rm-bar">
@@ -48,8 +49,6 @@ export function PlanPane({
       <div id="rm-view" role="tabpanel" aria-labelledby={`rm-tab-${view}`} className="rm-view">
         {!map || view === 'text' ? (
           <TextView text={read.text} />
-        ) : view === 'board' ? (
-          <BoardView slug={slug} map={map} />
         ) : view === 'calendar' ? (
           <CalendarView slug={slug} map={map} calendar={read.calendar} />
         ) : view === 'milestones' ? (

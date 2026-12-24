@@ -59,6 +59,7 @@ describe('mirror, bundles, checks and push with real git (C4)', () => {
         failedChecks: () => null,
         merge: async () => ({ merged: true as const }),
         checks: async () => ({ state: 'none' as const, url: null }),
+        files: async () => ({ files: [], more: false }),
       },
       host: {
         base: { home, path: '' },

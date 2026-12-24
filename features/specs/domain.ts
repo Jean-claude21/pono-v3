@@ -15,7 +15,7 @@ export type Answer = 'yes' | 'change' | 'abandon';
 /** Where the person's word is awaited. `stuck`: the agent ended and the spec has no pull request. */
 export type Gate = 'validate' | 'review' | 'stuck' | 'queued';
 
-export type Effect = 'queue' | 'amend' | 'continue' | 'merge' | 'abandon';
+export type Effect = 'queue' | 'amend' | 'continue' | 'merge' | 'abandon' | 'say';
 
 /** The gate a spec waits at, if any. `asked`: a request on it waits for the agent (038). */
 export function gateOf(state: SpecState, lastWorkEnded: boolean, asked = false): Gate | null {
@@ -31,7 +31,9 @@ export function gateOf(state: SpecState, lastWorkEnded: boolean, asked = false):
  * What the person's answer does at a gate; `null` when that answer is not allowed there. Only the
  * person moves a spec onto staging (« yes » at review).
  */
-export function effectOf(gate: Gate | null, answer: Answer): Effect | null {
+export function effectOf(gate: Gate | null, answer: Answer, building = false): Effect | null {
+  // Said while the agent works, or on top of what already waits for it: it goes at its next turn (053).
+  if (building && answer === 'change' && (gate === null || gate === 'queued')) return 'say';
   if (!gate) return null;
   if (answer === 'abandon') return 'abandon';
   // A remark on a proposal is a « yes, with this »: it joins the request and the spec leaves (038b).
@@ -54,6 +56,16 @@ export const NewSpec = z.object({
   launch: z.boolean().default(false),
 });
 export type NewSpec = z.infer<typeof NewSpec>;
+
+/** When a validated spec may start (spec 053); null: in its turn. */
+export const StartOn = z.object({ at: z.iso.datetime({ offset: true }).nullable() });
+
+/** A chosen start is a full hour, ahead, within a year: the one alarm of the server rings on the hour. */
+export function startHour(at: Date, now: Date): Date | null {
+  const hour = 3_600_000;
+  const full = new Date(Math.ceil(+at / hour) * hour);
+  return +full > +now && +full - +now <= 366 * 24 * hour ? full : null;
+}
 
 export const Decision = z
   .object({

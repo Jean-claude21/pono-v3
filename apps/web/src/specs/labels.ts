@@ -22,6 +22,15 @@ export const GATE_NOTE: Record<Gate, () => string> = {
   queued: m.spec_gate_queued,
 };
 
+export const decisionLabel = (gate: string, answer: string): string =>
+  answer === 'abandon'
+    ? m.spec_decision_abandon()
+    : answer === 'change'
+      ? m.spec_decision_change()
+      : gate === 'review'
+        ? m.spec_decision_review_yes()
+        : m.spec_decision_validate_yes();
+
 export function specStateClass(state: SpecState): string {
   if (state === 'on_staging') return 'state ok';
   if (state === 'abandoned') return 'state idle';
@@ -55,6 +64,17 @@ export const dayAndHour = (at: string) => ({
   }),
 });
 
+/** A day the person chose, up to a year ahead: the weekday alone would not say which. */
+const dated = (at: string) => ({
+  ...dayAndHour(at),
+  day: new Date(at).toLocaleDateString(getLocale(), {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    timeZone: zone(),
+  }),
+});
+
 /** The agent's usage limit was reached: when Pono starts it again (037), else when it lifts (017). */
 export function quotaNote({ until, resumesAt }: NonNullable<SpecResponse['quota']>): string {
   if (resumesAt) return m.spec_gate_quota_planned(dayAndHour(resumesAt));
@@ -74,12 +94,14 @@ export function gateNote(
         | 'independent'
         | 'askWaiting'
         | 'catchingUp'
+        | 'notBefore'
       >
     >,
 ): string | null {
   if (spec.catchingUp) return m.spec_catching_up();
   if (spec.askWaiting) return m.spec_gate_asked();
   if (spec.quota) return quotaNote(spec.quota);
+  if (spec.gate === 'queued' && spec.notBefore) return m.spec_gate_dated(dated(spec.notBefore));
   if (spec.gate === 'queued' && spec.independent) return m.spec_gate_queued_independent();
   if (spec.gate === 'validate' && spec.autostart?.at)
     return m.spec_autostart_at(dayAndHour(spec.autostart.at));

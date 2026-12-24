@@ -5,7 +5,6 @@ import { getRequestHeader } from '@tanstack/react-start/server';
 import { BRANDS, Icon } from '@pono/design';
 import type { SpecDetailResponse } from '@pono/contracts';
 import { requireMember } from '@/account/guards.ts';
-import { sendJson } from '@/account/viewer.ts';
 import { NextDecision, useAfter } from '@/inbox/NextDecision.tsx';
 import * as m from '@/paraglide/messages.js';
 import { Shell } from '@/shell/Shell.tsx';
@@ -13,8 +12,9 @@ import { Pane, pageSearch, tabOf, type PageTab } from '@/shell/Tabs.tsx';
 import { usePageSearch } from '@/shell/usePageSearch.ts';
 import { Markdown } from '@/works/Markdown.tsx';
 import { Facts } from '@/works/Facts.tsx';
-import { Criteria, judgedOf, Score } from '@/specs/Criteria.tsx';
+import { Criteria, Score } from '@/specs/Criteria.tsx';
 import { Review } from '@/specs/Review.tsx';
+import { answersOf, notedText, useDecision, type Answer } from '@/specs/useDecision.ts';
 import { usePreview } from '@/specs/usePreview.ts';
 import { FeedLine, linesOf } from '@/works/Feed.tsx';
 import { Shots } from '@/works/Shots.tsx';
@@ -24,11 +24,11 @@ import {
   dateTime,
   isLive,
   WORK_STATE_LABEL,
-  workProblem,
   workStateClass,
   type WorkState,
 } from '@/works/labels.ts';
 import {
+  decisionLabel,
   GATE_NOTE,
   gateNote,
   needsPerson,
@@ -68,23 +68,12 @@ export const Route = createFileRoute('/projects/$slug_/specs/$id')({
   component: SpecPage,
 });
 
-const DECISION_LABEL = (gate: string, answer: string) =>
-  answer === 'abandon'
-    ? m.spec_decision_abandon()
-    : answer === 'change'
-      ? m.spec_decision_change()
-      : gate === 'review'
-        ? m.spec_decision_review_yes()
-        : m.spec_decision_validate_yes();
-
 /** What a spec waits for when nothing is asked of the person. */
 const STATE_NOTE: Partial<Record<SpecState, () => string>> = {
   in_progress: m.spec_note_in_progress,
   on_staging: m.spec_note_on_staging,
   abandoned: m.spec_note_abandoned,
 };
-
-type Answer = 'yes' | 'change' | 'abandon';
 
 function SpecPage() {
   const { viewer } = Route.useRouteContext();
@@ -95,8 +84,8 @@ function SpecPage() {
   const delivered = spec.lastWork?.delivery?.state === 'pushed' ? spec.lastWork.delivery : null;
   const router = useRouter();
   const preview = usePreview(slug);
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const word = useDecision(spec.id, () => router.invalidate());
+  const { act, busy, problem, setProblem } = word;
   const [changing, setChanging] = useState(false);
   const [change, setChange] = useState('');
   const [confirmAbandon, setConfirmAbandon] = useState(false);
@@ -128,47 +117,19 @@ function SpecPage() {
     field.current?.scrollIntoView({ block: 'center' });
   }, [changing]);
 
-  async function act(route: string, body: unknown): Promise<boolean> {
-    setBusy(true);
-    setProblem(null);
-    const response = await sendJson('POST', `/v1/specs/${spec.id}/${route}`, body).catch(
-      () => null,
-    );
-    setConfirmAbandon(false);
-    if (!response?.ok) {
-      const error = (await response?.json().catch(() => null)) as {
-        error?: { code?: string };
-      } | null;
-      setBusy(false);
-      setProblem(
-        !response
-          ? m.error_network()
-          : error?.error?.code === 'decision_not_allowed'
-            ? m.specs_error_not_allowed()
-            : workProblem(error?.error?.code),
-      );
-      return false;
-    }
-    await router.invalidate();
-    setBusy(false);
-    return true;
-  }
   async function decide(answer: Answer, comment?: string) {
     setAnswered(null);
-    if (!(await act('decide', { answer, ...(comment ? { comment } : {}) }))) return;
+    const taken = await word.decide(answer, comment);
+    setConfirmAbandon(false);
+    if (!taken) return;
     setAnswered(answer);
     setChanging(false);
     setChange('');
   }
 
   const brand = BRANDS[spec.agent]!;
-  const canYes = spec.gate === 'validate' || spec.gate === 'review';
-  const canChange = canYes || spec.gate === 'stuck';
+  const { canYes, canChange, changeFirst, doubts } = answersOf(spec);
   const canAbandon = spec.state !== 'on_staging' && spec.state !== 'abandoned';
-  const doubts = judgedOf(spec).filter((item) => item.verdict !== 'pass');
-  // A failed criterion puts the change first; « yes » stays possible (Pono advises).
-  const changeFirst =
-    spec.gate === 'stuck' || Boolean(spec.failure) || doubts.some((d) => d.verdict === 'fail');
   const built = spec.lastWork !== null;
 
   const items: PageTab[] = built
@@ -256,15 +217,7 @@ function SpecPage() {
       <div className="box-b stack dec">
         {taken ? (
           <div role="status" className="stack">
-            <p className="msg">
-              {answered === 'abandon'
-                ? m.spec_noted_abandon()
-                : answered === 'change'
-                  ? m.spec_noted_change()
-                  : spec.state === 'on_staging'
-                    ? m.spec_noted_kept()
-                    : (gateNote(spec) ?? m.spec_noted_build())}
-            </p>
+            <p className="msg">{notedText(answered, spec)}</p>
             <NextDecision after={after} />
           </div>
         ) : (
@@ -595,7 +548,7 @@ function SpecPage() {
                         <time dateTime={d.at}>{dateTime(d.at)}</time>
                         <i aria-hidden="true" />
                         <p>
-                          <b>{DECISION_LABEL(d.gate, d.answer)}</b>
+                          <b>{decisionLabel(d.gate, d.answer)}</b>
                           {d.comment ? <> {d.comment}</> : null}
                           <small>
                             {m.spec_decision_by({

@@ -8,6 +8,7 @@ export {
   forgetReleases,
   liveSince,
   onlineSince,
+  specsOnline,
   liveSites,
   releaseMeasures,
   moved as releaseMoved,

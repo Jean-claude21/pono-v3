@@ -14,13 +14,15 @@ import {
   interruptedAsk,
   resumeHour,
   resumePrompt,
+  startHour,
+  StartOn,
   titleOf,
   type AgentLimit,
   type Answer,
   type Gate,
   type SpecState,
 } from './domain.ts';
-import type { SpecBrief, SpecsAutonomy, SpecsWork, SpecWork } from './ports.ts';
+import type { ChangedFiles, SpecBrief, SpecsAutonomy, SpecsWork, SpecWork } from './ports.ts';
 
 export interface SpecsDeps {
   db: Database;
@@ -89,6 +91,8 @@ export interface Spec {
    * starts it again by itself (spec 037; null: the person decides).
    */
   quota: { until: Date | null; resumesAt: Date | null } | null;
+  /** The person chose when it may start (spec 053). */
+  notBefore: Date | null;
   /** A proposed spec Pono starts by itself, or why it waits for the person instead (spec 035). */
   autostart: { at: Date | null; held: 'no_window' | 'budget' | null } | null;
   /** The separate verifier's verdict on the last delivery (spec 018). */
@@ -154,6 +158,7 @@ interface SpecRow {
   resumes: number;
   autonomy: boolean;
   starts_at: Date | null;
+  not_before: Date | null;
   held: 'no_window' | 'budget' | null;
   independent: boolean;
   ask: string | null;
@@ -166,7 +171,7 @@ interface SpecRow {
 const COLUMNS = `s.id, s.project_id, s.account_id, p.slug, s.number, s.branch, s.title, s.request,
   s.criteria, s.tasks, s.agent, s.state, s.position, s.pr_number, s.pr_url, s.failure, s.created_at, s.updated_at, s.version,
   s.ci_retries, s.ci_red, s.proposed_by, s.proposed_member, s.loop_level, s.resume_at, s.resumes, s.autonomy, s.starts_at, s.held,
-  s.independent, s.ask, s.due, s.catching_up,
+  s.independent, s.ask, s.due, s.catching_up, s.not_before,
   exists (select 1 from decisions d where d.spec_id = s.id) as decided`;
 
 export interface SpecVerdict {
@@ -270,6 +275,7 @@ async function toSpec(deps: SpecsDeps, row: SpecRow): Promise<Spec> {
     proposer: row.proposed_member ? ((await loginOf(deps.db, row.proposed_member)) ?? null) : null,
     independent: row.independent,
     askWaiting: row.ask !== null,
+    notBefore: row.state === 'validated' ? row.not_before : null,
     catchingUp: row.catching_up && row.state === 'in_progress',
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -484,8 +490,9 @@ export async function decideSpec(
   const { answer, comment } = parsed.data;
   const row = await ownRow(deps, person, id);
   const current = await toSpec(deps, row);
-  const effect = effectOf(current.gate, answer as Answer);
-  if (!effect || !current.gate) throw new AppError('decision_not_allowed', 409);
+  const effect = effectOf(current.gate, answer as Answer, row.state === 'in_progress');
+  if (!effect || (!current.gate && effect !== 'say'))
+    throw new AppError('decision_not_allowed', 409);
   if (effect === 'continue' && !current.lastWork) throw new AppError('decision_not_allowed', 409);
   // The state moves before any long step, and only if nobody moved it since it was read: two
   // decisions on the same spec (a double click, the assistant and the console) never both pass.
@@ -494,13 +501,15 @@ export async function decideSpec(
       ? 'abandoned'
       : effect === 'queue' || effect === 'amend'
         ? 'validated'
-        : effect === 'continue'
+        : effect === 'continue' || effect === 'say'
           ? 'in_progress'
           : 'on_staging';
   const claimed = await withSystem(deps.db, async (c) => {
     const updated = await c.query(
       `update specs set state = $2, failure = null, resume_at = null, resumes = 0,
-         starts_at = null, held = null, ask = $5, due = null, catching_up = false,
+         starts_at = null, held = null, not_before = null, due = null,
+         ask = case when $7 and ask is not null then ask || E'\n\n' || $5::text else $5::text end,
+         catching_up = case when $7 then catching_up else false end,
          request = case when $6::text is null then request else request || E'\n\n' || $6 end,
          updated_at = now(), version = version + 1
        where id = $1 and state = $3 and version = $4`,
@@ -510,8 +519,9 @@ export async function decideSpec(
         target,
         row.state,
         row.version,
-        effect === 'continue' ? comment! : null,
+        effect === 'continue' || effect === 'say' ? comment! : null,
         effect === 'amend' ? comment! : null,
+        effect === 'say',
       ],
     );
     return updated.rowCount === 1;
@@ -521,7 +531,7 @@ export async function decideSpec(
     c.query(
       `insert into decisions (spec_id, account_id, gate, answer, comment, actor, source)
        values ($1, $2, $3, $4, $5, $6, $7)`,
-      [id, person.id, current.gate, answer, comment ?? null, person.login, source],
+      [id, person.id, current.gate ?? 'queued', answer, comment ?? null, person.login, source],
     ),
   );
   if (effect === 'abandon') {
@@ -537,6 +547,9 @@ export async function decideSpec(
     await journal(deps.db, row, person.login, 'spec.changes_requested', { source });
     const failed = (await deps.work.busy(row.project_id)) ? null : await runAsk(deps, id);
     if (failed) throw failed;
+  } else if (effect === 'say') {
+    // Its work's end calls the queue, which gives it the words first.
+    await journal(deps.db, row, person.login, 'spec.changes_requested', { source, during: true });
   } else if (effect === 'merge') {
     const merged = row.pr_number
       ? await deps.work
@@ -596,11 +609,58 @@ export async function moveFirst(deps: SpecsDeps, person: Person, id: string): Pr
   await withSystem(deps.db, (c) =>
     c.query(
       `update specs set position = (select min(position) from specs where project_id = $2) - 1,
-         updated_at = now(), version = version + 1 where id = $1`,
+         not_before = null, updated_at = now(), version = version + 1 where id = $1`,
       [id, row.project_id],
     ),
   );
   await journal(deps.db, row, person.login, 'spec.moved_first');
+  // It waited for a date, not for another spec: it starts now.
+  await pump(deps, row.project_id);
+  return toSpec(deps, (await rowOf(deps.db, id))!);
+}
+
+/**
+ * The person chooses when a spec not started yet may start (spec 053), or takes the date back. One that
+ * Pono planned by itself becomes theirs: choosing its date is a « yes ».
+ */
+export async function startOn(
+  deps: SpecsDeps,
+  person: Person,
+  id: string,
+  input: unknown,
+  source: Source,
+  now = new Date(),
+): Promise<Spec> {
+  const parsed = StartOn.safeParse(input);
+  const at = parsed.data?.at ? startHour(new Date(parsed.data.at), now) : null;
+  if (!parsed.success || (parsed.data.at && !at)) throw new AppError('invalid_date', 400);
+  const row = await ownRow(deps, person, id);
+  const planned = row.state === 'proposed' && row.starts_at !== null;
+  if (row.state !== 'validated' && !planned) throw new AppError('decision_not_allowed', 409);
+  const updated = await withSystem(deps.db, (c) =>
+    c.query(
+      `update specs set state = 'validated', not_before = $2, starts_at = null, held = null,
+         updated_at = now(), version = version + 1
+       where id = $1 and state = $3 and version = $4`,
+      [id, at, row.state, row.version],
+    ),
+  );
+  if (!updated.rowCount) throw new AppError('decision_not_allowed', 409);
+  // Theirs from now on: neither a window nor a budget holds it back.
+  if (planned || (row.autonomy && !row.decided))
+    await withAccount(deps.db, person.id, (c) =>
+      c.query(
+        `insert into decisions (spec_id, account_id, gate, answer, actor, source)
+         values ($1, $2, 'validate', 'yes', $3, $4)`,
+        [id, person.id, person.login, source],
+      ),
+    );
+  await journal(deps.db, row, person.login, 'spec.start_chosen', {
+    source,
+    at: at?.toISOString() ?? null,
+  });
+  if (at) deps.wakeAt?.(at);
+  await pump(deps, row.project_id);
   return toSpec(deps, (await rowOf(deps.db, id))!);
 }
 
@@ -754,6 +814,7 @@ export async function pump(deps: SpecsDeps, projectId: string): Promise<void> {
        select ${COLUMNS}, a.login from specs s join projects p on p.id = s.project_id
        join accounts a on a.id = s.account_id cross join open
        where s.project_id = $1 and s.state = 'validated' and open.building = 0
+         and (s.not_before is null or s.not_before <= now())
          and (open.reading = 0 or (s.independent and (open.reading < $2 or not s.autonomy
            or exists (select 1 from decisions d where d.spec_id = s.id))))
        order by s.position limit 1`,
@@ -966,6 +1027,29 @@ export async function replanSpecs(deps: SpecsDeps, projectId: string): Promise<v
   for (const id of planned) await autoStart(deps, id);
 }
 
+/** The dates the person chose that have come (spec 053): those specs wait their turn like the others. */
+async function wakeDated(deps: SpecsDeps, now: Date): Promise<Date | null> {
+  const due = await withSystem(deps.db, async (c) => {
+    const found = await c.query<{ project_id: string }>(
+      `update specs set not_before = null, updated_at = now(), version = version + 1
+       where state = 'validated' and not_before <= $1 returning project_id`,
+      [now],
+    );
+    return [...new Set(found.rows.map((r) => r.project_id))];
+  });
+  for (const projectId of due)
+    await pump(deps, projectId).catch((error: unknown) =>
+      deps.onFailure?.('spec_date_failed', error),
+    );
+  return withSystem(deps.db, async (c) => {
+    const found = await c.query<{ at: Date | null }>(
+      "select min(not_before) as at from specs where state = 'validated' and not_before > $1",
+      [now],
+    );
+    return found.rows[0]?.at ?? null;
+  });
+}
+
 /**
  * What the one alarm does (specs 035 and 037): starts the specs whose window opens, starts again
  * those whose limit lifted, and returns the next moment to wake at, if any.
@@ -994,8 +1078,9 @@ export async function wakeSpecs(deps: SpecsDeps, now = new Date()): Promise<Date
     );
     return found.rows[0]?.at ?? null;
   });
-  if (!resumes || !starts) return resumes ?? starts;
-  return resumes < starts ? resumes : starts;
+  const dates = await wakeDated(deps, now);
+  const next = [resumes, starts, dates].flatMap((at) => (at ? [+at] : []));
+  return next.length ? new Date(Math.min(...next)) : null;
 }
 
 /** The spec is tried again at that hour, unless the person decides before. */
@@ -1129,6 +1214,13 @@ export async function workEnded(
       });
     }
     await afterLimit(deps, row.id, ended);
+  } else if (row.state === 'in_progress' && row.ask !== null) {
+    // The person wrote while it worked (053): its next turn is theirs, before anyone reads it again.
+    if (delivery?.state === 'pushed' && delivery.prNumber)
+      await setState(deps.db, row.id, {
+        prNumber: delivery.prNumber,
+        ...(delivery.prUrl ? { prUrl: delivery.prUrl } : {}),
+      });
   } else if (row.state === 'in_progress' && delivery?.state === 'pushed' && delivery.prNumber) {
     await withSystem(deps.db, (c) =>
       c.query('update specs set resumes = 0, resume_at = null, catching_up = false where id = $1', [
@@ -1163,6 +1255,7 @@ export async function workEnded(
   const after = await rowOf(deps.db, row.id);
   if (
     after?.state === 'in_progress' &&
+    after.ask === null &&
     ended &&
     !['starting', 'running', 'waiting_quota'].includes(ended.state)
   ) {
@@ -1391,6 +1484,8 @@ export async function specOf(
   deps: SpecsDeps,
   person: Person,
   id: string,
+  /** False: what Pono knows itself, at once; the code host takes a second or more (spec 053). */
+  withChecks = true,
 ): Promise<{
   spec: Spec;
   works: SpecWork[];
@@ -1407,10 +1502,18 @@ export async function specOf(
     return found.rows;
   });
   // Read at the code host now that someone looks; a failure there never hides the spec.
-  const checks = row.pr_number
-    ? await deps.work.checks(row.project_id, row.pr_number).catch(() => null)
-    : null;
+  const checks =
+    withChecks && row.pr_number
+      ? await deps.work.checks(row.project_id, row.pr_number).catch(() => null)
+      : null;
   return { spec: await toSpec(deps, row), works: await deps.work.works(id), decisions, checks };
+}
+
+/** What a spec's pull request changes, file by file, read at the code host when someone looks (053). */
+export async function filesOf(deps: SpecsDeps, person: Person, id: string): Promise<ChangedFiles> {
+  const row = await ownRow(deps, person, id);
+  if (!row.pr_number || !deps.work.files) return { files: [], more: false };
+  return deps.work.files(row.project_id, row.pr_number);
 }
 
 async function loginOf(db: Database, accountId: string): Promise<string | undefined> {

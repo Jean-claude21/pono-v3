@@ -1132,6 +1132,21 @@ export async function onlineSince(
   });
 }
 
+/** Which specs are in the versions people see now, across the person's projects (spec 053). */
+export async function specsOnline(
+  deps: Pick<ReleasesDeps, 'db'>,
+  accountId: string,
+): Promise<string[]> {
+  return withAccount(deps.db, accountId, async (c) => {
+    const found = await c.query<{ spec: string }>(
+      `select distinct spec::text as spec from releases r, unnest(r.spec_ids) as spec
+       where r.account_id = $1 and r.stage = 'production' and r.state = 'live'`,
+      [accountId],
+    );
+    return found.rows.map((row) => row.spec);
+  });
+}
+
 const DELIVERED: Measure = {
   key: 'specs_online',
   name: { fr: 'Specs mises en ligne', en: 'Specs put online' },

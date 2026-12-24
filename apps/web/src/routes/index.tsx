@@ -5,6 +5,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequestHeader } from '@tanstack/react-start/server';
 import type {
   AgentsResponse,
+  BoardResponse,
   MinutesResponse,
   ProjectsResponse,
   ShotsResponse,
@@ -14,8 +15,16 @@ import { requireMember } from '@/account/guards.ts';
 import type { AssistantsList } from '@/account/AssistantsCard.tsx';
 import { SummaryMoment } from '@/account/SummaryMoment.tsx';
 import { sendJson } from '@/account/viewer.ts';
+import { Board } from '@/board/Board.tsx';
+import { useBoard } from '@/board/useBoard.ts';
 import { ProjectShot, type LatestShot } from '@/inbox/ProjectShot.tsx';
-import { decisionsOf, decisionTitle, isUrgent, type Decision } from '@/inbox/waiting.ts';
+import {
+  decisionsOf,
+  decisionTitle,
+  isUrgent,
+  readWaiting,
+  type Decision,
+} from '@/inbox/waiting.ts';
 import * as m from '@/paraglide/messages.js';
 import { getLocale } from '@/paraglide/runtime.js';
 import { Shell } from '@/shell/Shell.tsx';
@@ -34,11 +43,12 @@ const loadHome = createServerFn({ method: 'GET' }).handler(async () => {
     });
     return response.ok ? ((await response.json()) as T) : null;
   };
-  const [minutes, waiting, shots, projects] = await Promise.all([
+  const [minutes, waiting, shots, projects, board] = await Promise.all([
     read<MinutesResponse>('/v1/me/minutes'),
     read<WaitingResponse>('/v1/me/waiting'),
     read<ShotsResponse>('/v1/me/shots'),
     read<ProjectsResponse>('/v1/projects'),
+    read<BoardResponse>('/v1/me/board'),
   ]);
   const first = projects?.projects.length === 0;
   const [assistants, agents] = first
@@ -51,6 +61,7 @@ const loadHome = createServerFn({ method: 'GET' }).handler(async () => {
     minutes,
     waiting,
     shots: shots?.shots ?? [],
+    board: board?.cards ?? null,
     start: first
       ? {
           assistant: Boolean(assistants?.assistants.length),
@@ -82,8 +93,12 @@ const KIND: Record<Decision['kind'], { label: () => string; tone: string }> = {
 
 function Home() {
   const { viewer } = Route.useRouteContext();
-  const { minutes, waiting, shots, start } = Route.useLoaderData();
+  const { minutes, waiting: loaded, shots, start, board } = Route.useLoaderData();
   const at = usePageSearch(Route.useSearch());
+  const read = useBoard(null, true, board);
+  // An answer given on the board leaves « À décider » too.
+  const [waiting, setWaiting] = useState(loaded);
+  const again = () => void readWaiting().then((now) => now && setWaiting(now));
   const date = new Intl.DateTimeFormat(getLocale(), {
     day: 'numeric',
     month: 'long',
@@ -96,6 +111,7 @@ function Home() {
   const urgent = slugs.filter((s) => decisions.some((d) => d.project.slug === s && isUrgent(d)));
   const later = slugs.filter((s) => !urgent.includes(s));
   const items: PageTab[] = [
+    { key: 'board', label: m.home_tab_board() },
     { key: 'decide', label: m.inbox_title(), count: decisions.length, todo: true },
     ...(waiting?.mail.available ? [{ key: 'mail', label: m.home_tab_mail() }] : []),
   ];
@@ -125,15 +141,14 @@ function Home() {
       title={m.nav_home()}
       current="/"
       viewer={viewer}
-      tabs={
-        items.length > 1
-          ? { items, current: tab, onSelect: (key) => at.go({ tab: key }) }
-          : undefined
-      }
+      tabs={{ items, current: tab, onSelect: (key) => at.go({ tab: key }) }}
+      full={tab === 'board' && !start}
     >
+      <Pane on={tab === 'board'}>
+        {start ? <FirstSteps {...start} /> : <Board read={read} shots={shots} onChanged={again} />}
+      </Pane>
       <Pane on={tab === 'decide'}>
-        {start ? <FirstSteps {...start} /> : null}
-        {!start && !decisions.length ? (
+        {!decisions.length ? (
           <p className="box pg-empty">{waiting ? m.inbox_empty() : m.error_network()}</p>
         ) : null}
         {part(m.home_urgent(), m.home_urgent_note(), urgent)}

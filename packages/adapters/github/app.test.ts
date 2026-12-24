@@ -6,6 +6,50 @@ const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const pem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
 
 describe('GitHub App code host (C3)', () => {
+  it('lists the files of a pull request, page after page, three at most (053: C7)', async () => {
+    const file = (n: number, more = {}) => ({
+      filename: `src/${n}.ts`,
+      status: 'modified',
+      additions: 2,
+      deletions: 1,
+      patch: '@@ -1 +1 @@',
+      ...more,
+    });
+    const asked: string[] = [];
+    const app = (total: number) =>
+      githubApp({
+        appId: '42',
+        privateKey: pem,
+        webhookSecret: 'w',
+        fetch: async (url) => {
+          asked.push(url);
+          const page = Number(new URL(url).searchParams.get('page'));
+          const left = Math.max(0, Math.min(100, total - (page - 1) * 100));
+          return Response.json(
+            Array.from({ length: left }, (_, i) =>
+              page === 1 && i === 0
+                ? file(0, { status: 'added', patch: 'x'.repeat(60_001) })
+                : page === 1 && i === 1
+                  ? file(1, { status: 'removed', patch: undefined })
+                  : file(i),
+            ),
+          );
+        },
+      });
+    const some = await app(3).files('t', 'me/shop', 7);
+    expect(asked).toEqual([
+      'https://api.github.com/repos/me/shop/pulls/7/files?per_page=100&page=1',
+    ]);
+    expect(some.more).toBe(false);
+    expect(some.files).toEqual([
+      { path: 'src/0.ts', state: 'added', added: 2, removed: 1, patch: null },
+      { path: 'src/1.ts', state: 'removed', added: 2, removed: 1, patch: null },
+      { path: 'src/2.ts', state: 'changed', added: 2, removed: 1, patch: '@@ -1 +1 @@' },
+    ]);
+    const many = await app(450).files('t', 'me/shop', 7);
+    expect([many.files.length, many.more]).toEqual([300, true]);
+  });
+
   it('asks a token for one repository with explicit permissions, and revokes it', async () => {
     const calls: { url: string; method: string; auth: string; body: unknown }[] = [];
     const app = githubApp({
