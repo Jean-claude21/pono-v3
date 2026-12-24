@@ -80,7 +80,7 @@ function trackerTool(options: {
   return {
     id: options.id,
     name: options.name,
-    category: 'errors' as const,
+    categories: ['errors'] as const,
     selfHosted: options.selfHosted,
     keyPage: options.keyPage,
     async probe(access: Access) {
@@ -106,38 +106,43 @@ function trackerTool(options: {
         places: known.flatMap((k) => k.places),
       };
     },
-    errors: {
-      /** The project of this name, made only when it is not there yet: its history goes on. */
-      async open(access: Access, input: { name: string; place: string }) {
-        const [baseId, organisation, team] = input.place.split('/');
-        const base = options.bases(access).find((b) => b.id === baseId);
-        if (!base || !organisation || !team) throw problem('tool_unreachable', 0);
-        const inside = `/projects/${encodeURIComponent(organisation)}`;
-        const wanted = input.name.slice(0, 50);
-        const project = await call<{ id: string | number; slug: string }>(
-          access,
-          base,
-          'GET',
-          `${inside}/${encodeURIComponent(wanted)}/`,
-        ).catch((error: { status?: number }) => {
-          if (error.status !== 404) throw error;
-          return call<{ id: string | number; slug: string }>(
+    opens: {
+      errors: {
+        /** The project of this name, made only when it is not there yet: its history goes on. */
+        async open(access: Access, input: { name: string; place: string }) {
+          const [baseId, organisation, team] = input.place.split('/');
+          const base = options.bases(access).find((b) => b.id === baseId);
+          if (!base || !organisation || !team) throw problem('tool_unreachable', 0);
+          const inside = `/projects/${encodeURIComponent(organisation)}`;
+          const wanted = input.name.slice(0, 50);
+          const project = await call<{ id: string | number; slug: string }>(
             access,
             base,
-            'POST',
-            `/teams/${encodeURIComponent(organisation)}/${encodeURIComponent(team)}/projects/`,
-            { name: wanted, platform: 'node' },
+            'GET',
+            `${inside}/${encodeURIComponent(wanted)}/`,
+          ).catch((error: { status?: number }) => {
+            if (error.status !== 404) throw error;
+            return call<{ id: string | number; slug: string }>(
+              access,
+              base,
+              'POST',
+              `/teams/${encodeURIComponent(organisation)}/${encodeURIComponent(team)}/projects/`,
+              { name: wanted, platform: 'node' },
+            );
+          });
+          const keys = await call<{ isActive?: boolean; dsn?: { public?: string } }[]>(
+            access,
+            base,
+            'GET',
+            `${inside}/${encodeURIComponent(project.slug)}/keys/`,
           );
-        });
-        const keys = await call<{ isActive?: boolean; dsn?: { public?: string } }[]>(
-          access,
-          base,
-          'GET',
-          `${inside}/${encodeURIComponent(project.slug)}/keys/`,
-        );
-        const dsn = keys.find((k) => k.isActive !== false && k.dsn?.public)?.dsn?.public;
-        if (!dsn) throw problem('tool_unreachable', 200);
-        return { dsn, page: options.page(access, organisation, String(project.id)) };
+          const dsn = keys.find((k) => k.isActive !== false && k.dsn?.public)?.dsn?.public;
+          if (!dsn) throw problem('tool_unreachable', 200);
+          return {
+            values: { dsn: { value: dsn } },
+            page: options.page(access, organisation, String(project.id)),
+          };
+        },
       },
     },
   };

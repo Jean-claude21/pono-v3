@@ -256,7 +256,7 @@ export function coolifyTool(options: { fetch: Fetch; pause?: (ms: number) => Pro
     sites,
     id: 'coolify',
     name: 'Coolify',
-    category: 'hosting' as const,
+    categories: ['hosting'] as const,
     selfHosted: true,
     keyPage: '/security/api-tokens',
     async probe(access: { key: string; address: string | null }) {

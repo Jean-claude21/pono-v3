@@ -460,6 +460,29 @@ export const TOOLS = [
     },
   },
   {
+    name: 'choose_tool',
+    description:
+      "Which of the person's linked accounts a project uses for one need: hosting, email, errors, audience. Without an account, lists the accounts that can serve and where they put things. With one, chooses it; remove stops using it. Only on the person's word in this conversation. An account is linked in the console, never here: no key in the chat. Databases are chosen when the project is created, then moved with handover.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project: { type: 'string', description: "The project's name or slug." },
+        category: { type: 'string', enum: TOOL_CATEGORIES.filter((c) => c !== 'database') },
+        account: { type: 'string', description: 'The linked account, by its name or its id.' },
+        place: {
+          type: 'string',
+          description: 'Where in it, by name or id; needed only when there are several.',
+        },
+        sender: {
+          type: 'string',
+          description: 'For email: the address the application sends from.',
+        },
+        remove: { type: 'boolean', description: 'True: the project stops using its tool.' },
+      },
+      required: ['project', 'category'],
+    },
+  },
+  {
     name: 'project_map',
     description:
       'What the project is really made of, going round: build (agents that worked, repository, checks), the test version, what is online (site, domain, database, tools, services called with a key), and what watches it (loops, goal and whose figures they read). Says whose account each thing is on, what serves only from the next release, and what has a problem. Read only. Use it when the person asks what runs their application, or why a tool they linked does nothing yet.',
@@ -1046,7 +1069,7 @@ export function projectToolsText(
     const reads = tools.kinds.find((k) => k.id === account.kind)?.reads ?? [];
     return `${TOOL_CATEGORY[category]}: ${account.label}${detail ? ` (${detail})` : ''}${account.problem ? `, key to check (${account.problem})` : ''}${reads.length ? `, ${choice.agentReads ? 'the agent may read' : 'closed to the agent'}: ${reads.map((r) => READS[r] ?? r).join(', ')}` : ''}`;
   });
-  return `Outside tools: ${parts.join('; ')}. The person changes them in the console: ${link}.`;
+  return `Outside tools: ${parts.join('; ')}. Changed with choose_tool on the person's word, or in the console: ${link}.`;
 }
 
 const RELEASE_STATE: Record<ProjectReleasesResponse['releases'][number]['state'], string> = {
@@ -1447,9 +1470,31 @@ export function releaseText(read: ProjectReleasesResponse, link: string): string
   return lines.join('\n');
 }
 
+/** The linked accounts that can serve a need, and where they put things (spec 045); never a key. */
+export function toolOptionsText(
+  tools: ToolsResponse,
+  chosen: ProjectToolsResponse,
+  category: ToolCategory,
+  link: string,
+): string {
+  const current = chosen.choices.find((c) => c.category === category)?.tool;
+  const able = tools.accounts.filter((a) => a.categories.includes(category));
+  const kinds = tools.kinds.filter((k) => k.categories.includes(category)).map((k) => k.name);
+  return [
+    able.length
+      ? `Accounts for ${TOOL_CATEGORY[category]}:`
+      : `No linked account can serve for ${TOOL_CATEGORY[category]}.`,
+    ...able.map(
+      (a) =>
+        `- ${a.label}${a.id === current ? ' (used now)' : ''}: ${a.places.map((p) => p.name || (p.fresh ? 'a new one' : p.id)).join(', ') || 'no place to put anything'}${a.problem ? `, key to check (${a.problem})` : ''}`,
+    ),
+    `Pono knows ${kinds.join(', ')} for this. The person links an account in the console: ${link}.`,
+  ].join('\n');
+}
+
 /** The person's own database accounts, offered when a project is framed: the choice is final. */
 export function databaseChoices(tools: ToolsResponse): string[] {
-  const own = tools.accounts.filter((a) => a.category === 'database' && a.places.length);
+  const own = tools.accounts.filter((a) => a.categories.includes('database') && a.places.length);
   if (!own.length) return [];
   return [
     '',

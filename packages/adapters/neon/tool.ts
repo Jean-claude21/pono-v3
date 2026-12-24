@@ -25,7 +25,7 @@ export function neonTool(options: { fetch?: Fetch } = {}) {
   return {
     id: 'neon',
     name: 'Neon',
-    category: 'database' as const,
+    categories: ['database'] as const,
     selfHosted: false,
     agent: neonAgent,
     keyPage: 'https://console.neon.tech/app/settings/api-keys',

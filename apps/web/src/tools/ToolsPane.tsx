@@ -37,7 +37,7 @@ export function ToolsPane({ read }: Readonly<{ read: ReturnType<typeof useTools>
       ) : null}
       <div className="g-2">
         {TOOL_CATEGORIES.map((category) => {
-          const accounts = tools.accounts.filter((a) => a.category === category);
+          const accounts = tools.accounts.filter((a) => a.categories.includes(category));
           return (
             <section key={category} className="box" aria-labelledby={`tools-${category}`}>
               <header className="box-h">
@@ -59,7 +59,7 @@ export function ToolsPane({ read }: Readonly<{ read: ReturnType<typeof useTools>
                 ) : null}
                 <ul className="otl">
                   {tools.kinds
-                    .filter((kind) => kind.category === category)
+                    .filter((kind) => kind.categories.includes(category))
                     .map((kind) => (
                       <li key={kind.id} className="otl-r">
                         <ToolLogo kind={kind.id} />
@@ -328,7 +328,7 @@ function Account({
   const places = account.places.map((p) => p.name).join(', ');
   const about =
     // Every site of the account: a long list that says nothing of whose it is.
-    account.category === 'audience' && account.identity
+    account.categories.includes('audience') && account.identity
       ? account.identity
       : [...new Set([account.identity, places])].filter(Boolean).join(' · ');
 

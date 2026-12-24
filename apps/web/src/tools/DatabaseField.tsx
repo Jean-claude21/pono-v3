@@ -20,7 +20,7 @@ export function DatabaseField({
   onChange: (value: DatabaseChoice | null) => void;
 }>) {
   const own = (tools?.accounts ?? [])
-    .filter((a) => a.category === 'database')
+    .filter((a) => a.categories.includes('database'))
     .flatMap((a) =>
       a.places.map((p) => ({ tool: a.id, place: p.id, label: a.label, name: p.name })),
     );

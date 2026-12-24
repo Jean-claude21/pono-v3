@@ -420,8 +420,8 @@ describe.skipIf(!adminUrl)('the test release on Postgres (025)', () => {
         ],
       );
       await c.query(
-        `insert into tool_accounts (account_id, kind, category, label, sealed, identity)
-         values ($1, 'box', 'hosting', 'My box', 'x', 'me')`,
+        `insert into tool_accounts (account_id, kind, label, sealed, identity)
+         values ($1, 'box', 'My box', 'x', 'me')`,
         [account.id],
       );
       return id;

@@ -65,8 +65,7 @@ export async function takeDatabases(
     if (!asked.success) throw new AppError('tool_invalid', 422);
     const tool = await toolRow(deps.db, person, asked.data.tool);
     const { databases } = hostOf(deps, tool.kind);
-    if (tool.category !== 'database' || !databases || !deps.offerDatabase)
-      throw new AppError('tool_invalid', 422);
+    if (!databases || !deps.offerDatabase) throw new AppError('tool_invalid', 422);
     const place = under ? { id: under.place } : placeFor(tool.places, asked.data.place);
     if (!place) throw new AppError('tool_place_missing', 422);
     await deps.settled?.(project.id);
@@ -113,7 +112,7 @@ export async function takeDatabases(
         ]),
       );
     }
-    await saveChoice(deps, person, project, tool, { place: place.id });
+    await saveChoice(deps, person, project, 'database', tool, { place: place.id });
     await withAccount(deps.db, person.id, async (c) => {
       await c.query('delete from database_moves where project_id = $1', [project.id]);
       await recordJournal(c, {

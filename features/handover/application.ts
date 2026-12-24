@@ -91,7 +91,7 @@ async function read(deps: HandoverDeps, person: Person, slug: string) {
     accounts: tools.accounts
       .filter(
         (a) =>
-          a.category === 'database' &&
+          a.categories.includes('database') &&
           a.places.length > 0 &&
           deps.tools.hosts.some((h) => h.id === a.kind && h.databases),
       )

@@ -34,11 +34,17 @@ describe('the e-mail account (038d)', () => {
           : Response.json({ id: 'k1', token: 're_x' }, { status: 201 });
       },
     });
-    expect(await tool.mail.issue(access, { name: 'pono-shop', place: 'd1' })).toEqual({
-      id: 'k1',
-      key: 're_x',
+    const { email } = tool.opens;
+    expect(
+      await email.open(access, { name: 'pono-shop', place: 'd1', sender: 'hi@mail.example' }),
+    ).toEqual({
+      issuedId: 'k1',
+      values: {
+        key: { value: 're_x', host: 'api.resend.com' },
+        sender: { value: 'hi@mail.example' },
+      },
     });
-    await tool.mail.revoke(access, 'k1');
+    await email.close(access, 'k1');
     expect(calls).toEqual([
       ['POST', '/api-keys', { name: 'pono-shop', permission: 'sending_access', domain_id: 'd1' }],
       ['DELETE', '/api-keys/k1', undefined],
