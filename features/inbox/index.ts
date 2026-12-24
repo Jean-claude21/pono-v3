@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import type { MigrationSource } from '@pono/platform';
 export {
+  letter,
   mailOf,
   releaseKey,
   signalKey,

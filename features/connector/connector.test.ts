@@ -361,6 +361,7 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
       'delete_project',
       'handover',
       'project_members',
+      'ask_help',
       'shared_projects',
       'my_data',
       'delete_account',

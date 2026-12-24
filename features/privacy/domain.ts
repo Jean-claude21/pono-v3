@@ -334,6 +334,21 @@ export const COPIED: readonly CopiedTable[] = [
     ],
   },
   {
+    table: 'project_help',
+    key: 'project_help',
+    order: 'asked_at',
+    columns: [
+      'project_id',
+      'reason',
+      'asked_at',
+      'expires_at',
+      'closed_at',
+      'answer',
+      'answered_at',
+      'answered_by',
+    ],
+  },
+  {
     table: 'project_invites',
     key: 'project_invites',
     order: 'created_at',

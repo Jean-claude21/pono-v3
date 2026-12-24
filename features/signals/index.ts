@@ -15,6 +15,7 @@ export {
   siteLive,
   watchSites,
 } from './application.ts';
+export { clean } from './domain.ts';
 export { createSignalsMemory, type SignalsDeps } from './ports.ts';
 export { signalNoticeRoutes, signalsRoutes } from './server.ts';
 export const SIGNALS_MIGRATIONS: MigrationSource = {

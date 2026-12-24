@@ -1206,7 +1206,8 @@ const SharedProject = z.object({
   name: z.string(),
   idea: z.string(),
   owner: z.string(),
-  role: MemberRole,
+  /** `operator`: who runs Pono, let in by the owner's request for help (spec 040). */
+  role: z.enum([...MemberRole.options, 'operator']),
 });
 export const SharedProjectsResponse = z.object({ projects: z.array(SharedProject) });
 export type SharedProjectsResponse = z.infer<typeof SharedProjectsResponse>;
@@ -1225,6 +1226,15 @@ export type SharedSpec = z.infer<typeof SharedSpec>;
 
 export const SharedProjectResponse = z.object({
   project: SharedProject,
+  /** Only for who runs Pono: what the owner asked. */
+  help: z
+    .object({
+      reason: z.string(),
+      expiresAt: z.string(),
+      answer: z.string().nullable(),
+      answeredAt: z.string().nullable(),
+    })
+    .nullable(),
   sites: z.array(z.object({ stage: z.enum(['production', 'staging']), address: z.string() })),
   specs: z.array(SharedSpec),
 });
@@ -1250,3 +1260,69 @@ export const SharedRoadmapResponse = z.object({
   roadmap: Roadmap.nullable(),
 });
 export type SharedRoadmapResponse = z.infer<typeof SharedRoadmapResponse>;
+
+/** `GET /v1/projects/:slug/help`: the owner's request for help, and what was opened since. */
+export const HelpResponse = z.object({
+  help: z
+    .object({
+      reason: z.string(),
+      askedAt: z.string(),
+      expiresAt: z.string(),
+      open: z.boolean(),
+      answer: z.string().nullable(),
+      answeredAt: z.string().nullable(),
+      answeredBy: z.string().nullable(),
+    })
+    .nullable(),
+  looks: z.array(
+    z.object({
+      at: z.string(),
+      by: z.string(),
+      what: z.enum(['project', 'plan', 'spec', 'works', 'work', 'capture']),
+      /** The spec's number, or the first words of the work. */
+      ref: z.string().nullable(),
+    }),
+  ),
+});
+export type HelpResponse = z.infer<typeof HelpResponse>;
+
+/** `GET /v1/admin/help`: who asked for help and is still open to it. */
+export const AdminHelpResponse = z.object({
+  requests: z.array(
+    z.object({
+      project: z.string(),
+      name: z.string(),
+      owner: z.string(),
+      reason: z.string(),
+      askedAt: z.string(),
+      expiresAt: z.string(),
+      answered: z.boolean(),
+    }),
+  ),
+});
+export type AdminHelpResponse = z.infer<typeof AdminHelpResponse>;
+
+/** A work as the operator reads it: cleaned, without the pull request nor the branch. */
+export const HelpWork = WorkResponse.pick({
+  id: true,
+  agent: true,
+  request: true,
+  state: true,
+  failure: true,
+  stopReason: true,
+  summary: true,
+  createdAt: true,
+  endedAt: true,
+}).extend({
+  delivery: z.enum(['delivering', 'nothing', 'failed', 'refused', 'pushed']).nullable(),
+});
+export type HelpWork = z.infer<typeof HelpWork>;
+export const HelpWorksResponse = z.object({ works: z.array(HelpWork) });
+export type HelpWorksResponse = z.infer<typeof HelpWorksResponse>;
+export const HelpThreadResponse = z.object({
+  project: z.object({ id: z.string(), name: z.string() }),
+  work: HelpWork,
+  items: z.array(WorkItemResponse),
+  captures: z.array(z.string()),
+});
+export type HelpThreadResponse = z.infer<typeof HelpThreadResponse>;

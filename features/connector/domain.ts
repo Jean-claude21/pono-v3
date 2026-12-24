@@ -467,6 +467,21 @@ export const TOOLS = [
     },
   },
   {
+    name: 'ask_help',
+    description:
+      "Help from the people who run Pono on one of the person's projects. Without an action, says whether help is open, what was opened and the answer. ask sends them what blocks and lets them read this one project (specs, captures, plan, threads of the works) for one, three or seven days; they change nothing and never see keys, databases or settings. close ends it at once. Ask or close only on the person's explicit word, after saying what will be seen.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project: { type: 'string', description: "The project's name or slug." },
+        action: { type: 'string', enum: ['ask', 'close'] },
+        reason: { type: 'string', description: "For ask: what blocks, in the person's words." },
+        days: { type: 'integer', enum: [1, 3, 7], description: 'For ask: default 3.' },
+      },
+      required: ['project'],
+    },
+  },
+  {
     name: 'shared_projects',
     description:
       "Projects other people share with the person. Without a project, lists them. With one, says where it stands; with a spec number, reads that spec, its criteria and verdicts. propose (contributors only) sends the owner a spec to validate: it starts nothing. leave gives up the access, only on the person's explicit word. The person's own projects are in list_projects.",
