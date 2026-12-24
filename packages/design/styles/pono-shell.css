@@ -3209,8 +3209,421 @@ label.sk-on {
 .skr h2:focus {
   outline: none;
 }
-.sk-ed .in-ta {
-  min-height: 55vh;
+.skf img {
+  max-width: 100%;
+  margin-bottom: 12px;
+  border: 1px solid var(--b1);
+}
+
+/* A skill (spec 055): its files on one side, the open one on the other. */
+.skw {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.skt {
+  flex: none;
+  width: 264px;
+  padding: 14px 12px;
+  border-right: 1px solid var(--b1);
+  overflow-y: auto;
+}
+.skt-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 32px;
+  margin-bottom: 6px;
+  padding-left: 8px;
+}
+.skt-h .btn {
+  height: 32px;
+  font-size: 12.5px;
+}
+.skt ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.skt li button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 32px;
+  padding: 0 8px;
+  border-radius: 3px;
+  color: var(--text-2);
+  font-size: 13px;
+  text-align: left;
+}
+.skt li button:hover {
+  background: var(--section);
+  color: var(--text);
+}
+.skt li button.on {
+  background: var(--sec);
+  color: var(--text);
+  font-weight: 550;
+}
+.skt li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.skt .ico {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--icon);
+}
+.skt h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  padding: 12px 8px 4px;
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.skt .in-dir {
+  padding-left: 14px;
+}
+.skt-a {
+  margin-top: 12px !important;
+  padding-top: 12px !important;
+  border-top: 1px solid var(--b1);
+}
+.ska {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0 10px;
+  padding: 12px;
+  border: 1px solid var(--b1);
+  border-radius: 3px;
+  background: var(--section);
+}
+.ska label {
+  color: var(--text-2);
+  font-size: 12px;
+}
+.ska .in-t {
+  width: 100%;
+  min-width: 0;
+}
+.ska .acts {
+  margin: 0;
+}
+.skv {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.skv > header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 54px;
+  padding: 9px 24px;
+  border-bottom: 1px solid var(--b1);
+}
+.skv > header .sp {
+  flex: 1;
+}
+.skv > header code {
+  font: 500 12.5px var(--mono);
+  overflow-wrap: anywhere;
+}
+.skv > header .btn {
+  height: 34px;
+}
+.skv > .err {
+  margin: 12px 24px;
+}
+.skm {
+  display: flex;
+  gap: 4px;
+}
+.skm .btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.skb {
+  display: none;
+}
+.skn {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.skn .in-t {
+  flex: 1;
+  min-width: 160px;
+  max-width: 480px;
+  height: 34px;
+  font-family: var(--mono);
+}
+.skn .err {
+  flex-basis: 100%;
+}
+.skc-b {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.mdx {
+  max-width: 76ch;
+  padding: 24px 32px 60px;
+  font-size: 14.5px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.mdx > * {
+  margin: 0;
+}
+.mdx > * + * {
+  margin-top: 12px;
+}
+.mdx h2 {
+  font-size: 23px;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+.mdx * + h2,
+.mdx h3 {
+  margin-top: 30px;
+}
+.mdx h3 {
+  font-size: 17px;
+}
+.mdx :is(h4, h5, h6) {
+  margin-top: 22px;
+  font-size: 14.5px;
+}
+.mdx > :first-child {
+  margin-top: 0;
+}
+.mdx :is(ul, ol) {
+  margin-bottom: 0;
+  padding-left: 22px;
+}
+.mdx li + li,
+.mdx li > :is(p, ul, ol, pre) {
+  margin-top: 6px;
+}
+.mdx li > p {
+  margin-bottom: 0;
+}
+.mdx code {
+  padding: 1px 4px;
+  border-radius: 2px;
+  background: var(--sec);
+  font: 450 12.5px var(--mono);
+}
+.mdx pre {
+  margin-bottom: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--b1);
+  border-radius: 3px;
+  overflow-x: auto;
+  background: var(--section);
+  font: 450 12.5px/1.6 var(--mono);
+  overflow-wrap: normal;
+}
+.mdx a,
+.mdf {
+  text-decoration: underline;
+  text-decoration-color: var(--text-3);
+  text-underline-offset: 3px;
+}
+.mdx a:hover,
+.mdf:hover {
+  text-decoration-color: currentcolor;
+}
+.mdx .mdf {
+  display: inline;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.mdf code {
+  text-decoration: inherit;
+}
+.mdx blockquote {
+  padding: 12px 16px;
+  border-radius: 3px;
+  background: var(--section);
+  color: var(--text-2);
+}
+.mdx blockquote > * {
+  margin: 0;
+}
+.mdx blockquote > * + * {
+  margin-top: 8px;
+}
+.mdx hr {
+  margin-top: 24px;
+  border: 0;
+  border-top: 1px solid var(--b1);
+}
+.mdx img {
+  max-width: 100%;
+  border: 1px solid var(--b1);
+}
+.mdt {
+  overflow-x: auto;
+}
+.mdt table {
+  border-collapse: collapse;
+  font-size: 13px;
+  overflow-wrap: normal;
+}
+.mdt :is(td, th) {
+  min-width: 90px;
+  padding: 8px 16px 8px 0;
+  border-bottom: 1px solid var(--b1);
+  text-align: left;
+  vertical-align: top;
+}
+.mdt th {
+  font-weight: 600;
+}
+.ske {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 24px 32px;
+  border: 0;
+  outline: 0;
+  background: var(--card);
+  color: var(--text);
+  caret-color: var(--acc);
+  font: 450 13px/1.7 var(--mono);
+  resize: none;
+}
+.ske:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--focus);
+}
+.skx {
+  margin: 0;
+  padding: 24px 32px 60px;
+  font: 450 13px/1.7 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.skx:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--focus);
+}
+.skimg {
+  max-width: calc(100% - 48px);
+  margin: 24px;
+  border: 1px solid var(--b1);
+}
+.skb-a .msg + .st-note {
+  margin-top: 8px;
+}
+.skb-a {
+  max-width: 76ch;
+  padding: 24px 32px 60px;
+}
+.skb-a h2 {
+  margin: 28px 0 6px;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.sks {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 24px;
+  border-top: 1px solid var(--b1);
+}
+.sks span {
+  flex: 1;
+  color: var(--text-2);
+  font-size: 13px;
+}
+@media (max-width: 760px) {
+  .skb {
+    display: inline-flex;
+  }
+  .skt {
+    display: none;
+  }
+  .skw.tree {
+    flex-direction: column;
+  }
+  .skw.tree .skt {
+    display: block;
+    order: 1;
+    flex: 1;
+    width: 100%;
+    border: 0;
+  }
+  .skw.tree .skv {
+    flex: none;
+  }
+  .skw.tree .skv > :not(header),
+  .skw.tree .skv > header > :not(.skb) {
+    display: none;
+  }
+  .skt li button {
+    min-height: 44px;
+  }
+  .skv > header {
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    padding: 8px 14px;
+  }
+  .skv > header .sp {
+    display: none;
+  }
+  .skv > header .btn {
+    height: 40px;
+    padding: 0 12px;
+  }
+  .skv > header code {
+    flex: 1;
+    min-width: 0;
+  }
+  .skm:has(:disabled) {
+    display: none;
+  }
+  .skn {
+    flex-basis: 100%;
+  }
+  .skn .in-t {
+    flex-basis: 100%;
+    max-width: none;
+    height: 44px;
+  }
+  .mdx,
+  .skx,
+  .skb-a,
+  .ske {
+    padding: 18px 16px 40px;
+  }
+  .ske {
+    font-size: 16px;
+  }
+  .sks {
+    flex-wrap: wrap;
+    padding: 10px 14px;
+  }
+  .sks span {
+    flex-basis: 100%;
+  }
+  .sks .btn {
+    flex: 1;
+    justify-content: center;
+    min-height: 44px;
+  }
 }
 .sk-pj {
   display: grid;

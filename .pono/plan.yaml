@@ -272,7 +272,7 @@ phases:
         state: done
       - id: '055'
         name: 'skill-files'
-        state: todo
+        state: done
       - id: '056'
         name: 'factory-screen'
         state: todo

@@ -3,11 +3,12 @@ import { zipSync, strToU8 } from 'fflate';
 import { Hono } from 'hono';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ACCOUNTS_MIGRATIONS, signIn } from '@pono/accounts';
-import type {
-  ProjectSkillsResponse,
-  SkillFilesResponse,
-  SkillReading,
-  SkillsResponse,
+import {
+  isSkillPath,
+  type ProjectSkillsResponse,
+  type SkillFilesResponse,
+  type SkillReading,
+  type SkillsResponse,
 } from '@pono/contracts';
 import {
   createDatabase,
@@ -19,7 +20,7 @@ import {
 } from '@pono/platform';
 import { PROJECTS_MIGRATIONS } from '@pono/projects';
 import { createTestDatabase, type TestDatabase } from '@pono/testing';
-import { filesIn, repositoryOf, safePath, stateOf } from './domain.ts';
+import { filesIn, repositoryOf, stateOf } from './domain.ts';
 import {
   LIBRARY_MIGRATIONS,
   libraryRoutes,
@@ -34,9 +35,9 @@ const md = (name: string, about = `About ${name}.`) =>
 describe('what a skill may hold (038e)', () => {
   it('stays in its folder (C6)', () => {
     for (const good of ['SKILL.md', 'references/a b.md', 'é/x_1.txt'])
-      expect(safePath(good)).toBe(true);
+      expect(isSkillPath(good)).toBe(true);
     for (const bad of ['../x', 'a/../x', '/etc/x', 'a//b', 'C:\\x', 'a/$(x)', '`x`', '.', 'a/..'])
-      expect(safePath(bad), bad).toBe(false);
+      expect(isSkillPath(bad), bad).toBe(false);
   });
 
   it('keeps text, names what is not, refuses what is too large (C6)', () => {
@@ -58,6 +59,42 @@ describe('what a skill may hold (038e)', () => {
       problem: 'skill_too_large',
     });
     expect(filesIn([text('a.md', 'x')], '')).toEqual({ problem: 'skill_no_file' });
+  });
+
+  it('keeps a real picture, by what it holds and not by its name (055 C4, C5, C6)', () => {
+    const main = { path: 'SKILL.md', bytes: strToU8('x') };
+    const file = (path: string, bytes: Uint8Array) => filesIn([main, { path, bytes }], '');
+    const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0, 1]);
+    const webp = new Uint8Array([...strToU8('RIFF'), 1, 0, 0, 0, ...strToU8('WEBP'), 0]);
+    const jpeg = new Uint8Array([255, 216, 255, 0]);
+    for (const [path, bytes] of [
+      ['a.png', png],
+      ['b/c.WEBP', webp],
+      ['d.jpeg', jpeg],
+      ['named-otherwise.png', webp],
+    ] as const)
+      expect(file(path, bytes), path).toMatchObject({
+        files: [
+          { path: 'SKILL.md', content: 'x' },
+          { path, content: Buffer.from(bytes).toString('base64'), encoding: 'base64' },
+        ],
+        left: [],
+      });
+    // Another kind, another ending, or too heavy: named, not kept.
+    const heavy = new Uint8Array(1_000_001);
+    heavy.set(png);
+    for (const [path, bytes] of [
+      ['a.png', new Uint8Array([71, 73, 70, 56, 0])],
+      ['a.svgz', png],
+      ['a.png', heavy],
+    ] as const)
+      expect(file(path, bytes)).toMatchObject({ left: [path] });
+    const large = heavy.slice(0, 1_000_000);
+    expect(
+      filesIn([main, ...[1, 2, 3, 4, 5].map((n) => ({ path: `${n}.png`, bytes: large }))], ''),
+    ).toEqual({ problem: 'skill_too_large' });
+    expect(file('skill.md', strToU8('y'))).toEqual({ problem: 'skill_twice' });
+    expect(file('SKILL.md/a.md', strToU8('y'))).toEqual({ problem: 'skill_twice' });
   });
 
   it('reads the address of a repository, of its own site only (C5)', () => {
@@ -291,6 +328,38 @@ describe.skipIf(!adminUrl)('the library on Postgres (038e)', () => {
       c.query('select 1 from project_skills where skill = $1', [key]),
     );
     expect(left.rows).toHaveLength(0);
+  });
+
+  it('keeps pictures whole and refuses a false one, in words (055 C3, C5, C9)', async () => {
+    const fay = await person('fay');
+    const picture = {
+      path: 'look/a.png',
+      content: Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 7]).toString('base64'),
+      encoding: 'base64' as const,
+    };
+    const files = [{ path: 'SKILL.md', content: md('look') }, picture];
+    const { id: key } = (await fay.call('POST', '/v1/skills', { files })).body;
+    expect((await fay.call('GET', `/v1/skills/${key}`)).body.files).toEqual(files);
+    expect((await fay.call('GET', '/v1/skills')).body.mine).toMatchObject([{ key, files: 2 }]);
+    const put = (more: unknown[]) =>
+      fay.call('PUT', `/v1/skills/${key}`, { files: [files[0], ...more] });
+    const twice = [
+      { path: 'a.md', content: 'x' },
+      { path: 'A.md', content: 'y' },
+    ];
+    expect(codeOf(await put([{ ...picture, content: 'bm90IGEgcGljdHVyZQD/' }]))).toBe(
+      'skill_image',
+    );
+    expect(codeOf(await put(twice))).toBe('skill_twice');
+    expect(codeOf(await put([{ path: '../a.md', content: 'x' }]))).toBe('skill_path');
+    expect(codeOf(await fay.call('PUT', `/v1/skills/${key}`, { files: twice }))).toBe(
+      'skill_twice',
+    );
+    // Refused: nothing moved.
+    expect((await fay.call('GET', `/v1/skills/${key}`)).body.files).toEqual(files);
+    await fay.call('PUT', `/v1/projects/${fay.slug}/skills/${key}`, { on: true });
+    const given = await projectSkillSet(deps, fay.account.id, fay.project, methodSkills);
+    expect(given.find((s) => s.name === 'look')?.files).toEqual(files);
   });
 
   it('proposes by the method, keeps the choice, never cuts safety (C2, C3, C4)', async () => {
