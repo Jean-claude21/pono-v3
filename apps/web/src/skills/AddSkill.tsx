@@ -1,14 +1,15 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import type { SkillReading, SkillSearchResponse } from '@pono/contracts';
+import type { SkillFile, SkillReading, SkillSearchResponse } from '@pono/contracts';
 import * as m from '@/paraglide/messages.js';
 import { getLocale } from '@/paraglide/runtime.js';
+import { base64Of } from './picture.ts';
 import { SkillError, SkillText } from './SkillText.tsx';
 import { ask } from './useSkills.ts';
 
 type Source = Record<string, unknown>;
 type Asked = { source: Source; reading: SkillReading; left: string[] };
 
-/** The server refuses more, once the pictures are left out. */
+/** The server refuses more. */
 const UPLOAD_MAX = 12_000_000;
 const NOISE = /(^|\/)(\.git|__MACOSX|node_modules|\.DS_Store|Thumbs\.db)(\/|$)/;
 
@@ -216,7 +217,7 @@ function FromComputer({ read, busy, code, fail }: Readonly<Way>) {
     const wanted = list.filter((f) => !NOISE.test(f.webkitRelativePath));
     if (wanted.reduce((sum, f) => sum + f.size, 0) > UPLOAD_MAX)
       return fail('computer', 'skill_too_large');
-    const files: { path: string; content: string }[] = [];
+    const files: SkillFile[] = [];
     const left: string[] = [];
     for (const file of wanted) {
       const path = file.webkitRelativePath;
@@ -225,7 +226,10 @@ function FromComputer({ read, busy, code, fail }: Readonly<Way>) {
         if (bytes.includes(0)) throw new Error('not text');
         files.push({ path, content: new TextDecoder('utf-8', { fatal: true }).decode(bytes) });
       } catch {
-        left.push(path.slice(path.indexOf('/') + 1));
+        // The server says which of these are real pictures, and names the others.
+        if (/\.(png|jpe?g|webp)$/i.test(path))
+          files.push({ path, content: await base64Of(file), encoding: 'base64' });
+        else left.push(path.slice(path.indexOf('/') + 1));
       }
     }
     const label = wanted[0]?.webkitRelativePath.split('/')[0] ?? '';
@@ -234,17 +238,8 @@ function FromComputer({ read, busy, code, fail }: Readonly<Way>) {
 
   async function sendZip(file: File) {
     if (file.size > UPLOAD_MAX) return fail('computer', 'skill_too_large');
-    const address = await new Promise<string>((done, wrong) => {
-      const reader = new FileReader();
-      reader.onload = () => done(String(reader.result));
-      reader.onerror = () => wrong(reader.error);
-      reader.readAsDataURL(file);
-    }).catch(() => '');
-    await read('computer', {
-      from: 'zip',
-      data: address.slice(address.indexOf(',') + 1),
-      label: file.name,
-    });
+    const data = await base64Of(file).catch(() => '');
+    await read('computer', { from: 'zip', data, label: file.name });
   }
 
   return (

@@ -3,11 +3,12 @@ import { zipSync, strToU8 } from 'fflate';
 import { Hono } from 'hono';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ACCOUNTS_MIGRATIONS, signIn } from '@pono/accounts';
-import type {
-  ProjectSkillsResponse,
-  SkillFilesResponse,
-  SkillReading,
-  SkillsResponse,
+import {
+  isSkillPath,
+  type ProjectSkillsResponse,
+  type SkillFilesResponse,
+  type SkillReading,
+  type SkillsResponse,
 } from '@pono/contracts';
 import {
   createDatabase,
@@ -19,7 +20,7 @@ import {
 } from '@pono/platform';
 import { PROJECTS_MIGRATIONS } from '@pono/projects';
 import { createTestDatabase, type TestDatabase } from '@pono/testing';
-import { filesIn, repositoryOf, safePath, stateOf } from './domain.ts';
+import { filesIn, repositoryOf, stateOf } from './domain.ts';
 import {
   LIBRARY_MIGRATIONS,
   libraryRoutes,
@@ -34,9 +35,9 @@ const md = (name: string, about = `About ${name}.`) =>
 describe('what a skill may hold (038e)', () => {
   it('stays in its folder (C6)', () => {
     for (const good of ['SKILL.md', 'references/a b.md', 'é/x_1.txt'])
-      expect(safePath(good)).toBe(true);
+      expect(isSkillPath(good)).toBe(true);
     for (const bad of ['../x', 'a/../x', '/etc/x', 'a//b', 'C:\\x', 'a/$(x)', '`x`', '.', 'a/..'])
-      expect(safePath(bad), bad).toBe(false);
+      expect(isSkillPath(bad), bad).toBe(false);
   });
 
   it('keeps text, names what is not, refuses what is too large (C6)', () => {
@@ -70,6 +71,7 @@ describe('what a skill may hold (038e)', () => {
       ['a.png', png],
       ['b/c.WEBP', webp],
       ['d.jpeg', jpeg],
+      ['named-otherwise.png', webp],
     ] as const)
       expect(file(path, bytes), path).toMatchObject({
         files: [
@@ -78,11 +80,11 @@ describe('what a skill may hold (038e)', () => {
         ],
         left: [],
       });
-    // Another kind under this name, no known kind, or too heavy: named, not kept.
+    // Another kind, another ending, or too heavy: named, not kept.
     const heavy = new Uint8Array(1_000_001);
     heavy.set(png);
     for (const [path, bytes] of [
-      ['a.png', jpeg],
+      ['a.png', new Uint8Array([71, 73, 70, 56, 0])],
       ['a.svgz', png],
       ['a.png', heavy],
     ] as const)

@@ -1,3 +1,4 @@
+import { isSkillPath } from '@pono/contracts';
 import { z } from 'zod';
 
 export const FILES_MAX = 60;
@@ -47,19 +48,15 @@ export function textOf(bytes: Uint8Array): string | null {
 const starts = (bytes: Uint8Array, at: number, text: string) =>
   [...text].every((letter, i) => bytes[at + i] === letter.charCodeAt(0));
 
-/** Whether these bytes are the picture their name says: PNG, JPEG or WebP. */
-export function isImage(path: string, bytes: Uint8Array): boolean {
-  const kind = /\.(png|jpe?g|webp)$/i.exec(path)?.[1]?.toLowerCase();
-  if (kind === 'png') return bytes[0] === 0x89 && starts(bytes, 1, 'PNG\r\n\u001a\n');
-  if (kind === 'webp') return starts(bytes, 0, 'RIFF') && starts(bytes, 8, 'WEBP');
-  return !!kind && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
-}
-
-/** A path inside the skill's folder and nowhere else, readable by any system. */
-export const safePath = (path: string): boolean =>
-  /^[\p{L}\p{N}._ @+()-]+(\/[\p{L}\p{N}._ @+()-]+)*$/u.test(path) &&
-  path.length <= 200 &&
-  !path.split('/').some((part) => /^\.+$/.test(part) || part.trim() !== part);
+/**
+ * A picture an agent can look at: PNG, JPEG or WebP. Its name says it is one, its bytes say which:
+ * public skills do name a WebP « .png ».
+ */
+export const isImage = (path: string, bytes: Uint8Array): boolean =>
+  /\.(png|jpe?g|webp)$/i.test(path) &&
+  ((bytes[0] === 0x89 && starts(bytes, 1, 'PNG\r\n\u001a\n')) ||
+    (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) ||
+    (starts(bytes, 0, 'RIFF') && starts(bytes, 8, 'WEBP')));
 
 export type SkillProblem =
   'skill_no_file' | 'skill_no_description' | 'skill_too_large' | 'skill_path' | 'skill_twice';
@@ -120,7 +117,7 @@ export function filesIn(
   for (const file of files) {
     if (!file.path.startsWith(folder) || NOISE.test(file.path)) continue;
     const said = file.path.slice(folder.length);
-    if (!safePath(said)) return { problem: 'skill_path' };
+    if (!isSkillPath(said)) return { problem: 'skill_path' };
     const path = /^SKILL\.md$/i.test(said) ? 'SKILL.md' : said;
     const content = textOf(file.bytes);
     if (content === null && (file.bytes.length > IMAGE_MAX || !isImage(path, file.bytes))) {

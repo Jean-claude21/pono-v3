@@ -48,6 +48,8 @@ const PROBLEM: Record<string, () => string> = {
   skill_no_description: m.skill_error_no_description,
   skill_too_large: m.skill_error_too_large,
   skill_path: m.skill_error_path,
+  skill_twice: m.skill_error_twice,
+  skill_image: m.skill_error_image,
   skill_address: m.skill_error_address,
   skill_source_missing: m.skill_error_source,
   skill_not_zip: m.skill_error_zip,

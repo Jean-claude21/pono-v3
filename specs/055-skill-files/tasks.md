@@ -1,7 +1,7 @@
 # 055 — tâches
 
-- [ ] Images dans une skill : reconnues, limitées, données à l'agent
-- [ ] L'écran : arborescence, rendu, modification, ajout, renommage, suppression, image
-- [ ] Skill de Pono en lecture, copie complète ; « À propos »
-- [ ] Lecture avant ajout : les images se voient
-- [ ] Tests, essai réel, captures, confidentialité, feuille de route
+- [x] Images dans une skill : reconnues, limitées, données à l'agent
+- [x] L'écran : arborescence, rendu, modification, ajout, renommage, suppression, image
+- [x] Skill de Pono en lecture, copie complète ; « À propos »
+- [x] Lecture avant ajout : les images se voient
+- [x] Tests, essai réel, captures, confidentialité, feuille de route

@@ -1422,6 +1422,12 @@ export const SkillsResponse = z.object({
 });
 export type SkillsResponse = z.infer<typeof SkillsResponse>;
 
+/** A path inside a skill's folder and nowhere else, readable by any system. */
+export const isSkillPath = (path: string): boolean =>
+  /^[\p{L}\p{N}._ @+()-]+(\/[\p{L}\p{N}._ @+()-]+)*$/u.test(path) &&
+  path.length <= 200 &&
+  !path.split('/').some((part) => /^\.+$/.test(part) || part.trim() !== part);
+
 /** Text as it is; an image in base64 (spec 055). */
 export const SkillFile = z.object({
   path: z.string(),

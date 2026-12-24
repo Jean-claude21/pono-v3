@@ -1,6 +1,7 @@
 import { Icon } from '@pono/design';
 import type { SkillFilesResponse } from '@pono/contracts';
 import * as m from '@/paraglide/messages.js';
+import { pictureAddress } from './draft.ts';
 import { skillProblem } from './useSkills.ts';
 
 const linesOf = (count: number) =>
@@ -14,12 +15,18 @@ export function SkillText({ files }: Readonly<{ files: SkillFilesResponse['files
         <details key={file.path} open={i === 0}>
           <summary>
             <b>{file.path}</b>
-            <small>{linesOf(file.content.trimEnd().split('\n').length)}</small>
+            {file.encoding ? null : (
+              <small>{linesOf(file.content.trimEnd().split('\n').length)}</small>
+            )}
           </summary>
-          {/* Focusable: a long text scrolls with the keyboard too. */}
-          <pre tabIndex={0} aria-label={file.path}>
-            {file.content}
-          </pre>
+          {file.encoding ? (
+            <img src={pictureAddress(file)} alt={file.path} />
+          ) : (
+            // Focusable: a long text scrolls with the keyboard too.
+            <pre tabIndex={0} aria-label={file.path}>
+              {file.content}
+            </pre>
+          )}
         </details>
       ))}
     </div>
