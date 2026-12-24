@@ -454,8 +454,15 @@ export async function forgetProjectWork(
   }));
   if (live) throw new AppError('work_running', 409);
   for (const id of instances) await deps.host.destroy(id);
-  if (deps.changes && input.repository)
-    await rm(mirrorDir(deps.changes, input.repository), { recursive: true, force: true });
+  if (deps.changes && input.repository) {
+    // A git that is still reading it holds it for a moment.
+    await rm(mirrorDir(deps.changes, input.repository), {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 200,
+    });
+  }
 }
 
 /** Every sandbox instance and its project, for the spend at the host (spec 013). */

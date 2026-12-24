@@ -4,11 +4,11 @@ import { IMAGES_MIGRATIONS } from '@pono/images';
 import { SECRETS_MIGRATIONS, setSecret, type SecretsDeps } from '@pono/secrets';
 import { PREVIEW_SH } from './previews.ts';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { mkdtemp } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Hono } from 'hono';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest';
 import { ACCOUNTS_MIGRATIONS, signIn } from '@pono/accounts';
 import { connectAgent, disconnectAgent, KEYS_MIGRATIONS } from '@pono/keys';
 import { PROJECTS_MIGRATIONS } from '@pono/projects';
@@ -983,8 +983,13 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
     const previews: string[] = [];
     const inBox = (cmd: string) => sh(`cd "${git.home}/work/shop" && ${cmd}`);
 
+    let root = '';
+    // A file still held by git must not fail the tests: what is left is only temporary.
+    afterAll(() =>
+      rm(root, { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined),
+    );
     beforeAll(async () => {
-      const root = (await mkdtemp(join(tmpdir(), 'pono-008-'))).replace(/\\/g, '/');
+      root = (await mkdtemp(join(tmpdir(), 'pono-008-'))).replace(/\\/g, '/');
       git.remote = `${root}/remote.git`;
       git.home = `${root}/home`;
       await sh(
@@ -1187,6 +1192,7 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
     it('reads the plan files on staging and says in the PR whether the plan reads (014: C5, C9)', async () => {
       const liv = await project('liv');
       const clone = (await mkdtemp(join(tmpdir(), 'pono-014-'))).replace(/\\/g, '/');
+      onTestFinished(() => rm(clone, { recursive: true, force: true, maxRetries: 5 }));
       await sh(
         `git clone -q -b staging "${git.remote}" "${clone}/c" && cd "${clone}/c" && git config user.name t && git config user.email t@t && printf '# Brief\\n' > brief.md && printf '# Decisions\\n\\n## D-001 — First\\n' > DECISIONS.md && git add . && git commit -qm files && git push -q origin staging`,
       );

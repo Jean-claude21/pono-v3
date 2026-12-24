@@ -561,9 +561,7 @@ export async function deleteProject(
   const parsed = DeleteProject.safeParse(input ?? {});
   if (!parsed.success) throw new AppError('invalid_confirmation', 400);
   const project = await findProject(deps.db, person.id, slug);
-  const said = parsed.data.confirm.toLowerCase();
-  if (said !== project.slug && said !== project.name.trim().toLowerCase())
-    throw new AppError('confirmation_mismatch', 400);
+  if (!namesProject(parsed.data.confirm, project)) throw new AppError('confirmation_mismatch', 400);
   const owned = await resources(deps.db, person.id, project.id);
   const repository = owned.find((r) => r.step === 'repository')?.externalId ?? null;
   try {
@@ -579,7 +577,23 @@ export async function deleteProject(
     throw new AppError(failureCode(error), failureCode(error) === 'reconnect_required' ? 401 : 502);
   }
   const repositoryDeleted = Boolean(parsed.data.repository && repository);
-  await withAccount(deps.db, person.id, async (c) => {
+  await forgetProject(deps.db, person, project, 'project.deleted', {
+    origin: project.origin,
+    repository,
+    repositoryDeleted,
+  });
+  return { repositoryDeleted, repository };
+}
+
+/** Removes the project's rows and says so in the journal; what lives outside Pono is untouched. */
+export async function forgetProject(
+  db: Database,
+  person: Person,
+  project: Pick<Project, 'id' | 'slug'>,
+  kind: 'project.deleted' | 'project.left',
+  data: Record<string, unknown>,
+): Promise<void> {
+  await withAccount(db, person.id, async (c) => {
     await c.query('delete from projects where account_id = $1 and id = $2', [
       person.id,
       project.id,
@@ -587,12 +601,35 @@ export async function deleteProject(
     await recordJournal(c, {
       accountId: person.id,
       actor: person.login,
-      kind: 'project.deleted',
+      kind,
       subject: project.slug,
-      data: { origin: project.origin, repository, repositoryDeleted },
+      data,
     });
   });
-  return { repositoryDeleted, repository };
+}
+
+/** Whether what the person wrote is the project's name, or its id. */
+export function namesProject(said: string, project: Pick<Project, 'name' | 'slug'>): boolean {
+  const written = said.trim().toLowerCase();
+  return written === project.slug || written === project.name.trim().toLowerCase();
+}
+
+/** The sealed address of one of the project's databases, opened: for Pono's server only. */
+export async function databaseAddress(
+  deps: Pick<ProjectsDeps, 'db' | 'vault'>,
+  accountId: string,
+  projectId: string,
+  step: 'database_production' | 'database_staging',
+): Promise<string | null> {
+  const found = await withAccount(deps.db, accountId, (c) =>
+    c.query<{ sealed: string | null }>(
+      `select sealed from project_resources
+       where account_id = $1 and project_id = $2 and step = $3`,
+      [accountId, projectId, step],
+    ),
+  );
+  const sealed = found.rows[0]?.sealed;
+  return sealed ? deps.vault.open(sealed, databaseContext(projectId, step)) : null;
 }
 
 export async function findProject(db: Database, accountId: string, slug: string): Promise<Project> {

@@ -3496,3 +3496,10 @@ label.sk-on {
     line-height: 1.5;
   }
 }
+
+/* A list keeps the browser's own black text unless told: unreadable on the dark theme. */
+select.in-t,
+select.in-t option {
+  background: var(--bg);
+  color: var(--text);
+}

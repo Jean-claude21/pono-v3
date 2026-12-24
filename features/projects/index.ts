@@ -4,11 +4,14 @@ export * from './domain.ts';
 export { HostError, type DatabaseHost, type RepositoryHost } from './ports.ts';
 export {
   createProject,
+  databaseAddress,
   deleteProject,
   findProject,
+  forgetProject,
   importableRepositories,
   importProject,
   listProjects,
+  namesProject,
   resources,
   resumeProject,
   type Project,

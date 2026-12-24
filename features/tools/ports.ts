@@ -151,6 +151,14 @@ export interface ToolHost {
     /** Already gone counts as done. */
     revoke(access: ToolAccess, id: string): Promise<void>;
   };
+  /** Databases: taking one that Pono's account made for a project (spec 030). */
+  databases?: {
+    /** `offer` is what Pono's account gave. Code `database_not_allowed`: the plan has no room. */
+    accept(access: ToolAccess, input: { id: string; offer: string; place: string }): Promise<void>;
+    has(access: ToolAccess, input: { id: string; place: string }): Promise<boolean>;
+    /** Where its owner sees it. */
+    page(id: string): string;
+  };
   /** Errors (spec 028b): where a project's live application sends its errors. */
   errors?: {
     /** Made at the first call, found again afterwards: nothing is ever removed there. */

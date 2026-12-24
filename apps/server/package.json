@@ -30,6 +30,7 @@
     "@pono/bench": "workspace:*",
     "@pono/connector": "workspace:*",
     "@pono/contracts": "workspace:*",
+    "@pono/handover": "workspace:*",
     "@pono/images": "workspace:*",
     "@pono/inbox": "workspace:*",
     "@pono/keys": "workspace:*",

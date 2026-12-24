@@ -3,6 +3,7 @@ import {
   TOOL_CATEGORIES,
   type AutonomyResponse,
   type CriterionProof,
+  type HandoverResponse,
   type LiveChecksResponse,
   type LiveReleasesResponse,
   type ProjectReleasesResponse,
@@ -137,6 +138,7 @@ export const INSTRUCTIONS = [
   "The project keeps its plan, decisions and lessons in its repository (project_files). A change to the plan is a change like any other: request_change, with the person's words.",
   'The plan can carry days (YYYY-MM-DD): a milestone per phase, not_before and due per spec. When the person gives a date, ask for it in the change. They see the plan in the roadmap of the console (phases, board, calendar, milestones) and can subscribe their own calendar to it there.',
   "Deleting a project is the person's decision: say what goes (databases, sandbox, specs, photos, secrets) and that the repository stays unless they ask, ask them to write the project's name, then call delete_project with what they wrote.",
+  "A project can be taken back: handover says whose each thing is, moves the databases to the person's own account, copies them and writes the sheet to pass on. When the person wants to stop using Pono for a project, tell them leaving keeps everything and deleting does not; before leaving, their databases must be on their account. Ask them to write the project's name, then call it with leave.",
   "The person's data is theirs: for a copy, call my_data and give the link. Deleting the account is their decision: say that every project goes with it and that repositories stay unless they ask, ask them to write their login, then call delete_account with what they wrote.",
 ].join('\n');
 
@@ -419,6 +421,32 @@ export const TOOLS = [
         },
       },
       required: ['project', 'confirm'],
+    },
+  },
+  {
+    name: 'handover',
+    description:
+      "Taking a project back, or handing it to a client. Without an action, says whose each thing is: code, databases, sites, domain, keys. take_databases moves the databases from Pono's account to the person's own, at the same address, without stopping the site; copy gives a link to one database as SQL; sheet gives the handover sheet to pass on (Markdown, no secret value); leave makes Pono forget the project and deletes nothing at the person's accounts. take_databases and leave only on the person's explicit word in this conversation.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project: { type: 'string', description: "The project's name or slug." },
+        action: { type: 'string', enum: ['take_databases', 'copy', 'sheet', 'leave'] },
+        account: { type: 'string', description: 'For take_databases: the account, by its id.' },
+        place: { type: 'string', description: 'For take_databases: the place in it, by its id.' },
+        database: {
+          type: 'string',
+          enum: ['production', 'staging'],
+          description: 'For copy: which database.',
+        },
+        confirm: {
+          type: 'string',
+          description:
+            "For leave: the project's name exactly as the person wrote it to confirm; ask them to write it first.",
+        },
+        language: { type: 'string', enum: ['fr', 'en'], description: 'For sheet.' },
+      },
+      required: ['project'],
     },
   },
   {
@@ -1082,9 +1110,42 @@ export function databaseChoices(tools: ToolsResponse): string[] {
   if (!own.length) return [];
   return [
     '',
-    'Databases: Pono hosts them unless the person prefers their own account. Ask once, it cannot change later; then pass database to start_project:',
+    'Databases: Pono hosts them unless the person prefers their own account. Ask once (databases made at Pono can be taken back later with handover); then pass database to start_project:',
     ...own.flatMap((a) =>
       a.places.map((p) => `- ${a.label}, ${p.name}: tool ${a.id}, place ${p.id}`),
     ),
   ];
+}
+
+/** Whose each thing of a project is, and the next step (spec 030). */
+export function handoverText(read: HandoverResponse, link: string): string {
+  const atPono = read.databases.filter((d) => d.owner === 'pono');
+  const places = read.accounts.flatMap((a) =>
+    a.places.map((p) => `- ${a.label}, ${p.name}: account ${a.tool}, place ${p.id}`),
+  );
+  const next = read.moving
+    ? `The databases stopped half-way to « ${read.moving.account} »: call take_databases again, it finishes without redoing anything. Until then the application keeps working.`
+    : !atPono.length
+      ? "Everything is the person's. Leaving Pono (leave) would delete nothing."
+      : places.length
+        ? `The person can take the databases back (take_databases) to:\n${places.join('\n')}`
+        : `To take the databases back, the person first links a database account in Connections, Tools.${read.copies ? ' Without one, they can still download a copy (copy).' : ''}`;
+  return [
+    read.repository ? `Code: the person's, ${read.repository.url}` : 'Code: no repository yet',
+    ...read.databases.map(
+      (d) =>
+        `Database (${d.stage}): ${d.owner === 'person' ? `the person's, account « ${d.account} »` : "on Pono's account"}`,
+    ),
+    ...read.sites.map(
+      (s) => `Site (${s.stage}): the person's, account « ${s.account} », ${s.address}`,
+    ),
+    ...(read.domain
+      ? [
+          `Domain: the person's, ${read.domain.name}${read.domain.inService ? '' : ' (not in service)'}`,
+        ]
+      : []),
+    `Keys of the application: ${[...new Set(read.keys.map((k) => k.name))].join(', ') || 'none given'}`,
+    next,
+    `In the console: ${link}`,
+  ].join('\n');
 }
