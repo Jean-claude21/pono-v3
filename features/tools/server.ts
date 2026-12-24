@@ -49,8 +49,7 @@ export function toolsRoutes({ deps, publicUrl }: ToolsRoutesOptions): Hono<Accou
     return c.body(null, 204);
   });
   app.put('/v1/tools/:id/key', async (c) => {
-    const { key } = (await body(c)) as { key?: unknown };
-    await replaceKey(deps, c.get('account'), c.req.param('id'), key);
+    await replaceKey(deps, c.get('account'), c.req.param('id'), await body(c));
     return c.body(null, 204);
   });
   app.delete('/v1/tools/:id', async (c) => {

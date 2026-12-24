@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const CATEGORIES = ['hosting', 'database', 'email', 'errors'] as const;
+export const CATEGORIES = ['hosting', 'database', 'email', 'errors', 'audience'] as const;
 export const Category = z.enum(CATEGORIES);
 export type Category = z.infer<typeof Category>;
 
@@ -14,6 +14,8 @@ export const NewTool = z.object({
   kind: text(40).min(1),
   label: text(60).default(''),
   address: text(300).default(''),
+  /** For a tool that also takes a name and a password: the name, the password being the key. */
+  user: text(200).default(''),
   key: text(4000).min(1),
 });
 
@@ -46,7 +48,12 @@ export function checkAddress(raw: string): string | null {
 export interface Place {
   id: string;
   name: string;
+  /** Something new is made there; its `name` is then where, empty for the account itself. */
+  fresh?: boolean;
 }
+
+/** What is sealed: the key, or the name and the password on two lines. */
+export const keyOf = (user: string, key: string) => (user ? `${user}\n${key}` : key);
 
 /** The place asked, or the only one there is; `undefined` when the person must choose. */
 export function placeFor(places: readonly Place[], asked: string | null | undefined) {

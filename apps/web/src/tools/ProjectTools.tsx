@@ -10,7 +10,7 @@ import {
 } from '@pono/contracts';
 import * as m from '@/paraglide/messages.js';
 import { AgentReads } from './AgentReads.tsx';
-import { CATEGORY_LABEL, PLACE_LABEL, problemText } from './labels.ts';
+import { CATEGORY_LABEL, PLACE_LABEL, placeName, planHelp, problemText } from './labels.ts';
 import { ToolLogo } from './ToolLogo.tsx';
 import { send, useTools } from './useTools.ts';
 
@@ -27,7 +27,7 @@ export function ProjectTools({
   /** The application's keys changed with the choice. */
   onChanged: () => void;
 }>) {
-  const { tools, failed } = useTools();
+  const { tools, failed, load: loadTools } = useTools();
   const [chosen, setChosen] = useState<ProjectToolsResponse | null>(null);
   const [broken, setBroken] = useState(false);
   const base = `/v1/projects/${slug}/tools`;
@@ -76,7 +76,8 @@ export function ProjectTools({
             choice={chosen.choices.find((c) => c.category === category)}
             kinds={tools.kinds}
             onChanged={async () => {
-              await load();
+              // A choice may have made something new in the account.
+              await Promise.all([load(), loadTools()]);
               onChanged();
             }}
           />
@@ -215,6 +216,18 @@ function Line({
                   ) : null}
                 </p>
               ) : null}
+              {category === 'audience' ? (
+                <p className="st-note">
+                  {m.tool_audience_sent()}{' '}
+                  {choice?.page ? (
+                    <a className="lnk" href={choice.page} target="_blank" rel="noreferrer">
+                      {m.measures_see({
+                        name: kinds.find((k) => k.id === account?.kind)?.name ?? '',
+                      })}
+                    </a>
+                  ) : null}
+                </p>
+              ) : null}
               {mode === 'leave' ? <p className="otl-w">{LEAVE[category]()}</p> : null}
               {problem ? (
                 <p className="err" role="alert">
@@ -256,24 +269,33 @@ function Line({
   );
 }
 
-const ICON = { hosting: 'i-store', database: 'i-box', email: 'i-msg', errors: 'i-alert' } as const;
+const ICON = {
+  hosting: 'i-store',
+  database: 'i-box',
+  email: 'i-msg',
+  errors: 'i-alert',
+  audience: 'i-chart',
+} as const;
 const EMPTY: Record<ToolCategory, () => string> = {
   hosting: m.tool_none_hosting,
   database: m.tool_none_database,
   email: m.tool_none_email,
   errors: m.tool_none_errors,
+  audience: m.tool_none_audience,
 };
 /** What happens when the project stops using its account. */
 const LEAVE = {
   hosting: m.tool_leave_hosting,
   email: m.tool_leave_email,
   errors: m.tool_leave_errors,
+  audience: m.tool_leave_audience,
 };
 
 const NO_PLACE = {
   hosting: m.tool_no_place,
   email: m.tool_no_domain,
   errors: m.tool_no_team,
+  audience: m.tool_no_place,
 };
 
 function ChooseForm({
@@ -362,7 +384,7 @@ function ChooseForm({
             >
               {account.places.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {category === 'email' ? `@${p.name}` : p.name}
+                  {category === 'email' ? `@${p.name}` : placeName(p)}
                 </option>
               ))}
             </select>
@@ -372,6 +394,11 @@ function ChooseForm({
       {account.places.length ? null : <p className="otl-w">{NO_PLACE[category]()}</p>}
       {category === 'email' ? <p className="st-note">{m.tool_email_plan()}</p> : null}
       {category === 'errors' ? <p className="st-note">{m.tool_errors_plan()}</p> : null}
+      {category === 'audience' ? (
+        <p className="st-note">
+          {m.tool_audience_plan()} {planHelp(account.kind)}
+        </p>
+      ) : null}
       {problem ? (
         <p className="err" role="alert">
           <Icon name="i-alert" />

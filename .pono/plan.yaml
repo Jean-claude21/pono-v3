@@ -220,6 +220,9 @@ phases:
     specs:
       - id: '041'
         name: 'measures'
+        state: done
+      - id: '041b'
+        name: 'own-measures'
         state: todo
       - id: '042'
         name: 'written-loops'

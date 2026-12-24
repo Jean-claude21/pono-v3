@@ -1,0 +1,12 @@
+{
+  "name": "@pono/adapter-audience",
+  "private": true,
+  "type": "module",
+  "description": "A person's own Umami or PostHog (spec 041): one site per application, and what it measures.",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}

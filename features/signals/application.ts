@@ -1,4 +1,4 @@
-import type { SignalsResponse } from '@pono/contracts';
+import type { Measure, SignalsResponse } from '@pono/contracts';
 import { AppError, recordJournal, withAccount, withSystem } from '@pono/platform';
 import { findProject } from '@pono/projects';
 import {
@@ -667,3 +667,37 @@ export async function openSignals(deps: Pick<SignalsDeps, 'db'>, accountId: stri
     return found.rows;
   });
 }
+
+const FAULTS: Measure = {
+  key: 'faults',
+  name: { fr: 'Pannes rencontrées en ligne', en: 'Faults met online' },
+  unit: 'count',
+  better: 'down',
+};
+
+/** The faults of a period, as a measure (spec 041); no figure where Pono cannot know. */
+export const signalMeasures = (deps: Pick<SignalsDeps, 'db' | 'now'>) => ({
+  measures: [FAULTS],
+  async read(
+    projectId: string,
+    periods: Record<'now' | 'before', { from: Date; to: Date }>,
+    paths: readonly string[] | null,
+  ) {
+    const counts = await withSystem(deps.db, async (c) => {
+      const found = await c.query<{ now: number; before: number }>(
+        `select count(*) filter (where first_at >= $2 and first_at < $3)::int as now,
+           count(*) filter (where first_at >= $4 and first_at < $2)::int as before
+         from signals where project_id = $1 and kind <> 'checks'`,
+        [projectId, periods.now.from, periods.now.to, periods.before.from],
+      );
+      return found.rows[0]!;
+    });
+    // An application that does not tell its errors has none to count; the old ones are forgotten.
+    const told = paths?.includes(REPORTER) ?? false;
+    const kept = +periods.now.to - KEPT_DAYS * 86_400_000;
+    return {
+      now: { faults: told || counts.now ? counts.now : null },
+      before: { faults: told && +periods.before.from >= kept ? counts.before : null },
+    };
+  },
+});

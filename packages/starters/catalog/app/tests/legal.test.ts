@@ -44,4 +44,15 @@ describe('legal pages', () => {
     const en = legalSections('notice', facts, 'en').flatMap((s) => s.lines);
     expect(en).toContain('2 rue Basse');
   });
+
+  it('says who counts the visits, only when somebody does', () => {
+    const said = (audience: { name: string; host: string } | null) =>
+      legalSections('privacy', { ...facts, dataUses: [], processors: [] }, 'en', audience)
+        .flatMap((s) => [s.title, ...s.lines])
+        .join('\n');
+    expect(said(null)).toContain('This site collects no personal data.');
+    const counted = said({ name: 'Umami', host: 'stats.example' });
+    expect(counted).toContain('Umami (stats.example), without a cookie');
+    expect(counted).not.toMatch(/collects no personal data|No third-party service/);
+  });
 });

@@ -392,6 +392,8 @@ export const SKIPPED: Readonly<Record<string, string>> = {
   data_links: 'only the hash of the link that gives this copy',
   database_moves: 'only databases on their way to the account of the person, for a few seconds',
   copy_links: 'only the hash of the link that gives a copy of a database',
+  measure_readings: 'figures read at her own audience tool, an hour old at most',
+  measure_setups: 'only which spec counts the visits, listed in specs',
   signal_setups: 'only which spec adds the reporting of errors, listed in specs',
 };
 

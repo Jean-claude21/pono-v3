@@ -3,6 +3,12 @@ import type { Site } from '@/site.ts';
 export const LEGAL_PAGES = ['notice', 'privacy', 'terms'] as const;
 export type LegalPage = (typeof LEGAL_PAGES)[number];
 
+/** The tool that counts the visits of the live site, read from what the release was given. */
+export interface Audience {
+  name: string;
+  host: string;
+}
+
 const given = (...values: string[]) => values.every((value) => value.trim() !== '');
 
 /** The pages whose facts are all given; the others do not exist yet. */

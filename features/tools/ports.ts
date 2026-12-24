@@ -1,4 +1,21 @@
+import type { Measure } from '@pono/contracts';
 import type { Category, Place } from './domain.ts';
+
+export interface MeasurePeriod {
+  from: Date;
+  to: Date;
+}
+/** The figures of a period and of the one before, by the key of their measure; null: no figure. */
+export interface MeasureReading {
+  now: Record<string, number | null>;
+  before: Record<string, number | null>;
+  /** The first lines of a list, such as the pages most viewed. */
+  tops: {
+    key: string;
+    name: { fr: string; en: string };
+    rows: { name: string; value: number }[];
+  }[];
+}
 
 /** A failure a person can act on; `code` is translated by the console. */
 export type ToolProblem =
@@ -136,6 +153,8 @@ export interface ToolHost {
   category: Category;
   /** The person gives the address of their own server. */
   selfHosted: boolean;
+  /** It also takes a name and a password: for the versions that make no key. */
+  signIn?: boolean;
   /** Where the key is made; for a self-hosted tool, a path added to its address. */
   keyPage: string;
   /** Tries the key: whose account it is, and where it can put things. */
@@ -166,6 +185,20 @@ export interface ToolHost {
       access: ToolAccess,
       input: { name: string; place: string },
     ): Promise<{ dsn: string; page: string }>;
+  };
+  /** Audience (spec 041): the visits of a project's live application. */
+  audience?: {
+    measures: readonly Measure[];
+    /** The site chosen, or one of this name, made at the first call only. `to`: `VISITS_TO`. */
+    open(
+      access: ToolAccess,
+      input: { name: string; place: string; domain: string | null },
+    ): Promise<{ place: Place; page: string; to: string }>;
+    /** The figures of this site alone. */
+    read(
+      access: ToolAccess,
+      input: { name: string; place: string; now: MeasurePeriod; before: MeasurePeriod },
+    ): Promise<MeasureReading>;
   };
   /** Hosting: the sites Pono makes there for a project (spec 025). */
   sites?: SiteHost;
