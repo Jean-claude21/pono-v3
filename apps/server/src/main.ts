@@ -62,6 +62,8 @@ import { mapRoutes, type MapDeps } from '@pono/map';
 import { resendMailer, resendTool } from '@pono/adapter-resend';
 import {
   chooseDatabase,
+  stackDatabase,
+  takeStack,
   openAsks,
   databaseAccess,
   forgetProjectTools,
@@ -660,9 +662,18 @@ if (work && tools)
         ? callReleaseTool(releases, projectId)
         : callAgentTool(tools, projectId, name, args),
   };
-if (projects && tools)
+if (projects && tools) {
   projects.ownDatabase = (person, project, choice) =>
     chooseDatabase(tools, person, project, choice);
+  // The person's default tools (spec 046); a repository brought in already has its own.
+  projects.stackDatabase = (person) => stackDatabase(tools, person);
+  projects.onReady = async (person, project) => {
+    if (project.origin === 'created')
+      await takeStack(tools, person, project.slug).catch((error) =>
+        incident('tools', 'stack_failed', error),
+      );
+  };
+}
 
 // Deleting a project first stops at a working agent, then removes its sandboxes and mirror (022b),
 // and the keys made for it at the person's tools.
