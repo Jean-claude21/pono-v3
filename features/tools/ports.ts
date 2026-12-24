@@ -25,6 +25,8 @@ export type ToolProblem =
   | 'tool_key_limited'
   /** A real key given for tests, or the reverse. */
   | 'tool_key_mode'
+  /** An open door was tried, and the server wants a key. */
+  | 'tool_key_needed'
   /** The tool's API is turned off (self-hosted). */
   | 'tool_api_off'
   /** Private, unencrypted or redirecting address. */
@@ -36,6 +38,7 @@ export const TOOL_PROBLEMS: readonly ToolProblem[] = [
   'tool_key_refused',
   'tool_key_limited',
   'tool_key_mode',
+  'tool_key_needed',
   'tool_api_off',
   'tool_address_refused',
   'tool_unreachable',
@@ -203,12 +206,30 @@ export interface ToolHost {
   selfHosted: boolean;
   /** It also takes a name and a password: for the versions that make no key. */
   signIn?: boolean;
+  /** It may ask no key at all (spec 048). */
+  keyless?: boolean;
   /** It has a real key and one for tests; at least one is given. */
   testKey?: boolean;
   /** Where the key is made; for a self-hosted tool, a path added to its address. */
   keyPage: string;
   /** Tries the key: whose account it is, and where it can put things. */
-  probe(access: ToolAccess): Promise<{ identity: string; places: Place[]; modes?: Mode[] }>;
+  probe(access: ToolAccess): Promise<{
+    identity: string;
+    places: Place[];
+    modes?: Mode[];
+    /** What a server says it can do, as it says it (spec 048). */
+    gestures?: readonly Record<string, unknown>[];
+  }>;
+  /**
+   * A server a project's agent uses gesture by gesture, under the person's rules (spec 048). An error
+   * with `sent` came after the call left: it may have been done.
+   */
+  server?: {
+    call(
+      access: ToolAccess,
+      input: { gesture: string; arguments: Record<string, unknown> },
+    ): Promise<{ text: string; failed: boolean }>;
+  };
   /** Databases: taking one that Pono's account made for a project (spec 030). */
   databases?: {
     /** `offer` is what Pono's account gave. Code `database_not_allowed`: the plan has no room. */

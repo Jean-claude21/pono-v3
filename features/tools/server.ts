@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import type { ProjectToolsResponse, ToolsResponse } from '@pono/contracts';
+import type { ProjectServersResponse, ProjectToolsResponse, ToolsResponse } from '@pono/contracts';
 import { requireSession, sameOrigin, type AccountEnv } from '@pono/accounts';
 import { AppError } from '@pono/platform';
 import {
@@ -14,7 +14,9 @@ import {
   type ToolsDeps,
 } from './application.ts';
 import { setAgentReads } from './agent.ts';
+import { answerAsk } from './asks.ts';
 import { Category } from './domain.ts';
+import { closeServer, projectServers, setServer } from './servers.ts';
 
 export interface ToolsRoutesOptions {
   deps: ToolsDeps;
@@ -29,6 +31,9 @@ export function toolsRoutes({ deps, publicUrl }: ToolsRoutesOptions): Hono<Accou
     '/v1/tools/*',
     '/v1/projects/:slug/tools',
     '/v1/projects/:slug/tools/*',
+    '/v1/projects/:slug/servers',
+    '/v1/projects/:slug/servers/*',
+    '/v1/projects/:slug/asks/*',
   ])
     app.use(path, sameOrigin(publicUrl), requireSession(deps.db, { terms: true }));
 
@@ -84,6 +89,31 @@ export function toolsRoutes({ deps, publicUrl }: ToolsRoutesOptions): Hono<Accou
   app.delete('/v1/projects/:slug/tools/:category', async (c) => {
     await leaveTool(deps, c.get('account'), c.req.param('slug'), category(c.req.param('category')));
     return c.body(null, 204);
+  });
+  app.get('/v1/projects/:slug/servers', async (c) =>
+    c.json<ProjectServersResponse>(
+      await projectServers(deps, c.get('account'), c.req.param('slug')),
+    ),
+  );
+  app.put('/v1/projects/:slug/servers/:tool', async (c) => {
+    await setServer(
+      deps,
+      c.get('account'),
+      c.req.param('slug'),
+      c.req.param('tool'),
+      await body(c),
+    );
+    return c.body(null, 204);
+  });
+  app.delete('/v1/projects/:slug/servers/:tool', async (c) => {
+    await closeServer(deps, c.get('account'), c.req.param('slug'), c.req.param('tool'));
+    return c.body(null, 204);
+  });
+  app.post('/v1/projects/:slug/asks/:id', async (c) => {
+    const { yes } = (await body(c)) as { yes?: unknown };
+    return c.json(
+      await answerAsk(deps, c.get('account'), c.req.param('slug'), c.req.param('id'), yes),
+    );
   });
   return app;
 }

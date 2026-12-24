@@ -6,7 +6,7 @@ import * as m from '@/paraglide/messages.js';
 import { Views } from '@/shell/Tabs.tsx';
 import { zone } from '@/shell/zone.ts';
 import { CATEGORY_LABEL, CATEGORY_NOTE, keyHelp, problemText } from './labels.ts';
-import { ToolLogo } from './ToolLogo.tsx';
+import { ServerLogo, ToolLogo } from './ToolLogo.tsx';
 import { send, type useTools } from './useTools.ts';
 
 type Kind = ToolsResponse['kinds'][number];
@@ -36,59 +36,105 @@ export function ToolsPane({ read }: Readonly<{ read: ReturnType<typeof useTools>
         />
       ) : null}
       <div className="g-2">
-        {TOOL_CATEGORIES.map((category) => {
-          const accounts = tools.accounts.filter((a) => a.categories.includes(category));
-          return (
-            <section key={category} className="box" aria-labelledby={`tools-${category}`}>
-              <header className="box-h">
-                <h2 id={`tools-${category}`}>{CATEGORY_LABEL[category]()}</h2>
-              </header>
-              <div className="box-b otl-b">
-                <p className="st-note">{CATEGORY_NOTE[category]()}</p>
-                {accounts.length ? (
-                  <ul className="otl">
-                    {accounts.map((account) => (
-                      <Account
-                        key={account.id}
-                        account={account}
-                        kind={tools.kinds.find((k) => k.id === account.kind)}
-                        onChanged={load}
-                      />
-                    ))}
-                  </ul>
-                ) : null}
-                <ul className="otl">
-                  {tools.kinds
-                    .filter((kind) => kind.categories.includes(category))
-                    .map((kind) => (
-                      <li key={kind.id} className="otl-r">
-                        <ToolLogo kind={kind.id} />
-                        <span className="otl-t">
-                          <b>{kind.name}</b>
-                          <small>{kind.selfHosted ? m.tool_self_hosted() : m.tool_online()}</small>
-                        </span>
-                        <button
-                          type="button"
-                          className="btn"
-                          aria-label={m.tool_link_named({ name: kind.name })}
-                          onClick={() => setLinking(kind)}
-                        >
-                          {accounts.some((a) => a.kind === kind.id)
-                            ? m.tool_link_another()
-                            : m.agents_connect()}
-                        </button>
-                      </li>
-                    ))}
-                </ul>
-              </div>
-            </section>
-          );
-        })}
+        {TOOL_CATEGORIES.map((category) => (
+          <Group
+            key={category}
+            id={`tools-${category}`}
+            title={CATEGORY_LABEL[category]()}
+            note={CATEGORY_NOTE[category]()}
+            tools={tools}
+            // What a kind serves is what its accounts serve.
+            serves={(categories) => categories.includes(category)}
+            onLink={setLinking}
+            onChanged={load}
+          />
+        ))}
+        <Group
+          id="tools-servers"
+          title={m.servers_title()}
+          note={m.servers_note()}
+          tools={tools}
+          serves={(categories) => !categories.length}
+          onLink={setLinking}
+          onChanged={load}
+        />
       </div>
       <p className="st-note">{m.tools_safety()}</p>
     </>
   );
 }
+
+/** The linked accounts of one use, and the kinds of tool that can serve it. */
+function Group({
+  id,
+  title,
+  note,
+  tools,
+  serves,
+  onLink,
+  onChanged,
+}: Readonly<{
+  id: string;
+  title: string;
+  note: string;
+  tools: ToolsResponse;
+  serves: (categories: ToolAccount['categories']) => boolean;
+  onLink: (kind: Kind) => void;
+  onChanged: () => Promise<void>;
+}>) {
+  const accounts = tools.accounts.filter((a) => serves(a.categories));
+  return (
+    <section className="box" aria-labelledby={id}>
+      <header className="box-h">
+        <h2 id={id}>{title}</h2>
+      </header>
+      <div className="box-b otl-b">
+        <p className="st-note">{note}</p>
+        {accounts.length ? (
+          <ul className="otl">
+            {accounts.map((account) => (
+              <Account
+                key={account.id}
+                account={account}
+                kind={tools.kinds.find((k) => k.id === account.kind)}
+                onChanged={onChanged}
+              />
+            ))}
+          </ul>
+        ) : null}
+        <ul className="otl">
+          {tools.kinds
+            .filter((kind) => serves(kind.categories))
+            .map((kind) => (
+              <li key={kind.id} className="otl-r">
+                <ToolLogo kind={kind.id} />
+                <span className="otl-t">
+                  <b>{nameOf(kind)}</b>
+                  <small>{kind.selfHosted ? m.tool_self_hosted() : m.tool_online()}</small>
+                </span>
+                <button
+                  type="button"
+                  className="btn"
+                  aria-label={linkText(kind)}
+                  onClick={() => onLink(kind)}
+                >
+                  {accounts.some((a) => a.kind === kind.id)
+                    ? m.tool_link_another()
+                    : m.agents_connect()}
+                </button>
+              </li>
+            ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+/** A server is no brand: it is said for what it is. */
+const isServer = (kind: Kind) => !kind.categories.length;
+const nameOf = (kind: Kind) => (isServer(kind) ? m.server_kind() : kind.name);
+const linkText = (kind: Kind) =>
+  isServer(kind) ? m.server_link() : m.tool_link_named({ name: kind.name });
 
 function KeyField({
   id,
@@ -143,6 +189,7 @@ function Problem({ code }: Readonly<{ code: string | null }>) {
 
 /** The page where the key is made; on the person's own server once its address is typed. */
 function keyPage(kind: Kind, address: string | null): string | null {
+  if (!kind.keyPage) return null;
   if (!kind.selfHosted) return kind.keyPage;
   const typed = (address ?? '').trim().replace(/\/+$/, '');
   const full = /^https:\/\//i.test(typed) ? typed : `https://${typed}`;
@@ -238,6 +285,7 @@ function OpeningFields({
         id={`${id}-key`}
         {...(byName ? { label: m.tool_password() } : {})}
         {...(kind.testKey ? { label: m.tool_live_key(), required: false } : {})}
+        {...(kind.keyless ? { label: m.tool_key_optional(), required: false } : {})}
         value={value.key}
         onChange={(key) => onChange({ ...value, key })}
       />
@@ -276,7 +324,7 @@ function LinkForm({
       <header className="box-h">
         <ToolLogo kind={kind.id} />
         <h2 id={`${id}-h`} ref={title} tabIndex={-1}>
-          {m.tool_link_named({ name: kind.name })}
+          {linkText(kind)}
         </h2>
       </header>
       <form className="box-b agent-form" onSubmit={(e) => void submit(e)} autoComplete="off">
@@ -288,7 +336,11 @@ function LinkForm({
               className="in-t mono"
               value={address}
               onChange={(e) => setAddress(e.target.value)}
-              placeholder={m.tool_address_placeholder({ kind: kind.id })}
+              placeholder={
+                isServer(kind)
+                  ? m.server_address_placeholder()
+                  : m.tool_address_placeholder({ kind: kind.id })
+              }
               spellCheck={false}
               inputMode="url"
               required
@@ -309,13 +361,17 @@ function LinkForm({
             className="in-t"
             value={label}
             onChange={(e) => setLabel(e.target.value)}
-            placeholder={m.tool_label_placeholder({ name: kind.name })}
+            placeholder={isServer(kind) ? '' : m.tool_label_placeholder({ name: kind.name })}
             maxLength={50}
           />
         </div>
         <Problem code={problem} />
         <div className="acts">
-          <button type="submit" className="btn pri" disabled={busy || !given(opening)}>
+          <button
+            type="submit"
+            className="btn pri"
+            disabled={busy || !(kind.keyless || given(opening))}
+          >
             {busy ? m.tool_trying() : m.tool_try_and_link()}
           </button>
           <button type="button" className="btn ghost" onClick={onClose}>
@@ -368,10 +424,23 @@ function Account({
 
   return (
     <li className="otl-r">
-      <ToolLogo kind={account.kind} />
+      {account.gestures ? (
+        <ServerLogo name={`${account.label} ${account.identity}`} />
+      ) : (
+        <ToolLogo kind={account.kind} />
+      )}
       <span className="otl-t">
         <b>{account.label}</b>
-        <small>{about}</small>
+        {about === account.label ? null : <small>{about}</small>}
+        {account.gestures ? (
+          <small>
+            {m.tool_gestures({
+              read: String(account.gestures.read),
+              write: String(account.gestures.write),
+              remove: String(account.gestures.delete),
+            })}
+          </small>
+        ) : null}
         {account.address ? <small className="mono">{account.address}</small> : null}
       </span>
       <span className={account.problem ? 'state bad' : 'state ok'}>

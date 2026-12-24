@@ -10,5 +10,11 @@ export { createPasses, createVault, type Vault } from './vault.ts';
 export { privateAddress, publicFetch } from './public-fetch.ts';
 export { databaseCopies, type DatabaseCopies } from './database-copy.ts';
 export { publicDns, type PublicDns } from './public-dns.ts';
-export { callMcpTool, type McpFailure } from './mcp-client.ts';
+export {
+  callMcpTool,
+  listMcpTools,
+  mcpKey,
+  type McpFailure,
+  type RemoteTool,
+} from './mcp-client.ts';
 export { readZip } from './unzip.ts';

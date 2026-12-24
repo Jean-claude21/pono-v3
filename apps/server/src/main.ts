@@ -50,6 +50,7 @@ import {
   releaseKey,
   sendSummaries,
   loopKey,
+  askKey,
   goalKey,
   signalKey,
   type InboxDeps,
@@ -61,10 +62,12 @@ import { mapRoutes, type MapDeps } from '@pono/map';
 import { resendMailer, resendTool } from '@pono/adapter-resend';
 import {
   chooseDatabase,
+  openAsks,
   databaseAccess,
   forgetProjectTools,
   toolsRoutes,
   agentTools,
+  anyServer,
   callAgentTool,
   projectHosting,
   problemOf,
@@ -341,6 +344,17 @@ const inbox: InboxDeps | undefined = db
           path: `/projects/${g.slug}?tab=publish#goals`,
           key: goalKey(g.id, g.since),
         })),
+        ...(await openAsks({ db }, accountId)).map((k) => ({
+          kind: 'ask' as const,
+          project: { slug: k.slug, name: k.name },
+          subject: k.subject,
+          verdict: null,
+          since: k.since,
+          resumesAt: null,
+          held: null,
+          path: `/projects/${k.slug}?tab=tools&view=tools#asks`,
+          key: askKey(k.id),
+        })),
       ],
       wakeAt: (at) => alarmClock.wakeAt(at),
     }
@@ -446,6 +460,7 @@ const tools: ToolsDeps | undefined =
           umamiTool({ fetch: publicFetch }),
           umamiCloudTool(),
           posthogTool(),
+          anyServer({ fetch: publicFetch }),
         ],
         ...(databaseHost ? { offerDatabase: (id: string) => databaseHost.offer(id) } : {}),
         addresses: (projectId) => siteAddresses({ db }, projectId),
@@ -454,6 +469,7 @@ const tools: ToolsDeps | undefined =
           if (await projectBusy({ db }, projectId)) throw new AppError('work_running', 409);
           await releasesSettled(db, projectId);
         },
+        onAsked: async (event) => (inbox ? notifyWaiting(inbox, event) : undefined),
         onFailure: (code, error) => incident('tools', code, error),
       }
     : undefined;
