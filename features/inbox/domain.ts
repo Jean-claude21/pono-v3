@@ -1,6 +1,6 @@
 /** What waits for the person's word (spec 027). */
 export type WaitingKind =
-  'validate' | 'review' | 'stuck' | 'limit' | 'secret' | 'release' | 'signal' | 'loop';
+  'validate' | 'review' | 'stuck' | 'limit' | 'secret' | 'release' | 'signal' | 'loop' | 'goal';
 
 export interface Waiting {
   kind: WaitingKind;
@@ -35,6 +35,9 @@ export const signalKey = (signalId: string, since: Date) => `signal:${signalId}:
 /** A loop that speaks again is a new wait. */
 export const loopKey = (loopId: string, since: Date) => `loop:${loopId}:${since.getTime()}`;
 
+/** Each end, or each failure, of a goal is a new wait. */
+export const goalKey = (goalId: string, since: Date) => `goal:${goalId}:${since.getTime()}`;
+
 const WHAT = {
   fr: {
     validate: 'une spec à valider',
@@ -45,6 +48,7 @@ const WHAT = {
     release: 'publication en échec',
     signal: 'un problème en ligne',
     loop: 'un chiffre à regarder',
+    goal: 'des nouvelles d’un objectif',
   },
   en: {
     validate: 'a spec to validate',
@@ -55,6 +59,7 @@ const WHAT = {
     release: 'release failed',
     signal: 'a problem online',
     loop: 'a figure to look at',
+    goal: 'news of a goal',
   },
 } as const;
 
@@ -67,6 +72,7 @@ const LEAD = {
     secret: 'Ton agent a besoin d’un secret de ton application. Tu le donnes dans la console.',
     release: 'La publication ne s’est pas terminée. Tu peux demander la correction ou réessayer.',
     loop: 'Un chiffre a fait parler une de tes boucles. Regarde-le, puis dis à Pono que tu l’as vu.',
+    goal: 'Ton objectif est terminé, ou ne peut plus avancer sans toi. Regarde le bilan de ses essais.',
     signal: 'Ton application en ligne a un problème. Tu peux demander la correction ou l’ignorer.',
   },
   en: {
@@ -77,6 +83,7 @@ const LEAD = {
     secret: 'Your agent needs a secret of your application. You give it in the console.',
     release: 'The release did not finish. You can ask for the repair or try again.',
     loop: 'A figure set off one of your loops. Look at it, then tell Pono you have seen it.',
+    goal: 'Your goal ended, or cannot go on without you. Look at what its tries gave.',
     signal: 'Your application online has a problem. You can ask for the repair or ignore it.',
   },
 } as const;

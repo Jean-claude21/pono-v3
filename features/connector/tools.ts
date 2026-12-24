@@ -96,6 +96,8 @@ export interface ConnectorDeps {
   measures?: MeasuresDeps | undefined;
   /** The sentences the person wrote on those figures (spec 042). */
   loops?: LoopsDeps | undefined;
+  /** The figure to reach, one spec at a time (spec 043). */
+  goals?: GoalsDeps | undefined;
   /** Taking a project back and leaving (spec 030). */
   handover?: HandoverDeps | undefined;
   /** Several people on one project (spec 039). */
@@ -117,6 +119,31 @@ export interface PrivacyTools {
     input: { confirm?: unknown; repositories?: unknown },
   ): Promise<{ projects: number; repositoriesDeleted: number }>;
 }
+
+/** What keeps a figure from being watched here, and what the person can do about it. */
+function missingText(
+  answer: Exclude<Answer, { kind: 'yes' }>,
+  base: string,
+  slug: string,
+  lang: 'fr' | 'en',
+  then: string,
+): string {
+  if (answer.kind === 'offline') return 'this project is not online, so nothing is measured yet.';
+  if (answer.kind === 'tool')
+    return `an audience tool gives « ${answer.name[lang]} » (${answer.tools.join(', ')}). The person links theirs in Connections and chooses it here: ${base}/projects/${slug}?tab=tools&view=tools.`;
+  return `nothing measures this. Nearest: ${answer.near.map((m) => (m.source === 'app' ? JSON.stringify(m.name[lang]) : m.name[lang])).join(', ') || 'none'}. When the application can know it, offer to count it (measures, count), then ${then}.`;
+}
+
+const GOAL_REFUSALS: Record<string, string> = {
+  invalid_goal: 'a goal needs a target, 7 or 30 days, 1 to 10 tries and a last day (YYYY-MM-DD)',
+  goal_day: 'its last day must be after today, within a year',
+  goal_offline: 'the project is not online',
+  goal_measure: 'this figure is not measured here',
+  goal_target: 'this target makes no sense (more than zero to reach, a share up to 100 %)',
+  goal_reached: 'the figure is there already: choose another target',
+  goal_running: 'a goal runs already in this project: stop it first, or let it end',
+  not_found: 'no such goal in that state; take its id from the list',
+};
 
 const LOOP_REFUSALS: Record<string, string> = {
   invalid_loop: 'a loop needs a test, a value and 7 or 30 days',
@@ -148,6 +175,7 @@ import {
   releaseText,
   measuresText,
   loopsText,
+  goalsText,
   signalsText,
   specLine,
   TOOLS,
@@ -161,6 +189,7 @@ import {
   readMeasures,
   type MeasuresDeps,
 } from '@pono/measures';
+import { goalSeen, moveLimits, readGoals, stopGoal, writeGoal, type GoalsDeps } from '@pono/goals';
 import {
   editLoop,
   feasible,
@@ -1260,7 +1289,10 @@ export async function callTool(
           });
           const answer = await feasible(loops, person, project.slug, measure);
           if (answer.kind !== 'yes')
-            return said(`Not kept: ${missingText(answer, project.slug)}`, true);
+            return said(
+              `Not kept: ${missingText(answer, base, project.slug, lang, 'write the loop')}`,
+              true,
+            );
           const wanted = input(answer.measure.id);
           if (id) await editLoop(loops, person, project.slug, id, wanted);
           else await writeLoop(loops, person, project.slug, wanted, 'assistant');
@@ -1275,7 +1307,10 @@ export async function callTool(
               if (found.kind === 'yes') {
                 await writeLoop(loops, person, there.slug, input(found.measure.id), 'assistant');
                 lines.push(`Kept for ${there.name} too.`);
-              } else lines.push(`Not kept for ${there.name}: ${missingText(found, there.slug)}`);
+              } else
+                lines.push(
+                  `Not kept for ${there.name}: ${missingText(found, base, there.slug, lang, 'write the loop')}`,
+                );
             } catch (error) {
               if (!(error instanceof AppError)) throw error;
               const why =
@@ -1285,13 +1320,69 @@ export async function callTool(
           }
           return said(lines.join('\n'));
         }
-
-        function missingText(answer: Exclude<Answer, { kind: 'yes' }>, slug: string): string {
-          if (answer.kind === 'offline')
-            return 'this project is not online, so nothing is measured yet.';
-          if (answer.kind === 'tool')
-            return `an audience tool gives « ${answer.name[lang]} » (${answer.tools.join(', ')}). The person links theirs in Connections and chooses it here: ${base}/projects/${slug}?tab=tools&view=tools.`;
-          return `nothing measures this. Nearest: ${answer.near.map((m) => (m.source === 'app' ? JSON.stringify(m.name[lang]) : m.name[lang])).join(', ') || 'none'}. When the application can know it, offer to count it (measures, count), then write the loop.`;
+      }
+      case 'goals': {
+        const project = await projectOf(deps, person, args.project);
+        const goals = need(deps.goals, 'sandbox_unconfigured');
+        const base = (deps.publicUrl ?? '').replace(/\/$/, '');
+        const page = base ? `${base}/projects/${project.slug}` : 'the project page';
+        const lang = args.language === 'en' ? 'en' : 'fr';
+        const said = async (first: string | null = null, isError = false): Promise<ToolResult> => ({
+          ...text(
+            [
+              first,
+              goalsText(project.name, await readGoals(goals, person, project.slug), lang, page),
+            ]
+              .filter(Boolean)
+              .join('\n'),
+          ),
+          ...(isError ? { isError } : {}),
+        });
+        const id = typeof args.id === 'string' ? args.id : '';
+        const limits = { tries: args.tries ?? 3, until: args.until };
+        try {
+          switch (args.action) {
+            case 'write': {
+              const measure = typeof args.measure === 'string' ? args.measure : '';
+              const answer = await feasible(goals, person, project.slug, measure);
+              if (answer.kind !== 'yes')
+                return await said(
+                  `Not kept: ${missingText(answer, base, project.slug, lang, 'write the goal')}`,
+                  true,
+                );
+              await writeGoal(
+                goals,
+                person,
+                project.slug,
+                {
+                  measure: answer.measure.id,
+                  target: args.target,
+                  days: args.days ?? 7,
+                  ...limits,
+                  ...(typeof args.ask === 'string' ? { ask: args.ask } : {}),
+                  ...(typeof args.level === 'string' ? { level: args.level } : {}),
+                  locale: lang,
+                },
+                'assistant',
+              );
+              return await said('Kept. Read the sentence back to the person.');
+            }
+            case 'limits':
+              await moveLimits(goals, person, project.slug, id, limits);
+              return await said('Its limits are moved.');
+            case 'stop':
+              await stopGoal(goals, person, project.slug, id);
+              return await said('Stopped. A spec it proposed still waits for the person.');
+            case 'seen':
+              await goalSeen(goals, person, project.slug, id);
+              return await said('Seen: it no longer waits for the person.');
+            default:
+              return await said();
+          }
+        } catch (error) {
+          const why = error instanceof AppError ? GOAL_REFUSALS[error.code] : undefined;
+          if (!why) throw error;
+          return await said(`Not done: ${why}.`, true);
         }
       }
       case 'project_secrets': {

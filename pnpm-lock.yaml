@@ -95,6 +95,9 @@ importers:
       '@pono/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@pono/goals':
+        specifier: workspace:*
+        version: link:../../features/goals
       '@pono/handover':
         specifier: workspace:*
         version: link:../../features/handover
@@ -301,6 +304,9 @@ importers:
       '@pono/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@pono/goals':
+        specifier: workspace:*
+        version: link:../goals
       '@pono/handover':
         specifier: workspace:*
         version: link:../handover
@@ -371,6 +377,37 @@ importers:
       '@pono/testing':
         specifier: workspace:*
         version: link:../../packages/testing
+
+  features/goals:
+    dependencies:
+      '@pono/accounts':
+        specifier: workspace:*
+        version: link:../accounts
+      '@pono/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@pono/loops':
+        specifier: workspace:*
+        version: link:../loops
+      '@pono/platform':
+        specifier: workspace:*
+        version: link:../../packages/platform
+      '@pono/projects':
+        specifier: workspace:*
+        version: link:../projects
+      hono:
+        specifier: ^4.13.12
+        version: 4.13.27
+    devDependencies:
+      '@pono/specs':
+        specifier: workspace:*
+        version: link:../specs
+      '@pono/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
+      '@pono/work':
+        specifier: workspace:*
+        version: link:../work
 
   features/handover:
     dependencies:
@@ -733,6 +770,9 @@ importers:
       '@pono/connector':
         specifier: workspace:*
         version: link:../connector
+      '@pono/goals':
+        specifier: workspace:*
+        version: link:../goals
       '@pono/handover':
         specifier: workspace:*
         version: link:../handover

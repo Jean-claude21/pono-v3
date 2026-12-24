@@ -6,6 +6,7 @@ import { devIdentity } from '@pono/adapter-dev-identity';
 import { githubIdentity, publicArchives } from '@pono/adapter-github';
 import { publicSkillDirectory } from '@pono/adapter-skills-directory';
 import { libraryRoutes, projectSkillSet, type LibraryDeps } from '@pono/library';
+import { goalsRoutes, openGoals, runGoals, type GoalsDeps } from '@pono/goals';
 import { loopsRoutes, openLoops, runLoops, type LoopsDeps } from '@pono/loops';
 import { figuresVariables, measuresRoutes, readMeasures, type MeasuresDeps } from '@pono/measures';
 import { effectiveMethod } from '@pono/methods';
@@ -48,6 +49,7 @@ import {
   releaseKey,
   sendSummaries,
   loopKey,
+  goalKey,
   signalKey,
   type InboxDeps,
 } from '@pono/inbox';
@@ -90,6 +92,7 @@ import {
   forgetReleases,
   hostingNoticeRoutes,
   liveSince,
+  onlineSince,
   liveSites,
   releaseMeasures,
   releaseMoved,
@@ -322,6 +325,17 @@ const inbox: InboxDeps | undefined = db
           held: null,
           path: `/projects/${l.slug}?tab=publish#loops`,
           key: loopKey(l.id, l.since),
+        })),
+        ...(await openGoals({ db }, accountId)).map((g) => ({
+          kind: 'goal' as const,
+          project: { slug: g.slug, name: g.name },
+          subject: g.subject,
+          verdict: null,
+          since: g.since,
+          resumesAt: null,
+          held: null,
+          path: `/projects/${g.slug}?tab=publish#goals`,
+          key: goalKey(g.id, g.since),
         })),
       ],
       wakeAt: (at) => alarmClock.wakeAt(at),
@@ -559,6 +573,28 @@ const loops: LoopsDeps | undefined =
 const loopsClock = alarm(
   async () => (loops ? runLoops(loops) : null),
   (error) => incident('loops', 'loops_failed', error),
+);
+// A figure to reach, one spec at a time (spec 043): the same daily reading; no running goal, no alarm.
+const goals: GoalsDeps | undefined =
+  loops && releases
+    ? {
+        db: loops.db,
+        figures: loops.figures,
+        offered: loops.offered,
+        propose: async (person, slug, input, level) => {
+          if (!specs) throw new AppError('sandbox_unconfigured', 503);
+          return proposeSpec(specs, person, slug, input, 'goal', undefined, level);
+        },
+        onlineSince: (projectId, specIds) => onlineSince(releases, projectId, specIds),
+        onWaiting: async (event) => (inbox ? notifyWaiting(inbox, event) : undefined),
+        onMoved: releaseMoved,
+        wakeAt: (at) => goalsClock.wakeAt(at),
+        onFailure: (code, error) => incident('goals', code, error),
+      }
+    : undefined;
+const goalsClock = alarm(
+  async () => (goals ? runGoals(goals) : null),
+  (error) => incident('goals', 'goals_failed', error),
 );
 // The domains that wait for their records (spec 029); with none, no alarm.
 const domainClock = alarm(
@@ -841,6 +877,7 @@ const app = createApp(
                 signalNoticeRoutes({ deps: signals }),
               ]
             : []),
+          ...(goals ? [goalsRoutes({ deps: goals, publicUrl: config.PONO_PUBLIC_URL })] : []),
           ...(loops ? [loopsRoutes({ deps: loops, publicUrl: config.PONO_PUBLIC_URL })] : []),
           ...(measures
             ? [measuresRoutes({ deps: measures, publicUrl: config.PONO_PUBLIC_URL })]
@@ -873,6 +910,7 @@ const app = createApp(
               signals,
               measures,
               loops,
+              goals,
               handover,
               members,
               inbox,
@@ -934,6 +972,7 @@ serve({ fetch: app.fetch, port: config.PORT, hostname: '0.0.0.0' }, ({ port }) =
       );
   // The loops written by people: a daily reading missed meanwhile is done now, the next one planned (042).
   if (loops) void loopsClock.ring();
+  if (goals) void goalsClock.ring();
   // New skills start a bench pass once, when PONO_BENCH=auto (spec 024); never on a timer.
   if (bench) {
     autoBench(bench).then(

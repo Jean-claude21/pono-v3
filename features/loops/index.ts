@@ -4,16 +4,20 @@ import type { MigrationSource } from '@pono/platform';
 export {
   editLoop,
   feasible,
+  figuresOf,
   loopSeen,
   openLoops,
   pauseLoop,
+  readable,
   readLoops,
   removeLoop,
   runLoops,
   writeLoop,
   type Answer,
+  type Readable,
 } from './application.ts';
-export type { LoopsDeps } from './ports.ts';
+export { covers, lastReading, nextReading } from './domain.ts';
+export type { LoopsDeps, Person } from './ports.ts';
 export { loopsRoutes } from './server.ts';
 export const LOOPS_MIGRATIONS: MigrationSource = {
   scope: 'loops',

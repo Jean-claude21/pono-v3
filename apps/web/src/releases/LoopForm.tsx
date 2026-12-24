@@ -16,9 +16,15 @@ import { sendJson } from '@/account/viewer.ts';
 import { getLocale } from '@/paraglide/runtime.js';
 import * as m from '@/paraglide/messages.js';
 import { loopProblem } from './labels.ts';
-
-type Days = LoopSentence['days'];
-type Measure = LoopsResponse['measures'][number];
+import {
+  firstOf,
+  MeasureSelect,
+  MissingFigures,
+  numberOf,
+  PeriodSelect,
+  type Days,
+  type Measure,
+} from './phrase.tsx';
 
 const TEST: Record<LoopSentence['test'], () => string> = {
   below: m.loops_test_below,
@@ -31,12 +37,6 @@ const LEVEL: Record<LoopSentence['level'], () => string> = {
   propose: m.loops_level_propose,
   build: m.loops_level_build,
 };
-const GROUPS = [
-  ['app', m.measures_group_app],
-  ['audience', m.measures_group_audience],
-  ['pono', m.measures_group_pono],
-] as const;
-
 function unitOf(test: LoopSentence['test'], { unit, currency }: Measure): string | null {
   if (compares(test) || unit === 'share') return '%';
   if (unit === 'money') return currency ?? 'EUR';
@@ -61,7 +61,7 @@ export function LoopForm({
   onKept: (refused: { slug: string; code: string }[]) => Promise<void>;
 }>) {
   const lang = getLocale();
-  const first = GROUPS.flatMap(([source]) => read.measures.filter((x) => x.source === source))[0];
+  const first = firstOf(read.measures);
   const known = read.measures.some((x) => x.id === from.measure);
   const [measureId, setMeasure] = useState((known ? from.measure : first?.id) ?? '');
   const [test, setTest] = useState<LoopSentence['test']>(from.test ?? 'falls');
@@ -77,13 +77,8 @@ export function LoopForm({
 
   const measure = read.measures.find((x) => x.id === measureId);
   if (!measure) return null;
-  const said = value.trim().replace(/\s/g, '').replace(',', '.');
-  const amount = said === '' ? null : Number(said);
-  const fits =
-    amount !== null &&
-    Number.isFinite(amount) &&
-    amount >= 0 &&
-    valueFits(test, amount, measure.unit);
+  const amount = numberOf(value);
+  const fits = amount !== null && amount >= 0 && valueFits(test, amount, measure.unit);
   const wrong = amount !== null && !fits;
   const unit = unitOf(test, measure);
   const today = measure.days.find((d) => d.days === days);
@@ -131,26 +126,13 @@ export function LoopForm({
     >
       <div className="loop-s">
         <span>{m.loops_when()}</span>
-        <select
-          ref={start}
-          className="in-t"
-          aria-label={m.loops_measure()}
+        <MeasureSelect
+          pick={start}
+          label={m.loops_measure()}
+          measures={read.measures}
           value={measureId}
-          onChange={(event) => setMeasure(event.target.value)}
-        >
-          {GROUPS.map(([source, title]) => {
-            const some = read.measures.filter((x) => x.source === source);
-            return some.length ? (
-              <optgroup key={source} label={title()}>
-                {some.map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.name[lang]}
-                  </option>
-                ))}
-              </optgroup>
-            ) : null;
-          })}
-        </select>
+          onChange={setMeasure}
+        />
         <select
           className="in-t"
           aria-label={m.loops_test()}
@@ -177,21 +159,7 @@ export function LoopForm({
           />
           {unit ? <span aria-hidden="true">{unit}</span> : null}
         </span>
-        <span className="loop-v">
-          <span>{m.loops_over()}</span>
-          <select
-            className="in-t"
-            aria-label={m.loops_period()}
-            value={days}
-            onChange={(event) => setDays(Number(event.target.value) as Days)}
-          >
-            {MEASURE_PERIODS.map((n) => (
-              <option key={n} value={n}>
-                {m.loops_days({ count: String(n) })}
-              </option>
-            ))}
-          </select>
-        </span>
+        <PeriodSelect value={days} onChange={setDays} />
       </div>
       <p id="loop-today" className={wrong ? 'st-note loop-wrong' : 'st-note'}>
         {wrong
@@ -200,14 +168,7 @@ export function LoopForm({
               figure: readingOf(measure, today?.now ?? null, today?.before ?? null)[lang],
             })}
       </p>
-      {read.missing.length ? (
-        <p className="st-note">
-          {m.loops_missing({ names: read.missing.map((x) => x.name[lang]).join(', ') })}{' '}
-          <a className="lnk" href={`/projects/${slug}?tab=tools&view=tools`}>
-            {m.loops_link_tool()}
-          </a>
-        </p>
-      ) : null}
+      <MissingFigures slug={slug} missing={read.missing} />
 
       <fieldset className="auto-f">
         <legend>{m.loops_level()}</legend>

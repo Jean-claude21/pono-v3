@@ -403,7 +403,7 @@ export const SpecResponse = z.object({
   review: SpecReview.nullable().default(null),
   /** Who proposed the spec: the person (through the assistant or the console) or a review. */
   proposedBy: z
-    .enum(['person', 'review', 'routine', 'production', 'member', 'loop'])
+    .enum(['person', 'review', 'routine', 'production', 'member', 'loop', 'goal'])
     .default('person'),
   /** The contributor who proposed it (spec 039); null once their account is gone. */
   proposer: z.string().nullable().default(null),
@@ -555,7 +555,17 @@ export type SummaryResponse = z.infer<typeof SummaryResponse>;
 export const WaitingResponse = z.object({
   items: z.array(
     z.object({
-      kind: z.enum(['validate', 'review', 'stuck', 'limit', 'secret', 'release', 'signal', 'loop']),
+      kind: z.enum([
+        'validate',
+        'review',
+        'stuck',
+        'limit',
+        'secret',
+        'release',
+        'signal',
+        'loop',
+        'goal',
+      ]),
       project: z.object({ slug: z.string(), name: z.string() }),
       subject: z.string(),
       verdict: z
@@ -1166,7 +1176,15 @@ export type NewLoop = z.infer<typeof NewLoop>;
 const LoopMeasure = Measure.extend({ id: z.string() });
 export const LoopSentence = NewLoop.omit({ locale: true });
 export type LoopSentence = z.infer<typeof LoopSentence>;
-export { compares, conditionOf, phraseOf, readingOf, valueFits, type LoopNamed } from './loops.ts';
+export {
+  amountOf,
+  compares,
+  conditionOf,
+  phraseOf,
+  readingOf,
+  valueFits,
+  type LoopNamed,
+} from './loops.ts';
 
 /** `GET /v1/projects/:slug/loops` (spec 042). */
 export const LoopsResponse = z.object({
@@ -1207,6 +1225,79 @@ export const LoopsResponse = z.object({
   nextReadAt: z.string(),
 });
 export type LoopsResponse = z.infer<typeof LoopsResponse>;
+
+export const MAX_GOAL_TRIES = 10;
+/** A figure to reach (spec 043), with its two ways to stop. A share is written in percent. */
+export const NewGoal = z.object({
+  measure: z.string().min(3).max(80),
+  target: z.number().min(0).max(1e12),
+  days: z.literal(MEASURE_PERIODS),
+  tries: z.number().int().min(1).max(MAX_GOAL_TRIES).default(3),
+  /** The last day it may run, that day included. */
+  until: z.iso.date(),
+  ask: z.string().trim().max(MAX_LOOP_ASK).default(''),
+  level: z.enum(LOOP_LEVELS).default('propose'),
+  locale: z.enum(['fr', 'en']).default('fr'),
+});
+export type NewGoal = z.infer<typeof NewGoal>;
+export const GoalLimits = NewGoal.pick({ tries: true, until: true });
+export const GoalSentence = NewGoal.omit({ locale: true });
+export type GoalSentence = z.infer<typeof GoalSentence>;
+export { goalPhrase, reached, targetFits, valueText } from './goals.ts';
+
+/**
+ * What a running goal waits for: the person's word on the open spec, its release, its effect, a figure,
+ * enough days measured, an answer to a failure, or the next daily reading. `follow` only follows.
+ */
+export const GOAL_WAITS = [
+  'spec',
+  'online',
+  'effect',
+  'figure',
+  'early',
+  'failure',
+  'next',
+  'follow',
+] as const;
+
+/** `GET /v1/projects/:slug/goals` (spec 043): the one that runs first. */
+export const GoalsResponse = z.object({
+  measures: LoopsResponse.shape.measures,
+  missing: LoopsResponse.shape.missing,
+  goals: z.array(
+    GoalSentence.extend({
+      id: z.string(),
+      phrase: InBoth,
+      writtenIn: z.enum(['console', 'assistant']),
+      unit: Measure.shape.unit,
+      /** At the start, now (the last reading once ended), and the target, as they are read. */
+      start: InBoth,
+      now: InBoth,
+      aim: InBoth,
+      outcome: z.enum(['reached', 'tries', 'date', 'stopped']).nullable(),
+      endedAt: z.string().nullable(),
+      /** Its end, or its failure, waits to be seen. */
+      unseen: z.boolean(),
+      waits: z.enum(GOAL_WAITS).nullable(),
+      /** For `effect` and `early`: when it can be read. */
+      waitsUntil: z.string().nullable(),
+      attempts: z.array(
+        z.object({
+          number: z.number(),
+          title: z.string(),
+          spec: z.object({ id: z.string(), number: z.string(), state: z.string() }).nullable(),
+          onlineAt: z.string().nullable(),
+          before: InBoth,
+          after: InBoth,
+          measured: z.boolean(),
+        }),
+      ),
+      createdAt: z.string(),
+    }),
+  ),
+  nextReadAt: z.string(),
+});
+export type GoalsResponse = z.infer<typeof GoalsResponse>;
 
 const SkillText = z.object({ fr: z.string(), en: z.string() });
 export const SKILL_FAMILIES = ['design', 'safety', 'features', 'ways'] as const;

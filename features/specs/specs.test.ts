@@ -1099,6 +1099,26 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
     expect(await p.read(now.id)).toMatchObject({ state: 'in_progress', gate: null });
   });
 
+  it('a try of a goal follows the level of that goal (043: G7)', async () => {
+    const p = await autonomous('gaston', { level: 'signal', opensAt: past });
+    const ask = (level: 'propose' | 'build') =>
+      proposeSpec(
+        deps,
+        { id: p.account.id, login: 'gaston' },
+        p.slug,
+        { request: 'Reach 50 sign-ups', criteria: ['It works'] },
+        'goal',
+        undefined,
+        level,
+      );
+    const waits = await ask('propose');
+    expect(await p.read(waits.id)).toMatchObject({ proposedBy: 'goal', gate: 'validate' });
+    await call(p.cookie, `/v1/specs/${waits.id}/decide`, { answer: 'abandon' });
+    p.rules.level = 'propose';
+    const now = await ask('build');
+    expect(await p.read(now.id)).toMatchObject({ state: 'in_progress', gate: null });
+  });
+
   it('« build » inside a window starts at once and stops at « to review », never merged (035: C2)', async () => {
     const p = await autonomous('uma', { level: 'build', opensAt: past });
     const told = waitingCalls.length;
