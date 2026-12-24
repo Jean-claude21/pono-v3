@@ -15,6 +15,7 @@ export {
   projectReleases,
   publish,
   resumeReleases,
+  siteAddresses,
   siteExists,
   specAccepted,
   takeDown,

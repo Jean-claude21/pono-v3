@@ -13,6 +13,7 @@ import { effectiveMethod } from '@pono/methods';
 import { keysRoutes } from '@pono/keys';
 import { githubApp, githubRepositories } from '@pono/adapter-github';
 import { coolifyTool } from '@pono/adapter-coolify';
+import { monerooTool, stripeTool } from '@pono/adapter-payments';
 import { posthogTool, umamiCloudTool, umamiTool } from '@pono/adapter-audience';
 import { glitchtipTool, sentryTool } from '@pono/adapter-error-tracker';
 import { neonTool, ownedBranches, ownedDatabases, ownedSnapshots } from '@pono/adapter-neon';
@@ -70,6 +71,7 @@ import {
   offeredMeasures,
   projectAudience,
   projectTracker,
+  setBells,
   type ToolsDeps,
 } from '@pono/tools';
 import {
@@ -103,6 +105,7 @@ import {
   lookAtDomains,
   resumeDomains,
   resumeReleases,
+  siteAddresses,
   siteExists,
   specAccepted,
   type ReleasesDeps,
@@ -438,11 +441,14 @@ const tools: ToolsDeps | undefined =
           resendTool(),
           glitchtipTool({ fetch: publicFetch }),
           sentryTool(),
+          monerooTool({ fetch: publicFetch }),
+          stripeTool({ fetch: publicFetch }),
           umamiTool({ fetch: publicFetch }),
           umamiCloudTool(),
           posthogTool(),
         ],
         ...(databaseHost ? { offerDatabase: (id: string) => databaseHost.offer(id) } : {}),
+        addresses: (projectId) => siteAddresses({ db }, projectId),
         liveHost: async (projectId) => (await liveSince({ db }, projectId))?.host ?? null,
         settled: async (projectId) => {
           if (await projectBusy({ db }, projectId)) throw new AppError('work_running', 409);
@@ -468,6 +474,7 @@ const releases: ReleasesDeps | undefined =
         vault,
         publicUrl: config.PONO_PUBLIC_URL,
         hosting: { of: (projectId) => projectHosting(tools, projectId) },
+        onLive: ({ accountId, projectId }) => setBells(tools, accountId, projectId),
         code: {
           paths: (projectId) => stagingPaths(work, projectId),
           source: (repository) => codeHost.source(repository),

@@ -1,0 +1,12 @@
+{
+  "name": "@pono/adapter-payments",
+  "private": true,
+  "type": "module",
+  "description": "A person's own Moneroo or Stripe (spec 047): what their applications take payments with.",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}

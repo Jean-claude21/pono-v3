@@ -1,18 +1,10 @@
 import {
   TOOL_CATEGORIES,
-  type Measure,
   type ProjectToolsResponse,
   type ToolAccount,
   type ToolsResponse,
 } from '@pono/contracts';
-import {
-  AppError,
-  recordJournal,
-  withAccount,
-  withSystem,
-  type Database,
-  type Vault,
-} from '@pono/platform';
+import { AppError, recordJournal, withAccount, type Database, type Vault } from '@pono/platform';
 import { findProject } from '@pono/projects';
 import { removeSecret, setSecret, type SecretsDeps } from '@pono/secrets';
 import {
@@ -20,6 +12,7 @@ import {
   freeLabel,
   GIVES,
   keyOf,
+  keysOf,
   NewTool,
   placeFor,
   sealContext,
@@ -27,13 +20,14 @@ import {
   TOOL_LIMIT,
   ToolChoice,
   type Category,
+  type Mode,
   type Place,
+  type Scope,
 } from './domain.ts';
 import {
   TOOL_PROBLEMS,
-  type MeasurePeriod,
-  type MeasureReading,
-  type SiteHost,
+  type Opened,
+  type Opening,
   type ToolAccess,
   type ToolHost,
   type ToolProblem,
@@ -49,6 +43,8 @@ export interface ToolsDeps {
   onFailure?: (code: string, error: unknown) => void;
   /** Whether a site of this project lives on its hosting account (spec 025): it goes first. */
   siteExists?: (projectId: string) => Promise<boolean>;
+  /** Where the project's versions answer, once they do (spec 047). */
+  addresses?: (projectId: string) => Promise<Partial<Record<Scope, string>>>;
   /** The name of the site everyone sees, once there is one (spec 041). */
   liveHost?: (projectId: string) => Promise<string | null>;
   /** Pono's own account lets a database go (spec 030); what the other account accepts it with. */
@@ -71,6 +67,7 @@ export interface ToolRow {
   sealed: string;
   identity: string;
   places: Place[];
+  modes: Mode[];
   problem: ToolProblem | null;
   checked_at: Date;
 }
@@ -125,7 +122,7 @@ export async function listTools(
     const rows = await c.query<
       Omit<ToolRow, 'sealed'> & { projects: { slug: string; name: string }[] }
     >(
-      `select t.id, t.account_id, t.kind, t.label, t.address, t.identity, t.places,
+      `select t.id, t.account_id, t.kind, t.label, t.address, t.identity, t.places, t.modes,
          t.problem, t.checked_at,
          coalesce((select jsonb_agg(jsonb_build_object('slug', p.slug, 'name', p.name) order by p.name)
            from projects p where p.id in (select project_id from project_tools where tool_id = t.id
@@ -135,12 +132,13 @@ export async function listTools(
     );
     return {
       kinds: deps.hosts.map(
-        ({ id, name, categories, selfHosted, signIn, keyPage, agent, sites }) => ({
+        ({ id, name, categories, selfHosted, signIn, testKey, keyPage, agent, sites }) => ({
           id,
           name,
           categories: [...categories],
           selfHosted,
           signIn: signIn ?? false,
+          testKey: testKey ?? false,
           keyPage,
           reads: [
             ...new Set((agent?.tools ?? []).map((t) => t.reads)),
@@ -158,12 +156,23 @@ export async function listTools(
         address: r.address,
         identity: r.identity,
         places: r.places,
+        modes: r.modes,
         problem: r.problem,
         checkedAt: r.checked_at.toISOString(),
         projects: r.projects,
       })),
     };
   });
+}
+
+/** What is sealed for a kind of tool; empty when nothing was given. `before`: what it replaces. */
+function keyGiven(
+  host: ToolHost,
+  given: { user: string; key: string; testKey: string },
+  before?: string,
+): string {
+  if (host.testKey) return given.key || given.testKey ? keysOf(given, before) : '';
+  return given.key ? keyOf(host.signIn ? given.user : '', given.key) : '';
 }
 
 /** Connects an account: the key is tried at the tool first, and kept only when it answers (C1). */
@@ -177,7 +186,8 @@ export async function connectTool(
   const host = hostOf(deps, parsed.data.kind);
   const address = host.selfHosted ? checkAddress(parsed.data.address) : null;
   if (host.selfHosted && !address) throw new AppError('tool_address_refused', 422);
-  const key = keyOf(host.signIn ? parsed.data.user : '', parsed.data.key);
+  const key = keyGiven(host, parsed.data);
+  if (!key) throw new AppError('tool_invalid', 422);
   const probe = await host.probe({ key, address }).catch(refuse);
   return withAccount(deps.db, person.id, async (c) => {
     const known = await c.query<{ label: string }>(
@@ -190,8 +200,8 @@ export async function connectTool(
     const id = inserted.rows[0]!.id;
     const label = freeLabel(parsed.data.label || host.name, taken);
     await c.query(
-      `insert into tool_accounts (id, account_id, kind, label, address, sealed, identity, places)
-       values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      `insert into tool_accounts (id, account_id, kind, label, address, sealed, identity, places, modes)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
       [
         id,
         person.id,
@@ -201,6 +211,7 @@ export async function connectTool(
         deps.vault.seal(key, sealContext(person.id, id)),
         probe.identity.slice(0, 200),
         JSON.stringify(probe.places),
+        probe.modes ?? [],
       ],
     );
     await recordJournal(c, {
@@ -224,12 +235,14 @@ export async function checkTool(deps: ToolsDeps, person: Person, id: string): Pr
   await withAccount(deps.db, person.id, (c) =>
     c.query(
       `update tool_accounts set problem = $2, checked_at = now(),
-         identity = coalesce($3, identity), places = coalesce($4::jsonb, places) where id = $1`,
+         identity = coalesce($3, identity), places = coalesce($4::jsonb, places),
+         modes = coalesce($5, modes) where id = $1`,
       [
         row.id,
         result.problem,
         result.probe?.identity.slice(0, 200) ?? null,
         result.probe ? JSON.stringify(result.probe.places) : null,
+        result.probe ? (result.probe.modes ?? []) : null,
       ],
     ),
   );
@@ -246,10 +259,10 @@ export async function replaceKey(
   input: unknown,
 ): Promise<void> {
   const row = await toolRow(deps.db, person, id);
-  const parsed = NewTool.pick({ key: true, user: true }).safeParse(input);
-  if (!parsed.success) throw new AppError('tool_key_refused', 422);
+  const parsed = NewTool.pick({ key: true, testKey: true, user: true }).safeParse(input);
   const host = hostOf(deps, row.kind);
-  const key = keyOf(host.signIn ? parsed.data.user : '', parsed.data.key);
+  const key = parsed.success ? keyGiven(host, parsed.data, accessOf(deps, row).key) : '';
+  if (!key) throw new AppError('tool_key_refused', 422);
   const probe = await host.probe({ key, address: row.address }).catch(refuse);
   await withAccount(deps.db, person.id, async (c) => {
     const used = await c.query<{ place: string | null }>(
@@ -260,13 +273,14 @@ export async function replaceKey(
     if (used.rows.some((u) => !probe.places.some((p) => p.id === u.place)))
       throw new AppError('tool_other_account', 409);
     await c.query(
-      `update tool_accounts set sealed = $2, identity = $3, places = $4, problem = null,
-         checked_at = now() where id = $1`,
+      `update tool_accounts set sealed = $2, identity = $3, places = $4, modes = $5,
+         problem = null, checked_at = now() where id = $1`,
       [
         row.id,
         deps.vault.seal(key, sealContext(person.id, row.id)),
         probe.identity.slice(0, 200),
         JSON.stringify(probe.places),
+        probe.modes ?? [],
       ],
     );
     await recordJournal(c, {
@@ -277,6 +291,44 @@ export async function replaceKey(
       data: { kind: row.kind },
     });
   });
+  await giveKeyAgain(deps, person, row);
+}
+
+/** The applications that hold this account's own key receive the new one (spec 047). */
+async function giveKeyAgain(deps: ToolsDeps, person: Person, former: ToolRow): Promise<void> {
+  const tool = await toolRow(deps.db, person, former.id);
+  const { opens } = hostOf(deps, tool.kind);
+  const uses = await withAccount(deps.db, person.id, async (c) => {
+    const found = await c.query<ChoiceRow & { project_id: string; slug: string }>(
+      `select u.*, t.modes, p.slug from project_tools u join projects p on p.id = u.project_id
+       join tool_accounts t on t.id = u.tool_id
+       where u.tool_id = $1`,
+      [tool.id],
+    );
+    return found.rows;
+  });
+  for (const use of uses) {
+    const opening = opens?.[use.category];
+    if (!opening?.holdsKey) continue;
+    const opened = await opening
+      .open(accessOf(deps, tool), {
+        name: `pono-${use.slug}`,
+        place: use.place ?? '',
+        domain: (await deps.liveHost?.(use.project_id)) ?? null,
+        sender: use.sender,
+      })
+      .catch(refuse);
+    await give(deps, person, use.slug, use.category, opened);
+    // The new key may be another account's: it calls the application itself, the former no longer.
+    await removeBells(deps, opening, accessOf(deps, former), use.bells);
+    await withAccount(deps.db, person.id, (c) =>
+      c.query("update project_tools set bells = '{}' where project_id = $1 and category = $2", [
+        use.project_id,
+        use.category,
+      ]),
+    );
+    await setBells(deps, person.id, use.project_id);
+  }
 }
 
 /** Forgets an account. One that a project uses stays (C10): the console names the projects. */
@@ -300,6 +352,8 @@ export async function removeTool(deps: ToolsDeps, person: Person, id: string): P
   });
 }
 
+type Bells = Partial<Record<Scope, { url: string; id: string | null }>>;
+
 interface ChoiceRow {
   category: Category;
   tool_id: string;
@@ -308,6 +362,10 @@ interface ChoiceRow {
   issued_id: string | null;
   page: string | null;
   agent_reads: boolean;
+  /** The addresses the tool calls, by scope; `id` at the tool, null when it would not. */
+  bells: Bells;
+  /** The keys its account holds, for a tool with two. */
+  modes: Mode[];
 }
 
 export async function choicesOf(
@@ -317,7 +375,9 @@ export async function choicesOf(
 ): Promise<ChoiceRow[]> {
   return withAccount(db, accountId, async (c) => {
     const found = await c.query<ChoiceRow>(
-      'select category, tool_id, place, sender, issued_id, page, agent_reads from project_tools where project_id = $1',
+      `select u.category, u.tool_id, u.place, u.sender, u.issued_id, u.page, u.agent_reads, u.bells,
+         t.modes
+       from project_tools u join tool_accounts t on t.id = u.tool_id where u.project_id = $1`,
       [projectId],
     );
     return found.rows;
@@ -334,6 +394,10 @@ export interface ChosenTool {
   page: string | null;
   /** What went wrong the last time the account was tried. */
   problem: string | null;
+  /** The keys the account holds, for a tool with two (spec 047). */
+  modes: Mode[];
+  /** The names under which the application received what the tool opened. */
+  gives: string[];
   chosenAt: Date;
 }
 
@@ -344,8 +408,8 @@ export async function chosenTools(
   projectId: string,
 ): Promise<ChosenTool[]> {
   const found = await withAccount(deps.db, accountId, (c) =>
-    c.query<Omit<ChosenTool, 'name' | 'chosenAt'> & { chosen_at: Date }>(
-      `select p.category, t.kind, t.label as account, p.page, t.problem, p.chosen_at
+    c.query<Omit<ChosenTool, 'name' | 'gives' | 'chosenAt'> & { chosen_at: Date }>(
+      `select p.category, t.kind, t.label as account, p.page, t.problem, t.modes, p.chosen_at
        from project_tools p join tool_accounts t on t.id = p.tool_id
        where p.project_id = $1 order by p.chosen_at, p.category`,
       [projectId],
@@ -354,18 +418,34 @@ export async function chosenTools(
   return found.rows.map(({ chosen_at, ...row }) => ({
     ...row,
     name: deps.hosts.find((h) => h.id === row.kind)?.name ?? row.kind,
+    gives: Object.values(GIVES[row.category]?.names ?? {}),
     chosenAt: chosen_at,
   }));
 }
 
+/** The addresses a tool of this category must call, one per version that answers and has its key. */
+const bellsOf = (
+  { category, modes }: Pick<ChoiceRow, 'category' | 'modes'>,
+  sites: Partial<Record<Scope, string>>,
+) => {
+  const gives = GIVES[category];
+  return (gives?.bell ? gives.scopes : []).flatMap((scope) => {
+    const site = modes.includes(scope === 'production' ? 'live' : 'test') && sites[scope];
+    return site ? [{ scope, url: `${site.replace(/\/$/, '')}${gives!.bell}` }] : [];
+  });
+};
+
 /** What a project uses in each category. */
 export async function projectTools(
-  deps: Pick<ToolsDeps, 'db'>,
+  deps: Pick<ToolsDeps, 'db' | 'addresses'>,
   person: Pick<Person, 'id'>,
   slug: string,
 ): Promise<ProjectToolsResponse> {
   const project = await findProject(deps.db, person.id, slug);
   const rows = await choicesOf(deps.db, person.id, project.id);
+  const sites = rows.some((r) => GIVES[r.category]?.bell)
+    ? ((await deps.addresses?.(project.id)) ?? {})
+    : {};
   return {
     choices: TOOL_CATEGORIES.flatMap((category) => {
       const row = rows.find((r) => r.category === category);
@@ -377,6 +457,11 @@ export async function projectTools(
               place: row.place,
               sender: row.sender,
               page: row.page,
+              bells: bellsOf(row, sites).map(({ scope, url }) => ({
+                scope,
+                url,
+                set: row.bells[scope]?.url === url && row.bells[scope].id !== null,
+              })),
               agentReads: row.agent_reads,
             },
           ]
@@ -403,7 +488,7 @@ export async function saveChoice(
       `insert into project_tools (project_id, account_id, category, tool_id, place, sender, issued_id, page)
        values ($1, $2, $3, $4, $5, $6, $7, $8)
        on conflict (project_id, category) do update set tool_id = excluded.tool_id,
-         place = excluded.place, sender = excluded.sender, issued_id = excluded.issued_id,
+         place = excluded.place, sender = excluded.sender, issued_id = excluded.issued_id, bells = '{}',
          page = excluded.page, chosen_at = now()`,
       [
         project.id,
@@ -426,17 +511,108 @@ export async function saveChoice(
   });
 }
 
+/** The tool stops calling the application; one that does not answer never blocks. */
+async function removeBells(
+  deps: ToolsDeps,
+  opening: Opening | undefined,
+  access: ToolAccess,
+  bells: Bells,
+): Promise<void> {
+  for (const [scope, made] of Object.entries(bells))
+    if (made.id)
+      await opening?.bell
+        ?.remove(access, { scope: scope as Scope, id: made.id })
+        .catch((error: unknown) => deps.onFailure?.('tool_revoke_failed', error));
+}
+
 /** Undoes what a choice made at its tool; a tool that does not answer never blocks. */
 async function closeChoice(deps: ToolsDeps, accountId: string, choice: ChoiceRow): Promise<void> {
-  if (!choice.issued_id) return;
+  if (!choice.issued_id && !Object.keys(choice.bells).length) return;
   try {
     const row = await toolRow(deps.db, { id: accountId }, choice.tool_id);
-    await hostOf(deps, row.kind).opens?.[choice.category]?.close?.(
-      accessOf(deps, row),
-      choice.issued_id,
-    );
+    const opening = hostOf(deps, row.kind).opens?.[choice.category];
+    const access = accessOf(deps, row);
+    await removeBells(deps, opening, access, choice.bells);
+    if (choice.issued_id) await opening?.close?.(access, choice.issued_id);
   } catch (error) {
     deps.onFailure?.('tool_revoke_failed', error);
+  }
+}
+
+/** Gives the application what a tool opened: all of it or nothing, each version its own. */
+async function give(
+  deps: ToolsDeps,
+  person: Person,
+  slug: string,
+  category: Category,
+  opened: Opened,
+): Promise<void> {
+  const gives = GIVES[category];
+  if (!gives) return;
+  const given = Object.entries(gives.names).flatMap(([slot, name]) => {
+    const found = opened.values[slot];
+    if (!found) throw new AppError('tool_unreachable', 422);
+    const { value, ...rest } = found;
+    return gives.scopes.map((scope) => ({
+      name,
+      scope,
+      ...rest,
+      value: typeof value === 'string' ? value : value[scope],
+    }));
+  });
+  for (const { value, ...secret } of given)
+    if (value === undefined) await dropSecret(deps, person, slug, secret);
+    else await setSecret(deps.secrets, person, slug, { ...secret, value });
+}
+
+async function dropSecret(
+  deps: ToolsDeps,
+  person: Person,
+  slug: string,
+  { name, scope }: { name: string; scope: Scope },
+): Promise<void> {
+  await removeSecret(deps.secrets, person, slug, { name, scope }).catch((error) => {
+    // The person may have removed it already.
+    if (!(error instanceof AppError && error.code === 'not_found')) throw error;
+  });
+}
+
+/**
+ * The tools that must call the application learn its addresses (spec 047): after a choice, a new key,
+ * and each time a version answers. Set once per address; a tool that refuses leaves it to the person.
+ */
+export async function setBells(
+  deps: ToolsDeps,
+  accountId: string,
+  projectId: string,
+): Promise<void> {
+  const rows = (await choicesOf(deps.db, accountId, projectId)).filter(
+    (r) => GIVES[r.category]?.bell,
+  );
+  if (!rows.length) return;
+  const sites = (await deps.addresses?.(projectId)) ?? {};
+  for (const row of rows) {
+    const tool = await toolRow(deps.db, { id: accountId }, row.tool_id);
+    const opening = hostOf(deps, tool.kind).opens?.[row.category];
+    const bell = opening?.bell;
+    if (!bell) continue;
+    const access = accessOf(deps, tool);
+    for (const { scope, url } of bellsOf(row, sites)) {
+      const before = row.bells[scope];
+      if (before?.id && before.url === url) continue;
+      const id = await bell.set(access, { scope, url }).catch((error: unknown) => {
+        deps.onFailure?.('tool_bell_failed', error);
+        return null;
+      });
+      await withAccount(deps.db, accountId, (c) =>
+        c.query(
+          `update project_tools set bells = bells || $3::jsonb
+           where project_id = $1 and category = $2`,
+          [projectId, row.category, JSON.stringify({ [scope]: { url, id } })],
+        ),
+      );
+      if (before) await removeBells(deps, opening, access, { [scope]: before });
+    }
   }
 }
 
@@ -489,16 +665,7 @@ export async function chooseTool(
     .catch(refuse);
   const there = opened.place ?? place;
   try {
-    const given = Object.entries(gives.names).map(([slot, name]) => {
-      const value = opened.values[slot];
-      // All of them or none: the values the application has stay whole.
-      if (!value) throw new AppError('tool_unreachable', 422);
-      return { name, ...value };
-    });
-    for (const secret of given) {
-      for (const scope of gives.scopes)
-        await setSecret(deps.secrets, person, slug, { ...secret, scope });
-    }
+    await give(deps, person, slug, category, opened);
     await saveChoice(deps, person, project, category, tool, {
       place: there.id,
       sender,
@@ -518,6 +685,7 @@ export async function chooseTool(
       ]),
     );
   if (before) await closeChoice(deps, person.id, before);
+  await setBells(deps, person.id, project.id);
 }
 
 /** The project stops using an account; what was made for it goes with its secrets. */
@@ -537,14 +705,8 @@ export async function leaveTool(
   if (!choice) throw new AppError('not_found', 404);
   await closeChoice(deps, person.id, choice);
   const gives = GIVES[category];
-  const given = Object.values(gives?.names ?? {}).flatMap((name) =>
-    (gives?.scopes ?? []).map((scope) => ({ name, scope })),
-  );
-  for (const { name, scope } of given)
-    await removeSecret(deps.secrets, person, slug, { name, scope }).catch((error) => {
-      // The person may have removed it already.
-      if (!(error instanceof AppError && error.code === 'not_found')) throw error;
-    });
+  for (const name of Object.values(gives?.names ?? {}))
+    for (const scope of gives?.scopes ?? []) await dropSecret(deps, person, slug, { name, scope });
   await withAccount(deps.db, person.id, async (c) => {
     await c.query('delete from project_tools where project_id = $1 and category = $2', [
       project.id,
@@ -584,155 +746,4 @@ export async function chooseDatabase(
   const place = placeFor(tool.places, input.place);
   if (!place) throw new AppError('tool_place_missing', 422);
   await saveChoice(deps, person, project, 'database', tool, { place: place.id });
-}
-
-export interface DatabaseAccess extends ToolAccess {
-  kind: string;
-  place: string;
-}
-
-/**
- * The account a project's databases live on, found from the project or from one of its databases;
- * null means Pono's own. For the database hosts only, never an answer of the API.
- */
-export async function databaseAccess(
-  deps: Pick<ToolsDeps, 'db' | 'vault'>,
-  of: { projectId: string } | { databaseId: string },
-): Promise<DatabaseAccess | null> {
-  const row = await withSystem(deps.db, async (c) => {
-    const found = await c.query<ToolRow & { place: string }>(
-      'projectId' in of
-        ? `select t.*, u.place from project_tools u join tool_accounts t on t.id = u.tool_id
-           where u.category = 'database' and u.project_id = $1`
-        : // Half-way to the person's account (spec 030), only the databases already there.
-          `select t.*, u.place from (
-             select tool_id, place from project_tools where category = 'database' and project_id =
-               (select r.project_id from project_resources r where r.external_id = $1
-                and r.step in ('database_production', 'database_staging') limit 1)
-             union all select tool_id, place from database_moves where $1 = any (moved)
-           ) u join tool_accounts t on t.id = u.tool_id limit 1`,
-      ['projectId' in of ? of.projectId : of.databaseId],
-    );
-    return found.rows[0];
-  });
-  return row ? { ...accessOf(deps, row), kind: row.kind, place: row.place } : null;
-}
-
-/** Where a project is released (spec 025). The key never leaves Pono's server. */
-export interface ProjectHosting {
-  toolId: string;
-  kind: string;
-  /** The host's name, and the person's own label for the account. */
-  name: string;
-  label: string;
-  place: string;
-  placeName: string;
-  agentReads: boolean;
-  access: ToolAccess;
-  sites: SiteHost;
-}
-
-/** The hosting account a project chose; null when none, or when its kind makes no site. */
-export async function projectHosting(
-  deps: Pick<ToolsDeps, 'db' | 'vault' | 'hosts'>,
-  projectId: string,
-): Promise<ProjectHosting | null> {
-  const row = await withSystem(deps.db, async (c) => {
-    const found = await c.query<ToolRow & { place: string; agent_reads: boolean }>(
-      `select t.*, u.place, u.agent_reads from project_tools u
-       join tool_accounts t on t.id = u.tool_id
-       where u.project_id = $1 and u.category = 'hosting'`,
-      [projectId],
-    );
-    return found.rows[0];
-  });
-  const host = row && deps.hosts.find((h) => h.id === row.kind);
-  if (!row || !host?.sites) return null;
-  return {
-    toolId: row.id,
-    kind: row.kind,
-    name: host.name,
-    label: row.label,
-    place: row.place,
-    placeName: row.places.find((p) => p.id === row.place)?.name ?? '',
-    agentReads: row.agent_reads,
-    access: accessOf(deps, row),
-    sites: host.sites,
-  };
-}
-
-/** Where the person sees the errors of a project at their own tracker; null when none (spec 028b). */
-export async function projectTracker(
-  deps: Pick<ToolsDeps, 'db' | 'hosts'>,
-  projectId: string,
-): Promise<{ name: string; page: string } | null> {
-  const row = await withSystem(deps.db, async (c) => {
-    const found = await c.query<{ kind: string; page: string | null }>(
-      `select t.kind, u.page from project_tools u join tool_accounts t on t.id = u.tool_id
-       where u.project_id = $1 and u.category = 'errors'`,
-      [projectId],
-    );
-    return found.rows[0];
-  });
-  return row?.page ? { name: hostOf(deps, row.kind).name, page: row.page } : null;
-}
-
-/** What the audience tools Pono knows would measure, each figure with the tools that give it (spec 042). */
-export function offeredMeasures(deps: Pick<ToolsDeps, 'hosts'>) {
-  const offered = new Map<
-    string,
-    { measure: ProjectAudience['measures'][number]; tools: string[] }
-  >();
-  for (const { name, audience } of deps.hosts)
-    for (const measure of audience?.measures ?? []) {
-      const known = offered.get(measure.key);
-      if (known) known.tools.push(name);
-      else offered.set(measure.key, { measure, tools: [name] });
-    }
-  return [...offered.values()];
-}
-
-/** The audience tool a project chose, ready to be read (spec 041); null when none. */
-export interface ProjectAudience {
-  name: string;
-  page: string | null;
-  /** The account and its site: figures read elsewhere are not those of this project any more. */
-  source: string;
-  chosenAt: Date;
-  measures: readonly Measure[];
-  read(now: MeasurePeriod, before: MeasurePeriod): Promise<MeasureReading>;
-}
-
-export async function projectAudience(
-  deps: Pick<ToolsDeps, 'db' | 'vault' | 'hosts'>,
-  projectId: string,
-): Promise<ProjectAudience | null> {
-  const row = await withSystem(deps.db, async (c) => {
-    const found = await c.query<
-      ToolRow & { place: string; page: string | null; chosen_at: Date; slug: string }
-    >(
-      `select t.*, u.place, u.page, u.chosen_at, p.slug from project_tools u
-       join tool_accounts t on t.id = u.tool_id join projects p on p.id = u.project_id
-       where u.project_id = $1 and u.category = 'audience'`,
-      [projectId],
-    );
-    return found.rows[0];
-  });
-  const host = row && deps.hosts.find((h) => h.id === row.kind);
-  if (!row || !host?.audience) return null;
-  const { audience } = host;
-  return {
-    name: host.name,
-    page: row.page,
-    source: `${row.id} ${row.place}`,
-    chosenAt: row.chosen_at,
-    measures: audience.measures,
-    read: (now, before) =>
-      audience.read(accessOf(deps, row), {
-        name: `pono-${row.slug}`,
-        place: row.place,
-        now,
-        before,
-      }),
-  };
 }

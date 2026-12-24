@@ -229,6 +229,7 @@ const TOOL_REFUSED: Record<string, string> = {
   tool_site_exists: 'a site of this project already lives on its hosting account',
   tool_key_refused: 'the account refuses its key: it must be replaced in Connections',
   tool_key_limited: "the account's key lacks rights: it must be replaced in Connections",
+  tool_key_mode: 'the account holds a real key where a test one is expected, or the reverse',
   tool_unreachable: 'the tool did not answer as expected: try again later',
   tool_address_refused: "the account's address no longer answers as a public site",
   tool_database_fixed:

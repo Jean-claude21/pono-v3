@@ -462,7 +462,7 @@ export const TOOLS = [
   {
     name: 'choose_tool',
     description:
-      "Which of the person's linked accounts a project uses for one need: hosting, email, errors, audience. Without an account, lists the accounts that can serve and where they put things. With one, chooses it; remove stops using it. Only on the person's word in this conversation. An account is linked in the console, never here: no key in the chat. Databases are chosen when the project is created, then moved with handover.",
+      "Which of the person's linked accounts a project uses for one need: hosting, email, payment, errors, audience. Without an account, lists the accounts that can serve and where they put things. With one, chooses it; remove stops using it. Only on the person's word in this conversation. An account is linked in the console, never here: no key in the chat. Databases are chosen when the project is created, then moved with handover.",
     inputSchema: {
       type: 'object',
       properties: {
@@ -1039,6 +1039,7 @@ const TOOL_CATEGORY = {
   hosting: 'hosting',
   database: 'databases',
   email: 'e-mails',
+  payment: 'payments (only if the application sells)',
   errors: 'error tracking (optional, Pono already watches)',
   audience: 'audience measurement (optional)',
 } as const satisfies Record<ToolCategory, string>;
@@ -1470,6 +1471,12 @@ export function releaseText(read: ProjectReleasesResponse, link: string): string
   return lines.join('\n');
 }
 
+const KEY_MODE = { test: 'a test key', live: 'a real key' } as const;
+const VERSION = {
+  development: 'the test version (test mode)',
+  production: 'the live version (real money)',
+} as const;
+
 /** The linked accounts that can serve a need, and where they put things (spec 045); never a key. */
 export function toolOptionsText(
   tools: ToolsResponse,
@@ -1477,7 +1484,8 @@ export function toolOptionsText(
   category: ToolCategory,
   link: string,
 ): string {
-  const current = chosen.choices.find((c) => c.category === category)?.tool;
+  const used = chosen.choices.find((c) => c.category === category);
+  const current = used?.tool;
   const able = tools.accounts.filter((a) => a.categories.includes(category));
   const kinds = tools.kinds.filter((k) => k.categories.includes(category)).map((k) => k.name);
   return [
@@ -1486,8 +1494,16 @@ export function toolOptionsText(
       : `No linked account can serve for ${TOOL_CATEGORY[category]}.`,
     ...able.map(
       (a) =>
-        `- ${a.label}${a.id === current ? ' (used now)' : ''}: ${a.places.map((p) => p.name || (p.fresh ? 'a new one' : p.id)).join(', ') || 'no place to put anything'}${a.problem ? `, key to check (${a.problem})` : ''}`,
+        `- ${a.label}${a.id === current ? ' (used now)' : ''}: ${a.modes.length ? a.modes.map((mode) => KEY_MODE[mode]).join(', ') : a.places.map((p) => p.name || (p.fresh ? 'a new one' : p.id)).join(', ') || 'no place to put anything'}${a.problem ? `, key to check (${a.problem})` : ''}`,
     ),
+    ...(used?.bells ?? []).map((b) =>
+      b.set
+        ? `The tool calls the application on its own (${VERSION[b.scope]}).`
+        : `To do by the person, at the tool: add this webhook address for ${VERSION[b.scope]}: ${b.url}`,
+    ),
+    ...(category === 'payment' && used && !used.bells.length
+      ? ['Once a version is online, Pono gives the webhook address, or adds it itself when it can.']
+      : []),
     `Pono knows ${kinds.join(', ')} for this. The person links an account in the console: ${link}.`,
   ].join('\n');
 }

@@ -1,20 +1,22 @@
-# payments — take payments with Moneroo
+# payments — take payments through the account chosen in Pono
 
-Mobile money and cards through Moneroo's hosted checkout. The site never sees a card or a PIN.
+Moneroo or Stripe today: mobile money and cards through the provider's hosted checkout. The site never sees a card or a PIN, and
+its code never says which provider: the person chooses it in Pono, and may change it.
 
-- `createOrder(db(), { label, amount, currency, email, name })` on the server: the amount is an
-  integer in the currency's unit, taken from the server's own prices, never from the browser;
-- `<PayButton order={id} />` opens Moneroo's checkout for that order;
-- `/payments/return` says « Payment confirmed » **only** once Moneroo verified it; otherwise « we are
-  confirming » (the return address proves nothing);
-- `/api/payments/webhook`: the signature (`X-Moneroo-Signature`, HMAC-SHA256 of the raw body) is
-  checked, then the payment is verified again with Moneroo: status success, our order in its
-  metadata, same currency, at least the amount due. A payment is recorded once (`payments.provider_id`
-  unique), then the order is paid. The return page goes through the same confirmation.
+- `createOrder(db(), { label, amount, currency, email, name })` on the server. The amount is an integer
+  in the currency's **smallest unit**: 1250 for 12.50 EUR, 5000 for 5000 XOF. It comes from the server's
+  own prices, never from the browser;
+- `<PayButton order={id} />` opens the checkout for that order;
+- `/payments/return` says « Payment confirmed » **only** once the provider confirmed it; otherwise « we
+  are confirming » (the return address proves nothing);
+- `/api/payments/webhook` is a doorbell: only the payment's id is read, for a payment opened here, and the
+  provider is asked. Paid, same currency, at least the amount due: recorded once, the order is paid. An
+  invented call pays nothing, so there is no signing secret to keep.
 
 ## Needs
 
-The ready feature **database** (copy it first).
+The ready feature **database** (copy it first). A payment account linked and chosen in Pono: the tool
+`choose_tool`, category `payment`, or the console. Until then the button says payment is not set up yet.
 
 ## Copy
 
@@ -29,20 +31,18 @@ sells: it creates the order on the server and shows `PayButton`.
 application). Add to the list of `src/figures.ts` `paidOrders`, and `takenIn('XOF')` for each currency
 the application sells in: Pono then shows them.
 
-## Secrets (ask with `request_secret`, never in the chat; service `api.moneroo.io`)
+## Secrets (given by Pono with the choice: do not ask for them, never write them)
 
-| Name                     | What                                                        |
-| ------------------------ | ----------------------------------------------------------- |
-| `MONEROO_SECRET_KEY`     | the secret key of the person's Moneroo app (test key first) |
-| `MONEROO_WEBHOOK_SECRET` | the signing secret of the webhook set in Moneroo            |
-
-In Moneroo, the webhook address is `<site address>/api/payments/webhook`, event `payment.success`.
+| Name                 | What                                                          |
+| -------------------- | ------------------------------------------------------------- |
+| `PAYMENT_WITH`       | the provider                                                  |
+| `PAYMENT_SECRET_KEY` | its key: a test key for the test version, the real one online |
 
 ## Legal
 
-Add to `processors` in `src/site.ts`: `{ name: 'Moneroo', country, purpose: { fr: 'paiements en
-ligne', en: 'online payments' } }`, with the country Moneroo's own legal notice gives (read it, never
-guess), and to `dataUses`:
+Add the provider chosen to `processors` in `src/site.ts`: `{ name, country, purpose: { fr: 'paiements en
+ligne', en: 'online payments' } }`, with the country its own legal notice gives (read it, never guess),
+and to `dataUses`:
 
 ```ts
 {

@@ -42,7 +42,7 @@ describe('the starter and the ready features (023)', () => {
       { id: 'errors', summary: 'tell Pono what breaks online' },
       { id: 'figures', summary: "tell the application's own figures" },
       { id: 'hosting', summary: 'put the application online' },
-      { id: 'payments', summary: 'take payments with Moneroo' },
+      { id: 'payments', summary: 'take payments through the account chosen in Pono' },
     ]);
     const paths = readyFeatureFiles().map((f) => f.path);
     expect(paths).toContain('.pono/features/contact/files/src/routes/contact.tsx');

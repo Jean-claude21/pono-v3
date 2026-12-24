@@ -1,7 +1,8 @@
 import { db, type Queryable } from '@/platform/db.ts';
 import type { Figure, Period } from '@/platform/figures.ts';
+import { unitsIn } from '@/platform/payments.ts';
 
-/** The orders paid over a period, by the day of the payment, and what they brought in one currency. */
+/** The orders paid over a period, by the day of the payment, and what they brought (smallest unit) in one currency. */
 export async function paidOver(
   on: Queryable,
   { from, to }: Period,
@@ -30,5 +31,5 @@ export const takenIn = (currency: string): Figure => ({
   unit: 'money',
   currency,
   better: 'up',
-  read: async (period) => (await paidOver(db(), period, currency)).amount,
+  read: async (period) => (await paidOver(db(), period, currency)).amount / unitsIn(currency),
 });

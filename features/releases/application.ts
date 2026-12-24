@@ -54,6 +54,8 @@ export interface ReleasesDeps {
   capture?: ((address: string) => Promise<{ bytes: Buffer; mime: string } | null>) | undefined;
   /** A release failed: it waits for the person. Never awaited long. */
   onFailed?: (event: { accountId: string; releaseId: string }) => Promise<unknown>;
+  /** A version answers at its address (spec 047): its tools may have to know. */
+  onLive?: (event: { accountId: string; projectId: string }) => Promise<unknown>;
   /** What watches the release everyone sees (spec 028). */
   watch?: {
     /** The variables by which the live site tells its errors; never given to the test release. */
@@ -638,6 +640,9 @@ async function check(deps: ReleasesDeps, row: ReleaseRow, address: string): Prom
     });
   if (!(await move(deps, row, ['checking'], 'live'))) return;
   await journal(deps, row, 'pono', 'release.live');
+  await deps
+    .onLive?.({ accountId: row.account_id, projectId: row.project_id })
+    .catch((error: unknown) => deps.onFailure?.('release_told', error));
   if (row.stage === 'production')
     await deps.watch
       ?.online({
@@ -852,6 +857,24 @@ export async function siteExists(deps: Pick<ReleasesDeps, 'db'>, projectId: stri
       [projectId],
     );
     return found.rowCount === 1;
+  });
+}
+
+/** Where the versions of a project answer now, by what their keys are called (spec 047). */
+export async function siteAddresses(
+  deps: Pick<ReleasesDeps, 'db'>,
+  projectId: string,
+): Promise<{ development?: string; production?: string }> {
+  return withSystem(deps.db, async (c) => {
+    const found = await c.query<{ stage: Stage; address: string }>(
+      `select s.stage, s.address from release_sites s
+       where s.project_id = $1 and s.address is not null and exists (select 1 from releases r
+         where r.project_id = s.project_id and r.stage = s.stage and r.state = 'live')`,
+      [projectId],
+    );
+    return Object.fromEntries(
+      found.rows.map((r) => [r.stage === 'production' ? 'production' : 'development', r.address]),
+    );
   });
 }
 
