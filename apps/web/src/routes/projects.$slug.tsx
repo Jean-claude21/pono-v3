@@ -32,7 +32,7 @@ import { Pane, pageSearch, tabOf, Views, type PageTab } from '@/shell/Tabs.tsx';
 import { usePageSearch } from '@/shell/usePageSearch.ts';
 import { needsPerson } from '@/specs/labels.ts';
 import type { RequestDraft } from '@/specs/RequestBox.tsx';
-import { SpecsPane } from '@/specs/SpecsPane.tsx';
+import { isBoard, SpecsPane } from '@/specs/SpecsPane.tsx';
 import { ProjectSkills } from '@/skills/ProjectSkills.tsx';
 import { ProjectMap } from '@/tools/ProjectMap.tsx';
 import { ProjectTools } from '@/tools/ProjectTools.tsx';
@@ -131,6 +131,8 @@ function ProjectSheet() {
   useEffect(() => {
     const target = ANCHOR[window.location.hash];
     if (ready && target) at.go(target, true);
+    else if (ready && at.tab === 'plan' && at.view === 'board')
+      at.go({ tab: 'specs', view: 'board' }, true);
     // Once, on arrival: the anchor is an address, not a state.
   }, []);
 
@@ -186,6 +188,7 @@ function ProjectSheet() {
   ];
   const tab = tabOf(at.tab, items);
   const setView = (view: string) => at.go({ tab, view }, true);
+  const board = tab === 'specs' && isBoard(at.view);
   const tools: PageTab[] = [
     { key: 'tools', label: m.connections_tools() },
     { key: 'map', label: m.tools_map() },
@@ -198,7 +201,11 @@ function ProjectSheet() {
   const unavailable = <p className="box pg-empty">{m.error_network()}</p>;
 
   return (
-    <Shell {...frame} tabs={{ items, current: tab, onSelect: (key) => at.go({ tab: key }) }}>
+    <Shell
+      {...frame}
+      tabs={{ items, current: tab, onSelect: (key) => at.go({ tab: key }) }}
+      full={board && specs !== null}
+    >
       <Pane on={tab === 'overview'}>
         {specs ? (
           <Overview
@@ -218,13 +225,18 @@ function ProjectSheet() {
           slug={slug}
           read={read}
           view={tab === 'plan' ? at.view : undefined}
-          onView={setView}
+          onView={(view) =>
+            // One board per project: the plan's joins the specs (spec 053).
+            view === 'board' ? at.go({ tab: 'specs', view }) : setView(view)
+          }
         />
       </Pane>
       <Pane on={tab === 'specs'}>
         {specs ? (
           <SpecsPane
-            slug={slug}
+            project={project}
+            read={read}
+            on={board}
             list={specs}
             works={works}
             view={tab === 'specs' ? at.view : undefined}

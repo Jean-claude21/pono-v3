@@ -9,6 +9,8 @@ import {
   type WaitingKind,
 } from './domain.ts';
 
+import type { BoardFacts } from './board.ts';
+
 /** Sends one e-mail (an adapter chosen in main.ts); throws when the service refuses. */
 export interface Mailer {
   send(message: {
@@ -31,6 +33,8 @@ export interface InboxDeps {
   wakeAt?: (at: Date) => void;
   /** What other features have waiting for the person, each with its key: failed releases (025). */
   others?: (accountId: string) => Promise<Waiting[]>;
+  /** What is online, and what it changed, for the board (spec 053). */
+  board?: BoardFacts;
 }
 
 const STOPPED = ['done', 'stopped', 'interrupted', 'failed'];

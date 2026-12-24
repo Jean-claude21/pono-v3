@@ -1,14 +1,21 @@
 import { Hono } from 'hono';
-import type { SpecDetailResponse, SpecListResponse, SpecResponse } from '@pono/contracts';
+import type {
+  SpecDetailResponse,
+  SpecFilesResponse,
+  SpecListResponse,
+  SpecResponse,
+} from '@pono/contracts';
 import { requireSession, sameOrigin, type AccountEnv } from '@pono/accounts';
 import { AppError, type Database } from '@pono/platform';
 import {
   decideSpec,
+  filesOf,
   listSpecs,
   moveFirst,
   proposeSpec,
   setIndependent,
   specOf,
+  startOn,
   type Spec,
   type SpecsDeps,
 } from './application.ts';
@@ -57,6 +64,7 @@ export const specView = (spec: Spec): SpecResponse => ({
   autostart: spec.autostart
     ? { at: spec.autostart.at?.toISOString() ?? null, held: spec.autostart.held }
     : null,
+  notBefore: spec.notBefore?.toISOString() ?? null,
   verdict: spec.verdict ? { ...spec.verdict, at: spec.verdict.at.toISOString() } : null,
   review: spec.review ? { ...spec.review, at: spec.review.at.toISOString() } : null,
   proposedBy: spec.proposedBy,
@@ -99,7 +107,12 @@ export function specsRoutes({ db, deps, publicUrl }: SpecsRoutesOptions): Hono<A
     return c.json<SpecResponse>(specView(spec), 201);
   });
   app.get('/v1/specs/:id', async (c) => {
-    const detail = await specOf(ready(), c.get('account'), c.req.param('id'));
+    const detail = await specOf(
+      ready(),
+      c.get('account'),
+      c.req.param('id'),
+      c.req.query('checks') !== '0',
+    );
     return c.json<SpecDetailResponse>({
       spec: specView(detail.spec),
       works: detail.works.map(workView),
@@ -115,6 +128,14 @@ export function specsRoutes({ db, deps, publicUrl }: SpecsRoutesOptions): Hono<A
   app.post('/v1/specs/:id/first', async (c) =>
     c.json<SpecResponse>(specView(await moveFirst(ready(), c.get('account'), c.req.param('id')))),
   );
+  app.get('/v1/specs/:id/files', async (c) =>
+    c.json<SpecFilesResponse>(await filesOf(ready(), c.get('account'), c.req.param('id'))),
+  );
+  app.post('/v1/specs/:id/start-on', async (c) => {
+    const input: unknown = await c.req.json().catch(() => null);
+    const spec = await startOn(ready(), c.get('account'), c.req.param('id'), input, 'console');
+    return c.json<SpecResponse>(specView(spec));
+  });
   app.post('/v1/specs/:id/independent', async (c) => {
     const input = (await c.req.json().catch(() => null)) as { independent?: unknown } | null;
     const spec = await setIndependent(

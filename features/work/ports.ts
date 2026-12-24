@@ -153,6 +153,21 @@ export interface CodeHost {
     /** The names of the checks that ended red (spec 018). */
     failed?: string[];
   }>;
+  /** The files a pull request changes, with their lines (spec 053). */
+  files(
+    token: string,
+    fullName: string,
+    number: number,
+  ): Promise<{
+    files: {
+      path: string;
+      state: 'added' | 'changed' | 'removed' | 'renamed';
+      added: number;
+      removed: number;
+      patch: string | null;
+    }[];
+    more: boolean;
+  }>;
   /** Merges the pull request into its base; refused by the host when its rules say so. */
   merge(
     token: string,

@@ -2478,6 +2478,8 @@ export async function captureOf(
 }
 
 type Checks = { state: 'none' | 'pending' | 'success' | 'failure'; url: string | null };
+type PullFiles = Awaited<ReturnType<NonNullable<WorkDeps['changes']>['code']['files']>>;
+const filesCache = new Map<string, { at: number; value: PullFiles }>();
 const checkCache = new Map<string, { at: number; value: Checks }>();
 
 /**
@@ -2499,6 +2501,29 @@ export async function pullRequestChecks(
   try {
     const value = await changes.code.checks(token, fullName, number);
     checkCache.set(key, { at: Date.now(), value });
+    return value;
+  } finally {
+    await changes.code.revoke(token).catch(() => undefined);
+  }
+}
+
+/** The files a pull request changes, read when someone opens them (spec 053), kept a minute. */
+export async function pullRequestFiles(
+  deps: WorkDeps,
+  projectId: string,
+  number: number,
+): Promise<PullFiles> {
+  const key = `${projectId}#${number}`;
+  const cached = filesCache.get(key);
+  if (cached && Date.now() - cached.at < 60_000) return cached.value;
+  const changes = deps.changes;
+  const { fullName } = changes ? await resourcesOf(deps.db, projectId) : { fullName: null };
+  if (!changes || !fullName) return { files: [], more: false };
+  const { token } = await changes.code.repositoryToken(fullName);
+  try {
+    const value = await changes.code.files(token, fullName, number);
+    for (const [old, { at }] of filesCache) if (Date.now() - at >= 60_000) filesCache.delete(old);
+    filesCache.set(key, { at: Date.now(), value });
     return value;
   } finally {
     await changes.code.revoke(token).catch(() => undefined);

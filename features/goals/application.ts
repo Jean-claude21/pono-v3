@@ -363,6 +363,39 @@ export async function openGoals(deps: Pick<GoalsDeps, 'db'>, accountId: string) 
   });
 }
 
+/** The tries whose effect was read, for the board (spec 053): what the figure was, and what it became. */
+export async function readEffects(deps: Pick<GoalsDeps, 'db'>, accountId: string) {
+  return withAccount(deps.db, accountId, async (c) => {
+    const found = await c.query<{
+      spec_id: string;
+      before_value: number | null;
+      after_value: number | null;
+      after_at: Date;
+      named: Named;
+      target: number;
+      days: number;
+    }>(
+      `select t.spec_id, t.before_value, t.after_value, t.after_at, g.named, g.target, g.days
+       from goal_attempts t join goals g on g.id = t.goal_id
+       where t.account_id = $1 and t.spec_id is not null and t.after_at is not null`,
+      [accountId],
+    );
+    return found.rows.map((row) => ({
+      specId: row.spec_id,
+      at: row.after_at,
+      name: row.named.name,
+      unit: row.named.unit,
+      currency: row.named.currency,
+      better: row.named.better,
+      days: row.days,
+      target: row.target,
+      before: row.before_value,
+      after: row.after_value,
+      reached: row.after_value !== null && reached(row.named, row.target, row.after_value),
+    }));
+  });
+}
+
 /* ---- the daily reading ---- */
 
 type Due = GoalRow & { slug: string; login: string };

@@ -33,6 +33,7 @@ export function Shell({
   actions,
   tabs,
   stick,
+  full,
   children,
 }: Readonly<{
   title: string;
@@ -45,6 +46,8 @@ export function Shell({
   tabs?: PageTabsProps;
   /** On a phone, the decision stays above the bottom navigation (spec 038b). */
   stick?: ReactNode;
+  /** The page holds columns that scroll by themselves (spec 053). */
+  full?: boolean;
   children: ReactNode;
 }>) {
   const items = NAV.filter((item) => !item.admin || viewer.role === 'admin');
@@ -158,7 +161,7 @@ export function Shell({
               <Preferences />
             </header>
             {tabs ? <PageTabs {...tabs} /> : null}
-            <div className="pg" ref={page}>
+            <div className={full ? 'pg full' : 'pg'} ref={page}>
               {children}
             </div>
           </main>

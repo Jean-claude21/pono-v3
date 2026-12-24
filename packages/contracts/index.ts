@@ -397,6 +397,8 @@ export const SpecResponse = z.object({
   /** The agent's usage limit stopped the last work: when it lifts, if known (spec 017). */
   quota: SpecQuota.nullable().default(null),
   autostart: SpecAutostart.nullable().default(null),
+  /** When the person chose to let it start (spec 053); null: in its turn. */
+  notBefore: z.string().nullable().default(null),
   /** The separate verifier's last verdict (spec 018). */
   verdict: SpecVerdict.nullable().default(null),
   /** The review once on staging (spec 019), and the next spec it proposed. */
@@ -447,6 +449,21 @@ export const SpecDetailResponse = z.object({
     .nullable(),
 });
 export type SpecDetailResponse = z.infer<typeof SpecDetailResponse>;
+
+/** `GET /v1/specs/:id/files`: what the pull request changes (spec 053). */
+export const SpecFilesResponse = z.object({
+  files: z.array(
+    z.object({
+      path: z.string(),
+      state: z.enum(['added', 'changed', 'removed', 'renamed']),
+      added: z.number(),
+      removed: z.number(),
+      patch: z.string().nullable(),
+    }),
+  ),
+  more: z.boolean(),
+});
+export type SpecFilesResponse = z.infer<typeof SpecFilesResponse>;
 
 /** The administrator's monitoring (spec 013). Amounts in micro-dollars. */
 export const AdminMonitoringResponse = z.object({
@@ -1670,3 +1687,64 @@ export const HelpThreadResponse = z.object({
   captures: z.array(z.string()),
 });
 export type HelpThreadResponse = z.infer<typeof HelpThreadResponse>;
+
+/**
+ * One thing on the board (spec 053): a spec, a work without a spec, or something else that waits for
+ * the person. Its lane is where it stands, computed when someone looks; nobody files it by hand.
+ */
+export const BOARD_LANES = ['todo', 'doing', 'you', 'done', 'effect'] as const;
+export const BoardCard = z.object({
+  id: z.string(),
+  lane: z.enum(BOARD_LANES),
+  project: z.object({ slug: z.string(), name: z.string() }),
+  number: z.string().nullable(),
+  title: z.string(),
+  specId: z.string().nullable(),
+  workId: z.string().nullable(),
+  /** Its full page, from the console's root. */
+  path: z.string(),
+  at: z.string().nullable(),
+  by: SpecResponse.shape.proposedBy.nullable(),
+  agent: z.enum(['claude', 'codex']).nullable(),
+  /** To come: at a moment, behind another spec, or as soon as the agent is free. */
+  start: z
+    .object({
+      at: z.string().nullable(),
+      after: z.string().nullable(),
+      /** It should have started and could not: why. */
+      failure: z.string().nullable(),
+    })
+    .nullable(),
+  /** Under way: what the agent does, in its own words when it said a step. */
+  step: z
+    .object({
+      kind: z.enum(['build', 'verify', 'resumes', 'asked']),
+      text: z.string().nullable(),
+      at: z.string().nullable(),
+    })
+    .nullable(),
+  /** Waiting for the person: the same item as in « À décider ». */
+  waiting: WaitingResponse.shape.items.element
+    .pick({ kind: true, verdict: true, resumesAt: true, held: true, from: true })
+    .extend({ names: z.array(z.string()) })
+    .nullable(),
+  /** Delivered: part of the version people see. */
+  online: z.boolean(),
+  /** A try of a goal whose effect was read. */
+  effect: z
+    .object({
+      name: Measure.shape.name,
+      unit: Measure.shape.unit,
+      currency: Measure.shape.currency,
+      better: Measure.shape.better,
+      days: z.number(),
+      target: z.number(),
+      before: z.number().nullable(),
+      after: z.number().nullable(),
+      reached: z.boolean(),
+    })
+    .nullable(),
+});
+export type BoardCard = z.infer<typeof BoardCard>;
+export const BoardResponse = z.object({ cards: z.array(BoardCard) });
+export type BoardResponse = z.infer<typeof BoardResponse>;

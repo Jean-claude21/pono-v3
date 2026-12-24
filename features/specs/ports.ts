@@ -72,6 +72,8 @@ export interface SpecsWork {
     projectId: string,
     prNumber: number,
   ): Promise<{ state: 'none' | 'pending' | 'success' | 'failure'; url: string | null }>;
+  /** What the pull request changes (spec 053). */
+  files?(projectId: string, prNumber: number): Promise<ChangedFiles>;
   /**
    * The separate verifier (spec 018): judges the criteria from captures; null when it cannot run
    * now or the method turns it off.
@@ -108,6 +110,19 @@ export interface SpecsWork {
   ): Promise<{ workId: string } | null>;
   /** The works of a spec, most recent first. */
   works(specId: string): Promise<SpecWork[]>;
+}
+
+/** The files a pull request changes, with their lines; `more`: there are others the host did not list. */
+export interface ChangedFiles {
+  files: {
+    path: string;
+    state: 'added' | 'changed' | 'removed' | 'renamed';
+    added: number;
+    removed: number;
+    /** Null when the host gives none (an image, a very long file). */
+    patch: string | null;
+  }[];
+  more: boolean;
 }
 
 export interface SpecWork {

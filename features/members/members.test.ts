@@ -187,6 +187,7 @@ describe.skipIf(!serverUrl)('several people on one project (039)', () => {
         continue: async () => ({ id: 'x' }),
         merge: async () => ({ merged: true }),
         checks: async () => ({ state: 'none', url: null }),
+        files: async () => ({ files: [], more: false }),
         works: async () => [],
       },
     };

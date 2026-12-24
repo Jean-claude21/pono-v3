@@ -1194,14 +1194,12 @@
   gap: 2px;
   min-width: 0;
 }
-.rm-name a,
-.rm-tname a {
+.rm-name a {
   text-decoration: underline;
   text-decoration-color: var(--b2);
   text-underline-offset: 3px;
 }
-.rm-name a:hover,
-.rm-tname a:hover {
+.rm-name a:hover {
   text-decoration-color: var(--text);
 }
 .rm-dates {
@@ -1219,66 +1217,6 @@
   font-size: 13px;
   color: var(--text-3);
   align-self: center;
-}
-
-/* Board: four lanes; on a phone the lane waiting for the person comes first. */
-.rm-board {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  align-items: start;
-}
-.rm-lane {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-height: 160px;
-  padding: 10px;
-  border: 1px solid var(--b1);
-  background: var(--section);
-}
-.rm-lane.l-decide {
-  border-color: color-mix(in oklab, var(--acc) 40%, transparent);
-}
-.rm-lane h4 {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 2px 2px 4px;
-  font-size: 12.5px;
-  font-weight: 600;
-}
-.rm-lane h4 .num {
-  font-size: 12px;
-  color: var(--text-3);
-  font-weight: 500;
-}
-.rm-lane-empty {
-  padding: 2px;
-  font-size: 12.5px;
-  color: var(--text-3);
-}
-.rm-ticket {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  padding: 10px 12px;
-  background: var(--card);
-  border: 1px solid var(--b1);
-  box-shadow: var(--sh-card);
-}
-.rm-tid {
-  font-size: 11.5px;
-  color: var(--text-3);
-}
-.rm-tname {
-  font-size: 13px;
-  font-weight: 550;
-  line-height: 1.35;
-}
-.rm-go {
-  margin-top: 4px;
 }
 
 /* Calendar: six weeks, Monday first; on a phone, the month as a list. */
@@ -1546,18 +1484,6 @@ a.rm-ev:hover {
   }
   .rm-list li .rm-pr {
     display: none;
-  }
-  .rm-board {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .rm-lane {
-    min-height: 0;
-  }
-  .rm-lane.l-decide {
-    order: -2;
-  }
-  .rm-lane.l-doing {
-    order: -1;
   }
   .rm-cal {
     display: none;
@@ -4176,5 +4102,574 @@ input[type='date'] {
     bottom: 0;
     left: auto;
     transform: rotate(135deg);
+  }
+}
+
+/* The board (spec 053): five lanes, or a line per project, and the open card beside them. */
+.pg.full {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+.pg.full > .pane:not([hidden]) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.kwrap {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.kmain {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  padding: 16px 24px 24px;
+  outline: 0;
+}
+.kbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+.kmain > .kbar {
+  margin-bottom: 14px;
+}
+.kmain > .err {
+  margin-bottom: 14px;
+}
+.kfil {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+.kfil .sel {
+  max-width: 240px;
+  height: 34px;
+  color: var(--text);
+  font-size: 13px;
+  text-overflow: ellipsis;
+}
+.kl-pick {
+  display: none;
+}
+.kb {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(196px, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.kl {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.kl h3 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0 2px 8px;
+  border-bottom: 1px solid var(--b2);
+  font-size: 13px;
+  font-weight: 600;
+}
+.kl h3 .num {
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 500;
+}
+.kl.l-you h3 {
+  border-color: var(--acc);
+}
+.kl.l-you h3 .num {
+  color: var(--acc-ink);
+}
+.kl > .lnk {
+  align-self: start;
+  padding: 4px 2px;
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+.ke {
+  padding: 6px 2px;
+  color: var(--text-3);
+}
+.kc {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--b1);
+  border-radius: 4px;
+  background: var(--card);
+  box-shadow: var(--sh-card);
+  text-align: left;
+  transition: border-color var(--dur-fast);
+}
+.kc:hover {
+  border-color: var(--text-3);
+}
+.kc.is-on {
+  border-color: var(--text);
+}
+.kc:focus-visible {
+  box-shadow: 0 0 0 2px var(--focus);
+}
+.kc b {
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.38;
+  overflow-wrap: anywhere;
+}
+.kc b .num {
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 500;
+}
+.kp {
+  color: var(--text-2);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.kf {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 18px;
+}
+.kf > time {
+  color: var(--text-3);
+  font-size: 11.5px;
+}
+.kf .state,
+.k-when {
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.kf .state i {
+  flex: none;
+}
+.state.run i {
+  background: var(--blue);
+}
+.k-when {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-2);
+}
+.k-when .ico {
+  flex: none;
+  width: 13px;
+  height: 13px;
+}
+.k-ag {
+  flex: none;
+}
+.k-ag svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+  stroke: none;
+}
+.kn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.kn .num:first-child,
+.kn .ico {
+  color: var(--text-3);
+}
+
+/* One line per project. */
+.kg {
+  min-width: 1060px;
+}
+.kg-h,
+.kg-r {
+  display: grid;
+  grid-template-columns: 150px repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+.kg-h {
+  position: sticky;
+  top: -16px;
+  z-index: 2;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--b2);
+  background: var(--panel);
+  font-size: 13px;
+  font-weight: 600;
+}
+.kg-r {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--b1);
+}
+.kg-r > span > a {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+.kg-r > span img {
+  width: 100%;
+  height: 76px;
+  border: 1px solid var(--b1);
+  border-radius: 3px;
+  object-fit: cover;
+  object-position: top;
+}
+.kg-r > span b {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.kg-r > span a:hover b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.kg-r > div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.kg-r > div > .lnk {
+  color: var(--text-2);
+  font-size: 12px;
+}
+.kg-l {
+  display: none;
+}
+
+/* The open card. */
+.kd {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: min(420px, 38vw);
+  min-height: 0;
+  border-left: 1px solid var(--b1);
+  background: var(--panel);
+}
+.kd > header {
+  display: flex;
+  gap: 12px;
+  padding: 16px 12px 12px 20px;
+}
+.kd > header > div {
+  flex: 1;
+  min-width: 0;
+}
+.kd h2 {
+  margin-top: 3px;
+  outline: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.kd h2 .num {
+  color: var(--text-3);
+  font-size: 14px;
+  font-weight: 500;
+}
+.kd a.kp:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.kx {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 3px;
+  color: var(--text-2);
+}
+.kx:hover {
+  background: var(--sec);
+  color: var(--text);
+}
+.kd-t {
+  padding: 0 20px 14px;
+}
+.kd-b {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: 14px;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 2px 20px 20px;
+}
+.kd-b > * {
+  min-width: 0;
+}
+.kd-b > .lnk {
+  justify-self: start;
+}
+.kd .acts {
+  margin: 0;
+}
+/* A criterion in the narrow card: one under the other, the captures full width. */
+.kd .chk li:not(.is-plain, .prf-l li) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.kd .chk .prf,
+.kd .chk .prf-none {
+  grid-column: 1;
+}
+.kd > footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--b1);
+}
+.kd > footer > .err,
+.kd-n,
+.kd-f {
+  flex: 1 1 100%;
+}
+.kd-n {
+  color: var(--text-2);
+}
+.kd-f {
+  display: grid;
+  gap: 12px;
+}
+.kd-b .chk li {
+  grid-template-columns: minmax(0, 1fr);
+}
+.kd-b .chk li.is-plain {
+  grid-template-columns: 20px minmax(0, 1fr);
+}
+.kd-b .chk-why {
+  grid-column: auto;
+}
+.kd-b .shots .shot img {
+  width: 100%;
+  max-height: 230px;
+  object-fit: cover;
+  object-position: top;
+}
+.kv {
+  display: grid;
+}
+.kv > div {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr);
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--b1);
+}
+.kv > div:first-child {
+  border-top: 0;
+}
+.kv dt {
+  color: var(--text-2);
+}
+.kv dd {
+  overflow-wrap: anywhere;
+}
+.kfiles,
+.klog,
+.k-keys {
+  list-style: none;
+}
+.kfiles button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 36px;
+  border-top: 1px solid var(--b1);
+  font: 450 12px var(--mono);
+  text-align: left;
+}
+.kfiles li:first-child button {
+  border: 0;
+}
+.kfiles button > span:first-child {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.kfiles button:hover > span:first-child {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.kfiles em {
+  color: var(--text-3);
+  font-style: normal;
+}
+.kfiles .add {
+  color: var(--green);
+}
+.kfiles .del {
+  color: var(--red);
+}
+.kfiles .st-note {
+  padding: 4px 0 10px;
+}
+.k-patch,
+.k-mine pre {
+  max-height: 320px;
+  overflow: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--b1);
+  background: var(--section);
+  font: 450 12px/1.6 var(--mono);
+}
+.k-patch {
+  margin-bottom: 12px;
+}
+.k-patch span {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  white-space: pre;
+}
+.k-patch .add {
+  background: color-mix(in oklab, var(--green) 14%, transparent);
+  color: inherit;
+}
+.k-patch .del {
+  background: color-mix(in oklab, var(--red) 14%, transparent);
+  color: inherit;
+}
+.k-patch .at {
+  color: var(--text-3);
+}
+.k-mine {
+  display: grid;
+  gap: 10px;
+}
+.klog li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--b1);
+}
+.klog li:first-child {
+  border: 0;
+}
+.klog li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.klog small {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-2);
+}
+.klog time {
+  flex: none;
+  color: var(--text-3);
+  font-size: 12px;
+}
+.k-keys li {
+  display: grid;
+  gap: 2px;
+  padding: 9px 0;
+  border-top: 1px solid var(--b1);
+}
+.k-keys li:first-child {
+  border: 0;
+}
+.k-keys code {
+  color: var(--text-2);
+  font: 450 12px var(--mono);
+  overflow-wrap: anywhere;
+}
+@media (min-width: 761px) and (max-width: 1400px) {
+  .kwrap.open .kb {
+    grid-template-columns: repeat(5, 196px);
+  }
+}
+@media (max-width: 760px) {
+  .kmain {
+    padding: 14px 14px 24px;
+  }
+  .kl-pick {
+    display: block;
+    max-width: 100%;
+    margin-bottom: 12px;
+  }
+  .kb {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .kl {
+    display: none;
+  }
+  .kl.cur {
+    display: flex;
+  }
+  .kl h3 {
+    display: none;
+  }
+  .kwrap.open .kmain {
+    display: none;
+  }
+  .kd {
+    width: 100%;
+    border: 0;
+  }
+  .kx {
+    width: 44px;
+    height: 44px;
+  }
+  .kd > footer .btn {
+    flex: 1;
+    justify-content: center;
+    min-height: 44px;
+  }
+  .kg {
+    min-width: 0;
+  }
+  .kg-h {
+    display: none;
+  }
+  .kg-r {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .kg-r > span > a {
+    grid-template-columns: 72px 1fr;
+    align-items: center;
+  }
+  .kg-r > span img {
+    height: 46px;
+  }
+  .kg-r > div.none {
+    display: none;
+  }
+  .kg-l {
+    display: block;
+    color: var(--text-2);
+    font-size: 12px;
+    font-weight: 600;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kc {
+    transition: none;
   }
 }

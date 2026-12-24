@@ -15,7 +15,6 @@ import {
   todayDay,
   VIEW_LABEL,
   VIEWS,
-  type Column,
   type View,
 } from './labels.ts';
 
@@ -230,65 +229,6 @@ export function PhasesView({ home, map }: Readonly<{ home: string; map: Map }>) 
         </article>
       ) : null}
     </div>
-  );
-}
-
-const LANES: Column[] = ['todo', 'doing', 'decide', 'done'];
-
-export function BoardView({ slug, map }: Readonly<{ slug: string; map: Map }>) {
-  const all = [...map.phases.flatMap((p) => p.specs), ...map.outside];
-  const abandoned = all.filter((s) => s.column === 'abandoned').length;
-  return (
-    <>
-      <div className="rm-board">
-        {LANES.map((lane) => {
-          const specs = all.filter((s) => s.column === lane);
-          return (
-            <section key={lane} className={`rm-lane l-${lane}`} aria-labelledby={`lane-${lane}`}>
-              <h4 id={`lane-${lane}`}>
-                {COLUMN_LABEL[lane]()} <span className="num">{specs.length}</span>
-              </h4>
-              {specs.length ? null : <p className="rm-lane-empty">{m.roadmap_lane_empty()}</p>}
-              {specs.map((spec) => {
-                const href = specHref(slug, spec);
-                return (
-                  <div key={spec.id} className="rm-ticket">
-                    <span className="rm-tid num">
-                      {spec.id} ·{' '}
-                      {spec.phase
-                        ? m.roadmap_ticket_phase({ n: spec.phase })
-                        : m.roadmap_ticket_outside()}
-                    </span>
-                    <span className="rm-tname">
-                      {href ? <a href={href}>{spec.name}</a> : spec.name}
-                    </span>
-                    <SpecDates spec={spec} />
-                    {spec.pono?.prUrl ? (
-                      <a
-                        className="rm-pr num"
-                        href={spec.pono.prUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        {m.roadmap_pr({ number: spec.pono.prNumber ?? '' })}
-                      </a>
-                    ) : null}
-                    {lane === 'decide' && href ? (
-                      <a className="btn pri rm-go" href={href}>
-                        {m.roadmap_decide()}
-                      </a>
-                    ) : null}
-                  </div>
-                );
-              })}
-            </section>
-          );
-        })}
-      </div>
-      {abandoned ? (
-        <p className="rm-note">{m.roadmap_abandoned_count({ count: abandoned })}</p>
-      ) : null}
-    </>
   );
 }
 
