@@ -129,14 +129,14 @@ function reviewSec(r){
 }
 function listSec(title,items){const s=el('div','sec');s.append(el('h2',null,title));const ol=el('ol','items');for(const x of items)ol.append(el('li',null,plain(x)));s.append(ol);return s;}
 const at=(x)=>({day:new Date(x).toLocaleDateString(lang,{weekday:'long'}),hour:new Date(x).toLocaleTimeString(lang,{hour:'numeric',minute:'2-digit'})});
-function startText(a,by){return a&&a.at?t('screen_autostart',at(a.at)):t(a&&a.held?'screen_held_'+a.held:by==='routine'?'screen_proposed_by_routine':by==='production'?'screen_proposed_by_production':'screen_proposed_by_review');}
+function startText(a,by,who){if(by==='member')return who?t('screen_proposed_by_member',{login:who}):t('screen_proposed_by_former');return a&&a.at?t('screen_autostart',at(a.at)):t(a&&a.held?'screen_held_'+a.held:by==='routine'?'screen_proposed_by_routine':by==='production'?'screen_proposed_by_production':'screen_proposed_by_review');}
 function quotaText(q){return q.resumesAt?t('screen_quota_planned',at(q.resumesAt)):q.until?t('screen_quota',at(q.until)):t('screen_quota_unknown');}
 function render(d){
   const app=document.getElementById('app');app.replaceChildren(head(d));
   if(d.spec&&d.spec.quota){app.append(el('p','sec note',quotaText(d.spec.quota)));}
   if(d.spec&&d.spec.gate==='review'&&d.spec.verdict){app.append(verdictSec(d.spec));}
   if(d.spec&&d.spec.review){app.append(reviewSec(d.spec.review));}
-  if(d.spec&&d.spec.proposedBy!=='person'&&d.spec.gate==='validate'){app.append(el('p','sec note',startText(d.spec.autostart,d.spec.proposedBy)));}
+  if(d.spec&&d.spec.proposedBy!=='person'&&d.spec.gate==='validate'){app.append(el('p','sec note',startText(d.spec.autostart,d.spec.proposedBy,d.spec.proposer)));}
   if(d.spec&&d.spec.failure==='ci_red'){app.append(el('p','sec note',t('screen_ci_red')));}
   if(d.spec&&d.spec.gate==='validate'){
     app.append(listSec(t('screen_criteria'),d.spec.criteria&&d.spec.criteria.length?d.spec.criteria:[t('screen_none')]));

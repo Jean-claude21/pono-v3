@@ -360,6 +360,8 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
       'start_project',
       'delete_project',
       'handover',
+      'project_members',
+      'shared_projects',
       'my_data',
       'delete_account',
       'project_status',
@@ -460,7 +462,7 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
     const dee = await person('dee');
     const other = await connect(dee.cookie);
     expect((await call(other.tokens.access_token, 'list_projects', {})).content[0]!.text).toMatch(
-      /No project yet/,
+      /No project of their own yet/,
     );
     const denied = await call(other.tokens.access_token, 'project_status', { project: 'cafe' });
     expect(denied).toMatchObject({ isError: true });

@@ -148,7 +148,7 @@ describe.skipIf(!adminUrl)('provider grants on a real Postgres (005 C6)', () => 
       headers: { cookie: `pono_oauth_state=${cookie}` },
     });
     // ada accepted no terms in this database: welcome first, as for any sign-in.
-    expect(back.headers.get('location')).toBe('/welcome');
+    expect(back.headers.get('location')).toBe('/welcome?next=%2Fprojects%2Fshop');
     await db.query("update accounts set terms_version = '2026-12-17' where login = 'ada'");
     const again = await app.request('/auth/reconnect?next=/projects/shop');
     const state2 = new URL(again.headers.get('location')!).searchParams.get('state')!;

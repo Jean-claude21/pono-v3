@@ -60,6 +60,7 @@ export const specView = (spec: Spec): SpecResponse => ({
   verdict: spec.verdict ? { ...spec.verdict, at: spec.verdict.at.toISOString() } : null,
   review: spec.review ? { ...spec.review, at: spec.review.at.toISOString() } : null,
   proposedBy: spec.proposedBy,
+  proposer: spec.proposer,
   independent: spec.independent,
   askWaiting: spec.askWaiting,
   catchingUp: spec.catchingUp,

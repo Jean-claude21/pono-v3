@@ -122,6 +122,7 @@ export const legalEn: LegalPages = {
 <li><strong>Your projects' database history:</strong> the database host keeps 6 hours of history of each database, which allows going back to a moment within those 6 hours; there is no other backup copy today.</li>
 <li><strong>Your projects' code:</strong> a copy of the repository (a mirror) on Pono's server, to send it to the sandbox and check your agent's commits before Pono pushes them itself. For each work branch, a database copied from your staging database, at Neon (Frankfurt), deleted when the PR is merged or closed.</li>
 <li><strong>Your works' captures:</strong> at each commit of your agent and each step it announces, an image of your application as it runs in the sandbox, taken by a headless browser on Pono's server, kept with the work and visible to you only.</li>
+<li><strong>The people on your projects:</strong> if you invite someone, Pono keeps a fingerprint of the link (never the link itself), the role you chose and its end date, until the link is used or you cancel it. Once the person is on the project, Pono keeps their account, their role and the date they joined, until they leave or you remove them. You each see the other’s username. They see the project’s specs (request, criteria, captures, verdicts), its plan and the address of its sites; never your keys, your connected accounts, the thread of your works or your other projects. Their proposals are shown to you with their name and stay in your project after they leave; if they delete their account, the proposals stay without their name.</li>
 <li><strong>Your specs and your decisions:</strong> each request (its text, criteria, branch, state, PR) and each decision you take on it (yes, change, abandon), with the date and where you took it (console or assistant). Decisions are never changed.</li>
 <li><strong>Your works:</strong> the request you give your agent, the feed of what it does (its messages, the commands it runs, the decisions of Pono's rule), its summary, its state and its dates.</li>
 <li><strong>The journal:</strong> sign-ins, the acceptance of the terms, the connection or disconnection of an agent the opening, pausing or stopping of a sandbox and the start and end of each work, dated, never the pasted value nor the pass.</li>
@@ -201,7 +202,7 @@ export const legalEn: LegalPages = {
       {
         id: 'securite',
         title: 'Security and confidentiality',
-        html: '<ul><li>The database’s address and the production keys are encrypted (AES-256-GCM) and never shown.</li><li>Production keys never go into your agent’s sandbox.</li><li>The database is reached over an encrypted connection.</li><li>Only the person who administers Pono can access the servers, to run them or to answer your request, and is bound to confidentiality.</li></ul>',
+        html: '<ul><li>The database’s address and the production keys are encrypted (AES-256-GCM) and never shown.</li><li>Production keys never go into your agent’s sandbox.</li><li>The people you invite to a project have access neither to its database nor to its keys.</li><li>The database is reached over an encrypted connection.</li><li>Only the person who administers Pono can access the servers, to run them or to answer your request, and is bound to confidentiality.</li></ul>',
       },
       {
         id: 'sous-traitants',

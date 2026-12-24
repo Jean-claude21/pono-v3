@@ -1214,3 +1214,20 @@ seule façon de partir était d'effacer le projet, donc ses bases et son site.
 
 **Conséquence** : une base se choisit toujours à la création, et ne va ensuite que de Pono vers la personne. `pg_dump` 17
 devient nécessaire sur le serveur (034).
+
+## D-063 — Un projet, un propriétaire, des personnes autour (2026-12-24, spec 039)
+
+**Contexte** : un projet n'avait qu'une personne. Un client ou un associé ne pouvait ni suivre ni demander, sauf à
+partager le compte, donc les clés.
+
+**Décision** :
+
+1. Le propriétaire reste seul : ses comptes, son agent, ses clés, sa parole. Les autres lisent, ou lisent et proposent.
+2. Une proposition de membre attend toujours le « oui », même quand le projet construit seul : elle dépense
+   l'abonnement du propriétaire. Cinq au plus attendent par personne.
+3. Un membre a ses propres adresses, qui choisissent champ par champ ce qu'elles montrent. Les routes du propriétaire ne
+   connaissent pas les membres : un oubli refuse au lieu de montrer.
+4. L'accès est relu à chaque requête : retirer quelqu'un ferme tout de suite.
+5. L'invitation est un lien qui sert une fois, sept jours, et dont Pono ne garde que l'empreinte. Le propriétaire
+   l'envoie lui-même.
+6. Une proposition reste après le départ de son auteur ; s'il supprime son compte, elle reste sans son nom.

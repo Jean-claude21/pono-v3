@@ -7,6 +7,7 @@ import { CONNECTOR_MIGRATIONS } from '@pono/connector';
 import { IMAGES_MIGRATIONS } from '@pono/images';
 import { INBOX_MIGRATIONS } from '@pono/inbox';
 import { KEYS_MIGRATIONS } from '@pono/keys';
+import { MEMBERS_MIGRATIONS } from '@pono/members';
 import { METHODS_MIGRATIONS } from '@pono/methods';
 import { MONITORING_MIGRATIONS } from '@pono/monitoring';
 import {
@@ -89,6 +90,7 @@ describe.skipIf(!adminUrl)('the person’s rights on a real Postgres (031)', () 
       LIBRARY_MIGRATIONS,
       RELEASES_MIGRATIONS,
       SIGNALS_MIGRATIONS,
+      MEMBERS_MIGRATIONS,
       CONNECTOR_MIGRATIONS,
       MONITORING_MIGRATIONS,
       BENCH_MIGRATIONS,
@@ -214,6 +216,28 @@ describe.skipIf(!adminUrl)('the person’s rights on a real Postgres (031)', () 
     expect(response.headers.get('content-disposition')).toMatch(/pono-ana-\d{4}-\d{2}-\d{2}\.json/);
     expect(((await response.json()) as { account: { login: string } }).account.login).toBe('ana');
     expect((await app.request('/v1/me/data')).status).toBe(401);
+  });
+
+  it('gives a member what is theirs on a project of someone else, and nothing more (039)', async () => {
+    const [owner, member] = [await person('gil'), await person('hana')];
+    await db.query(
+      `insert into project_members (project_id, account_id, member_id, role)
+       values ($1, $2, $3, 'contributor')`,
+      [owner.projectId, owner.id, member.id],
+    );
+    await db.query(
+      `insert into specs (project_id, account_id, number, branch, title, request, agent, state, position, proposed_by, proposed_member)
+       values ($1, $2, '002', '002-menu', 'Menu', 'A menu', 'codex', 'proposed', 1, 'member', $3)`,
+      [owner.projectId, owner.id, member.id],
+    );
+    const copy = await accountData(deps, member.id);
+    expect(copy.shared_with_me).toMatchObject([
+      { project_id: owner.projectId, role: 'contributor' },
+    ]);
+    expect((copy.my_proposals as { title: string }[]).map((s) => s.title)).toEqual(['Menu']);
+    expect((copy.specs as { title: string }[]).map((s) => s.title)).toEqual(['Contact page']);
+    expect(copy.project_members).toEqual([]);
+    expect((await accountData(deps, owner.id)).project_members).toHaveLength(1);
   });
 
   it('opens the chat link once, for ten minutes, for its account only (C2)', async () => {

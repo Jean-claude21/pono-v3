@@ -182,6 +182,11 @@ function Waiting({
         ? m.inbox_verdict({ pass: String(d.verdict.pass), total: String(d.verdict.total) })
         : null,
       d.verdict?.fail ? m.verdict_failed({ count: String(d.verdict.fail) }) : null,
+      d.from === undefined
+        ? null
+        : d.from
+          ? m.shared_proposed_by({ login: d.from })
+          : m.inbox_from_former(),
       d.held ? (d.held === 'budget' ? m.inbox_held_budget() : m.inbox_held_no_window()) : null,
       d.resumesAt
         ? m.inbox_resumes({ date: date.format(new Date(d.resumesAt)) })

@@ -9,6 +9,7 @@ import type {
   WorkListResponse,
 } from '@pono/contracts';
 import { requireMember } from '@/account/guards.ts';
+import { PeopleCard } from '@/members/PeopleCard.tsx';
 import * as m from '@/paraglide/messages.js';
 import { AutonomyCard } from '@/projects/AutonomyCard.tsx';
 import { DeleteCard } from '@/projects/DeleteCard.tsx';
@@ -267,6 +268,7 @@ function ProjectSheet() {
       <Pane on={tab === 'settings'}>
         <div className="g-main">
           <div className="stack">
+            <PeopleCard slug={slug} />
             <AutonomyCard slug={slug} />
             <HandoverCard
               slug={slug}
