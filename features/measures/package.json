@@ -1,0 +1,24 @@
+{
+  "name": "@pono/measures",
+  "private": true,
+  "type": "module",
+  "description": "What a project's figures say, whoever gives them (spec 041).",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@pono/accounts": "workspace:*",
+    "@pono/contracts": "workspace:*",
+    "@pono/platform": "workspace:*",
+    "@pono/projects": "workspace:*",
+    "hono": "^4.13.12"
+  },
+  "devDependencies": {
+    "@pono/specs": "workspace:*",
+    "@pono/testing": "workspace:*",
+    "@pono/work": "workspace:*"
+  }
+}

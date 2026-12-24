@@ -11,6 +11,9 @@ export const BRANDS: Record<string, { name: string; icon: IconName }> = {
   resend: { name: 'Resend', icon: 'l-resend' },
   glitchtip: { name: 'GlitchTip', icon: 'l-glitchtip' },
   sentry: { name: 'Sentry', icon: 'l-sentry' },
+  umami: { name: 'Umami', icon: 'l-umami' },
+  'umami-cloud': { name: 'Umami Cloud', icon: 'l-umami' },
+  posthog: { name: 'PostHog', icon: 'l-posthog' },
 };
 
 /** The brand of the host where the projects' code lives. */

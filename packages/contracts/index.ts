@@ -864,7 +864,7 @@ export const SecretsResponse = z.object({
 export type SecretsResponse = z.infer<typeof SecretsResponse>;
 
 /** The categories of outside tools a project can use (spec 038d). */
-export const TOOL_CATEGORIES = ['hosting', 'database', 'email', 'errors'] as const;
+export const TOOL_CATEGORIES = ['hosting', 'database', 'email', 'errors', 'audience'] as const;
 const ToolCategory = z.enum(TOOL_CATEGORIES);
 export type ToolCategory = z.infer<typeof ToolCategory>;
 
@@ -878,8 +878,15 @@ export const ToolAccount = z.object({
   address: z.string().nullable(),
   /** Whose account the tool says it is. */
   identity: z.string(),
-  /** Where it can put things: teams, servers, organisations, verified domains. */
-  places: z.array(z.object({ id: z.string(), name: z.string() })),
+  /** Where it can put things: teams, servers, organisations, verified domains, sites. */
+  places: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      /** Something new is made there. */
+      fresh: z.boolean().optional(),
+    }),
+  ),
   /** What went wrong at the last check, as a code. */
   problem: z.string().nullable(),
   checkedAt: z.string(),
@@ -895,6 +902,8 @@ export const ToolsResponse = z.object({
       name: z.string(),
       category: ToolCategory,
       selfHosted: z.boolean(),
+      /** It also takes a name and a password. */
+      signIn: z.boolean(),
       /** Where the key is made: an address, or a path on the person's own server. */
       keyPage: z.string(),
       /** What a project's agent can read there, through Pono (spec 038f); empty when nothing. */
@@ -1073,6 +1082,54 @@ export const SignalsResponse = z.object({
   ),
 });
 export type SignalsResponse = z.infer<typeof SignalsResponse>;
+
+const InBoth = z.object({ fr: z.string(), en: z.string() });
+/** One figure somebody gives, as data (spec 041): nothing that shows it knows it by name. */
+export const Measure = z.object({
+  key: z.string(),
+  name: InBoth,
+  unit: z.enum(['count', 'share', 'seconds']),
+  /** Which way is good news. */
+  better: z.enum(['up', 'down']),
+});
+export type Measure = z.infer<typeof Measure>;
+export const MEASURE_PERIODS = [7, 30] as const;
+
+/** `GET /v1/projects/:slug/measures?days=7` (spec 041): figures of a period and of the one before. */
+export const MeasuresResponse = z.object({
+  days: z.number(),
+  /** The site everyone sees exists. */
+  live: z.boolean(),
+  /** The audience tool chosen, and where the person sees the project there. */
+  tool: z.object({ name: z.string(), page: z.string().nullable() }).nullable(),
+  /** The application knows how to tell its visits; false for one made before it could. */
+  ready: z.boolean(),
+  /** The spec under way that teaches it. */
+  setupSpec: z.string().nullable(),
+  /** The live site was released since the tool was chosen: it tells its visits. */
+  sending: z.boolean(),
+  /** Each says its own name: what shows them knows none. `now` null means no figure. */
+  measures: z.array(
+    Measure.extend({
+      source: z.enum(['audience', 'pono']),
+      now: z.number().nullable(),
+      before: z.number().nullable(),
+    }),
+  ),
+  tops: z.array(
+    z.object({
+      key: z.string(),
+      name: InBoth,
+      rows: z.array(z.object({ name: z.string(), value: z.number() })),
+    }),
+  ),
+  /** When the tool was last read, and why the last reading failed, as a tool's code. */
+  readAt: z.string().nullable(),
+  problem: z.string().nullable(),
+  /** The tool answered and had received nothing yet: it can be read again at once. */
+  empty: z.boolean(),
+});
+export type MeasuresResponse = z.infer<typeof MeasuresResponse>;
 
 const SkillText = z.object({ fr: z.string(), en: z.string() });
 export const SKILL_FAMILIES = ['design', 'safety', 'features', 'ways'] as const;

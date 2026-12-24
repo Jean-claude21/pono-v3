@@ -3633,3 +3633,86 @@ select.in-t option {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* Said to who listens, never shown. */
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* The figures of a project online (041). */
+.fig {
+  font-size: 13px;
+}
+.fig thead th {
+  white-space: nowrap;
+}
+.fig tbody th {
+  color: var(--text);
+  font-weight: 450;
+}
+.fig td {
+  color: var(--text-2);
+}
+.fig b {
+  color: var(--text);
+  font-weight: 600;
+}
+.fig .good {
+  color: var(--green);
+}
+.fig .bad {
+  color: var(--red);
+}
+.fig[aria-busy='true'] {
+  opacity: 0.55;
+}
+.fig-top {
+  border-top: 1px solid var(--b1);
+}
+.fig-top ol {
+  display: grid;
+  gap: 8px;
+  max-width: 640px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.fig-top li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 16px;
+}
+.fig-n {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fig-top i {
+  grid-column: 1 / -1;
+  height: 3px;
+  background: var(--text-3);
+}
+#measures .box-b.stack {
+  border-top: 1px solid var(--b1);
+}
+@media (max-width: 560px) {
+  .fig {
+    font-size: 12.5px;
+  }
+  .fig thead th {
+    white-space: normal;
+  }
+  .fig :is(th, td) {
+    padding: 9px 6px;
+  }
+  .fig :is(th, td):first-child {
+    padding-left: 16px;
+  }
+  .fig :is(th, td):last-child {
+    padding-right: 16px;
+  }
+}

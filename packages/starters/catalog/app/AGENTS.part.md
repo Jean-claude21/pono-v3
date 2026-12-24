@@ -16,3 +16,5 @@ TanStack Start, in Pono's shape:
   `netlify.toml` are what the hosts read: keep them working, with no secret inside.
 - Once online, errors are told to Pono (`src/platform/errors.ts`, `src/start.ts`): keep it working,
   let real errors through, and never put what a person typed in an error message.
+- Once online, visits are told to the audience tool the person chose (`src/platform/visits.ts`), without a
+  cookie: keep it so, and say it on the privacy page with the facts the person gives.

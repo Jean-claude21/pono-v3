@@ -1,4 +1,4 @@
-import type { ProjectToolsResponse, ToolAccount, ToolsResponse } from '@pono/contracts';
+import type { Measure, ProjectToolsResponse, ToolAccount, ToolsResponse } from '@pono/contracts';
 import {
   AppError,
   recordJournal,
@@ -13,6 +13,7 @@ import {
   CATEGORIES,
   checkAddress,
   freeLabel,
+  keyOf,
   NewTool,
   placeFor,
   sealContext,
@@ -24,6 +25,8 @@ import {
 } from './domain.ts';
 import {
   TOOL_PROBLEMS,
+  type MeasurePeriod,
+  type MeasureReading,
   type SiteHost,
   type ToolAccess,
   type ToolHost,
@@ -40,6 +43,8 @@ export interface ToolsDeps {
   onFailure?: (code: string, error: unknown) => void;
   /** Whether a site of this project lives on its hosting account (spec 025): it goes first. */
   siteExists?: (projectId: string) => Promise<boolean>;
+  /** The name of the site everyone sees, once there is one (spec 041). */
+  liveHost?: (projectId: string) => Promise<string | null>;
   /** Pono's own account lets a database go (spec 030); what the other account accepts it with. */
   offerDatabase?: (databaseId: string) => Promise<string>;
   /** Refuses while an agent works or a release is under way: their databases must not move. */
@@ -70,6 +75,8 @@ const MAIL_KEY = 'MAIL_API_KEY';
 const MAIL_FROM = 'MAIL_FROM';
 /** Where the application sends its errors, live only (the ready feature « errors », spec 028b). */
 const ERRORS_DSN = 'ERRORS_DSN';
+/** Where the live application tells its visits (the ready feature « audience », spec 041). */
+const VISITS_TO = 'VISITS_TO';
 const SCOPES = ['development', 'production'] as const;
 /** The application's keys that come and go with a choice. */
 const GIVEN: Partial<
@@ -77,6 +84,7 @@ const GIVEN: Partial<
 > = {
   email: SCOPES.flatMap((scope) => [MAIL_KEY, MAIL_FROM].map((name) => ({ name, scope }))),
   errors: [{ name: ERRORS_DSN, scope: 'production' }],
+  audience: [{ name: VISITS_TO, scope: 'production' }],
 };
 
 export function problemOf(error: unknown): ToolProblem {
@@ -138,18 +146,21 @@ export async function listTools(
       [person.id],
     );
     return {
-      kinds: deps.hosts.map(({ id, name, category, selfHosted, keyPage, agent, sites }) => ({
-        id,
-        name,
-        category,
-        selfHosted,
-        keyPage,
-        reads: [
-          ...new Set((agent?.tools ?? []).map((t) => t.reads)),
-          // Its own test release (spec 025), read through Pono.
-          ...(sites ? ['release'] : []),
-        ],
-      })),
+      kinds: deps.hosts.map(
+        ({ id, name, category, selfHosted, signIn, keyPage, agent, sites }) => ({
+          id,
+          name,
+          category,
+          selfHosted,
+          signIn: signIn ?? false,
+          keyPage,
+          reads: [
+            ...new Set((agent?.tools ?? []).map((t) => t.reads)),
+            // Its own test release (spec 025), read through Pono.
+            ...(sites ? ['release'] : []),
+          ],
+        }),
+      ),
       accounts: rows.rows.map((r): ToolAccount => ({
         id: r.id,
         kind: r.kind,
@@ -177,7 +188,8 @@ export async function connectTool(
   const host = hostOf(deps, parsed.data.kind);
   const address = host.selfHosted ? checkAddress(parsed.data.address) : null;
   if (host.selfHosted && !address) throw new AppError('tool_address_refused', 422);
-  const probe = await host.probe({ key: parsed.data.key, address }).catch(refuse);
+  const key = keyOf(host.signIn ? parsed.data.user : '', parsed.data.key);
+  const probe = await host.probe({ key, address }).catch(refuse);
   return withAccount(deps.db, person.id, async (c) => {
     const known = await c.query<{ category: Category; label: string }>(
       'select category, label from tool_accounts where account_id = $1',
@@ -198,7 +210,7 @@ export async function connectTool(
         host.category,
         label,
         address,
-        deps.vault.seal(parsed.data.key, sealContext(person.id, id)),
+        deps.vault.seal(key, sealContext(person.id, id)),
         probe.identity.slice(0, 200),
         JSON.stringify(probe.places),
       ],
@@ -243,14 +255,14 @@ export async function replaceKey(
   deps: ToolsDeps,
   person: Person,
   id: string,
-  key: unknown,
+  input: unknown,
 ): Promise<void> {
   const row = await toolRow(deps.db, person, id);
-  if (typeof key !== 'string' || !key.trim() || key.length > 4000)
-    throw new AppError('tool_key_refused', 422);
-  const probe = await hostOf(deps, row.kind)
-    .probe({ key: key.trim(), address: row.address })
-    .catch(refuse);
+  const parsed = NewTool.pick({ key: true, user: true }).safeParse(input);
+  if (!parsed.success) throw new AppError('tool_key_refused', 422);
+  const host = hostOf(deps, row.kind);
+  const key = keyOf(host.signIn ? parsed.data.user : '', parsed.data.key);
+  const probe = await host.probe({ key, address: row.address }).catch(refuse);
   await withAccount(deps.db, person.id, async (c) => {
     const used = await c.query<{ place: string | null }>(
       `select place from project_tools where tool_id = $1 and place is not null
@@ -264,7 +276,7 @@ export async function replaceKey(
          checked_at = now() where id = $1`,
       [
         row.id,
-        deps.vault.seal(key.trim(), sealContext(person.id, row.id)),
+        deps.vault.seal(key, sealContext(person.id, row.id)),
         probe.identity.slice(0, 200),
         JSON.stringify(probe.places),
       ],
@@ -432,6 +444,34 @@ export async function chooseTool(
       value: dsn,
     });
     return saveChoice(deps, person, project, tool, { place: place.id, page });
+  }
+  if (category === 'audience') {
+    const place = placeFor(tool.places, parsed.data.place);
+    if (!place) throw new AppError('tool_place_missing', 422);
+    const { audience } = hostOf(deps, tool.kind);
+    if (!audience) throw new AppError('tool_invalid', 422);
+    const site = await audience
+      .open(accessOf(deps, tool), {
+        name: `pono-${project.slug}`,
+        place: place.id,
+        domain: (await deps.liveHost?.(project.id)) ?? null,
+      })
+      .catch(refuse);
+    // The live site only: a trial is not a visitor.
+    await setSecret(deps.secrets, person, slug, {
+      name: VISITS_TO,
+      scope: 'production',
+      value: site.to,
+    });
+    await saveChoice(deps, person, project, tool, { place: site.place.id, page: site.page });
+    if (!tool.places.some((p) => p.id === site.place.id))
+      await withAccount(deps.db, person.id, (c) =>
+        c.query('update tool_accounts set places = places || $2::jsonb where id = $1', [
+          tool.id,
+          JSON.stringify([site.place]),
+        ]),
+      );
+    return;
   }
   const sender = (parsed.data.sender ?? '').trim();
   const place = senderPlace(tool.places, sender);
@@ -618,4 +658,49 @@ export async function projectTracker(
     return found.rows[0];
   });
   return row?.page ? { name: hostOf(deps, row.kind).name, page: row.page } : null;
+}
+
+/** The audience tool a project chose, ready to be read (spec 041); null when none. */
+export interface ProjectAudience {
+  name: string;
+  page: string | null;
+  /** The account and its site: figures read elsewhere are not those of this project any more. */
+  source: string;
+  chosenAt: Date;
+  measures: readonly Measure[];
+  read(now: MeasurePeriod, before: MeasurePeriod): Promise<MeasureReading>;
+}
+
+export async function projectAudience(
+  deps: Pick<ToolsDeps, 'db' | 'vault' | 'hosts'>,
+  projectId: string,
+): Promise<ProjectAudience | null> {
+  const row = await withSystem(deps.db, async (c) => {
+    const found = await c.query<
+      ToolRow & { place: string; page: string | null; chosen_at: Date; slug: string }
+    >(
+      `select t.*, u.place, u.page, u.chosen_at, p.slug from project_tools u
+       join tool_accounts t on t.id = u.tool_id join projects p on p.id = u.project_id
+       where u.project_id = $1 and u.category = 'audience'`,
+      [projectId],
+    );
+    return found.rows[0];
+  });
+  const host = row && deps.hosts.find((h) => h.id === row.kind);
+  if (!row || !host?.audience) return null;
+  const { audience } = host;
+  return {
+    name: host.name,
+    page: row.page,
+    source: `${row.id} ${row.place}`,
+    chosenAt: row.chosen_at,
+    measures: audience.measures,
+    read: (now, before) =>
+      audience.read(accessOf(deps, row), {
+        name: `pono-${row.slug}`,
+        place: row.place,
+        now,
+        before,
+      }),
+  };
 }

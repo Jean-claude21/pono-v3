@@ -1,7 +1,7 @@
 import type { Lang } from '@/platform/i18n.ts';
 import { defineTexts, format } from '@/platform/i18n.ts';
 import type { Site } from '@/site.ts';
-import type { LegalPage } from './domain.ts';
+import type { Audience, LegalPage } from './domain.ts';
 
 export const legalTexts = defineTexts({
   fr: {
@@ -24,7 +24,12 @@ export interface Section {
 }
 
 /** The content of a page, from the facts only. */
-export function legalSections(page: LegalPage, site: Site, lang: Lang): Section[] {
+export function legalSections(
+  page: LegalPage,
+  site: Site,
+  lang: Lang,
+  audience: Audience | null = null,
+): Section[] {
   const fr = lang === 'fr';
   const p = site.publisher;
   if (page === 'notice')
@@ -58,12 +63,36 @@ export function legalSections(page: LegalPage, site: Site, lang: Lang): Section[
                 kept: use.kept[lang],
               }),
             )
-          : [
-              fr
-                ? 'Ce site ne collecte aucune donnée personnelle.'
-                : 'This site collects no personal data.',
-            ],
+          : audience
+            ? []
+            : [
+                fr
+                  ? 'Ce site ne collecte aucune donnée personnelle.'
+                  : 'This site collects no personal data.',
+              ],
       },
+      // Said by the application itself as soon as it counts its visits.
+      ...(audience
+        ? [
+            {
+              title: fr ? 'Mesure d’audience' : 'Audience measurement',
+              lines: [
+                format(
+                  fr
+                    ? 'Pour savoir quelles pages sont lues, ce site envoie chaque page vue à {name} ({host}), sans cookie et sans rien garder dans votre navigateur.'
+                    : 'To know which pages are read, this site tells each page seen to {name} ({host}), without a cookie and without keeping anything in your browser.',
+                  { ...audience },
+                ),
+                fr
+                  ? 'Avec la page partent le site d’où vous venez, la langue, la taille de l’écran, le type de navigateur et, comme pour toute connexion, votre adresse IP. Ce que vous écrivez n’est jamais envoyé.'
+                  : 'With the page go the site you come from, the language, the size of the screen, the kind of browser and, as with any connection, your IP address. What you type is never sent.',
+                fr
+                  ? 'Si votre navigateur demande à ne pas être suivi, rien n’est envoyé.'
+                  : 'If your browser asks not to be tracked, nothing is sent.',
+              ],
+            },
+          ]
+        : []),
       {
         title: fr ? 'Cookies' : 'Cookies',
         lines: site.cookies.length
@@ -90,11 +119,13 @@ export function legalSections(page: LegalPage, site: Site, lang: Lang): Section[
         title: fr ? 'Sous-traitants' : 'Processors',
         lines: site.processors.length
           ? site.processors.map((s) => `${s.name} (${s.country}) : ${s.purpose[lang]}`)
-          : [
-              fr
-                ? 'Aucun service tiers ne reçoit vos données.'
-                : 'No third-party service receives your data.',
-            ],
+          : audience
+            ? [`${audience.name} (${audience.host})`]
+            : [
+                fr
+                  ? 'Aucun service tiers ne reçoit vos données.'
+                  : 'No third-party service receives your data.',
+              ],
       },
       {
         title: fr ? 'Vos droits' : 'Your rights',

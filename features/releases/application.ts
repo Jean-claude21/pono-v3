@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import type { ProjectReleasesResponse } from '@pono/contracts';
+import type { Measure, ProjectReleasesResponse } from '@pono/contracts';
 import {
   AppError,
   recordJournal,
@@ -1058,3 +1058,49 @@ export async function releaseImage(
   if (!row?.image) throw new AppError('not_found', 404);
   return { bytes: row.image, mime: row.image_mime ?? 'image/webp' };
 }
+
+/** Since when everyone sees the version online; null when nothing is (spec 041). */
+export async function liveSince(
+  deps: Pick<ReleasesDeps, 'db'>,
+  projectId: string,
+): Promise<{ since: Date; host: string | null } | null> {
+  return withSystem(deps.db, async (c) => {
+    const found = await c.query<{ created_at: Date; address: string | null }>(
+      `select r.created_at, t.address from releases r
+       join release_sites t on t.project_id = r.project_id and t.stage = r.stage
+       where r.project_id = $1 and r.stage = 'production' and r.state = 'live'
+       order by r.created_at desc limit 1`,
+      [projectId],
+    );
+    const row = found.rows[0];
+    return row
+      ? { since: row.created_at, host: row.address && new URL(row.address).hostname }
+      : null;
+  });
+}
+
+const DELIVERED: Measure = {
+  key: 'specs_online',
+  name: { fr: 'Specs mises en ligne', en: 'Specs put online' },
+  unit: 'count',
+  better: 'up',
+};
+
+/** The specs that came online in a period, as a measure (spec 041): each counts the first time. */
+export const releaseMeasures = (deps: Pick<ReleasesDeps, 'db'>) => ({
+  measures: [DELIVERED],
+  async read(projectId: string, periods: Record<'now' | 'before', { from: Date; to: Date }>) {
+    const counts = await withSystem(deps.db, async (c) => {
+      const found = await c.query<{ now: number; before: number }>(
+        `select count(*) filter (where at >= $2 and at < $3)::int as now,
+           count(*) filter (where at >= $4 and at < $2)::int as before
+         from (select min(r.created_at) as at from releases r, unnest(r.spec_ids) as spec
+           where r.project_id = $1 and r.stage = 'production' and r.state in ('live', 'replaced')
+           group by spec) first`,
+        [projectId, periods.now.from, periods.now.to, periods.before.from],
+      );
+      return found.rows[0]!;
+    });
+    return { now: { specs_online: counts.now }, before: { specs_online: counts.before } };
+  },
+});

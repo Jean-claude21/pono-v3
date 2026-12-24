@@ -9,6 +9,7 @@ export {
   openSignals,
   readSignals,
   repairSignal,
+  signalMeasures,
   signalsSettled,
   signalVariables,
   siteGone,
