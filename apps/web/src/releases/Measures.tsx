@@ -321,7 +321,7 @@ function OwnFigures({
           <p className="msg">{m.figures_none_yet()}</p>
         )
       ) : some && app.readAt ? (
-        <p className="msg">{m.figures_read({ date: dateOf(app.readAt) })}</p>
+        <p className="st-note">{m.figures_read({ date: dateOf(app.readAt) })}</p>
       ) : app.setupSpec ? null : (
         <p className="msg">{m.figures_empty()}</p>
       )}
@@ -341,6 +341,8 @@ function OwnFigures({
           <label htmlFor="figure-what">{m.figures_ask()}</label>
           <input
             id="figure-what"
+            className="in-t"
+            autoComplete="off"
             value={what}
             maxLength={200}
             placeholder={m.figures_ask_example()}

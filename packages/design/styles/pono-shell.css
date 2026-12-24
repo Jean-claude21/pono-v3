@@ -3682,6 +3682,9 @@ select.in-t option {
   align-items: end;
   justify-content: start;
 }
+.fig-ask .btn {
+  justify-self: start;
+}
 .fig-ask .st-note {
   grid-column: 1 / -1;
 }
@@ -3732,6 +3735,9 @@ select.in-t option {
     grid-template-columns: minmax(0, 1fr);
   }
   .fig thead th {
+    white-space: normal;
+  }
+  .tbl.fig td.num {
     white-space: normal;
   }
   .fig :is(th, td) {

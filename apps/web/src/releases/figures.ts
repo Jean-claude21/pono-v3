@@ -17,7 +17,12 @@ export function figure(
   lang: string,
 ): string | null {
   if (value === null) return null;
-  if (unit === 'money') return number(lang, money(value, currency)).format(value);
+  // The amount stays whole, the currency may go under it on a narrow screen.
+  if (unit === 'money')
+    return number(lang, money(value, currency))
+      .formatToParts(value)
+      .map((part) => (part.type === 'literal' ? ' ' : part.value))
+      .join('');
   if (unit === 'share')
     return number(lang, { style: 'percent', maximumFractionDigits: 0 }).format(value);
   if (unit === 'count') return number(lang, { maximumFractionDigits: 0 }).format(value);
