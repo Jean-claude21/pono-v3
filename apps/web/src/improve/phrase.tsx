@@ -30,7 +30,7 @@ export function MeasureSelect({
   value,
   onChange,
 }: Readonly<{
-  pick: Ref<HTMLSelectElement>;
+  pick?: Ref<HTMLSelectElement>;
   label: string;
   measures: readonly Measure[];
   value: string;
@@ -40,7 +40,7 @@ export function MeasureSelect({
   return (
     <select
       ref={pick}
-      className="in-t"
+      className="sel"
       aria-label={label}
       value={value}
       onChange={(event) => onChange(event.target.value)}
@@ -69,7 +69,7 @@ export function PeriodSelect({
     <span className="loop-v">
       <span>{m.loops_over()}</span>
       <select
-        className="in-t"
+        className="sel"
         aria-label={m.loops_period()}
         value={value}
         onChange={(event) => onChange(Number(event.target.value) as Days)}

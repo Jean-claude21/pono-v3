@@ -4,7 +4,7 @@ import type { LatestShot } from '@/inbox/ProjectShot.tsx';
 import { decisionTitle } from '@/inbox/waiting.ts';
 import * as m from '@/paraglide/messages.js';
 import { getLocale } from '@/paraglide/runtime.js';
-import { figure } from '@/releases/figures.ts';
+import { figure } from '@/improve/figures.ts';
 import { Views } from '@/shell/Tabs.tsx';
 import { captureUrl } from '@/works/Shots.tsx';
 import {

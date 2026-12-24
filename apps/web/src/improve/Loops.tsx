@@ -4,9 +4,9 @@ import type { LoopsResponse, SignalsResponse } from '@pono/contracts';
 import { getLocale } from '@/paraglide/runtime.js';
 import * as m from '@/paraglide/messages.js';
 import { send } from '@/tools/useTools.ts';
-import { loopProblem } from './labels.ts';
+import { loopProblem } from '@/releases/labels.ts';
 import { LoopForm } from './LoopForm.tsx';
-import { dateOf } from './parts.tsx';
+import { dateOf } from '@/releases/parts.tsx';
 
 type Loop = LoopsResponse['loops'][number];
 
@@ -73,7 +73,7 @@ export function Loops({
       {read ? (
         <>
           {read.loops.length ? (
-            <ul className="sig-l">
+            <ul className="ll">
               {read.loops.map((loop) =>
                 writing?.id === loop.id ? null : (
                   <Row
@@ -106,7 +106,7 @@ export function Loops({
               />
             ) : (
               <>
-                <p className="msg loop-i">{m.loops_intro()}</p>
+                {read.loops.length ? null : <p className="msg loop-i">{m.loops_intro()}</p>}
                 {read.loops.length === 0 && read.templates.length ? (
                   <div className="loop-x">
                     <h3 className="sub-h">{m.loops_examples()}</h3>
@@ -199,9 +199,15 @@ function Row({
     </button>
   );
   return (
-    <li>
-      <div>
-        <b id={about}>{loop.phrase[lang]}</b>
+    <li className="ll-d">
+      <details open={loop.waits && !loop.paused}>
+        <summary>
+          <b id={about}>{loop.phrase[lang]}</b>
+          <span className={loop.paused ? 'state idle' : loop.waits ? 'state wait' : 'state ok'}>
+            <i aria-hidden="true" />
+            {loop.paused ? m.loops_paused() : loop.waits ? m.loops_waits() : m.loops_on()}
+          </span>
+        </summary>
         <p>
           {loop.last
             ? `${m.loops_last({ date: dateOf(loop.last.at), figure: loop.last.text[lang] })} ${RESULT[loop.last.result]()}`
@@ -210,39 +216,35 @@ function Row({
               : m.loops_first({ date: dateOf(nextReadAt) })}
           {loop.writtenIn === 'assistant' ? ` ${m.loops_from_chat()}` : null}
         </p>
-        <span className={loop.paused ? 'state idle' : loop.waits ? 'state wait' : 'state ok'}>
-          <i aria-hidden="true" />
-          {loop.paused ? m.loops_paused() : loop.waits ? m.loops_waits() : m.loops_on()}
-        </span>
-      </div>
-      <div className="acts">
-        {removing ? (
-          <>
-            {button(m.loops_remove_sure(), () => void act('DELETE', `/${loop.id}`), 'btn pri')}
-            {button(m.loops_remove_keep(), () => setRemoving(false))}
-          </>
-        ) : (
-          <>
-            {loop.waits && !loop.paused
-              ? button(m.loops_seen(), () => void act('POST', `/${loop.id}/seen`), 'btn pri')
-              : null}
-            {loop.spec ? (
-              <a
-                className="btn"
-                href={`/projects/${slug}/specs/${loop.spec.id}`}
-                aria-describedby={about}
-              >
-                {m.loops_see_spec({ number: loop.spec.number })}
-              </a>
-            ) : null}
-            {button(m.loops_edit(), edit)}
-            {loop.paused
-              ? button(m.loops_resume(), () => void act('POST', `/${loop.id}/resume`), 'btn')
-              : button(m.loops_pause(), () => void act('POST', `/${loop.id}/pause`))}
-            {button(m.loops_remove(), () => setRemoving(true))}
-          </>
-        )}
-      </div>
+        <div className="acts">
+          {removing ? (
+            <>
+              {button(m.loops_remove_sure(), () => void act('DELETE', `/${loop.id}`), 'btn pri')}
+              {button(m.loops_remove_keep(), () => setRemoving(false))}
+            </>
+          ) : (
+            <>
+              {loop.waits && !loop.paused
+                ? button(m.loops_seen(), () => void act('POST', `/${loop.id}/seen`), 'btn pri')
+                : null}
+              {loop.spec ? (
+                <a
+                  className="btn"
+                  href={`/projects/${slug}/specs/${loop.spec.id}`}
+                  aria-describedby={about}
+                >
+                  {m.loops_see_spec({ number: loop.spec.number })}
+                </a>
+              ) : null}
+              {button(m.loops_edit(), edit)}
+              {loop.paused
+                ? button(m.loops_resume(), () => void act('POST', `/${loop.id}/resume`), 'btn')
+                : button(m.loops_pause(), () => void act('POST', `/${loop.id}/pause`))}
+              {button(m.loops_remove(), () => setRemoving(true))}
+            </>
+          )}
+        </div>
+      </details>
     </li>
   );
 }

@@ -332,7 +332,7 @@ const inbox: InboxDeps | undefined = db
           since: l.since,
           resumesAt: null,
           held: null,
-          path: `/projects/${l.slug}?tab=publish#loops`,
+          path: `/projects/${l.slug}?tab=improve#loops`,
           key: loopKey(l.id, l.since),
         })),
         ...(await openGoals({ db }, accountId)).map((g) => ({
@@ -343,7 +343,7 @@ const inbox: InboxDeps | undefined = db
           since: g.since,
           resumesAt: null,
           held: null,
-          path: `/projects/${g.slug}?tab=publish#goals`,
+          path: `/projects/${g.slug}?tab=improve#goals`,
           key: goalKey(g.id, g.since),
         })),
         ...(await openAsks({ db }, accountId)).map((k) => ({

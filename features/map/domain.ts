@@ -174,7 +174,7 @@ export function mapOf(facts: Facts): MapResponse {
       name: phrase,
       state: !from ? 'problem' : paused ? 'paused' : 'used',
       reads: from,
-      url: `?tab=publish#${role}s`,
+      url: `?tab=improve#${role}s`,
     });
   });
 

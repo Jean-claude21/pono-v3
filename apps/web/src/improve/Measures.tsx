@@ -7,8 +7,8 @@ import { Views } from '@/shell/Tabs.tsx';
 import { problemText } from '@/tools/labels.ts';
 import { send } from '@/tools/useTools.ts';
 import { changeOf, figure, partOf } from './figures.ts';
-import { signalProblem } from './labels.ts';
-import { dateOf } from './parts.tsx';
+import { signalProblem } from '@/releases/labels.ts';
+import { dateOf } from '@/releases/parts.tsx';
 
 type Act = 'setup' | 'again' | 'figure';
 type Send = (path: Act, what?: string) => Promise<boolean>;

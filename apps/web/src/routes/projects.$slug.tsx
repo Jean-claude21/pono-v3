@@ -23,6 +23,7 @@ import { PhotosCard } from '@/projects/PhotosCard.tsx';
 import { SandboxCard } from '@/projects/SandboxCard.tsx';
 import { SecretsCard } from '@/projects/SecretsCard.tsx';
 import { StepsCard } from '@/projects/StepsCard.tsx';
+import { FIGURES, ImprovePane } from '@/improve/ImprovePane.tsx';
 import { PlanPane } from '@/roadmap/PlanPane.tsx';
 import { PublishPane } from '@/releases/PublishPane.tsx';
 import { useReleases } from '@/releases/useReleases.ts';
@@ -108,11 +109,15 @@ export const Route = createFileRoute('/projects/$slug')({
 });
 
 /** Addresses written in chats and e-mails before the tabs (spec 038b). */
-const ANCHOR: Record<string, { tab: string; view: string }> = {
+const ANCHOR: Record<string, { tab: string; view?: string }> = {
   '#secrets': { tab: 'tools', view: 'secrets' },
   '#photos': { tab: 'tools', view: 'photos' },
   '#skills': { tab: 'tools', view: 'skills' },
   '#tools': { tab: 'tools', view: 'tools' },
+  // Moved out of « Publish » (spec 054).
+  '#goals': { tab: 'improve' },
+  '#loops': { tab: 'improve' },
+  '#measures': { tab: 'improve', view: FIGURES },
 };
 
 function ProjectSheet() {
@@ -122,7 +127,7 @@ function ProjectSheet() {
   const ready = project.state === 'ready';
   const slug = project.slug;
   const read = useRoadmap(slug, ready);
-  const releases = useReleases(slug, ready, at.tab === 'publish');
+  const releases = useReleases(slug, ready, at.tab === 'publish' || at.tab === 'improve');
   const [draft, setDraft] = useState<RequestDraft>({ text: '', agent: null, sent: [] });
   // Choosing an e-mail account changes the application's keys: their list is read again.
   const [keysRead, setKeysRead] = useState(0);
@@ -183,6 +188,7 @@ function ProjectSheet() {
       todo: true,
     },
     { key: 'publish', label: m.tab_publish() },
+    { key: 'improve', label: m.tab_improve() },
     { key: 'tools', label: m.tab_tools() },
     { key: 'settings', label: m.tab_settings() },
   ];
@@ -215,6 +221,7 @@ function ProjectSheet() {
             draft={draft}
             onDraft={setDraft}
             test={releases.read?.address ?? null}
+            live={releases.live}
           />
         ) : (
           unavailable
@@ -250,6 +257,15 @@ function ProjectSheet() {
       </Pane>
       <Pane on={tab === 'publish'}>
         <PublishPane slug={slug} name={project.name} releases={releases} />
+      </Pane>
+      <Pane on={tab === 'improve'}>
+        <ImprovePane
+          slug={slug}
+          on={tab === 'improve'}
+          view={tab === 'improve' ? at.view : undefined}
+          onView={(view) => at.go({ tab, ...(view ? { view } : {}) })}
+          releases={releases}
+        />
       </Pane>
       <Pane on={tab === 'tools'}>
         <Views label={m.tab_tools()} items={tools} current={tool} onSelect={setView} />
