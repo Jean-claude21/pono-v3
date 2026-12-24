@@ -1421,3 +1421,18 @@ montraient le même travail de deux façons.
 5. Une lecture ne tient jamais une connexion à la base pendant qu'elle en demande une autre.
 
 **Conséquence** : les anciennes adresses mènent au nouvel endroit ; elles restent dans des e-mails et des conversations.
+
+## D-075 — Une skill est un dossier, images comprises (2026-12-24, spec 055)
+
+**Contexte** : une skill a souvent plusieurs fichiers et des images ; Pono les montrait bout à bout, ne modifiait que `SKILL.md` et
+écartait les images.
+
+**Décision** :
+
+1. Les fichiers d'une skill se lisent, se modifient, s'ajoutent, se renomment et se suppriment. `SKILL.md` reste.
+2. Rien n'est gardé avant « Enregistrer », et tout l'est ensemble.
+3. Images acceptées : PNG, JPEG, WebP, reconnues par leur contenu ; 1 Mo chacune, 4 Mo par skill. Le reste est écarté et nommé.
+4. Un texte écrit par un tiers est affiché élément par élément : son HTML n'est jamais exécuté, une image d'ailleurs jamais chargée.
+5. Une liste de skills ne lit pas leurs fichiers.
+
+**Conséquence** : l'agent reçoit une image comme un vrai fichier ; tout ce qui transporte un fichier de skill garde son `encoding`.

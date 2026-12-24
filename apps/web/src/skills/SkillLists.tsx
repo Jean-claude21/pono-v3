@@ -10,11 +10,12 @@ export interface Line {
   key: string;
   name: string;
   about: string;
+  files: number;
   always?: boolean;
 }
 
 export const mineLines = (skills: SkillsResponse): Line[] =>
-  skills.mine.map((s) => ({ key: s.key, name: s.name, about: s.description }));
+  skills.mine.map((s) => ({ key: s.key, name: s.name, about: s.description, files: s.files }));
 
 /** One box of skills: what each is for, and what can be done with it here. */
 export function SkillBox({
@@ -42,6 +43,9 @@ export function SkillBox({
             <span className="otl-t">
               <b>{linked ? <a href={pageOf(line.key)}>{line.name}</a> : line.name}</b>
               <small>{line.about}</small>
+              {line.files > 1 ? (
+                <small>{m.skill_files_count({ count: String(line.files) })}</small>
+              ) : null}
             </span>
             {end(line)}
           </li>
@@ -75,6 +79,7 @@ export function PonoSkills({
           key: s.key,
           name: s.label[locale],
           about: s.about[locale],
+          files: s.files,
           always: s.always,
         }))}
       linked={linked}

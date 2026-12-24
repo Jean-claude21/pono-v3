@@ -44,7 +44,13 @@ interface OwnRow {
   name: string;
   description: string;
   files: SkillFile[];
+}
+interface OwnCard {
+  id: string;
+  name: string;
+  description: string;
   source: string | null;
+  count: number;
   updated_at: Date;
 }
 
@@ -74,7 +80,10 @@ function understood(
 
 const encoder = new TextEncoder();
 const raw = (files: readonly SkillFile[]): RawFile[] =>
-  files.map((f) => ({ path: f.path.replaceAll('\\', '/'), bytes: encoder.encode(f.content) }));
+  files.map((f) => ({
+    path: f.path.replaceAll('\\', '/'),
+    bytes: f.encoding ? Buffer.from(f.content, f.encoding) : encoder.encode(f.content),
+  }));
 
 /** One skill among the folders found, or the list to choose from. */
 function pick(
@@ -224,6 +233,8 @@ export async function keepSkill(
     '',
     typeof input.source === 'string' ? input.source : '',
   )!;
+  // Read first, then kept: what arrives here was already sorted, so nothing is dropped in silence.
+  if (skill.left.length) throw new AppError('skill_image', 422);
   if (skillCards().some((c) => c.name === skill.name)) throw new AppError('skill_name_pono', 409);
   return withAccount(deps.db, person.id, async (c) => {
     const known = await c.query<{ id: string; name: string }>(
@@ -286,12 +297,23 @@ export async function removeSkill(
   });
 }
 
-const ownSkills = (db: Database, accountId: string): Promise<OwnRow[]> =>
+/** What a list says of the person's skills: their files, pictures included, stay in the database. */
+const ownCards = (db: Database, accountId: string): Promise<OwnCard[]> =>
+  withAccount(db, accountId, async (c) => {
+    const found = await c.query<OwnCard>(
+      `select id, name, description, source, updated_at, jsonb_array_length(files) as count
+       from own_skills where account_id = $1 order by name`,
+      [accountId],
+    );
+    return found.rows;
+  });
+
+const ownFiles = (db: Database, accountId: string, ids: readonly string[]): Promise<OwnRow[]> =>
   withAccount(db, accountId, async (c) => {
     const found = await c.query<OwnRow>(
-      `select id, name, description, files, source, updated_at from own_skills
-       where account_id = $1 order by name`,
-      [accountId],
+      `select id, name, description, files from own_skills
+       where account_id = $1 and id = any ($2::uuid[]) order by name`,
+      [accountId, ids],
     );
     return found.rows;
   });
@@ -301,14 +323,20 @@ export async function listSkills(
   deps: Pick<LibraryDeps, 'db'>,
   person: Pick<Person, 'id'>,
 ): Promise<SkillsResponse> {
-  const own = await ownSkills(deps.db, person.id);
+  const own = await ownCards(deps.db, person.id);
   return {
-    pono: skillCards().map(({ name, ...card }) => ({ key: ponoKey(name), name, ...card })),
+    pono: skillCards().map(({ name, ...card }) => ({
+      key: ponoKey(name),
+      name,
+      ...card,
+      files: skillFiles([name], '').files.length,
+    })),
     mine: own.map((s) => ({
       key: s.id,
       name: s.name,
       description: s.description,
       source: s.source,
+      files: s.count,
       updatedAt: s.updated_at.toISOString(),
     })),
   };
@@ -328,7 +356,7 @@ export async function skillContent(
     const main = listed.findIndex((f) => f.path === 'SKILL.md');
     return { files: [listed[main]!, ...listed.filter((_, i) => i !== main)] };
   }
-  const own = (await ownSkills(deps.db, person.id)).find((s) => s.id === key);
+  const [own] = UUID.test(key) ? await ownFiles(deps.db, person.id, [key]) : [];
   if (!own) throw new AppError('not_found', 404);
   return { files: own.files };
 }
@@ -351,7 +379,7 @@ export async function projectSkills(
 ): Promise<ProjectSkillsResponse> {
   const project = await findProject(deps.db, person.id, slug);
   const [own, words, proposed] = await Promise.all([
-    ownSkills(deps.db, person.id),
+    ownCards(deps.db, person.id),
     said(deps.db, person.id, project.id),
     deps.proposed(person, project),
   ]);
@@ -383,7 +411,7 @@ export async function turnSkill(
   if (typeof on !== 'boolean') throw new AppError('skill_unknown', 422);
   const project = await findProject(deps.db, person.id, slug);
   const card = skillCards().find((s) => ponoKey(s.name) === key);
-  const own = card ? undefined : (await ownSkills(deps.db, person.id)).find((s) => s.id === key);
+  const own = card ? undefined : (await ownCards(deps.db, person.id)).find((s) => s.id === key);
   if (!card && !own) throw new AppError('not_found', 404);
   if (card?.always) throw new AppError('skill_always', 409);
   await withAccount(deps.db, person.id, async (c) => {
@@ -417,10 +445,12 @@ export async function projectSkillSet(
   projectId: string,
   proposed: readonly string[],
 ): Promise<SkillForAgent[]> {
-  const [own, words] = await Promise.all([
-    ownSkills(deps.db, accountId),
-    said(deps.db, accountId, projectId),
-  ]);
+  const words = await said(deps.db, accountId, projectId);
+  const own = await ownFiles(
+    deps.db,
+    accountId,
+    [...words].flatMap(([key, on]) => (on && UUID.test(key) ? [key] : [])),
+  );
   return [
     ...skillCards()
       .filter(
@@ -444,9 +474,12 @@ export async function projectSkillSet(
           files,
         };
       }),
-    ...own
-      .filter((s) => words.get(s.id) === true)
-      .map((s) => ({ name: s.name, description: s.description, design: false, files: s.files })),
+    ...own.map((s) => ({
+      name: s.name,
+      description: s.description,
+      design: false,
+      files: s.files,
+    })),
   ];
 }
 

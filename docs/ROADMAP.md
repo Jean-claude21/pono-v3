@@ -192,7 +192,7 @@ outils rangés par rôle. Schéma : `pono-strategie/v3/usine-pono.html`. Les éc
 | 052 second-reviewer   | relecture du code et de l'architecture par une autre session                     | ⏳   |
 | 053 boards            | tableau de tous les projets et de chaque projet, panneau, date de départ         | ✅   |
 | 054 improve-tab       | onglet « Améliorer » : buts, boucles, chiffres ; Vue d'ensemble en cinq étapes   | ✅   |
-| 055 skill-files       | un skill à plusieurs fichiers : arborescence, rendu, modifier                    | ⏳   |
+| 055 skill-files       | un skill à plusieurs fichiers : arborescence, rendu, modifier, images            | ✅   |
 | 056 factory-screen    | l'usine dessinée et réglable, quand ses moteurs (049 à 052) existent             | ⏳   |
 
 Fin de P5 : une usine partie d'un modèle, réglée par la personne, fait progresser une vraie application vers son but.
