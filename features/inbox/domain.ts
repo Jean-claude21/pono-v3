@@ -117,7 +117,42 @@ const WHY = {
 export const escape = (text: string) =>
   text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
-/** The one format of every « À décider » e-mail: French then English, one link. */
+type Both<T> = { fr: T; en: T };
+
+/** The one format of Pono's e-mails: French then English, a title line, one link, why it came. */
+export function letter({
+  subject,
+  link,
+  why,
+  ...lines
+}: Both<string[]> & { subject: string; link: string; why: Both<string> }): {
+  subject: string;
+  text: string;
+  html: string;
+} {
+  const text = [
+    ...lines.fr,
+    `${OPEN.fr} : ${link}`,
+    '',
+    '—',
+    '',
+    ...lines.en,
+    `${OPEN.en}: ${link}`,
+    '',
+    why.fr,
+    why.en,
+  ].join('\n');
+  const block = (lang: 'fr' | 'en') =>
+    `<div lang="${lang}">${lines[lang]
+      .map((line, i) =>
+        i === 0 ? `<p><strong>${escape(line)}</strong></p>` : `<p>${escape(line)}</p>`,
+      )
+      .join('')}<p><a href="${escape(link)}">${OPEN[lang]}</a></p></div>`;
+  const html = `<!doctype html><html><body style="font-family:system-ui,sans-serif;line-height:1.5;color:#1c1b19">${block('fr')}<hr style="border:0;border-top:1px solid #ddd">${block('en')}<p style="color:#6b6863;font-size:13px">${escape(why.fr)}<br>${escape(why.en)}</p></body></html>`;
+  return { subject, text, html };
+}
+
+/** What a wait says by e-mail. */
 export function mailOf(
   item: Waiting,
   publicUrl: string,
@@ -132,24 +167,5 @@ export function mailOf(
       ...(item.resumesAt ? [RESUMES[lang](utc(item.resumesAt, lang))] : []),
       ...(item.verdict ? [VERDICT[lang](item.verdict)] : []),
     ].filter(Boolean);
-  const text = [
-    ...part('fr'),
-    `${OPEN.fr} : ${link}`,
-    '',
-    '—',
-    '',
-    ...part('en'),
-    `${OPEN.en}: ${link}`,
-    '',
-    WHY.fr,
-    WHY.en,
-  ].join('\n');
-  const block = (lang: 'fr' | 'en') =>
-    `<div lang="${lang}">${part(lang)
-      .map((line, i) =>
-        i === 0 ? `<p><strong>${escape(line)}</strong></p>` : `<p>${escape(line)}</p>`,
-      )
-      .join('')}<p><a href="${escape(link)}">${OPEN[lang]}</a></p></div>`;
-  const html = `<!doctype html><html><body style="font-family:system-ui,sans-serif;line-height:1.5;color:#1c1b19">${block('fr')}<hr style="border:0;border-top:1px solid #ddd">${block('en')}<p style="color:#6b6863;font-size:13px">${escape(WHY.fr)}<br>${escape(WHY.en)}</p></body></html>`;
-  return { subject, text, html };
+  return letter({ subject, link, why: WHY, fr: part('fr'), en: part('en') });
 }

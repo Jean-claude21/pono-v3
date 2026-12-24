@@ -19,6 +19,7 @@ export {
   sharedSpec,
   type MembersDeps,
 } from './shared.ts';
+export { answerHelp, askHelp, closeHelp, openHelp, readHelp } from './help.ts';
 export { membersRoutes } from './server.ts';
 export const MEMBERS_MIGRATIONS: MigrationSource = {
   scope: 'members',

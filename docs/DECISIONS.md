@@ -1231,3 +1231,15 @@ partager le compte, donc les clés.
 5. L'invitation est un lien qui sert une fois, sept jours, et dont Pono ne garde que l'empreinte. Le propriétaire
    l'envoie lui-même.
 6. Une proposition reste après le départ de son auteur ; s'il supprime son compte, elle reste sans son nom.
+
+## D-064 — L'aide s'ouvre par la personne, pour un temps (2026-12-24, spec 040)
+
+**Contexte** : pour aider quelqu'un, l'administration aurait dû lire la base à la main, sans accord ni trace.
+
+**Décision** :
+
+1. L'administration ne voit le contenu d'un projet dans la console que si son propriétaire demande de l'aide : ce
+   projet seul, un, trois ou sept jours, fermable à tout moment.
+2. Elle lit ce que lit un membre (D-063), et le fil des travaux, nettoyé. Elle ne change rien ; elle écrit une réponse.
+3. Chaque page ouverte est écrite dans le journal, que personne ne peut modifier, et montrée au propriétaire.
+4. Un seul contrôle d'accès pour les membres et pour l'aide, relu à chaque requête.

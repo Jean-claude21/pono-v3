@@ -138,7 +138,7 @@ import {
 import { readAutonomy, setAutonomy, type AutonomyDeps } from '@pono/autonomy';
 import { askSetup, ignoreSignal, readSignals, repairSignal, type SignalsDeps } from '@pono/signals';
 import { readSummary, setSummary, summaryOf, summaryWords, type InboxDeps } from '@pono/inbox';
-import { memberProjects, membersRefusal, ownerPeople } from './members.ts';
+import { memberProjects, membersRefusal, ownerHelp, ownerPeople } from './members.ts';
 import { routineRun, routineSetup, type RoutineProject } from './routine.ts';
 
 export { INSTRUCTIONS, TOOLS };
@@ -720,6 +720,7 @@ export async function callTool(
           return { ...(await said(`Not done: ${why}.`)), isError: true };
         }
       }
+      case 'ask_help':
       case 'project_members':
       case 'shared_projects': {
         const members = need(deps.members, 'not_found');
@@ -727,7 +728,7 @@ export async function callTool(
           return text(
             name === 'shared_projects'
               ? await memberProjects(members, person, args)
-              : await ownerPeople(
+              : await (name === 'ask_help' ? ownerHelp : ownerPeople)(
                   members,
                   person,
                   await projectOf(deps, person, args.project),

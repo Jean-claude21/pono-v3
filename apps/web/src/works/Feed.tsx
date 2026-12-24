@@ -76,10 +76,13 @@ export function FeedLine({
   line,
   workId,
   ready,
+  works = '/v1/works',
 }: {
   line: Line;
   workId: string;
   ready: Set<string>;
+  /** Where the captures are read: a member of Pono's help has their own door (spec 040). */
+  works?: string;
 }) {
   const time = <time dateTime={line.at}>{clock(line.at)}</time>;
   if (line.kind === 'message')
@@ -165,7 +168,7 @@ export function FeedLine({
     );
   }
   if (item.kind === 'step') {
-    const src = `/v1/works/${workId}/captures/${encodeURIComponent(item.key)}`;
+    const src = `${works}/${workId}/captures/${encodeURIComponent(item.key)}`;
     return (
       <li className={`wf-step is-${item.source}`}>
         {time}

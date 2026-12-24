@@ -5,8 +5,10 @@ import { getRequestHeader } from '@tanstack/react-start/server';
 import type {
   AdminAccountsResponse,
   AdminBenchResponse,
+  AdminHelpResponse,
   AdminMonitoringResponse,
 } from '@pono/contracts';
+import { HelpList } from '@/admin/HelpList.tsx';
 import { BenchCard } from '@/admin/BenchCard.tsx';
 import { requireAdmin } from '@/account/guards.ts';
 import * as m from '@/paraglide/messages.js';
@@ -19,14 +21,17 @@ const API = () => process.env.PONO_API_URL ?? 'http://127.0.0.1:8787';
 
 const loadAdmin = createServerFn({ method: 'GET' }).handler(async () => {
   const headers = { cookie: getRequestHeader('cookie') ?? '' };
-  const [accounts, monitoring, bench] = await Promise.all([
+  const [accounts, monitoring, bench, help] = await Promise.all([
     fetch(`${API()}/v1/admin/accounts`, { headers }),
     fetch(`${API()}/v1/admin/monitoring`, { headers }),
     fetch(`${API()}/v1/admin/bench`, { headers }),
+    fetch(`${API()}/v1/admin/help`, { headers }),
   ]);
   if (!accounts.ok) throw new Error(`admin accounts: ${accounts.status}`);
   if (!monitoring.ok) throw new Error(`admin monitoring: ${monitoring.status}`);
+  if (!help.ok) throw new Error(`admin help: ${help.status}`);
   return {
+    help: (await help.json()) as AdminHelpResponse,
     accounts: ((await accounts.json()) as AdminAccountsResponse).accounts,
     monitoring: (await monitoring.json()) as AdminMonitoringResponse,
     // The bench exists only where agents can build (spec 024).
@@ -56,7 +61,7 @@ const STEP: Record<string, () => string> = {
 
 function Admin() {
   const { viewer } = Route.useRouteContext();
-  const { accounts, monitoring, bench } = Route.useLoaderData();
+  const { accounts, monitoring, bench, help } = Route.useLoaderData();
   const at = usePageSearch(Route.useSearch());
   const locale = getLocale();
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: zone() });
@@ -80,6 +85,7 @@ function Admin() {
   const { costs } = monitoring;
   const items: PageTab[] = [
     { key: 'health', label: m.admin_tab_health(), count: monitoring.incidents.length },
+    { key: 'help', label: m.admin_tab_help(), count: help.requests.length },
     ...(bench ? [{ key: 'quality', label: m.admin_tab_quality() }] : []),
     { key: 'costs', label: m.admin_tab_costs() },
     { key: 'accounts', label: m.admin_accounts(), count: accounts.length },
@@ -149,6 +155,9 @@ function Admin() {
             </div>
           )}
         </section>
+      </Pane>
+      <Pane on={tab === 'help'}>
+        <HelpList requests={help.requests} />
       </Pane>
       {bench ? (
         <Pane on={tab === 'quality'}>

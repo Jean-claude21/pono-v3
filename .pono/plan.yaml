@@ -213,7 +213,7 @@ phases:
         state: done
       - id: '040'
         name: 'operator-access'
-        state: todo
+        state: done
   - id: p4
     title: 'P4 · Objectifs'
     exit: 'Une boucle écrite par la personne produit une spec utile.'
