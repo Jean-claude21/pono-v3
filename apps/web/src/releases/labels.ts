@@ -89,6 +89,8 @@ export function recordText(state: string, seen: readonly string[]): string {
 const SIGNAL_PROBLEM: Record<string, () => string> = {
   agent_not_connected: m.release_problem_agent,
   signal_closed: m.signals_problem_closed,
+  measures_ready: m.measures_problem_ready,
+  measures_no_tool: m.measures_problem_no_tool,
   signals_ready: m.signals_problem_ready,
 };
 /** Why asking for a repair was refused. */

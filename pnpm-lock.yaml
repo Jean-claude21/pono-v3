@@ -47,6 +47,9 @@ importers:
       '@pono/adapter-anthropic':
         specifier: workspace:*
         version: link:../../packages/adapters/anthropic
+      '@pono/adapter-audience':
+        specifier: workspace:*
+        version: link:../../packages/adapters/audience
       '@pono/adapter-browser':
         specifier: workspace:*
         version: link:../../packages/adapters/browser
@@ -107,6 +110,9 @@ importers:
       '@pono/library':
         specifier: workspace:*
         version: link:../../features/library
+      '@pono/measures':
+        specifier: workspace:*
+        version: link:../../features/measures
       '@pono/members':
         specifier: workspace:*
         version: link:../../features/members
@@ -307,6 +313,9 @@ importers:
       '@pono/library':
         specifier: workspace:*
         version: link:../library
+      '@pono/measures':
+        specifier: workspace:*
+        version: link:../measures
       '@pono/members':
         specifier: workspace:*
         version: link:../members
@@ -512,6 +521,34 @@ importers:
         specifier: 0.8.4
         version: 0.8.4
 
+  features/measures:
+    dependencies:
+      '@pono/accounts':
+        specifier: workspace:*
+        version: link:../accounts
+      '@pono/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@pono/platform':
+        specifier: workspace:*
+        version: link:../../packages/platform
+      '@pono/projects':
+        specifier: workspace:*
+        version: link:../projects
+      hono:
+        specifier: ^4.13.12
+        version: 4.13.27
+    devDependencies:
+      '@pono/specs':
+        specifier: workspace:*
+        version: link:../specs
+      '@pono/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
+      '@pono/work':
+        specifier: workspace:*
+        version: link:../work
+
   features/members:
     dependencies:
       '@pono/accounts':
@@ -674,6 +711,9 @@ importers:
       '@pono/library':
         specifier: workspace:*
         version: link:../library
+      '@pono/measures':
+        specifier: workspace:*
+        version: link:../measures
       '@pono/members':
         specifier: workspace:*
         version: link:../members
@@ -974,6 +1014,8 @@ importers:
   packages/adapters/agent37: {}
 
   packages/adapters/anthropic: {}
+
+  packages/adapters/audience: {}
 
   packages/adapters/browser:
     dependencies:

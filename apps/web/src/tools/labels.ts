@@ -6,6 +6,7 @@ export const CATEGORY_LABEL: Record<ToolCategory, () => string> = {
   database: m.tool_database,
   email: m.tool_email,
   errors: m.tool_errors,
+  audience: m.tool_audience,
 };
 
 /** What an account of this category does for a project. */
@@ -14,6 +15,7 @@ export const CATEGORY_NOTE: Record<ToolCategory, () => string> = {
   database: m.tool_database_note,
   email: m.tool_email_note,
   errors: m.tool_errors_note,
+  audience: m.tool_audience_note,
 };
 
 /** Where a tool puts things, in its own words. */
@@ -22,6 +24,7 @@ export const PLACE_LABEL: Record<ToolCategory, () => string> = {
   database: m.tool_place_database,
   email: m.tool_place_email,
   errors: m.tool_place_errors,
+  audience: m.tool_place_audience,
 };
 
 /** Error codes the API answers with, in the person's words. */
@@ -48,8 +51,18 @@ export function readLabel(what: string): string {
   return typeof text === 'function' ? (text as () => string)() : what;
 }
 
+/** What Pono does at this kind of tool when a project chooses it, when that needs saying. */
+export function planHelp(kind: string): string | null {
+  const text = (m as unknown as Record<string, unknown>)[`tool_plan_${kind.replace('-', '_')}`];
+  return typeof text === 'function' ? (text as () => string)() : null;
+}
+
+/** The name of a place; one where something new is made says so. */
+export const placeName = ({ name, fresh }: { name: string; fresh?: boolean | undefined }) =>
+  fresh ? (name ? m.tool_new_site_in({ place: name }) : m.tool_new_site()) : name;
+
 /** How to make the key of a kind of tool: a message named after it, so no kind is written here. */
 export function keyHelp(kind: string): string | null {
-  const text = (m as unknown as Record<string, unknown>)[`tool_help_${kind}`];
+  const text = (m as unknown as Record<string, unknown>)[`tool_help_${kind.replace('-', '_')}`];
   return typeof text === 'function' ? (text as () => string)() : null;
 }

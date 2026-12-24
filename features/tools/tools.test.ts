@@ -30,6 +30,7 @@ import {
   checkAddress,
   databaseAccess,
   forgetProjectTools,
+  projectAudience,
   projectTracker,
   TOOLS_MIGRATIONS,
   toolsRoutes,
@@ -193,6 +194,24 @@ describe.skipIf(!serverUrl)('the accounts of a person at outside tools (038d)', 
                 dsn: 'https://sending-pass@watch.example/7',
                 page: 'https://watch.example/7',
               };
+            },
+          },
+        }),
+        host('stats', 'audience', {
+          signIn: true,
+          audience: {
+            measures: [{ key: 'v', name: { fr: 'v', en: 'v' }, unit: 'count', better: 'up' }],
+            open: async ({ key }, { name, place, domain }) => {
+              opened.push(`${key.replace('\n', ':')} ${place} ${name} ${domain}`);
+              return {
+                place: { id: 'site/1', name },
+                page: 'https://stats.example/1',
+                to: 'stats https://stats.example 1',
+              };
+            },
+            read: async (_access, { name, place }) => {
+              opened.push(`read ${place} ${name}`);
+              return { now: { v: 1 }, before: { v: null }, tops: [] };
             },
           },
         }),
@@ -420,6 +439,43 @@ describe.skipIf(!serverUrl)('the accounts of a person at outside tools (038d)', 
     const closed = await connect('watch', 'other-key');
     expect((await ask(anaCookie, 'PUT', url, { tool: closed })).code).toBe('tool_key_limited');
     expect(await kept()).toEqual([]);
+  });
+
+  it('gives the live site alone where its visits go, and reads that site alone (041)', async () => {
+    await project('shop');
+    places = [
+      { id: 'new/own', name: '', fresh: true } as (typeof places)[number],
+      { id: 'site/9', name: 'Other' },
+    ];
+    const stats = await connect('stats', 'pw', { user: 'ana' });
+    const { projectId } = await idOf('shop');
+    const url = '/v1/projects/shop/tools/audience';
+    expect(await projectAudience(deps, projectId)).toBeNull();
+    expect((await ask(anaCookie, 'PUT', url, { tool: stats })).code).toBe('tool_place_missing');
+    deps.liveHost = async () => 'shop.example';
+    opened.length = 0;
+    expect((await ask(anaCookie, 'PUT', url, { tool: stats, place: 'new/own' })).status).toBe(204);
+    expect(opened).toEqual(['ana:pw new/own pono-shop shop.example']);
+    const kept = await withSystem(db, (c) =>
+      c.query('select name, scope from app_secrets where project_id = $1', [projectId]),
+    );
+    expect(kept.rows).toEqual([{ name: 'VISITS_TO', scope: 'production' }]);
+    // The site made is one of the account's from now on, and the key can still be replaced.
+    const account = (await list()).accounts.find((a) => a.id === stats)!;
+    expect(account.places.at(-1)).toEqual({ id: 'site/1', name: 'pono-shop' });
+    expect(JSON.stringify(account)).not.toContain('pw');
+    places = [...places, { id: 'site/1', name: 'pono-shop' }];
+    expect(
+      (await ask(anaCookie, 'PUT', `/v1/tools/${stats}/key`, { user: 'ana', key: 'pw2' })).status,
+    ).toBe(204);
+    const audience = (await projectAudience(deps, projectId))!;
+    expect(audience).toMatchObject({ name: 'stats', source: `${stats} site/1` });
+    const at = { from: new Date(0), to: new Date(1) };
+    await audience.read(at, at);
+    expect(opened.at(-1)).toBe('read site/1 pono-shop');
+    expect((await ask(anaCookie, 'DELETE', url)).status).toBe(204);
+    expect(await projectAudience(deps, projectId)).toBeNull();
+    delete deps.liveHost;
   });
 
   it("creates and deletes a project's databases with the person's key, then fixes them (C7, C8)", async () => {

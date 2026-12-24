@@ -25,6 +25,7 @@
     "@pono/projects": "workspace:*",
     "@pono/releases": "workspace:*",
     "@pono/secrets": "workspace:*",
+    "@pono/measures": "workspace:*",
     "@pono/signals": "workspace:*",
     "@pono/specs": "workspace:*",
     "@pono/starters": "workspace:*",

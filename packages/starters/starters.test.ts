@@ -25,6 +25,7 @@ describe('the starter and the ready features (023)', () => {
         '.dockerignore',
         'src/start.ts',
         'src/platform/errors.ts',
+        'src/platform/visits.ts',
       ]),
     );
     expect(new Set(files.map((f) => f.path)).size).toBe(files.length);
@@ -33,6 +34,7 @@ describe('the starter and the ready features (023)', () => {
   it('lists the ready features with what they are for, and ships their files', () => {
     expect(readyFeatures()).toEqual([
       { id: 'accounts', summary: 'sign-up, sign-in and forgotten password' },
+      { id: 'audience', summary: 'count the visits, without a cookie' },
       { id: 'contact', summary: 'a contact form' },
       { id: 'database', summary: 'a Postgres database for the application' },
       { id: 'emails', summary: 'send an e-mail from the application' },

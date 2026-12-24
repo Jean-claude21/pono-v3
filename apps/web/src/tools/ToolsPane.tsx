@@ -3,6 +3,7 @@ import { Icon } from '@pono/design';
 import { TOOL_CATEGORIES, type ToolAccount, type ToolsResponse } from '@pono/contracts';
 import { getLocale } from '@/paraglide/runtime.js';
 import * as m from '@/paraglide/messages.js';
+import { Views } from '@/shell/Tabs.tsx';
 import { zone } from '@/shell/zone.ts';
 import { CATEGORY_LABEL, CATEGORY_NOTE, keyHelp, problemText } from './labels.ts';
 import { ToolLogo } from './ToolLogo.tsx';
@@ -91,13 +92,14 @@ export function ToolsPane({ read }: Readonly<{ read: ReturnType<typeof useTools>
 
 function KeyField({
   id,
+  label = m.tool_key(),
   value,
   onChange,
-}: Readonly<{ id: string; value: string; onChange: (value: string) => void }>) {
+}: Readonly<{ id: string; label?: string; value: string; onChange: (value: string) => void }>) {
   const [shown, setShown] = useState(false);
   return (
     <div className="field">
-      <label htmlFor={id}>{m.tool_key()}</label>
+      <label htmlFor={id}>{label}</label>
       <div className="pw">
         <input
           id={id}
@@ -154,6 +156,75 @@ function KeyHelp({ kind, address }: Readonly<{ kind: Kind; address: string | nul
   );
 }
 
+/** What opens the account: its key or, for a kind that also signs in, a name and a password. */
+interface Opening {
+  key: string;
+  user: string;
+}
+const CLOSED: Opening = { key: '', user: '' };
+
+function OpeningFields({
+  id,
+  kind,
+  address,
+  value,
+  onChange,
+}: Readonly<{
+  id: string;
+  kind: Kind;
+  address: string | null;
+  value: Opening;
+  onChange: (value: Opening) => void;
+}>) {
+  const [way, setWay] = useState('key');
+  const byName = kind.signIn && way === 'name';
+  return (
+    <>
+      {kind.signIn ? (
+        <Views
+          label={m.tool_way()}
+          items={[
+            { key: 'key', label: m.tool_key() },
+            { key: 'name', label: m.tool_way_name() },
+          ]}
+          current={way}
+          onSelect={(next) => {
+            setWay(next);
+            onChange(CLOSED);
+          }}
+        />
+      ) : null}
+      {byName ? (
+        <>
+          <p className="st-note">{m.tool_way_name_note({ name: kind.name })}</p>
+          <div className="field">
+            <label htmlFor={`${id}-user`}>{m.tool_user()}</label>
+            <input
+              id={`${id}-user`}
+              className="in-t"
+              value={value.user}
+              onChange={(e) => onChange({ ...value, user: e.target.value })}
+              spellCheck={false}
+              autoCapitalize="none"
+              autoComplete="off"
+              maxLength={200}
+              required
+            />
+          </div>
+        </>
+      ) : (
+        <KeyHelp kind={kind} address={address} />
+      )}
+      <KeyField
+        id={`${id}-key`}
+        {...(byName ? { label: m.tool_password() } : {})}
+        value={value.key}
+        onChange={(key) => onChange({ ...value, key })}
+      />
+    </>
+  );
+}
+
 /** Links an account: the key is tried at the tool before it is kept. */
 function LinkForm({
   kind,
@@ -163,7 +234,7 @@ function LinkForm({
   const id = useId();
   const title = useRef<HTMLHeadingElement>(null);
   const [address, setAddress] = useState('');
-  const [key, setKey] = useState('');
+  const [opening, setOpening] = useState(CLOSED);
   const [label, setLabel] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -174,7 +245,7 @@ function LinkForm({
     event.preventDefault();
     setBusy(true);
     setProblem(null);
-    const code = await send('POST', '/v1/tools', { kind: kind.id, key, address, label });
+    const code = await send('POST', '/v1/tools', { kind: kind.id, ...opening, address, label });
     setBusy(false);
     if (code) return setProblem(code);
     onLinked();
@@ -204,8 +275,13 @@ function LinkForm({
             />
           </div>
         ) : null}
-        <KeyHelp kind={kind} address={address} />
-        <KeyField id={`${id}-key`} value={key} onChange={setKey} />
+        <OpeningFields
+          id={id}
+          kind={kind}
+          address={address}
+          value={opening}
+          onChange={setOpening}
+        />
         <div className="field">
           <label htmlFor={`${id}-label`}>{m.tool_label()}</label>
           <input
@@ -219,7 +295,7 @@ function LinkForm({
         </div>
         <Problem code={problem} />
         <div className="acts">
-          <button type="submit" className="btn pri" disabled={busy || !key.trim()}>
+          <button type="submit" className="btn pri" disabled={busy || !opening.key.trim()}>
             {busy ? m.tool_trying() : m.tool_try_and_link()}
           </button>
           <button type="button" className="btn ghost" onClick={onClose}>
@@ -239,7 +315,7 @@ function Account({
 }: Readonly<{ account: ToolAccount; kind: Kind | undefined; onChanged: () => Promise<void> }>) {
   const id = useId();
   const [mode, setMode] = useState<'rest' | 'key' | 'remove'>('rest');
-  const [key, setKey] = useState('');
+  const [opening, setOpening] = useState(CLOSED);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const date = new Intl.DateTimeFormat(getLocale(), {
@@ -250,7 +326,11 @@ function Account({
   const path = `/v1/tools/${account.id}`;
   // Some tools only say who it is by its places.
   const places = account.places.map((p) => p.name).join(', ');
-  const about = [...new Set([account.identity, places])].filter(Boolean).join(' · ');
+  const about =
+    // Every site of the account: a long list that says nothing of whose it is.
+    account.category === 'audience' && account.identity
+      ? account.identity
+      : [...new Set([account.identity, places])].filter(Boolean).join(' · ');
 
   async function act(call: () => Promise<string | null>) {
     setBusy(true);
@@ -259,7 +339,7 @@ function Account({
     setBusy(false);
     if (code) return setProblem(code);
     setMode('rest');
-    setKey('');
+    setOpening(CLOSED);
     await onChanged();
   }
 
@@ -293,14 +373,19 @@ function Account({
             className="agent-form"
             onSubmit={(e) => {
               e.preventDefault();
-              void act(() => send('PUT', `${path}/key`, { key }));
+              void act(() => send('PUT', `${path}/key`, opening));
             }}
           >
-            <KeyHelp kind={kind} address={account.address} />
-            <KeyField id={`${id}-key`} value={key} onChange={setKey} />
+            <OpeningFields
+              id={id}
+              kind={kind}
+              address={account.address}
+              value={opening}
+              onChange={setOpening}
+            />
             <Problem code={problem} />
             <div className="acts">
-              <button type="submit" className="btn pri" disabled={busy || !key.trim()}>
+              <button type="submit" className="btn pri" disabled={busy || !opening.key.trim()}>
                 {busy ? m.tool_trying() : m.tool_try_and_replace()}
               </button>
               <button type="button" className="btn ghost" onClick={() => setMode('rest')}>

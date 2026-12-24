@@ -14,6 +14,8 @@ export interface Releases {
   /** What broke since it is online; read while someone looks. */
   signals: SignalsResponse | null;
   failed: boolean;
+  /** Somebody looks at them now. */
+  watching: boolean;
   load: () => Promise<void>;
 }
 
@@ -62,5 +64,5 @@ export function useReleases(slug: string, ready: boolean, watching: boolean): Re
     };
     return () => events.close();
   }, [base, ready, watching, load]);
-  return { read, live, checks, signals, failed, load };
+  return { read, live, checks, signals, failed, watching, load };
 }

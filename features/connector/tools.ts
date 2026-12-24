@@ -92,6 +92,8 @@ export interface ConnectorDeps {
   releases?: ReleasesDeps | undefined;
   /** What breaks once online (spec 028). */
   signals?: SignalsDeps | undefined;
+  /** The figures of a project (spec 041). */
+  measures?: MeasuresDeps | undefined;
   /** Taking a project back and leaving (spec 030). */
   handover?: HandoverDeps | undefined;
   /** Several people on one project (spec 039). */
@@ -130,12 +132,14 @@ import {
   proofText,
   liveText,
   releaseText,
+  measuresText,
   signalsText,
   specLine,
   TOOLS,
   type SpecView,
 } from './domain.ts';
 import { readAutonomy, setAutonomy, type AutonomyDeps } from '@pono/autonomy';
+import { askSetup as askMeasures, daysOf, readMeasures, type MeasuresDeps } from '@pono/measures';
 import { askSetup, ignoreSignal, readSignals, repairSignal, type SignalsDeps } from '@pono/signals';
 import { readSummary, setSummary, summaryOf, summaryWords, type InboxDeps } from '@pono/inbox';
 import { memberProjects, membersRefusal, ownerHelp, ownerPeople } from './members.ts';
@@ -1131,6 +1135,39 @@ export async function callTool(
           if (!why[code]) throw error;
           return { ...(await said(`Not done: ${why[code]}.`)), isError: true };
         }
+      }
+      case 'measures': {
+        const project = await projectOf(deps, person, args.project);
+        const measures = need(deps.measures, 'sandbox_unconfigured');
+        const base = (deps.publicUrl ?? '').replace(/\/$/, '');
+        const page = base ? `${base}/projects/${project.slug}` : 'the project page';
+        const lang = args.language === 'en' ? 'en' : 'fr';
+        let first: string | null = null;
+        if (args.action === 'setup')
+          try {
+            await askMeasures(measures, person, project.slug, lang, 'assistant');
+            first = 'The spec that counts the visits is started.';
+          } catch (error) {
+            const code = error instanceof AppError ? error.code : '';
+            const why: Record<string, string> = {
+              measures_no_tool: 'no audience tool is chosen for this project',
+              measures_ready: 'the application counts its visits already',
+              agent_not_connected: 'no coding agent is connected',
+            };
+            if (!why[code]) throw error;
+            first = `Not done: ${why[code]}.`;
+          }
+        const read = await readMeasures(
+          measures,
+          person,
+          project.slug,
+          daysOf(args.days),
+          args.action === 'again',
+        );
+        return {
+          ...text([first, measuresText(project.name, read, lang, page)].filter(Boolean).join('\n')),
+          ...(first?.startsWith('Not done') ? { isError: true } : {}),
+        };
       }
       case 'project_secrets': {
         const project = await projectOf(deps, person, args.project);

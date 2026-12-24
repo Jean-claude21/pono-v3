@@ -6,10 +6,12 @@ import { devIdentity } from '@pono/adapter-dev-identity';
 import { githubIdentity, publicArchives } from '@pono/adapter-github';
 import { publicSkillDirectory } from '@pono/adapter-skills-directory';
 import { libraryRoutes, projectSkillSet, type LibraryDeps } from '@pono/library';
+import { measuresRoutes, type MeasuresDeps } from '@pono/measures';
 import { effectiveMethod } from '@pono/methods';
 import { keysRoutes } from '@pono/keys';
 import { githubApp, githubRepositories } from '@pono/adapter-github';
 import { coolifyTool } from '@pono/adapter-coolify';
+import { posthogTool, umamiCloudTool, umamiTool } from '@pono/adapter-audience';
 import { glitchtipTool, sentryTool } from '@pono/adapter-error-tracker';
 import { neonTool, ownedBranches, ownedDatabases, ownedSnapshots } from '@pono/adapter-neon';
 import { netlifyTool } from '@pono/adapter-netlify';
@@ -59,6 +61,8 @@ import {
   agentTools,
   callAgentTool,
   projectHosting,
+  problemOf,
+  projectAudience,
   projectTracker,
   type ToolsDeps,
 } from '@pono/tools';
@@ -67,6 +71,7 @@ import {
   createSignalsMemory,
   look,
   openSignals,
+  signalMeasures,
   signalNoticeRoutes,
   signalsRoutes,
   signalsSettled,
@@ -81,7 +86,9 @@ import {
   failedReleases,
   forgetReleases,
   hostingNoticeRoutes,
+  liveSince,
   liveSites,
+  releaseMeasures,
   releaseMoved,
   releasesSettled,
   releasesRoutes,
@@ -401,8 +408,12 @@ const tools: ToolsDeps | undefined =
           resendTool(),
           glitchtipTool({ fetch: publicFetch }),
           sentryTool(),
+          umamiTool({ fetch: publicFetch }),
+          umamiCloudTool(),
+          posthogTool(),
         ],
         ...(databaseHost ? { offerDatabase: (id: string) => databaseHost.offer(id) } : {}),
+        liveHost: async (projectId) => (await liveSince({ db }, projectId))?.host ?? null,
         settled: async (projectId) => {
           if (await projectBusy({ db }, projectId)) throw new AppError('work_running', 409);
           await releasesSettled(db, projectId);
@@ -491,6 +502,21 @@ const signals: SignalsDeps | undefined =
         onMoved: releaseMoved,
         wakeAt: (at) => watchClock.wakeAt(at),
         onFailure: (code, error) => incident('signals', code, error),
+      }
+    : undefined;
+// The figures of a project (spec 041): its audience tool's, and those Pono already has.
+const measures: MeasuresDeps | undefined =
+  db && tools && releases && signals
+    ? {
+        db,
+        audience: (projectId) => projectAudience(tools, projectId),
+        sources: [signalMeasures(signals), releaseMeasures(releases)],
+        live: (projectId) => liveSince(releases, projectId),
+        paths: releases.code.paths,
+        problemOf,
+        ask: releases.ask,
+        onMoved: releaseMoved,
+        onFailure: (code, error) => incident('measures', code, error),
       }
     : undefined;
 // The domains that wait for their records (spec 029); with none, no alarm.
@@ -771,6 +797,9 @@ const app = createApp(
                 signalNoticeRoutes({ deps: signals }),
               ]
             : []),
+          ...(measures
+            ? [measuresRoutes({ deps: measures, publicUrl: config.PONO_PUBLIC_URL })]
+            : []),
           ...(inbox ? [inboxRoutes({ deps: inbox })] : []),
           ...(privacy
             ? [
@@ -797,6 +826,7 @@ const app = createApp(
               library,
               releases,
               signals,
+              measures,
               handover,
               members,
               inbox,
