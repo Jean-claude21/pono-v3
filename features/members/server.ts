@@ -1,5 +1,9 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import type {
+  AdminHelpResponse,
+  HelpResponse,
+  HelpThreadResponse,
+  HelpWorksResponse,
   InviteResponse,
   PeopleResponse,
   SharedProjectResponse,
@@ -9,6 +13,17 @@ import type {
   SharedSpecResponse,
 } from '@pono/contracts';
 import { requireSession, sameOrigin, type AccountEnv } from '@pono/accounts';
+import { AppError } from '@pono/platform';
+import {
+  answerHelp,
+  askHelp,
+  closeHelp,
+  helpCapture,
+  helpThread,
+  helpWorks,
+  openHelp,
+  readHelp,
+} from './help.ts';
 import {
   acceptInvite,
   cancelInvite,
@@ -29,12 +44,29 @@ import {
   type MembersDeps,
 } from './shared.ts';
 
+/** Never kept by the browser: an access taken back closes the captures too. */
+const image = (c: Context, { mime, bytes }: { mime: string; bytes: Buffer }) =>
+  c.body(new Uint8Array(bytes), 200, {
+    'content-type': mime,
+    'cache-control': 'private, no-store',
+    'x-content-type-options': 'nosniff',
+  });
+
 /** The owner's people, the invitation, and the member's own doors: no route of the owner changes. */
 export function membersRoutes({ deps }: { deps: MembersDeps }): Hono<AccountEnv> {
   const { db } = deps;
   const app = new Hono<AccountEnv>();
   const people = '/v1/projects/:slug/people';
-  for (const path of [people, `${people}/*`, '/v1/invites/*', '/v1/shared', '/v1/shared/*'])
+  const help = '/v1/projects/:slug/help';
+  for (const path of [
+    people,
+    `${people}/*`,
+    help,
+    '/v1/admin/help',
+    '/v1/invites/*',
+    '/v1/shared',
+    '/v1/shared/*',
+  ])
     app.use(path, sameOrigin(deps.publicUrl), requireSession(db, { terms: true }));
   const body = (c: { req: { json(): Promise<unknown> } }): Promise<unknown> =>
     c.req.json().catch(() => null);
@@ -57,6 +89,22 @@ export function membersRoutes({ deps }: { deps: MembersDeps }): Hono<AccountEnv>
   app.delete(`${people}/:id`, async (c) => {
     await removeMember(db, c.get('account'), c.req.param('slug'), c.req.param('id'));
     return c.body(null, 204);
+  });
+
+  app.get(help, async (c) =>
+    c.json<HelpResponse>(await readHelp(db, c.get('account'), c.req.param('slug'))),
+  );
+  app.post(help, async (c) => {
+    await askHelp(deps, c.get('account'), c.req.param('slug'), await body(c));
+    return c.body(null, 204);
+  });
+  app.delete(help, async (c) => {
+    await closeHelp(db, c.get('account'), c.req.param('slug'));
+    return c.body(null, 204);
+  });
+  app.get('/v1/admin/help', async (c) => {
+    if (c.get('account').role !== 'admin') throw new AppError('forbidden', 403);
+    return c.json<AdminHelpResponse>(await openHelp(db));
   });
 
   app.get('/v1/invites/:token', async (c) =>
@@ -91,13 +139,23 @@ export function membersRoutes({ deps }: { deps: MembersDeps }): Hono<AccountEnv>
   });
   app.get('/v1/shared/:project/works/:work/proofs/:n', async (c) => {
     const { project, work, n } = c.req.param();
-    const { mime, bytes } = await sharedProof(deps, c.get('account'), project, work, Number(n));
-    return c.body(new Uint8Array(bytes), 200, {
-      'content-type': mime,
-      // Never kept: an access taken back closes the captures too.
-      'cache-control': 'private, no-store',
-      'x-content-type-options': 'nosniff',
-    });
+    return image(c, await sharedProof(deps, c.get('account'), project, work, Number(n)));
+  });
+  // Only while the owner's request for help is open, only for who runs Pono (spec 040).
+  app.put('/v1/shared/:project/help', async (c) => {
+    await answerHelp(deps, c.get('account'), c.req.param('project'), await body(c));
+    return c.body(null, 204);
+  });
+  app.get('/v1/shared/:project/works', async (c) =>
+    c.json<HelpWorksResponse>(await helpWorks(deps, c.get('account'), c.req.param('project'))),
+  );
+  app.get('/v1/shared/:project/works/:work', async (c) => {
+    const { project, work } = c.req.param();
+    return c.json<HelpThreadResponse>(await helpThread(deps, c.get('account'), project, work));
+  });
+  app.get('/v1/shared/:project/works/:work/captures/:key', async (c) => {
+    const { project, work, key } = c.req.param();
+    return image(c, await helpCapture(deps, c.get('account'), project, work, key));
   });
   app.post('/v1/shared/:project/leave', async (c) => {
     await leaveShared(db, c.get('account'), c.req.param('project'));

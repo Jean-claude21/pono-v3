@@ -520,6 +520,9 @@ importers:
       '@pono/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@pono/inbox':
+        specifier: workspace:*
+        version: link:../inbox
       '@pono/platform':
         specifier: workspace:*
         version: link:../../packages/platform
@@ -532,6 +535,9 @@ importers:
       '@pono/roadmap':
         specifier: workspace:*
         version: link:../roadmap
+      '@pono/signals':
+        specifier: workspace:*
+        version: link:../signals
       '@pono/specs':
         specifier: workspace:*
         version: link:../specs
@@ -545,9 +551,6 @@ importers:
         specifier: ^4.6.6
         version: 4.6.7
     devDependencies:
-      '@pono/inbox':
-        specifier: workspace:*
-        version: link:../inbox
       '@pono/plan':
         specifier: workspace:*
         version: link:../plan

@@ -622,7 +622,14 @@ const specs: SpecsDeps | undefined =
     : undefined;
 // Several people on one project (spec 039): members read and propose through their own doors.
 const members: MembersDeps | undefined = db
-  ? { db, publicUrl: config.PONO_PUBLIC_URL, specs, roadmap: { db, specs, work } }
+  ? {
+      db,
+      publicUrl: config.PONO_PUBLIC_URL,
+      specs,
+      roadmap: { db, specs, work },
+      mailer: inbox?.mailer ?? null,
+      onFailure: (code, error) => incident('members', code, error),
+    }
   : undefined;
 const autonomy: AutonomyDeps | undefined = db
   ? {

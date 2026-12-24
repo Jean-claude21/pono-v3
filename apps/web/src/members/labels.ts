@@ -1,15 +1,18 @@
-import type { MemberRole, SharedSpec } from '@pono/contracts';
+import type { MemberRole, SharedProjectResponse, SharedSpec } from '@pono/contracts';
 import * as m from '@/paraglide/messages.js';
 
 export const ROLES: readonly MemberRole[] = ['reader', 'contributor'];
-export const ROLE_LABEL: Record<MemberRole, () => string> = {
+type SharedRole = SharedProjectResponse['project']['role'];
+export const ROLE_LABEL: Record<SharedRole, () => string> = {
   reader: m.role_reader,
   contributor: m.role_contributor,
+  operator: m.role_operator,
 };
 /** The same role, said to the member. */
-export const YOUR_ROLE: Record<MemberRole, () => string> = {
+export const YOUR_ROLE: Record<SharedRole, () => string> = {
   reader: m.role_reader_yours,
   contributor: m.role_contributor_yours,
+  operator: m.role_operator_yours,
 };
 /** What a role allows, said to the owner. */
 export const ROLE_NOTE: Record<MemberRole, () => string> = {
@@ -23,6 +26,9 @@ const PROBLEM: Record<string, () => string> = {
   invite_own: m.invite_own,
   member_reads_only: m.shared_error_reader,
   too_many_proposals: m.shared_error_proposals,
+  invalid_help: m.help_error_invalid,
+  help_open: m.help_error_open,
+  too_many_help: m.help_error_many,
   invalid_spec: m.specs_error_invalid,
   not_found: m.people_error_gone,
 };

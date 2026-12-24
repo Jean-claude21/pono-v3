@@ -6,6 +6,7 @@ import { Icon } from '@pono/design';
 import type { SharedProjectResponse, SharedRoadmapResponse, SharedSpec } from '@pono/contracts';
 import { requireMember } from '@/account/guards.ts';
 import { sendJson } from '@/account/viewer.ts';
+import { Helping, HelpWorks } from '@/members/Helping.tsx';
 import { memberProblem, ROLE_LABEL, YOUR_ROLE, sharedNote } from '@/members/labels.ts';
 import * as m from '@/paraglide/messages.js';
 import { PhasesView, StatusLine } from '@/roadmap/Views.tsx';
@@ -46,12 +47,13 @@ export const Route = createFileRoute('/shared/$project')({
 /** A project someone else shares with the person (spec 039): what it is, never how it is run. */
 function Shared() {
   const { viewer } = Route.useRouteContext();
-  const { project, sites, specs } = Route.useLoaderData();
+  const { project, sites, specs, help } = Route.useLoaderData();
   const at = usePageSearch(Route.useSearch());
   const home = `/shared/${project.id}`;
   const items: PageTab[] = [
     { key: 'specs', label: m.specs_title() },
     { key: 'plan', label: m.tab_plan() },
+    ...(help ? [{ key: 'works', label: m.works_title() }] : []),
   ];
   const tab = tabOf(at.tab, items);
   return (
@@ -90,6 +92,7 @@ function Shared() {
             )}
           </div>
           <div className="stack">
+            {help ? <Helping id={project.id} owner={project.owner} help={help} /> : null}
             {project.role === 'contributor' ? <Propose home={home} owner={project.owner} /> : null}
             <About project={project} sites={sites} />
           </div>
@@ -98,6 +101,11 @@ function Shared() {
       <Pane on={tab === 'plan'}>
         <Plan id={project.id} home={home} on={tab === 'plan'} />
       </Pane>
+      {help ? (
+        <Pane on={tab === 'works'}>
+          <HelpWorks id={project.id} on={tab === 'works'} />
+        </Pane>
+      ) : null}
     </Shell>
   );
 }
@@ -242,7 +250,7 @@ function About({ project, sites }: Readonly<Pick<SharedProjectResponse, 'project
           ))}
         </ul>
       ) : null}
-      <div className="box-b stack">
+      <div className="box-b stack" hidden={project.role === 'operator'}>
         {problem ? (
           <p className="err" role="alert">
             <Icon name="i-alert" />

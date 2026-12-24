@@ -30,6 +30,7 @@ import { Route as ProjectsSlugRoadmapRouteImport } from './routes/projects.$slug
 import { Route as ProjectsSlugSpecsIdRouteImport } from './routes/projects.$slug_.specs.$id'
 import { Route as ProjectsSlugWorksIdRouteImport } from './routes/projects.$slug_.works.$id'
 import { Route as SharedProjectSpecsIdRouteImport } from './routes/shared.$project_.specs.$id'
+import { Route as SharedProjectWorksIdRouteImport } from './routes/shared.$project_.works.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -136,6 +137,11 @@ const SharedProjectSpecsIdRoute = SharedProjectSpecsIdRouteImport.update({
   path: '/shared/$project/specs/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SharedProjectWorksIdRoute = SharedProjectWorksIdRouteImport.update({
+  id: '/shared/$project_/works/$id',
+  path: '/shared/$project/works/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -159,6 +165,7 @@ export interface FileRoutesByFullPath {
   '/projects/$slug/specs/$id': typeof ProjectsSlugSpecsIdRoute
   '/projects/$slug/works/$id': typeof ProjectsSlugWorksIdRoute
   '/shared/$project/specs/$id': typeof SharedProjectSpecsIdRoute
+  '/shared/$project/works/$id': typeof SharedProjectWorksIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -182,6 +189,7 @@ export interface FileRoutesByTo {
   '/projects/$slug/specs/$id': typeof ProjectsSlugSpecsIdRoute
   '/projects/$slug/works/$id': typeof ProjectsSlugWorksIdRoute
   '/shared/$project/specs/$id': typeof SharedProjectSpecsIdRoute
+  '/shared/$project/works/$id': typeof SharedProjectWorksIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -206,6 +214,7 @@ export interface FileRoutesById {
   '/projects/$slug_/specs/$id': typeof ProjectsSlugSpecsIdRoute
   '/projects/$slug_/works/$id': typeof ProjectsSlugWorksIdRoute
   '/shared/$project_/specs/$id': typeof SharedProjectSpecsIdRoute
+  '/shared/$project_/works/$id': typeof SharedProjectWorksIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -231,6 +240,7 @@ export interface FileRouteTypes {
     | '/projects/$slug/specs/$id'
     | '/projects/$slug/works/$id'
     | '/shared/$project/specs/$id'
+    | '/shared/$project/works/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -254,6 +264,7 @@ export interface FileRouteTypes {
     | '/projects/$slug/specs/$id'
     | '/projects/$slug/works/$id'
     | '/shared/$project/specs/$id'
+    | '/shared/$project/works/$id'
   id:
     | '__root__'
     | '/'
@@ -277,6 +288,7 @@ export interface FileRouteTypes {
     | '/projects/$slug_/specs/$id'
     | '/projects/$slug_/works/$id'
     | '/shared/$project_/specs/$id'
+    | '/shared/$project_/works/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -301,6 +313,7 @@ export interface RootRouteChildren {
   ProjectsSlugSpecsIdRoute: typeof ProjectsSlugSpecsIdRoute
   ProjectsSlugWorksIdRoute: typeof ProjectsSlugWorksIdRoute
   SharedProjectSpecsIdRoute: typeof SharedProjectSpecsIdRoute
+  SharedProjectWorksIdRoute: typeof SharedProjectWorksIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -452,6 +465,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SharedProjectSpecsIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/shared/$project_/works/$id': {
+      id: '/shared/$project_/works/$id'
+      path: '/shared/$project/works/$id'
+      fullPath: '/shared/$project/works/$id'
+      preLoaderRoute: typeof SharedProjectWorksIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -477,6 +497,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProjectsSlugSpecsIdRoute: ProjectsSlugSpecsIdRoute,
   ProjectsSlugWorksIdRoute: ProjectsSlugWorksIdRoute,
   SharedProjectSpecsIdRoute: SharedProjectSpecsIdRoute,
+  SharedProjectWorksIdRoute: SharedProjectWorksIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
