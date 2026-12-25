@@ -26,7 +26,6 @@ export function ToolsPane({
     const kind = tools?.kinds.find((k) => k.id === wanted?.kind);
     if (kind) setLinking(kind);
     // Each time it is asked for, and not each time the accounts are read again.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wanted]);
   if (!tools)
     return (
