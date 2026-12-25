@@ -27,7 +27,7 @@ export { clearStack, readStack, setStack, stackDatabase, takeStack } from './sta
 export { databaseMove, takeDatabases, type DatabaseMove } from './move.ts';
 export { agentTools, callAgentTool, setAgentReads } from './agent.ts';
 export { anyServer } from './any-server.ts';
-export { answerAsk, openAsks, type OpenAsk } from './asks.ts';
+export { answerAsk, answeredSpecs, openAsks, type OpenAsk } from './asks.ts';
 export { closeServer, projectServers, setServer } from './servers.ts';
 export { checkAddress, type Category, type Place } from './domain.ts';
 export type {

@@ -5,7 +5,10 @@ import { sealContext, type Category } from './domain.ts';
 import type { AgentScope, AgentTool, ToolHost } from './ports.ts';
 import { callServerTool, cutText, serverTools } from './asks.ts';
 
-type AgentDeps = Pick<ToolsDeps, 'db' | 'vault' | 'hosts' | 'onAsked' | 'onFailure'> & {
+type AgentDeps = Pick<
+  ToolsDeps,
+  'db' | 'vault' | 'hosts' | 'onAsked' | 'onAnswered' | 'onFailure'
+> & {
   callMcp?: typeof callMcpTool;
 };
 

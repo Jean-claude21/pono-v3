@@ -1,0 +1,25 @@
+{
+  "name": "@pono/bells",
+  "private": true,
+  "type": "module",
+  "description": "What wakes Pono: issues, remarks on a pull request, any tool that rings; one sorting before the agent (spec 049).",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@pono/accounts": "workspace:*",
+    "@pono/contracts": "workspace:*",
+    "@pono/platform": "workspace:*",
+    "@pono/projects": "workspace:*",
+    "@pono/signals": "workspace:*",
+    "hono": "^4.13.12"
+  },
+  "devDependencies": {
+    "@pono/specs": "workspace:*",
+    "@pono/testing": "workspace:*",
+    "@pono/work": "workspace:*"
+  }
+}

@@ -509,6 +509,8 @@ export function codeHostRoutes({ deps }: { deps: WorkDeps | undefined }): Hono {
     // The shared branches have no spec of their own: whoever watches them is told (spec 028).
     const ended = code.endedChecks?.(body, c.req.raw.headers);
     if (ended) await deps.onBranchChecks?.(ended);
+    // Issues and remarks (spec 049): whoever sorts them reads the delivery.
+    await deps.onDelivery?.(body, c.req.raw.headers);
     return c.json({ ok: true });
   });
   return app;

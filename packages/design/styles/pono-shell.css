@@ -5304,3 +5304,53 @@ svg:has(> use[href^='#l-']) {
     height: 44px;
   }
 }
+
+/* What wakes Pono (049): a switch as easy to reach as it is to read, an address and a message to copy. */
+.swl {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-height: 44px;
+}
+.swl:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.swl:disabled {
+  opacity: 0.6;
+}
+.wk-s {
+  border-top: 1px solid var(--b1);
+}
+.wk-s small {
+  max-width: 68ch;
+}
+.ll-d.wk-f {
+  padding: 16px;
+}
+.wk-a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  font-size: 12.5px;
+}
+.wk-a > span:first-child {
+  font-weight: 600;
+}
+.wk-a .code-l,
+.wk-a .code-l > span {
+  min-width: 0;
+}
+.wk-a pre {
+  max-height: 220px;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  border: 1px solid var(--b1);
+  border-radius: 3px;
+  background: var(--section);
+  color: var(--text-2);
+  font: 12px/1.5 var(--mono, monospace);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

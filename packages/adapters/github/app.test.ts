@@ -50,6 +50,102 @@ describe('GitHub App code host (C3)', () => {
     expect([many.files.length, many.more]).toEqual([300, true]);
   });
 
+  it('reads issues and remarks of people, never of robots (049: C1, C3, C4)', async () => {
+    const calls: { url: string; body: unknown }[] = [];
+    const app = githubApp({
+      appId: '42',
+      privateKey: pem,
+      webhookSecret: 'w',
+      fetch: async (url, init) => {
+        calls.push({ url, body: init?.body ? JSON.parse(String(init.body)) : null });
+        if (url.endsWith('/collaborators/ana/permission'))
+          return Response.json({ permission: 'write' });
+        if (url.endsWith('/collaborators/eve/permission'))
+          return Response.json({ permission: 'read' });
+        if (url.includes('/collaborators/')) return Response.json({}, { status: 404 });
+        if (url.includes('/reviews/5/comments'))
+          return Response.json([
+            { path: 'a.ts', line: null, original_line: 9, body: 'rename' },
+            { path: 'b.ts', line: 2, body: 'remove' },
+          ]);
+        if (url.endsWith('/installation')) return Response.json({ id: 1 });
+        if (url.endsWith('/access_tokens')) return Response.json({ token: 't', expires_at: '' });
+        return Response.json({});
+      },
+    });
+    const ana = { login: 'ana', type: 'User' };
+    const read = (event: string, body: object, sender: object = ana) =>
+      app.arrival(
+        JSON.stringify({ repository: { full_name: 'me/shop' }, sender, ...body }),
+        new Headers({ 'x-github-event': event }),
+      );
+    const issue = { number: 7, title: 'Menu', body: null, html_url: 'https://h/7' };
+    expect(read('issues', { action: 'opened', issue })).toEqual({
+      kind: 'issue',
+      action: 'opened',
+      fullName: 'me/shop',
+      number: 7,
+      title: 'Menu',
+      body: '',
+      url: 'https://h/7',
+      by: 'ana',
+      label: null,
+    });
+    expect(read('issues', { action: 'labeled', issue, label: { name: 'pono' } })).toMatchObject({
+      action: 'labelled',
+      label: 'pono',
+    });
+    expect(read('issues', { action: 'edited', issue })).toBeNull();
+    expect(
+      read('issues', { action: 'opened', issue }, { login: 'b[bot]', type: 'Bot' }),
+    ).toBeNull();
+    const review = { id: 5, state: 'changes_requested', body: 'No', html_url: 'https://h/r5' };
+    expect(
+      read('pull_request_review', { action: 'submitted', review, pull_request: { number: 3 } }),
+    ).toMatchObject({
+      kind: 'remark',
+      number: 3,
+      review: 5,
+      id: 'review:5',
+      asks: true,
+      by: 'ana',
+    });
+    const approved = { ...review, state: 'approved' };
+    expect(
+      read('pull_request_review', {
+        action: 'submitted',
+        review: approved,
+        pull_request: { number: 3 },
+      }),
+    ).toMatchObject({ asks: false });
+    const comment = { id: 8, body: '/pono blue', html_url: 'https://h/c8' };
+    const onPull = { ...issue, number: 3, pull_request: {} };
+    expect(read('issue_comment', { action: 'created', comment, issue: onPull })).toMatchObject({
+      number: 3,
+      review: null,
+      asks: false,
+      body: '/pono blue',
+    });
+    // Under an issue, people talk to each other.
+    expect(read('issue_comment', { action: 'created', comment, issue })).toBeNull();
+    expect(read('push', {})).toBeNull();
+
+    const may = (login: string) => app.mayWrite('t', 'me/shop', login);
+    expect([await may('ana'), await may('eve'), await may('nobody')]).toEqual([true, false, false]);
+    expect(await app.reviewLines('t', 'me/shop', 3, 5)).toEqual([
+      { path: 'a.ts', line: 9, body: 'rename' },
+      { path: 'b.ts', line: 2, body: 'remove' },
+    ]);
+    calls.length = 0;
+    await app.answerIssue('me/shop', 7, 'Done');
+    // A token for that alone.
+    expect(calls.find((c) => c.url.endsWith('/access_tokens'))!.body).toEqual({
+      repositories: ['shop'],
+      permissions: { issues: 'write', metadata: 'read' },
+    });
+    expect(calls.find((c) => c.url.endsWith('/issues/7/comments'))!.body).toEqual({ body: 'Done' });
+  });
+
   it('asks a token for one repository with explicit permissions, and revokes it', async () => {
     const calls: { url: string; method: string; auth: string; body: unknown }[] = [];
     const app = githubApp({

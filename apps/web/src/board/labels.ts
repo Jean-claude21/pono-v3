@@ -29,6 +29,7 @@ export const WAIT_LABEL: Record<Kind, () => string> = {
   loop: m.inbox_kind_loop,
   goal: m.inbox_kind_goal,
   ask: m.inbox_kind_ask,
+  ring: m.inbox_kind_ring,
 };
 export const FROM_LABEL: Record<NonNullable<BoardCard['by']>, () => string> = {
   person: m.board_from_person,
@@ -38,6 +39,8 @@ export const FROM_LABEL: Record<NonNullable<BoardCard['by']>, () => string> = {
   member: m.board_from_member,
   loop: m.board_from_loop,
   goal: m.board_from_goal,
+  issue: m.board_from_issue,
+  bell: m.board_from_bell,
 };
 
 const format = (at: string, options: Intl.DateTimeFormatOptions) =>

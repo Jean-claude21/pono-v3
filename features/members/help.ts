@@ -9,7 +9,7 @@ import type {
 import { letter } from '@pono/inbox';
 import { AppError, recordJournal, withAccount, withSystem, type Database } from '@pono/platform';
 import { findProject } from '@pono/projects';
-import { clean } from '@pono/signals';
+import { clean } from '@pono/contracts';
 import { captureKeys, captureOf, listWorks, workItems, workOf, type Work } from '@pono/work';
 import { AnswerInput, HelpInput, MAX_HELP_A_DAY } from './domain.ts';
 import type { Person } from './people.ts';

@@ -207,6 +207,7 @@ export async function notifyWaiting(
     loopId?: string;
     goalId?: string;
     askId?: string;
+    arrivalId?: string;
   },
 ): Promise<'sent' | 'skipped'> {
   try {
@@ -227,7 +228,9 @@ export async function notifyWaiting(
                 ? `goal:${event.goalId}:`
                 : event.askId
                   ? askKey(event.askId)
-                  : null;
+                  : event.arrivalId
+                    ? `ring:${event.arrivalId}:`
+                    : null;
     if (!prefix) return 'skipped';
     const item = (await waitingFor(deps, event.accountId)).find((w) => w.key.startsWith(prefix));
     if (!item) return 'skipped';

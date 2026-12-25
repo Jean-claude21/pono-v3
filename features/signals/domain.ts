@@ -1,3 +1,4 @@
+import { clean } from '@pono/contracts';
 import { z } from 'zod';
 
 export type SignalKind = 'error' | 'down' | 'checks';
@@ -25,18 +26,6 @@ export const Fault = z.object({
   path: z.string().max(500).default(''),
 });
 export type Fault = z.infer<typeof Fault>;
-
-/** Without what could name or open something: addresses, tokens, long numbers, parameters. */
-export function clean(text: string): string {
-  return text
-    .replace(/[\p{L}\p{N}._%+-]+@(?:[\p{L}\p{N}-]+\.)+\p{L}{2,}(?![\p{L}\p{N}/])/gu, '[e-mail]')
-    .replace(/\/\/[^/\s:@]+:[^@\s/]+@/g, '//[…]@')
-    .replace(/([?&#][\w.-]+=)[^\s&)'"]*/g, '$1[…]')
-    .replace(/\b(?:sk|pk|rk|re|whsec|ghp|gho|ghs|npg|xox[a-z])[-_][\w-]{6,}/gi, '[…]')
-    .replace(/\beyJ[\w-]+\.[\w-]+(?:\.[\w-]+)?/g, '[…]')
-    .replace(/\+?\d(?:[ .-]?\d){7,}/g, '[…]')
-    .replace(/\b(?=[\w-]*\d)[\w-]{32,}\b/g, '[…]');
-}
 
 /** `/orders/42` and `/orders/43` are the same page. */
 export const pageOf = (path: string) =>
@@ -68,15 +57,6 @@ export function kept(fault: Fault) {
     detail: lines.slice(0, 10).join('\n').slice(0, 1500) || null,
     fingerprint: fingerprint('error', fault.message, path),
   };
-}
-
-/** French unless the project was told in English. */
-export function langOf(text: string): Lang {
-  const words = text.toLowerCase().match(/[a-zà-ÿ’']+/g) ?? [];
-  const count = (list: readonly string[]) => words.filter((w) => list.includes(w)).length;
-  const en = count(['the', 'and', 'for', 'with', 'of', 'to', 'a', 'my', 'where', 'their']);
-  const fr = count(['le', 'la', 'les', 'et', 'pour', 'avec', 'de', 'des', 'un', 'une', 'mon']);
-  return en > fr ? 'en' : 'fr';
 }
 
 const quote = (text: string) => text.replace(/^/gm, '> ');

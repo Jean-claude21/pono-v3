@@ -37,6 +37,7 @@ import { isBoard, SpecsPane } from '@/specs/SpecsPane.tsx';
 import { ProjectSkills } from '@/skills/ProjectSkills.tsx';
 import { ProjectMap } from '@/tools/ProjectMap.tsx';
 import { ProjectTools } from '@/tools/ProjectTools.tsx';
+import { WakeUps } from '@/tools/WakeUps.tsx';
 
 const loadSheet = createServerFn({ method: 'GET' })
   .validator((slug: string) => slug)
@@ -197,6 +198,7 @@ function ProjectSheet() {
   const board = tab === 'specs' && isBoard(at.view);
   const tools: PageTab[] = [
     { key: 'tools', label: m.connections_tools() },
+    { key: 'wakes', label: m.wakes_title() },
     { key: 'map', label: m.tools_map() },
     { key: 'skills', label: m.nav_skills() },
     { key: 'owns', label: m.tools_owns() },
@@ -279,6 +281,9 @@ function ProjectSheet() {
               void releases.load();
             }}
           />
+        </Pane>
+        <Pane on={tool === 'wakes'}>
+          <WakeUps slug={slug} on={tab === 'tools' && tool === 'wakes'} />
         </Pane>
         <Pane on={tool === 'map'}>
           <ProjectMap slug={slug} on={tab === 'tools' && tool === 'map'} />

@@ -65,9 +65,10 @@ interface Person {
 export type Source = 'console' | 'assistant';
 /**
  * Who proposes: the person through a door, the review of the spec before (019), what broke online
- * (028), a contributor of the project (039).
+ * (028), a contributor of the project (039), what came from outside (049).
  */
-type ProposedFrom = Source | 'review' | 'routine' | 'production' | 'member' | 'loop' | 'goal';
+type ProposedFrom =
+  Source | 'review' | 'routine' | 'production' | 'member' | 'loop' | 'goal' | 'issue' | 'bell';
 
 export interface Spec {
   id: string;
@@ -99,7 +100,8 @@ export interface Spec {
   verdict: SpecVerdict | null;
   /** The review once on staging (spec 019). */
   review: SpecReview | null;
-  proposedBy: 'person' | 'review' | 'routine' | 'production' | 'member' | 'loop' | 'goal';
+  proposedBy:
+    'person' | 'review' | 'routine' | 'production' | 'member' | 'loop' | 'goal' | 'issue' | 'bell';
   /** The contributor who proposed it (spec 039); null once their account is gone. */
   proposer: string | null;
   /** Needs nothing from the specs still open: it does not wait for them (spec 038). */
@@ -151,7 +153,8 @@ interface SpecRow {
   version: number;
   ci_retries: number;
   ci_red: { failed: string[]; retries: number } | null;
-  proposed_by: 'person' | 'review' | 'routine' | 'production' | 'member' | 'loop' | 'goal';
+  proposed_by:
+    'person' | 'review' | 'routine' | 'production' | 'member' | 'loop' | 'goal' | 'issue' | 'bell';
   loop_level: 'propose' | 'build' | null;
   proposed_member: string | null;
   resume_at: Date | null;
@@ -449,7 +452,9 @@ export async function proposeSpec(
         own ? source : 'person',
         spec.independent,
         member ?? null,
-        source === 'loop' || source === 'goal' ? (loopLevel ?? 'propose') : null,
+        source === 'loop' || source === 'goal' || source === 'bell'
+          ? (loopLevel ?? 'propose')
+          : null,
       ],
     );
     const specId = inserted.rows[0]!.id;
@@ -584,6 +589,71 @@ export async function decideSpec(
   }
   await pump(deps, row.project_id);
   return toSpec(deps, (await rowOf(deps.db, id))!);
+}
+
+/**
+ * Words for the agent of a spec it is building or has delivered (049): kept until it is free, then
+ * it goes on, on the same branch. False when the spec is over, or was never started.
+ */
+async function tellAgent(
+  deps: SpecsDeps,
+  id: string,
+  text: string,
+  journalled: { actor: string; kind: string },
+): Promise<boolean> {
+  // The person may decide at the same moment: read again, then written on what was read.
+  for (let tries = 0; tries < 3; tries += 1) {
+    const row = await rowOf(deps.db, id);
+    if (!row || !['in_progress', 'to_review'].includes(row.state)) return false;
+    const kept = await withSystem(deps.db, (c) =>
+      c.query(
+        `update specs set catching_up = case when state = 'in_progress' then catching_up else false end,
+           state = 'in_progress', failure = null, resume_at = null, resumes = 0, due = null,
+           ask = case when ask is null then $3 else ask || E'\n\n' || $3 end,
+           updated_at = now(), version = version + 1 where id = $1 and version = $2`,
+        [id, row.version, text],
+      ),
+    );
+    if (!kept.rowCount) continue;
+    await journal(deps.db, row, journalled.actor, journalled.kind);
+    await pump(deps, row.project_id);
+    return true;
+  }
+  return false;
+}
+
+/** Someone who may write in the repository asks for changes on a spec's pull request (049). */
+export async function remarkReceived(
+  deps: SpecsDeps,
+  event: { fullName: string; prNumber: number; text: string; by: string },
+): Promise<{ specId: string } | null> {
+  const id = await withSystem(deps.db, async (c) => {
+    const found = await c.query<{ id: string }>(
+      `select s.id from specs s
+       join project_resources r on r.project_id = s.project_id and r.step = 'repository'
+       where r.external_id = $1 and s.pr_number = $2`,
+      [event.fullName, event.prNumber],
+    );
+    return found.rows[0]?.id;
+  });
+  const told =
+    id && (await tellAgent(deps, id, event.text, { actor: event.by, kind: 'spec.remarked' }));
+  return told ? { specId: id } : null;
+}
+
+/** What the agent reads when the person answered what it had asked at a connected server (049). */
+export const ANSWERED_PROMPT =
+  'The person answered your requests at the connected servers. Call connected_tools to read what they said and what the servers returned, then finish what waited for it. If nothing is left to do, change nothing and say so.';
+
+/**
+ * The person answered everything the agent had asked (049): it goes on with it. Nothing when it works
+ * now, when words already wait for it, or when it starts again by itself after its limit.
+ */
+export async function requestsAnswered(deps: SpecsDeps, specId: string): Promise<boolean> {
+  const row = await rowOf(deps.db, specId);
+  if (!row || row.ask !== null || row.resume_at || (await deps.work.busy(row.project_id)))
+    return false;
+  return tellAgent(deps, specId, ANSWERED_PROMPT, { actor: 'pono', kind: 'spec.answered' });
 }
 
 /** The branch's database goes as soon as Pono itself closes the branch (spec 024d). */
@@ -967,7 +1037,7 @@ const levelFor = (
   rules: Pick<Rules, 'level' | 'production'>,
   row: Pick<SpecRow, 'proposed_by' | 'loop_level'>,
 ) =>
-  row.proposed_by === 'loop' || row.proposed_by === 'goal'
+  row.proposed_by === 'loop' || row.proposed_by === 'goal' || row.proposed_by === 'bell'
     ? row.loop_level
     : row.proposed_by === 'production'
       ? (rules.production ?? 'propose')

@@ -15,6 +15,8 @@ import {
   effectOf,
   gateOf,
   pullRequestClosed,
+  remarkReceived,
+  requestsAnswered,
   pump,
   SPECS_MIGRATIONS,
   specsRoutes,
@@ -1428,6 +1430,60 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
     await workEnded(deps, work.end(now.lastWork!.id, 71));
     expect(await read(p.cookie, a.id)).toMatchObject({ state: 'to_review', prNumber: 71 });
     expect(work.verifies).toHaveLength(verified + 1);
+  });
+
+  it('a remark on its pull request goes to the agent, on the same branch (049: C3)', async () => {
+    const p = await person('rem', 'remarks');
+    const a = await launch(p.cookie, 'remarks', 'Alpha page');
+    const remark = (text: string, prNumber = 81) =>
+      remarkReceived(deps, { fullName: 'me/remarks', prNumber, text, by: 'lea' });
+    expect(await remark('Rename it')).toBeNull(); // no pull request yet
+    await workEnded(deps, work.end(a.lastWork!.id, 81));
+    expect(await remark('Rename it', 82)).toBeNull();
+    const started = work.started.length;
+    expect(await remark('Rename it')).toEqual({ specId: a.id });
+    // Said while it works: kept for its next turn, together.
+    await remark('In blue');
+    await remark('And bigger');
+    expect(work.started.slice(started)).toMatchObject([{ specId: a.id, prompt: 'Rename it' }]);
+    const now = await read(p.cookie, a.id);
+    expect(now).toMatchObject({ state: 'in_progress', askWaiting: true });
+    await workEnded(deps, work.end(now.lastWork!.id, 81));
+    expect(work.started.at(-1)).toMatchObject({ specId: a.id, prompt: 'In blue\n\nAnd bigger' });
+    await workEnded(deps, work.end((await read(p.cookie, a.id)).lastWork!.id, 81));
+    // It never stands for the person's word: the spec waits for them.
+    expect(await read(p.cookie, a.id)).toMatchObject({ state: 'to_review', gate: 'review' });
+    await call(p.cookie, `/v1/specs/${a.id}/decide`, { answer: 'yes' });
+    expect(await remark('Too late')).toBeNull();
+  });
+
+  it('the answers of the person wake the agent, unless it works or the spec is over (049: C9)', async () => {
+    const p = await person('ans', 'answers');
+    const a = await launch(p.cookie, 'answers', 'Alpha page');
+    expect(await requestsAnswered(deps, a.id)).toBe(false); // it works: it reads them itself
+    await workEnded(deps, work.end(a.lastWork!.id, 91));
+    expect(await requestsAnswered(deps, a.id)).toBe(true);
+    expect(work.started.at(-1)!.prompt).toContain('connected_tools');
+    await workEnded(deps, work.end((await read(p.cookie, a.id)).lastWork!.id, 91));
+    await call(p.cookie, `/v1/specs/${a.id}/decide`, { answer: 'yes' });
+    expect(await requestsAnswered(deps, a.id)).toBe(false);
+  });
+
+  it('an issue follows the level of the project, a bell its own (049: C1, C5)', async () => {
+    const p = await person('out', 'outside');
+    const made = (from: 'issue' | 'bell', level?: 'propose' | 'build') =>
+      proposeSpec(
+        deps,
+        { id: p.account.id, login: 'out' },
+        'outside',
+        { request: `From ${from}`, title: `A ${from}` },
+        from,
+        undefined,
+        level,
+      );
+    expect(await made('issue')).toMatchObject({ state: 'proposed', proposedBy: 'issue' });
+    expect(await made('bell')).toMatchObject({ state: 'proposed', proposedBy: 'bell' });
+    expect((await made('bell', 'build')).autostart).toMatchObject({ held: 'no_window' });
   });
 
   it('a chosen date holds a spec, not the others, and starts it once (053: C6)', async () => {

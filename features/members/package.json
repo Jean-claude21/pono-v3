@@ -17,7 +17,6 @@
     "@pono/projects": "workspace:*",
     "@pono/releases": "workspace:*",
     "@pono/roadmap": "workspace:*",
-    "@pono/signals": "workspace:*",
     "@pono/specs": "workspace:*",
     "@pono/work": "workspace:*",
     "hono": "^4.13.12",

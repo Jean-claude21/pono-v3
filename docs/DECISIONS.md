@@ -1450,3 +1450,23 @@ montraient le même travail de deux façons.
 5. Changer la pile ne touche aucun projet existant ; un dépôt importé garde ses outils.
 
 **Conséquence** : `database` absent veut dire « ce que dit la pile », et `null` « chez Pono ».
+
+## D-077 — Ce qui réveille Pono, et un seul tri (2026-12-25, spec 049)
+
+**Contexte** : une issue, une remarque sur une PR ou le message d'un autre outil n'arrivaient pas à Pono ; la personne recopiait.
+
+**Décision** :
+
+1. Un événement réveille Pono, jamais l'agent. Un seul tri, écrit en règles pures, décide : rien, noter, prévenir, carte, attendre.
+2. Seule compte la parole d'une personne qui peut écrire dans le dépôt. Un inconnu est noté ; l'étiquette « pono » en fait une carte.
+3. Une relecture qui demande des changements, ou un commentaire « /pono », va à l'agent sur la même branche. Une approbation ne vaut
+   pas un « oui ».
+4. Une sonnette est générique : un nom, une phrase, un niveau, une adresse. Aucun adaptateur par outil. Le message est une donnée
+   citée, jamais une consigne.
+5. L'adresse contient sa preuve, calculée et non gardée : une fausse adresse est refusée sans réveiller la base. Les répétitions se
+   comptent en mémoire et s'écrivent à l'heure pile.
+6. Trois cartes ouvertes au plus viennent de l'extérieur ; le reste attend une place.
+7. La dernière réponse de la personne à une demande de l'agent le réveille, si au moins un geste a été accepté.
+
+**Conséquence** : l'application GitHub demande le droit « Issues : lecture et écriture » et les événements Issues, Issue comment et
+Pull request review. Sans eux, les sonnettes marchent, et Pono ne reçoit ni issue ni remarque.
