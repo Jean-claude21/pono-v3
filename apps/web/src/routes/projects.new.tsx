@@ -1,7 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { Icon } from '@pono/design';
-import type { ImportableResponse, ProjectSheetResponse, ToolsResponse } from '@pono/contracts';
+import type {
+  ImportableResponse,
+  ProjectSheetResponse,
+  StackResponse,
+  ToolsResponse,
+} from '@pono/contracts';
 import { requireMember } from '@/account/guards.ts';
 import { sendJson } from '@/account/viewer.ts';
 import * as m from '@/paraglide/messages.js';
@@ -9,6 +14,7 @@ import { PROJECT_PROBLEM } from '@/projects/labels.ts';
 import { Shell } from '@/shell/Shell.tsx';
 import { Pane } from '@/shell/Tabs.tsx';
 import { DatabaseField, type DatabaseChoice } from '@/tools/DatabaseField.tsx';
+import { useStack } from '@/tools/useStack.ts';
 import { useTools } from '@/tools/useTools.ts';
 
 export const Route = createFileRoute('/projects/new')({
@@ -67,6 +73,7 @@ function NewProject() {
   const { viewer } = Route.useRouteContext();
   const [mode, setMode] = useState<Mode>('new');
   const { tools } = useTools();
+  const { stack } = useStack();
   return (
     <Shell
       title={m.projects_new()}
@@ -83,16 +90,29 @@ function NewProject() {
       }}
     >
       <Pane on={mode === 'new'}>
-        <CreateForm tools={tools} />
+        <CreateForm tools={tools} stack={stack} />
       </Pane>
-      {mode === 'import' ? <ImportForm tools={tools} /> : null}
+      {mode === 'import' ? <ImportForm tools={tools} stack={stack} /> : null}
     </Shell>
   );
 }
 
+interface Means {
+  tools: ToolsResponse | null;
+  stack: StackResponse['stack'] | null;
+}
+
+/** Where the databases go: the stack's account until the person says otherwise (spec 046). */
+function useDatabase(stack: Means['stack']) {
+  const [said, setSaid] = useState<DatabaseChoice | null | undefined>(undefined);
+  const line = stack?.find((s) => s.category === 'database');
+  const own = line?.tool && line.place ? { tool: line.tool, place: line.place } : null;
+  return [said === undefined ? own : said, setSaid] as const;
+}
+
 /** An existing repository brought into Pono (spec 022): what changes is said before the button. */
-function ImportForm({ tools }: Readonly<{ tools: ToolsResponse | null }>) {
-  const [database, setDatabase] = useState<DatabaseChoice | null>(null);
+function ImportForm({ tools, stack }: Readonly<Means>) {
+  const [database, setDatabase] = useDatabase(stack);
   const [repositories, setRepositories] = useState<Repository[] | null>(null);
   const [filter, setFilter] = useState('');
   const [chosen, setChosen] = useState<string | null>(null);
@@ -131,7 +151,7 @@ function ImportForm({ tools }: Readonly<{ tools: ToolsResponse | null }>) {
     setProblem(null);
     const response = await sendJson('POST', '/v1/projects/import', {
       repository: chosen,
-      ...(database ? { database } : {}),
+      database,
     }).catch(() => null);
     const code = await opened(response);
     if (code) {
@@ -185,7 +205,7 @@ function ImportForm({ tools }: Readonly<{ tools: ToolsResponse | null }>) {
             </div>
           </fieldset>
         ) : null}
-        <DatabaseField tools={tools} value={database} onChange={setDatabase} />
+        <DatabaseField tools={tools} stack={stack} value={database} onChange={setDatabase} />
         <div className="project-plan">
           <p>{m.import_plan_intro()}</p>
           <ul>
@@ -220,14 +240,21 @@ function ImportForm({ tools }: Readonly<{ tools: ToolsResponse | null }>) {
   );
 }
 
-function CreateForm({ tools }: Readonly<{ tools: ToolsResponse | null }>) {
-  const [database, setDatabase] = useState<DatabaseChoice | null>(null);
+function CreateForm({ tools, stack }: Readonly<Means>) {
+  const [database, setDatabase] = useDatabase(stack);
   const [name, setName] = useState('');
   const [idea, setIdea] = useState('');
   const [starter, setStarter] = useState<'app' | 'none'>('app');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const slug = preview(name);
+  const given = (stack ?? []).filter((s) => s.category !== 'database');
+  const ready = given.filter((s) => !s.needs);
+  const missing = given.filter((s) => s.needs);
+  const names = (list: typeof given) =>
+    [...new Set(list.map((s) => tools?.kinds.find((k) => k.id === s.kind)?.name ?? s.kind))].join(
+      ', ',
+    );
 
   async function create(event: FormEvent) {
     event.preventDefault();
@@ -237,7 +264,7 @@ function CreateForm({ tools }: Readonly<{ tools: ToolsResponse | null }>) {
       name,
       idea,
       starter,
-      ...(database ? { database } : {}),
+      database,
     }).catch(() => null);
     const code = await opened(response);
     if (code) {
@@ -294,7 +321,7 @@ function CreateForm({ tools }: Readonly<{ tools: ToolsResponse | null }>) {
             ))}
           </div>
         </fieldset>
-        <DatabaseField tools={tools} value={database} onChange={setDatabase} />
+        <DatabaseField tools={tools} stack={stack} value={database} onChange={setDatabase} />
         <div className="project-plan">
           <p>{m.project_plan_intro()}</p>
           <ul>
@@ -302,7 +329,16 @@ function CreateForm({ tools }: Readonly<{ tools: ToolsResponse | null }>) {
             {starter === 'app' ? <li>{m.project_plan_starter()}</li> : null}
             <li>{m.project_plan_branches()}</li>
             <li>{m.project_plan_databases()}</li>
+            {ready.length ? <li>{m.stack_new_tools({ names: names(ready) })}</li> : null}
           </ul>
+          {missing.length ? (
+            <p>
+              {m.stack_new_missing({ names: names(missing) })}{' '}
+              <a className="lnk" href="/connections?tab=stack">
+                {m.stack_open()}
+              </a>
+            </p>
+          ) : null}
         </div>
         {problem ? <Problem code={problem} next="/projects/new" /> : null}
         <div className="acts">

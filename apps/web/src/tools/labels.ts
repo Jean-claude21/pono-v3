@@ -20,6 +20,16 @@ export const CATEGORY_NOTE: Record<ToolCategory, () => string> = {
   audience: m.tool_audience_note,
 };
 
+/** The same in a few words, for the default tools (spec 046). */
+export const STACK_NOTE: Record<ToolCategory, () => string> = {
+  hosting: m.stack_note_hosting,
+  database: m.stack_note_database,
+  email: m.stack_note_email,
+  payment: m.stack_note_payment,
+  errors: m.stack_note_errors,
+  audience: m.stack_note_audience,
+};
+
 /** Where a tool puts things, in its own words. */
 export const PLACE_LABEL: Record<ToolCategory, () => string> = {
   hosting: m.tool_place_hosting,
@@ -48,6 +58,10 @@ const PROBLEM: Record<string, () => string> = {
   tool_site_exists: m.tool_error_site_exists,
   tools_full: m.tool_error_full,
   secrets_full: m.secrets_error_full,
+  stack_link: m.stack_error_link,
+  stack_account: m.stack_error_account,
+  stack_place: m.stack_error_place,
+  stack_sender: m.stack_error_sender,
 };
 export const problemText = (code: string | null | undefined): string =>
   (PROBLEM[code ?? ''] ?? m.tool_error_failed)();

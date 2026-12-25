@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { Hono } from 'hono';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ACCOUNTS_MIGRATIONS, signIn } from '@pono/accounts';
-import type { ProjectToolsResponse, ToolsResponse } from '@pono/contracts';
+import type { ProjectToolsResponse, StackResponse, ToolsResponse } from '@pono/contracts';
 import {
   createDatabase,
   createVault,
@@ -29,6 +29,8 @@ import {
   agentTools,
   callAgentTool,
   chooseDatabase,
+  stackDatabase,
+  takeStack,
   checkAddress,
   databaseAccess,
   forgetProjectTools,
@@ -319,6 +321,8 @@ describe.skipIf(!serverUrl)('the accounts of a person at outside tools (038d)', 
         },
       },
       ownDatabase: (who, project, choice) => chooseDatabase(deps, who, project, choice),
+      stackDatabase: (who) => stackDatabase(deps, who),
+      onReady: (who, ready) => takeStack(deps, who, ready.slug),
       beforeDelete: (input) => forgetProjectTools(deps, input),
     };
     app = new Hono();
@@ -338,6 +342,7 @@ describe.skipIf(!serverUrl)('the accounts of a person at outside tools (038d)', 
     opened.length = 0;
     await withSystem(db, async (c) => {
       await c.query('delete from projects');
+      await c.query('delete from stack_tools');
       await c.query('delete from tool_accounts');
     });
   });
@@ -396,6 +401,129 @@ describe.skipIf(!serverUrl)('the accounts of a person at outside tools (038d)', 
       expect((await ask(ivoCookie, method, path, body)).status, path).toBe(404);
     expect((await app.request(`${ORIGIN}/v1/tools`)).status).toBe(401);
     expect(ivo.id).not.toBe(ana.id);
+  });
+
+  describe('the stack (046)', () => {
+    const put = (category: string, body: object, cookie = anaCookie) =>
+      ask(cookie, 'PUT', `/v1/stack/${category}`, body);
+    const stack = async (cookie = anaCookie) =>
+      (JSON.parse((await ask(cookie, 'GET', '/v1/stack')).text) as StackResponse).stack;
+    const needs = async () => Object.fromEntries((await stack()).map((s) => [s.category, s.needs]));
+
+    it('keeps a tool per need, linked or not, and says what is missing (C1, C2, C3, C9)', async () => {
+      expect(await stack()).toEqual([]);
+      await put('hosting', { kind: 'alpha' });
+      await put('email', { kind: 'post' });
+      expect(await needs()).toEqual({ hosting: 'link', email: 'link' });
+      // Linked: ready with nothing said again.
+      const first = await connect('alpha');
+      expect((await stack())[0]).toMatchObject({
+        kind: 'alpha',
+        tool: first,
+        place: 'team',
+        needs: null,
+      });
+      await connect('alpha', 'other-key', { label: 'Client' });
+      expect(await needs()).toMatchObject({ hosting: 'account' });
+      await put('hosting', { kind: 'alpha', tool: first });
+      expect(await needs()).toMatchObject({ hosting: null });
+      // Two places to choose from; one made for each project, never asked.
+      places = [
+        { id: 'one', name: 'One' },
+        { id: 'two', name: 'Two' },
+      ];
+      const watch = await connect('watch');
+      await put('errors', { kind: 'watch', tool: watch });
+      expect(await needs()).toMatchObject({ errors: 'place' });
+      await put('errors', { kind: 'watch', tool: watch, place: 'two' });
+      places.push({ id: 'new', name: '', fresh: true } as (typeof places)[number]);
+      await connect('stats');
+      await put('audience', { kind: 'stats' });
+      expect((await stack()).find((s) => s.category === 'audience')).toMatchObject({
+        place: 'new',
+        needs: null,
+      });
+      places = [{ id: 'd', name: 'mail.example' }];
+      const post = await connect('post');
+      expect(await needs()).toMatchObject({ errors: null, email: 'sender' });
+      expect(
+        (await put('email', { kind: 'post', tool: post, sender: 'a@other.example' })).code,
+      ).toBe('tool_sender_refused');
+      await put('email', { kind: 'post', tool: post, sender: 'hi@mail.example' });
+      expect(await needs()).toMatchObject({ email: null });
+      // Refused, and someone else's.
+      expect((await put('email', { kind: 'alpha' })).code).toBe('tool_invalid');
+      expect((await put('hosting', { kind: 'nope' })).code).toBe('tool_unknown');
+      expect((await put('hosting', { kind: 'alpha', tool: first }, ivoCookie)).code).toBe(
+        'tool_invalid',
+      );
+      expect(await stack(ivoCookie)).toEqual([]);
+      // Taken away: the line stays, the tool leaves it.
+      expect((await ask(anaCookie, 'DELETE', `/v1/tools/${watch}`)).status).toBe(204);
+      expect(await needs()).toMatchObject({ errors: 'link' });
+      await ask(anaCookie, 'DELETE', '/v1/stack/errors');
+      expect(await needs()).not.toHaveProperty('errors');
+    });
+
+    it('gives a new project every tool that is ready, and names the others (C4, C5, C7)', async () => {
+      await project('old');
+      places = [{ id: 'd', name: 'mail.example' }];
+      await connect('post');
+      const alpha = await connect('alpha');
+      places = [{ id: 'closed', name: 'Closed' }];
+      const watch = await connect('watch');
+      await put('hosting', { kind: 'alpha' });
+      await put('email', { kind: 'post', sender: 'hi@mail.example' });
+      await put('errors', { kind: 'watch' });
+      await put('payment', { kind: 'pay' });
+      await project('shop');
+      await takeStack(deps, ana, 'shop');
+      const read = async (slug: string) =>
+        JSON.parse(
+          (await ask(anaCookie, 'GET', `/v1/projects/${slug}/tools`)).text,
+        ) as ProjectToolsResponse;
+      const shop = await read('shop');
+      expect(shop.choices).toMatchObject([
+        { category: 'hosting', tool: alpha },
+        { category: 'email', sender: 'hi@mail.example' },
+      ]);
+      expect(shop.missed.sort((a, b) => a.category.localeCompare(b.category))).toEqual([
+        { category: 'errors', kind: 'watch', problem: 'tool_key_limited' },
+        { category: 'payment', kind: 'pay', problem: 'stack_link' },
+      ]);
+      expect(await read('old')).toEqual({ choices: [], missed: [] });
+      // Taken by hand since: no longer missing.
+      await ask(anaCookie, 'POST', `/v1/tools/${watch}/check`, {});
+      expect(
+        (
+          await ask(anaCookie, 'PUT', '/v1/projects/shop/tools/errors', {
+            tool: await (async () => (
+              (places = [{ id: 'open', name: 'Open' }]),
+              connect('watch')
+            ))(),
+          })
+        ).status,
+      ).toBe(204);
+      expect((await read('shop')).missed.map((x) => x.category)).toEqual(['payment']);
+      // The same again changes nothing.
+      const before = await read('shop');
+      await takeStack(deps, ana, 'shop');
+      expect(await read('shop')).toEqual(before);
+    });
+
+    it('takes the databases of the stack, or stops before anything exists (C6)', async () => {
+      const create = (name: string, more: object = {}) =>
+        createProject(projects, ana, { name, starter: 'none', ...more });
+      const names = async () =>
+        (await db.query<{ slug: string }>('select slug from projects')).rows.map((r) => r.slug);
+      await put('database', { kind: 'base' });
+      await expect(create('One')).rejects.toMatchObject({ code: 'stack_database_missing' });
+      expect(await names()).toEqual([]);
+      const base = await connect('base', 'base-key');
+      expect(await stackDatabase(deps, ana)).toEqual({ tool: base, place: 'team' });
+      await ask(anaCookie, 'DELETE', '/v1/stack/database');
+      expect(await stackDatabase(deps, ana)).toBeNull();
+    });
   });
 
   it('lets each project choose its host, and keeps a tool in use (C6, C10)', async () => {

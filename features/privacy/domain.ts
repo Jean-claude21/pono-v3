@@ -175,6 +175,12 @@ export const COPIED: readonly CopiedTable[] = [
     columns: ['id', 'kind', 'label', 'address', 'identity', 'places', 'modes', 'created_at'],
   },
   {
+    table: 'stack_tools',
+    key: 'default_tools',
+    order: 'chosen_at',
+    columns: ['category', 'kind', 'tool_id', 'place', 'sender', 'chosen_at'],
+  },
+  {
     table: 'project_tools',
     key: 'project_tools',
     order: 'chosen_at',
@@ -478,6 +484,7 @@ export const SKIPPED: Readonly<Record<string, string>> = {
   data_links: 'only the hash of the link that gives this copy',
   database_moves: 'only databases on their way to the account of the person, for a few seconds',
   copy_links: 'only the hash of the link that gives a copy of a database',
+  stack_misses: 'which default tool a new project could not take, until she chooses one',
   measure_readings: 'totals read at her own audience tool and application, an hour old at most',
   measure_setups: 'only which spec counts the visits or adds a figure, listed in specs',
   signal_setups: 'only which spec adds the reporting of errors, listed in specs',

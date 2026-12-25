@@ -66,6 +66,14 @@ export const ToolChoice = z.object({
 });
 export type ToolChoice = z.infer<typeof ToolChoice>;
 
+/** The default tool for one need (spec 046): its kind, and the account once there is one. */
+export const StackChoice = z.object({
+  kind: text(40).min(1),
+  tool: z.uuid().nullish(),
+  place: text(200).nullish(),
+  sender: text(254).nullish(),
+});
+
 /** The vault context of a key: bound to its account and its tool. */
 export const sealContext = (accountId: string, toolId: string) => `tool:${accountId}:${toolId}`;
 

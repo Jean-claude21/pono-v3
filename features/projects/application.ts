@@ -63,6 +63,10 @@ export interface ProjectsDeps {
     project: { id: string; slug: string },
     choice: { tool: string; place?: string | null | undefined },
   ) => Promise<void>;
+  /** The person's default tools (spec 046): the account for the databases, null for Pono's own. */
+  stackDatabase?: (person: Person) => Promise<NewProject['database']>;
+  /** A project of their own is ready: it takes the rest of the stack. Never throws. */
+  onReady?: (person: Person, project: Project) => Promise<void>;
   /**
    * What other features own outside Pono's database (spec 022b): the sandbox and the mirror. Runs
    * first; throws `work_running` while an agent works. Must accept what is already gone.
@@ -153,6 +157,7 @@ export async function createProject(
   const slug = slugFor(parsed.data.name);
   if (!slug) throw new AppError('invalid_project', 400);
   const frame = await frameOf(deps.db, person.id, parsed.data);
+  const database = await databaseOf(deps, person, parsed.data.database);
   const project = await withAccount(deps.db, person.id, async (c) => {
     const inserted = await c.query<ProjectRow>(
       `insert into projects (account_id, slug, name, idea, frame, starter) values ($1, $2, $3, $4, $5, $6)
@@ -175,7 +180,7 @@ export async function createProject(
     });
     return toProject(inserted.rows[0]!);
   });
-  await useOwnDatabase(deps, person, project, parsed.data.database);
+  await useOwnDatabase(deps, person, project, database);
   const result = await runSteps(deps, person, project);
   if (
     result.state === 'failed' &&
@@ -212,6 +217,7 @@ export async function importProject(
     starter: 'none',
     ...parsed.data,
   });
+  const database = await databaseOf(deps, person, parsed.data.database);
   const project = await withAccount(deps.db, person.id, async (c) => {
     const known = await c.query(
       `select 1 from projects p where p.account_id = $1 and (lower(p.source_repository) = lower($2)
@@ -236,7 +242,7 @@ export async function importProject(
     });
     return toProject(inserted.rows[0]!);
   });
-  await useOwnDatabase(deps, person, project, parsed.data.database);
+  await useOwnDatabase(deps, person, project, database);
   const result = await runSteps(deps, person, project);
   const refused =
     result.failedStep === 'repository' && result.failure
@@ -309,6 +315,10 @@ export async function resumeProject(
   return runSteps(deps, person, project);
 }
 
+/** Where the databases go: what was said, else what the person's stack says, before anything exists. */
+const databaseOf = async (deps: ProjectsDeps, person: Person, said: NewProject['database']) =>
+  said === undefined ? deps.stackDatabase?.(person) : said;
+
 /** The person's own database account, taken before any resource exists; refused, no project is left. */
 async function useOwnDatabase(
   deps: ProjectsDeps,
@@ -374,7 +384,9 @@ async function runSteps(deps: ProjectsDeps, person: Person, project: Project): P
       subject: project.slug,
     });
   });
-  return findProject(deps.db, person.id, project.slug);
+  const ready = await findProject(deps.db, person.id, project.slug);
+  await deps.onReady?.(person, ready);
+  return ready;
 }
 
 interface Outcome {

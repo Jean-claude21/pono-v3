@@ -12,9 +12,21 @@ import { send, type useTools } from './useTools.ts';
 type Kind = ToolsResponse['kinds'][number];
 
 /** The person's own accounts at outside tools, by category (spec 038d). */
-export function ToolsPane({ read }: Readonly<{ read: ReturnType<typeof useTools> }>) {
+export function ToolsPane({
+  read,
+  wanted = null,
+}: Readonly<{
+  read: ReturnType<typeof useTools>;
+  /** The kind of account to link, when the person comes from somewhere that asks for one. */
+  wanted?: { kind: string } | null;
+}>) {
   const { tools, failed, load } = read;
   const [linking, setLinking] = useState<Kind | null>(null);
+  useEffect(() => {
+    const kind = tools?.kinds.find((k) => k.id === wanted?.kind);
+    if (kind) setLinking(kind);
+    // Each time it is asked for, and not each time the accounts are read again.
+  }, [wanted]);
   if (!tools)
     return (
       <p className="box pg-empty" role="status">

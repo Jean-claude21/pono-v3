@@ -84,6 +84,7 @@ export function ProjectTools({
               base={base}
               accounts={tools.accounts.filter((a) => a.categories.includes(category))}
               choice={chosen.choices.find((c) => c.category === category)}
+              missed={chosen.missed.find((x) => x.category === category)}
               kinds={tools.kinds}
               onChanged={async () => {
                 // A choice may have made something new in the account.
@@ -113,6 +114,7 @@ function Line({
   base,
   accounts,
   choice,
+  missed,
   kinds,
   onChanged,
 }: Readonly<{
@@ -120,6 +122,8 @@ function Line({
   base: string;
   accounts: ToolAccount[];
   choice: Choice | undefined;
+  /** The stack's tool it did not get (spec 046). */
+  missed: ProjectToolsResponse['missed'][number] | undefined;
   kinds: ToolsResponse['kinds'];
   onChanged: () => Promise<void>;
 }>) {
@@ -130,6 +134,14 @@ function Line({
   const place = account?.places.find((p) => p.id === choice?.place)?.name;
   const label = CATEGORY_LABEL[category]();
 
+  const proposed = kinds.find((k) => k.id === missed?.kind)?.name ?? missed?.kind ?? '';
+
+  async function takeAgain() {
+    setBusy(true);
+    await send('POST', `${base}/${category}/stack`, {});
+    await onChanged();
+    setBusy(false);
+  }
   async function leave() {
     setBusy(true);
     const code = await send('DELETE', `${base}/${category}`);
@@ -182,6 +194,21 @@ function Line({
           {m.tool_link_account()}
         </a>
       )}
+      {missed && !account && mode === 'rest' ? (
+        <div className="otl-m">
+          <p className="otl-w">
+            {m.stack_missed({ name: proposed, reason: problemText(missed.problem) })}
+          </p>
+          <div className="acts">
+            <button type="button" className="btn" disabled={busy} onClick={() => void takeAgain()}>
+              {busy ? m.tool_trying() : m.stack_retry({ name: proposed })}
+            </button>
+            <a className="btn ghost" href="/connections?tab=stack">
+              {m.stack_open()}
+            </a>
+          </div>
+        </div>
+      ) : null}
       {account || mode !== 'rest' || category === 'database' ? (
         <div className="otl-m">
           {account?.problem ? (

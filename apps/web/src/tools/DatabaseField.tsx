@@ -1,4 +1,4 @@
-import type { ToolsResponse } from '@pono/contracts';
+import type { StackResponse, ToolsResponse } from '@pono/contracts';
 import * as m from '@/paraglide/messages.js';
 
 export interface DatabaseChoice {
@@ -12,10 +12,12 @@ export interface DatabaseChoice {
  */
 export function DatabaseField({
   tools,
+  stack,
   value,
   onChange,
 }: Readonly<{
   tools: ToolsResponse | null;
+  stack: StackResponse['stack'] | null;
   value: DatabaseChoice | null;
   onChange: (value: DatabaseChoice | null) => void;
 }>) {
@@ -24,7 +26,19 @@ export function DatabaseField({
     .flatMap((a) =>
       a.places.map((p) => ({ tool: a.id, place: p.id, label: a.label, name: p.name })),
     );
-  if (!own.length) return null;
+  const wanted = stack?.find((s) => s.category === 'database' && s.needs);
+  // Final, so never in silence (spec 046).
+  const unready = wanted ? (
+    <p className="otl-w">
+      {m.stack_new_database({
+        name: tools?.kinds.find((k) => k.id === wanted.kind)?.name ?? wanted.kind,
+      })}{' '}
+      <a className="lnk" href="/connections?tab=stack">
+        {m.stack_open()}
+      </a>
+    </p>
+  ) : null;
+  if (!own.length) return unready;
   const rows = [null, ...own];
   return (
     <fieldset className="imp">
@@ -54,6 +68,7 @@ export function DatabaseField({
           );
         })}
       </div>
+      {unready}
       <p className="st-note">{m.database_final()}</p>
     </fieldset>
   );
