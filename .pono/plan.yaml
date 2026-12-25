@@ -263,7 +263,7 @@ phases:
         state: done
       - id: '052'
         name: 'second-reviewer'
-        state: todo
+        state: done
       - id: '053'
         name: 'boards'
         state: done

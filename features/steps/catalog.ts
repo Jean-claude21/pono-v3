@@ -18,6 +18,7 @@ export const STEPS: readonly StepFile[] = readdirSync(join(import.meta.dirname, 
 
 export const MODELS: readonly StepModel[] = read(ModelsFile, 'models.yaml');
 
+if (!MODELS.some((m) => m.usual)) throw new Error('no usual model');
 for (const model of MODELS)
   for (const { id } of STEPS)
     if (!model.levels[id]) throw new Error(`model ${model.id}: no level for ${id}`);

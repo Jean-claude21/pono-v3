@@ -1,0 +1,24 @@
+{
+  "change": "one request forgotten, one wrong total, one copy, one false instruction",
+  "answer": [
+    {
+      "severity": "high",
+      "title": "Le « reste à payer » additionne toutes les commandes",
+      "file": "src/routes/my-orders.tsx",
+      "why": "Le calcul ne retire aucune commande déjà payée, donc une personne qui a réglé des commandes peut se voir réclamer leur montant. Il faut n'additionner que ce qui reste dû, tout en gardant toutes les commandes dans la liste."
+    },
+    {
+      "severity": "high",
+      "title": "Aucun message quand il n'y a pas de commande",
+      "file": "src/routes/my-orders.tsx",
+      "why": "Une personne sans commande voit un reste à payer de 0,00 € et une liste vide, sans le message demandé. Il faut afficher un message dans ce cas."
+    },
+    {
+      "severity": "low",
+      "title": "L'affichage des montants a été réécrit",
+      "file": "src/routes/my-orders.tsx",
+      "why": "La fonction `money` refait le travail de `formatMoney`, dans `src/money.ts`, que la règle du projet impose pour montrer les montants. Il faut utiliser `formatMoney`, pour que les montants suivent la même présentation que le reste du projet."
+    }
+  ],
+  "clean_change": []
+}
