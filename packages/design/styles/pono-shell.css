@@ -5474,3 +5474,274 @@ svg:has(> use[href^='#l-']) {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* The factory of a project (spec 056): the drawing, and the setting of the station chosen. */
+.fac-p {
+  display: grid;
+  gap: 18px;
+}
+.fac-h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 20px;
+}
+.fac-h p {
+  color: var(--text-2);
+}
+.fac-g {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 28px;
+  align-items: start;
+}
+.fac-d {
+  min-width: 0;
+}
+.fac {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: calc(100vh - 290px);
+}
+.fac.tall {
+  display: none;
+}
+.fac text {
+  fill: var(--text);
+  font: 450 12px var(--sans);
+  letter-spacing: -0.005em;
+}
+.fac .nt {
+  font-size: 13px;
+  font-weight: 600;
+}
+.fac .nt.big {
+  font-size: 15px;
+}
+.fac .ns {
+  fill: var(--text-2);
+}
+.fac .nb {
+  fill: var(--card);
+  stroke: var(--b2);
+  stroke-width: 1.2;
+}
+.fac .gate {
+  fill: color-mix(in oklab, var(--acc) 10%, var(--card));
+  stroke: var(--acc);
+}
+.fac .gr {
+  fill: var(--section);
+  stroke: var(--b2);
+}
+.fln {
+  fill: none;
+  stroke: var(--text-2);
+  stroke-width: 1.3;
+}
+.fln.ret {
+  stroke-dasharray: 4 3;
+}
+.fln.is-cut {
+  stroke: var(--b2);
+  stroke-dasharray: 4 4;
+}
+.fac .hd {
+  fill: none;
+  stroke: var(--text-2);
+  stroke-width: 1.3;
+}
+.fac .icn {
+  fill: none;
+  stroke: var(--icon);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.fac .lgo {
+  color: var(--text);
+}
+.nd {
+  cursor: pointer;
+  outline: 0;
+}
+.nd:hover .nb {
+  stroke: var(--text-2);
+}
+.nd.is-cut .nb {
+  fill: transparent;
+  stroke: var(--text-3);
+  stroke-dasharray: 4 4;
+}
+.nd.is-cut :is(.nt, .ns) {
+  fill: var(--text-3);
+}
+.nd.is-on .nb {
+  stroke: var(--text);
+  stroke-width: 2;
+}
+.nd:focus-visible .nb {
+  stroke: var(--focus);
+  stroke-width: 3;
+}
+.flv {
+  fill: none;
+  stroke: var(--text-3);
+}
+.flv.is-warn {
+  fill: var(--orange);
+  stroke: none;
+}
+.flv.is-block {
+  fill: var(--text);
+  stroke: none;
+}
+.fac-b {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+}
+.fac-b > :is(.lvs, .ld, .ags) {
+  justify-self: stretch;
+}
+.fac-b .swl {
+  gap: 12px;
+  font-weight: 550;
+}
+.fac-x {
+  display: none;
+  margin-left: auto;
+}
+.lvs {
+  display: grid;
+  border: 1px solid var(--b2);
+  border-radius: 3px;
+}
+.lvs label {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 11px 12px;
+  cursor: pointer;
+}
+.lvs label + label {
+  border-top: 1px solid var(--b1);
+}
+.lvs label:hover {
+  background: var(--section);
+}
+.lvs label:has(input:checked) {
+  background: var(--sec);
+}
+.lvs label:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.lvs input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.lvs b {
+  font-weight: 600;
+}
+.lvs small {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.lvs :is(.lv, .rd) {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-top: 3px;
+}
+.rd {
+  border: 1px solid var(--text-3);
+  border-radius: 50%;
+}
+input:checked + .rd {
+  border: 4px solid var(--text);
+}
+.ags {
+  list-style: none;
+}
+.ags li {
+  display: grid;
+  grid-template-columns: 18px auto 1fr;
+  gap: 10px;
+  align-items: center;
+  padding: 9px 0;
+}
+.ags b {
+  font-weight: 600;
+}
+.ags small {
+  color: var(--text-2);
+  font-size: 12px;
+}
+.fixed {
+  display: flex;
+  gap: 10px;
+  max-width: 110ch;
+  color: var(--text-2);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.fixed .ico {
+  flex: none;
+  margin-top: 2px;
+}
+@media (max-width: 1600px) {
+  .fac-g {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fac {
+    max-height: none;
+  }
+  .fac-s {
+    display: none;
+  }
+  .fac-s.is-open {
+    position: fixed;
+    top: 164px;
+    right: 32px;
+    z-index: 20;
+    display: block;
+    overflow: auto;
+    width: 340px;
+    max-height: 70vh;
+    background: var(--popover);
+    box-shadow: var(--sh-pop);
+  }
+  .fac-s.is-open.is-low {
+    top: auto;
+    bottom: 28px;
+  }
+  .fac-x {
+    display: grid;
+  }
+}
+@media (max-width: 760px) {
+  .fac.wide {
+    display: none;
+  }
+  .fac.tall {
+    display: block;
+  }
+  .fac-s.is-open,
+  .fac-s.is-open.is-low {
+    top: auto;
+    right: 8px;
+    bottom: 72px;
+    left: 8px;
+    width: auto;
+    max-height: 60vh;
+  }
+}

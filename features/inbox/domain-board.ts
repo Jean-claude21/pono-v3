@@ -46,11 +46,13 @@ export function behind(spec: SpecFacts, others: readonly SpecFacts[]): string | 
 export function startOf(
   spec: SpecFacts,
   others: readonly SpecFacts[],
+  datesCut = false,
 ): NonNullable<BoardCard['start']> {
   const at = spec.notBefore ?? spec.startsAt;
   return {
     at: at?.toISOString() ?? null,
     after: at ? null : behind(spec, others),
+    cut: datesCut && spec.notBefore !== null,
     failure: spec.failure,
   };
 }

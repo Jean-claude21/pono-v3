@@ -37,7 +37,7 @@ function windowText({ days, from, to }: AutonomyWindow): string {
  * How far Pono goes without the person on this project (spec 035). Every change is saved at once;
  * nothing goes live without the person, and only the level `test` reaches staging by itself (057).
  */
-export function AutonomyCard({ slug }: Readonly<{ slug: string }>) {
+export function AutonomyCard({ slug, on }: Readonly<{ slug: string; on: boolean }>) {
   const [read, setRead] = useState<AutonomyResponse | null>(null);
   const [adding, setAdding] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -49,18 +49,21 @@ export function AutonomyCard({ slug }: Readonly<{ slug: string }>) {
     setRead(next);
     setMinutes(next.settings.weeklyMinutes === null ? '' : String(next.settings.weeklyMinutes));
   };
+  // Again each time its tab opens: the factory and the chat change the same settings.
   useEffect(() => {
+    if (!on) return;
     let alive = true;
     fetch(path, { credentials: 'same-origin' })
       .then((r) => (r.ok ? (r.json() as Promise<AutonomyResponse>) : null))
       .catch(() => null)
       .then((next) => {
-        if (alive && next) show(next);
+        // A budget begun and not saved is still there on the way back.
+        if (alive && next) (read ? setRead : show)(next);
       });
     return () => {
       alive = false;
     };
-  }, [path]);
+  }, [path, on]);
 
   async function save(change: Partial<AutonomySettings>): Promise<boolean> {
     setSaving(true);

@@ -98,6 +98,7 @@ export function gateNote(
         | 'catchingUp'
         | 'notBefore'
         | 'accepting'
+        | 'dateOff'
       >
     >,
 ): string | null {
@@ -105,6 +106,7 @@ export function gateNote(
   if (spec.accepting) return m.spec_gate_accepting();
   if (spec.askWaiting) return m.spec_gate_asked();
   if (spec.quota) return quotaNote(spec.quota);
+  if (spec.gate === 'queued' && spec.notBefore && spec.dateOff) return m.spec_gate_date_off();
   if (spec.gate === 'queued' && spec.notBefore) return m.spec_gate_dated(dated(spec.notBefore));
   if (spec.gate === 'queued' && spec.independent) return m.spec_gate_queued_independent();
   if (spec.gate === 'validate' && spec.autostart?.at)

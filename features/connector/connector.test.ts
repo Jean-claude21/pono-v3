@@ -701,6 +701,13 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
     expect(alone).toContain('puts it on staging by itself when every check is good');
     expect(alone).toContain('nothing goes live without them');
     expect(alone).not.toContain('Only the person');
+    const cut = (await say({ plan_dates: false, first_agent: 'codex' })).content[0]!.text;
+    expect(cut).toContain('The dates of the plan start nothing');
+    expect(cut).toContain('Goals and loops may propose');
+    expect(cut).toContain('Codex starts');
+    const both = (await say({ figures: false })).content[0]!.text;
+    expect(both).toContain('The dates of the plan start nothing');
+    expect(both).toContain('propose nothing: the person cut them');
     expect((await say({ weekly_minutes: 0 })).content[0]!.text).toContain('no budget');
     const wrong = await say({ level: 'merge' });
     expect(wrong.isError).toBe(true);

@@ -8,6 +8,8 @@ export const DEFAULTS: AutonomySettings = {
   timeZone: 'UTC',
   weeklyMinutes: null,
   fallback: true,
+  listens: { plan: true, figure: true },
+  first: null,
 };
 
 const STEP = 15 * 60_000;

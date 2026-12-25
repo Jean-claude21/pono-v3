@@ -14,7 +14,7 @@ import { PROJECTS_MIGRATIONS } from '@pono/projects';
 import { SPECS_MIGRATIONS } from '@pono/specs';
 import { createTestDatabase, type TestDatabase } from '@pono/testing';
 import { WORK_MIGRATIONS } from '@pono/work';
-import { AUTONOMY_MIGRATIONS, autonomyRoutes, autonomyRules, DEFAULTS } from './index.ts';
+import { AUTONOMY_MIGRATIONS, autonomyRoutes, autonomyRules, plansCut, DEFAULTS } from './index.ts';
 
 const adminUrl = process.env.PONO_TEST_DATABASE_URL;
 const PUBLIC = 'https://console.test';
@@ -93,6 +93,8 @@ describe.skipIf(!adminUrl)('the autonomy settings on a real Postgres', () => {
       level: 'propose',
       production: 'propose',
       fallback: true,
+      listens: { plan: true, figure: true },
+      first: null,
       startsAt: null,
       spent: false,
     });
@@ -109,9 +111,21 @@ describe.skipIf(!adminUrl)('the autonomy settings on a real Postgres', () => {
     expect(changed).toEqual([bea.projectId, bea.projectId]);
     const alone = await read(bea.put({ level: 'test' }));
     expect(alone.settings).toEqual({ ...second.settings, level: 'test' });
+    // Settings kept before the factory (056) have neither its entries nor its first agent.
+    await db.query(
+      "update autonomy_settings set settings = settings - 'listens' - 'first' where project_id = $1",
+      [bea.projectId],
+    );
+    expect((await read(bea.read())).settings).toEqual(alone.settings);
+    expect(await plansCut(db, bea.id)).toEqual([]);
+    await read(bea.put({ listens: { plan: false, figure: true } }));
+    expect(await plansCut(db, bea.id)).toEqual([bea.projectId]);
+    await read(bea.put({ listens: { plan: true, figure: true } }));
     // A repair is never put in test by itself: that level does not exist for it (057).
     for (const wrong of [
       { production: 'test' },
+      { listens: { plan: false } },
+      { first: 'other' },
       { level: 'merge' },
       { windows: [{ days: [8], from: 1, to: 2 }] },
       { windows: [{ days: [1], from: 1, to: 24 }] },

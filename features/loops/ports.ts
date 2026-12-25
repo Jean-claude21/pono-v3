@@ -19,6 +19,8 @@ export interface LoopsDeps {
     input: { title: string; request: string; criteria: string[] },
     level: 'propose' | 'build',
   ): Promise<{ id: string }>;
+  /** Whether a figure may propose work on this project (spec 056); absent: it may. */
+  hears?: (projectId: string) => Promise<boolean>;
   /** A loop waits to be seen. */
   onWaiting?: (event: { accountId: string; loopId: string }) => Promise<unknown>;
   onMoved?: (projectId: string) => void;

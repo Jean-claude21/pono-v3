@@ -131,6 +131,8 @@ function waitText(goal: Goal, nextReadAt: string): string {
       return m.goals_wait_early({ date: dateOf(goal.waitsUntil!) });
     case 'failure':
       return m.goals_wait_failure();
+    case 'cut':
+      return m.goals_wait_cut();
     default:
       return m.goals_wait_next({ date: dateOf(nextReadAt) });
   }
@@ -301,6 +303,11 @@ function GoalView({
             {goal.waits === 'failure' ? (
               <a className="btn" href="/connections?tab=agents">
                 {m.goals_link_agent()}
+              </a>
+            ) : null}
+            {goal.waits === 'cut' ? (
+              <a className="btn" href={`/projects/${slug}?tab=factory&view=figure`}>
+                {m.goals_open_factory()}
               </a>
             ) : null}
             {goal.waits === 'online' ? (
