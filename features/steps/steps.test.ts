@@ -32,7 +32,7 @@ import {
 
 describe('the levels and their models (050: C1, C2)', () => {
   it('nothing kept: a project goes on as before; what is unknown is left out', () => {
-    const before = { tests: 'block', look: 'warn', safety: 'off' };
+    const before = { tests: 'block', look: 'warn', safety: 'off', load: 'off' };
     expect(levelsFrom(STEPS, undefined)).toEqual(before);
     expect(levelsFrom(STEPS, { tests: 'never', gone: 'block' })).toEqual(before);
     expect(levelsFrom(STEPS, { safety: 'block' })).toEqual({ ...before, safety: 'block' });
@@ -227,15 +227,15 @@ describe.skipIf(!adminUrl)('the checks of a project on a real Postgres (050)', (
   it('a project never set reads as before; a model sets all; one step changed is « by hand » (C1, C2)', async () => {
     const ana = await person('ana');
     const first = await read(ana.read());
-    expect(levels(first)).toEqual({ tests: 'block', look: 'warn', safety: 'off' });
+    expect(levels(first)).toEqual({ tests: 'block', look: 'warn', safety: 'off', load: 'off' });
     expect(first).toMatchObject({ model: null, ownChecks: false });
     expect(first.models.map((m) => m.id)).toEqual(['quick', 'site', 'app']);
     const site = await read(ana.put({ model: 'site' }));
     expect(site.model).toBe('site');
-    expect(levels(site)).toEqual({ tests: 'off', look: 'block', safety: 'warn' });
+    expect(levels(site)).toEqual({ tests: 'off', look: 'block', safety: 'warn', load: 'off' });
     const own = await read(ana.put({ levels: { safety: 'block' } }));
     expect(own.model).toBeNull();
-    expect(levels(own)).toEqual({ tests: 'off', look: 'block', safety: 'block' });
+    expect(levels(own)).toEqual({ tests: 'off', look: 'block', safety: 'block', load: 'off' });
     expect(await read(ana.read())).toEqual(own);
     // The host's file moves with the level of the tests only.
     expect(written).toEqual([{ repository: 'me/ana-shop', level: 'off' }]);
@@ -249,7 +249,12 @@ describe.skipIf(!adminUrl)('the checks of a project on a real Postgres (050)', (
     ])
       expect((await ana.put(wrong)).status, JSON.stringify(wrong)).toBe(400);
     const journal = await db.query("select data from journal where kind = 'steps.changed'");
-    expect(journal.rows.at(-1).data).toEqual({ tests: 'off', look: 'block', safety: 'block' });
+    expect(journal.rows.at(-1).data).toEqual({
+      tests: 'off',
+      look: 'block',
+      safety: 'block',
+      load: 'off',
+    });
   });
 
   it('the host refuses the file: nothing changes, and it is said (C3)', async () => {

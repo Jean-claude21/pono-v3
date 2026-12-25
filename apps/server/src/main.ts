@@ -37,6 +37,7 @@ import {
   weakFindings,
   type StepsDeps,
 } from '@pono/steps';
+import { closeLoads, loadFinding, loadRoutes, testReleased, type LoadDeps } from '@pono/load';
 import { keysRoutes } from '@pono/keys';
 import { githubApp, githubRepositories } from '@pono/adapter-github';
 import { coolifyTool } from '@pono/adapter-coolify';
@@ -574,7 +575,14 @@ const releases: ReleasesDeps | undefined =
         vault,
         publicUrl: config.PONO_PUBLIC_URL,
         hosting: { of: (projectId) => projectHosting(tools, projectId) },
-        onLive: ({ accountId, projectId }) => setBells(tools, accountId, projectId),
+        onLive: async ({ accountId, projectId, stage }) => {
+          if (load && stage === 'staging')
+            await testReleased(load, { accountId, projectId }).catch((error) =>
+              incident('load', 'load_not_started', error),
+            );
+          await setBells(tools, accountId, projectId);
+        },
+        load: async (projectId) => (load ? loadFinding(load, projectId) : null),
         code: {
           paths: (projectId) => stagingPaths(work, projectId),
           source: (repository) => codeHost.source(repository),
@@ -957,6 +965,22 @@ const steps: StepsDeps | undefined = db
         : {}),
     }
   : undefined;
+// How many visitors at once the test release holds (spec 051); never the one everyone sees.
+const load: LoadDeps | undefined =
+  db && releases
+    ? {
+        db,
+        address: async (projectId) =>
+          (await siteAddresses(releases, projectId)).development ?? null,
+        open: (url) => publicFetch(url, { redirect: 'manual' }),
+        level: async (projectId) => (await stepLevels(db, projectId)).load ?? 'off',
+        propose: async (person, slug, input) => {
+          if (!specs) throw new AppError('sandbox_unconfigured', 503);
+          return proposeSpec(specs, person, slug, input, 'check');
+        },
+        onFailure: (code, error) => incident('load', code, error),
+      }
+    : undefined;
 // The quality bench (spec 024): reference applications rebuilt and judged blind when the skills change.
 const bench: BenchDeps | undefined =
   db && work && specs && projects
@@ -1083,6 +1107,7 @@ const app = createApp(
             ? [autonomyRoutes({ deps: autonomy, publicUrl: config.PONO_PUBLIC_URL })]
             : []),
           ...(steps ? [stepsRoutes({ deps: steps, publicUrl: config.PONO_PUBLIC_URL })] : []),
+          ...(load ? [loadRoutes({ deps: load, publicUrl: config.PONO_PUBLIC_URL })] : []),
           ...(secrets ? [secretsRoutes({ deps: secrets, publicUrl: config.PONO_PUBLIC_URL })] : []),
           ...(library ? [libraryRoutes({ deps: library, publicUrl: config.PONO_PUBLIC_URL })] : []),
           ...(tools ? [toolsRoutes({ deps: tools, publicUrl: config.PONO_PUBLIC_URL })] : []),
@@ -1147,6 +1172,7 @@ const app = createApp(
               inbox,
               autonomy,
               steps,
+              load,
               ...(privacy
                 ? {
                     privacy: {
@@ -1183,6 +1209,7 @@ serve({ fetch: app.fetch, port: config.PORT, hostname: '0.0.0.0' }, ({ port }) =
         }),
       );
   }
+  if (load) closeLoads(load).catch((error) => incident('load', 'load_close', error));
   // Releases under way when the previous process stopped (025), once.
   if (releases)
     resumeReleases(releases).then(

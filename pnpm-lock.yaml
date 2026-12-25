@@ -119,6 +119,9 @@ importers:
       '@pono/library':
         specifier: workspace:*
         version: link:../../features/library
+      '@pono/load':
+        specifier: workspace:*
+        version: link:../../features/load
       '@pono/loops':
         specifier: workspace:*
         version: link:../../features/loops
@@ -371,6 +374,9 @@ importers:
       '@pono/library':
         specifier: workspace:*
         version: link:../library
+      '@pono/load':
+        specifier: workspace:*
+        version: link:../load
       '@pono/loops':
         specifier: workspace:*
         version: link:../loops
@@ -618,6 +624,31 @@ importers:
       fflate:
         specifier: 0.8.4
         version: 0.8.4
+
+  features/load:
+    dependencies:
+      '@pono/accounts':
+        specifier: workspace:*
+        version: link:../accounts
+      '@pono/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@pono/platform':
+        specifier: workspace:*
+        version: link:../../packages/platform
+      '@pono/projects':
+        specifier: workspace:*
+        version: link:../projects
+      hono:
+        specifier: ^4.13.12
+        version: 4.13.27
+    devDependencies:
+      '@pono/specs':
+        specifier: workspace:*
+        version: link:../specs
+      '@pono/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
 
   features/loops:
     dependencies:
@@ -889,6 +920,9 @@ importers:
       '@pono/library':
         specifier: workspace:*
         version: link:../library
+      '@pono/load':
+        specifier: workspace:*
+        version: link:../load
       '@pono/loops':
         specifier: workspace:*
         version: link:../loops

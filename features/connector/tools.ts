@@ -123,6 +123,7 @@ export interface ConnectorDeps {
   /** How far Pono goes without the person (spec 035). */
   autonomy?: AutonomyDeps | undefined;
   steps?: StepsDeps | undefined;
+  load?: LoadDeps | undefined;
   /** The summary of what waits and moved (spec 036). */
   inbox?: Pick<InboxDeps, 'db' | 'wakeAt'> | undefined;
   /** The person's rights (spec 031), given by main.ts; absent, my_data and delete_account are refused. */
@@ -178,6 +179,12 @@ const STEPS_REFUSAL: Record<string, string> = {
   checks_not_written:
     'the code host refused the file of the checks; the tests stay at their level until Pono may write it',
 };
+const LOAD_REFUSAL: Record<string, string> = {
+  invalid_load: 'visitors is 10, 25, 50 or 100',
+  load_no_release: 'there is no test release yet: publish it first',
+  load_running: 'a trial is going on already: call load_check without run for its result',
+  load_busy: 'other trials are going on: try again in a minute',
+};
 const BELL_REFUSAL: Record<string, string> = {
   invalid_bell: 'a bell needs a name, and what to do when it rings unless it only notes or tells',
   too_many_bells: 'the project has as many bells as it can (20)',
@@ -196,6 +203,7 @@ interface Person {
 import { readyFeatures } from '@pono/starters';
 import {
   autonomyText,
+  loadText,
   stepsText,
   databaseChoices,
   doubtProofs,
@@ -220,6 +228,7 @@ import {
   type SpecView,
 } from './domain.ts';
 import { readAutonomy, setAutonomy, type AutonomyDeps } from '@pono/autonomy';
+import { readLoad, setLoad, startLoad, type LoadDeps } from '@pono/load';
 import { readSteps, setSteps, type StepsDeps } from '@pono/steps';
 import {
   askFigure,
@@ -1177,6 +1186,23 @@ export async function callTool(
         }
         const read = await readSteps(steps, person, project.slug);
         return text(`${changes.length ? 'Changed. ' : ''}${stepsText(project.name, read)}`);
+      }
+      case 'load_check': {
+        const project = await projectOf(deps, person, args.project);
+        const load = need(deps.load, 'sandbox_unconfigured');
+        try {
+          if (args.visitors !== undefined)
+            await setLoad(load, person, project.slug, { visitors: args.visitors });
+          const read =
+            args.run === true
+              ? await startLoad(load, person, project.slug)
+              : await readLoad(load, person, project.slug, args.visitors === undefined);
+          return text(loadText(project.name, read));
+        } catch (error) {
+          const why = error instanceof AppError ? LOAD_REFUSAL[error.code] : undefined;
+          if (!why) throw error;
+          return { ...text(`Not done: ${why}.`), isError: true };
+        }
       }
       case 'autonomy': {
         const project = await projectOf(deps, person, args.project);

@@ -138,6 +138,7 @@ export const CHECK_LABEL: Record<Check['id'], () => string> = {
   ci: m.release_check_ci,
   keys: m.release_check_keys,
   migrations: m.release_check_migrations,
+  load: m.release_check_load,
 };
 const WHY: Record<string, (items: { items: string }) => string> = {
   test_missing: () => m.release_why_test_missing(),
@@ -152,4 +153,8 @@ const WHY: Record<string, (items: { items: string }) => string> = {
   migrations_unread: () => m.release_why_migrations_unread(),
 };
 export const checkWhy = (reason: string, items: readonly string[]) =>
-  WHY[reason]?.({ items: items.join(', ') }) ?? '';
+  reason === 'load_low'
+    ? Number(items[0])
+      ? m.release_why_load_low({ held: items[0]!, wanted: items[1]! })
+      : m.release_why_load_none({ wanted: items[1]! })
+    : (WHY[reason]?.({ items: items.join(', ') }) ?? '');

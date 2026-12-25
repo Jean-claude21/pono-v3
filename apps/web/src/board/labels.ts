@@ -41,6 +41,7 @@ export const FROM_LABEL: Record<NonNullable<BoardCard['by']>, () => string> = {
   goal: m.board_from_goal,
   issue: m.board_from_issue,
   bell: m.board_from_bell,
+  check: m.board_from_check,
 };
 
 const format = (at: string, options: Intl.DateTimeFormatOptions) =>

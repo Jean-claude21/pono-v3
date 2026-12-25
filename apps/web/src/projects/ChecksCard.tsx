@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Icon } from '@pono/design';
 import type { StepLevel, StepsChange, StepsResponse } from '@pono/contracts';
 import { sendJson } from '@/account/viewer.ts';
 import * as m from '@/paraglide/messages.js';
 import { CHECK_NAME } from '@/specs/Steps.tsx';
+import { LoadTrial } from './LoadTrial.tsx';
 
 const MODEL: Record<string, { name: () => string; note: () => string }> = {
   quick: { name: m.check_model_quick, note: m.check_model_quick_note },
@@ -14,12 +15,20 @@ const NOTE: Record<string, () => string> = {
   tests: m.check_tests_note,
   look: m.check_look_note,
   safety: m.check_safety_note,
+  load: m.check_load_note,
 };
 const LEVELS: { id: StepLevel; name: () => string; note: () => string }[] = [
   { id: 'off', name: m.check_off, note: m.check_off_note },
   { id: 'warn', name: m.check_warn, note: m.check_warn_note },
   { id: 'block', name: m.check_block, note: m.check_block_note },
 ];
+
+/** The load runs on the test release, after the « yes »: its levels say when, not who waits. */
+const LOAD_LEVEL: Record<StepLevel, () => string> = {
+  off: m.check_load_off,
+  warn: m.check_load_warn,
+  block: m.check_load_block,
+};
 
 /**
  * How far each check goes before the person decides (spec 050): off, warns or blocks. Saved at
@@ -91,35 +100,40 @@ export function ChecksCard({ slug }: Readonly<{ slug: string }>) {
           </p>
         </div>
         {steps.map(({ id, level }) => (
-          <fieldset key={id} className="auto-f lv-f">
-            <legend>{CHECK_NAME[id]?.() ?? id}</legend>
-            <p className="st-note">
-              {id === 'tests' && ownChecks ? m.check_tests_own_note() : NOTE[id]?.()}
-            </p>
-            <div className="seg lv-seg">
-              {LEVELS.map((choice) => (
-                <label key={choice.id}>
-                  <input
-                    type="radio"
-                    name={`check-${id}`}
-                    checked={level === choice.id}
-                    onChange={() => void save({ levels: { [id]: choice.id } })}
-                  />
-                  <i className={`lv lv-${choice.id}`} aria-hidden="true" />
-                  {choice.name()}
-                </label>
-              ))}
-            </div>
-            <p className="st-note">
-              {id === 'tests' && ownChecks
-                ? level === 'block'
-                  ? m.check_tests_own_block()
-                  : m.check_tests_own_warn()
-                : id === 'tests' && level === 'off'
-                  ? m.check_tests_off_note()
-                  : LEVELS.find((l) => l.id === level)!.note()}
-            </p>
-          </fieldset>
+          <Fragment key={id}>
+            <fieldset className="auto-f lv-f">
+              <legend>{CHECK_NAME[id]?.() ?? id}</legend>
+              <p className="st-note">
+                {id === 'tests' && ownChecks ? m.check_tests_own_note() : NOTE[id]?.()}
+              </p>
+              <div className="seg lv-seg">
+                {LEVELS.map((choice) => (
+                  <label key={choice.id}>
+                    <input
+                      type="radio"
+                      name={`check-${id}`}
+                      checked={level === choice.id}
+                      onChange={() => void save({ levels: { [id]: choice.id } })}
+                    />
+                    <i className={`lv lv-${choice.id}`} aria-hidden="true" />
+                    {choice.name()}
+                  </label>
+                ))}
+              </div>
+              <p className="st-note">
+                {id === 'tests' && ownChecks
+                  ? level === 'block'
+                    ? m.check_tests_own_block()
+                    : m.check_tests_own_warn()
+                  : id === 'tests' && level === 'off'
+                    ? m.check_tests_off_note()
+                    : id === 'load'
+                      ? LOAD_LEVEL[level]()
+                      : LEVELS.find((l) => l.id === level)!.note()}
+              </p>
+            </fieldset>
+            {id === 'load' ? <LoadTrial slug={slug} /> : null}
+          </Fragment>
         ))}
         <p className="st-note">{m.check_always()}</p>
         {problem ? (

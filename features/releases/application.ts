@@ -55,7 +55,9 @@ export interface ReleasesDeps {
   /** A release failed: it waits for the person. Never awaited long. */
   onFailed?: (event: { accountId: string; releaseId: string }) => Promise<unknown>;
   /** A version answers at its address (spec 047): its tools may have to know. */
-  onLive?: (event: { accountId: string; projectId: string }) => Promise<unknown>;
+  onLive?: (event: { accountId: string; projectId: string; stage: Stage }) => Promise<unknown>;
+  /** What the test release holds, when the project asks for it (spec 051); null: nothing to say. */
+  load?: (projectId: string) => Promise<{ held: number; wanted: number } | null>;
   /** What watches the release everyone sees (spec 028). */
   watch?: {
     /** The variables by which the live site tells its errors; never given to the test release. */
@@ -641,7 +643,7 @@ async function check(deps: ReleasesDeps, row: ReleaseRow, address: string): Prom
   if (!(await move(deps, row, ['checking'], 'live'))) return;
   await journal(deps, row, 'pono', 'release.live');
   await deps
-    .onLive?.({ accountId: row.account_id, projectId: row.project_id })
+    .onLive?.({ accountId: row.account_id, projectId: row.project_id, stage: row.stage })
     .catch((error: unknown) => deps.onFailure?.('release_told', error));
   if (row.stage === 'production')
     await deps.watch
