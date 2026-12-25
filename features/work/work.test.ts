@@ -1076,6 +1076,12 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
       return { ...who, projectId: p.rows[0].id as string };
     }
     const lastStart = () => [...agents.received].reverse().find((m) => m.type === 'start')!;
+    /** The start reaches the agent a moment after the launch answers. */
+    const startAfter = async (before: number) => {
+      await until(async () => starts() > before, 'the start');
+      return lastStart();
+    };
+    const starts = () => agents.received.filter((m) => m.type === 'start').length;
     const finishWith = async (who: { cookie: string }, id: string, cmd: string) => {
       await until(
         async () => (await workState(who.cookie, id)).items.some((i) => i.item.kind === 'policy'),
@@ -1099,12 +1105,13 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
     it('works on a branch of the real code, pushes checked commits and opens the PR; continue keeps it (C5, C6)', async () => {
       agents.state.hang = true;
       const max = await project('max');
+      const before = starts();
       const res = await launch(max.cookie, { prompt: 'Add a contact page', agent: 'claude' });
       expect(res.status).toBe(202);
       const first = (await res.json()) as WorkAnswer & { branch: string };
       expect(first.branch).toBe('001-add-contact-page');
       expect((await inBox('git branch --show-current')).stdout.trim()).toBe('001-add-contact-page');
-      const start = lastStart();
+      const start = await startAfter(before);
       expect(start.env!.DATABASE_URL).toBe('postgres://app:pw1-secretvalue@ep-1.db.test/app');
       expect(
         (await db.query('select network from sandboxes where project_id = $1', [max.projectId]))
@@ -1902,11 +1909,12 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
           value: 'production-only-value',
           scope: 'production',
         });
+        const before = starts();
         const work = (await (
           await launch(una.cookie, { prompt: 'Send the contact form by e-mail', agent: 'claude' })
         ).json()) as WorkAnswer & { branch: string };
         // The agent has the development value, never the production one.
-        const start = lastStart();
+        const start = await startAfter(before);
         expect(start.env!.MAIL_API_KEY).toBe(tricky);
         expect(JSON.stringify(start)).not.toContain('production-only-value');
         // The files, single-quoted, read back whole by sh; the network opens the service.
