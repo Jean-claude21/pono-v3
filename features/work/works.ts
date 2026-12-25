@@ -215,6 +215,18 @@ export interface Capture {
   source?: CaptureSource;
 }
 
+/** What a session that builds nothing answers to: it delivers nothing, its answer goes there. */
+interface Duty {
+  /** A verification (spec 018): its answer is the verdict. */
+  verify?: { specId: string; criteria: number; captures?: Capture[] };
+  /** One check of a spec (spec 050). */
+  step?: { specId: string; step: string };
+  /** A blind judge of the bench (spec 024). */
+  judge?: { specId: string };
+  /** A review (spec 019). */
+  review?: { specId: string; propose: boolean };
+}
+
 class Session {
   link: BridgeLink | null = null;
   guard: ReplayGuard;
@@ -244,13 +256,7 @@ class Session {
       agent: 'claude' | 'codex';
       /** The sandbox at the host, for the previews (spec 010). */
       externalId?: string | null;
-      /** A verification (spec 018): delivers nothing; its answer is the verdict. */
-      verify?: { specId: string; criteria: number; captures?: Capture[] };
-      /** A blind judge (spec 024): delivers nothing; its answer goes to the bench. */
-      judge?: { specId: string };
-      /** A review (spec 019): delivers nothing; its answer is the review. */
-      review?: { specId: string; propose: boolean };
-    },
+    } & Duty,
     readonly runtime: AgentRuntime,
     readonly bridge: { url: string; key: string },
     since: number,
@@ -475,8 +481,7 @@ class Session {
     // The agent's commits go back to the repository before the work is said to be over.
     // An agent that died leaves its sandbox, and its commits, in place: they are taken back too.
     if (
-      !this.work.verify &&
-      !this.work.review &&
+      !(this.work.verify || this.work.review || this.work.step || this.work.judge) &&
       (DELIVERED_STATES.includes(state) || detail.failure === 'agent_exited')
     ) {
       await deliver(
@@ -546,6 +551,14 @@ class Session {
           text: state === 'done' ? summary : null,
         })
         .catch((error) => this.deps.onFailure?.('judged_hook', error));
+    } else if (row && this.work.step) {
+      await this.deps
+        .onStep?.({
+          workId: this.work.id,
+          ...this.work.step,
+          text: state === 'done' ? summary : null,
+        })
+        .catch((error) => this.deps.onFailure?.('step_hook', error));
     } else if (row && this.work.review) {
       const { specId, propose } = this.work.review;
       await this.deps
@@ -1565,9 +1578,19 @@ async function launchVerify(
   const since = health?.seq ?? 0;
   const id = await withAccount(deps.db, person.id, async (c) => {
     const inserted = await c.query<{ id: string }>(
-      `insert into works (project_id, account_id, agent, request, state, base_seq, last_seq, spec_id, kind)
-       values ($1, $2, $3, $4, 'starting', $5, $5, $6, 'verify') returning id`,
-      [project.id, person.id, last.agent, 'Verify the criteria', since, input.specId],
+      `insert into works (project_id, account_id, agent, request, state, base_seq, last_seq, spec_id, kind, duty)
+       values ($1, $2, $3, $4, 'starting', $5, $5, $6, 'verify', $7) returning id`,
+      [
+        project.id,
+        person.id,
+        last.agent,
+        'Verify the criteria',
+        since,
+        input.specId,
+        JSON.stringify({
+          verify: { specId: input.specId, criteria: input.criteria.length },
+        } satisfies Duty),
+      ],
     );
     await recordJournal(c, {
       accountId: person.id,
@@ -1802,9 +1825,17 @@ export async function startJudge(
   const since = health?.seq ?? 0;
   const id = await withAccount(deps.db, person.id, async (c) => {
     const inserted = await c.query<{ id: string }>(
-      `insert into works (project_id, account_id, agent, request, state, base_seq, last_seq, spec_id, kind)
-       values ($1, $2, $3, $4, 'starting', $5, $5, $6, 'judge') returning id`,
-      [project.id, person.id, last.agent, 'Judge blind', since, input.specId],
+      `insert into works (project_id, account_id, agent, request, state, base_seq, last_seq, spec_id, kind, duty)
+       values ($1, $2, $3, $4, 'starting', $5, $5, $6, 'judge', $7) returning id`,
+      [
+        project.id,
+        person.id,
+        last.agent,
+        'Judge blind',
+        since,
+        input.specId,
+        JSON.stringify({ judge: { specId: input.specId } } satisfies Duty),
+      ],
     );
     await recordJournal(c, {
       accountId: person.id,
@@ -1930,9 +1961,19 @@ async function launchReview(
   const since = health?.seq ?? 0;
   const id = await withAccount(deps.db, person.id, async (c) => {
     const inserted = await c.query<{ id: string }>(
-      `insert into works (project_id, account_id, agent, request, state, base_seq, last_seq, spec_id, kind)
-       values ($1, $2, $3, $4, 'starting', $5, $5, $6, 'review') returning id`,
-      [project.id, person.id, last.agent, 'Review the spec', since, input.specId],
+      `insert into works (project_id, account_id, agent, request, state, base_seq, last_seq, spec_id, kind, duty)
+       values ($1, $2, $3, $4, 'starting', $5, $5, $6, 'review', $7) returning id`,
+      [
+        project.id,
+        person.id,
+        last.agent,
+        'Review the spec',
+        since,
+        input.specId,
+        JSON.stringify({
+          review: { specId: input.specId, propose: next === 'propose' },
+        } satisfies Duty),
+      ],
     );
     await recordJournal(c, {
       accountId: person.id,
@@ -1988,6 +2029,166 @@ async function launchReview(
 }
 
 /**
+ * What the package manager says of the known weaknesses of what the application ships: the raw
+ * answer, or null. Asked from the project's folder, with the lockfile's own manager.
+ */
+const AUDIT = [
+  'if [ -f pnpm-lock.yaml ]; then $(command -v pnpm || echo corepack pnpm) audit --prod --json 2>/dev/null;',
+  'elif [ -f package-lock.json ]; then npm audit --omit=dev --json 2>/dev/null;',
+  // Without a single dependency there is nothing to know.
+  `elif [ ! -f package.json ]; then echo '{"vulnerabilities":{}}';`,
+  'fi | head -c 400000',
+].join(' ');
+
+/**
+ * One check of a delivered spec in a session of its own (spec 050): in an empty folder, without
+ * tools, it reads the change as the code host tells it, and answers. `prompt` writes what it reads.
+ * Null when it cannot run now (no sandbox, a work running, no code host).
+ */
+export async function startStep(
+  deps: WorkDeps,
+  person: Person,
+  input: StepInput,
+): Promise<{ workId: string; dependencies: string | null } | null> {
+  const project = await findProject(deps.db, person.id, input.slug);
+  return oneAtATime(project.id, () => launchStep(deps, person, project, input));
+}
+
+interface StepInput {
+  slug: string;
+  specId: string;
+  step: string;
+  prNumber: number;
+  /** Whether it needs the known weaknesses of the packages. */
+  dependencies: boolean;
+  fallback: boolean;
+  prompt: (material: PullFiles & { dependencies: string | null }) => string;
+}
+
+async function launchStep(
+  deps: WorkDeps,
+  person: Person,
+  project: Project,
+  input: StepInput,
+): Promise<{ workId: string; dependencies: string | null } | null> {
+  const last = await withAccount(deps.db, person.id, async (c) => {
+    const found = await c.query<{
+      agent: 'claude' | 'codex';
+      busy: boolean;
+      branch: string | null;
+    }>(
+      `select w.agent, w.branch,
+         exists (select 1 from works b where b.project_id = $1 and b.state in ('starting', 'running')) as busy
+       from works w where w.spec_id = $2 and w.kind = 'build' order by w.created_at desc limit 1`,
+      [project.id, input.specId],
+    );
+    return found.rows[0];
+  });
+  if (!last || last.busy) return null;
+  // The builder's agent, unless it is at its limit and another one is free (spec 037).
+  if (input.fallback) last.agent = await ableAgent(deps, person.id, last.agent);
+  const runtime = deps.runtimes.find((r) => r.agent === last.agent);
+  if (!runtime) return null;
+  // The delivery has just moved the pull request: what was read a moment ago is not it.
+  filesCache.delete(`${project.id}#${input.prNumber}`);
+  const changed = await pullRequestFiles(deps, project.id, input.prNumber);
+  let sandbox = await sandboxOf(deps, person, input.slug);
+  if (sandbox.state !== 'running') {
+    sandbox = await openSandbox(deps, person, input.slug).catch(() => sandbox);
+  }
+  if (sandbox.state !== 'running' || !sandbox.externalId) return null;
+  const externalId = sandbox.externalId;
+  let dependencies: string | null = null;
+  if (input.dependencies) {
+    // Another spec was built or shown since: this one's code comes back first (038).
+    if (last.branch)
+      await folderOn(deps, person, project, { externalId, network: sandbox.network }, last.branch);
+    const dir = workDir(deps.host.base.home, project.slug);
+    dependencies = await deps.host.run(externalId, `cd ${dir} && ${AUDIT}`, 90_000).then(
+      (said) => said.stdout.trim() || null,
+      () => null,
+    );
+  }
+  const bridge = await ensureBridge(deps, project, externalId);
+  const stepDir = `${deps.host.base.home}/step`;
+  await deps.host.run(externalId, `rm -rf ${stepDir} && mkdir -p ${stepDir}`, 20_000);
+  const { environment } = await issuePass(deps, person, input.slug, last.agent);
+  const health = await deps.bridge.health(bridge.url);
+  const since = health?.seq ?? 0;
+  const id = await withAccount(deps.db, person.id, async (c) => {
+    const inserted = await c.query<{ id: string }>(
+      `insert into works (project_id, account_id, agent, request, state, base_seq, last_seq, spec_id, kind, duty)
+       values ($1, $2, $3, $4, 'starting', $5, $5, $6, 'step', $7) returning id`,
+      [
+        project.id,
+        person.id,
+        last.agent,
+        `Check: ${input.step}`,
+        since,
+        input.specId,
+        JSON.stringify({ step: { specId: input.specId, step: input.step } } satisfies Duty),
+      ],
+    );
+    await recordJournal(c, {
+      accountId: person.id,
+      actor: 'pono',
+      kind: 'work.step_started',
+      subject: project.slug,
+      data: { work: inserted.rows[0]!.id, step: input.step, files: changed.files.length },
+    });
+    return inserted.rows[0]!.id;
+  });
+  const session = new Session(
+    deps,
+    {
+      id,
+      accountId: person.id,
+      projectId: project.id,
+      slug: project.slug,
+      agent: last.agent,
+      externalId,
+      step: { specId: input.specId, step: input.step },
+    },
+    runtime,
+    bridge,
+    since,
+  );
+  active.set(id, session);
+  void drive(session, {
+    env: agentEnvironment(deps.host.base, environment),
+    files: runtime.files(deps.relayUrl),
+    dir: stepDir,
+    prompt: '',
+    notes: [],
+    tools: null,
+    blocks: [{ type: 'text', text: input.prompt({ ...changed, dependencies }) }],
+  }).catch(async (error) => {
+    deps.onFailure?.('step_failed', error);
+    await session.finish('failed', { failure: 'agent_error' });
+  });
+  return { workId: id, dependencies };
+}
+
+/** How many times the method of a branch lets a failed check go back to the agent (specs 018, 050). */
+export async function correctionsAllowed(
+  deps: WorkDeps,
+  projectId: string,
+  branch: string,
+): Promise<number> {
+  const byDefault = effectiveMethod(null).quality.ci_retries;
+  const { fullName } = await resourcesOf(deps.db, projectId);
+  if (!deps.changes || !fullName) return byDefault;
+  const { token } = await deps.changes.code.repositoryToken(fullName);
+  try {
+    const mirror = await refreshMirror({ ...deps.changes, host: deps.host }, fullName, token);
+    return effectiveMethod((await filesAt(mirror, branch, [PLAN_FILES.method]))[PLAN_FILES.method])
+      .quality.ci_retries;
+  } finally {
+    await deps.changes.code.revoke(token).catch(() => undefined);
+  }
+}
+
+/**
  * A branch's checks ended red (spec 018, webhook): the names of the red checks and the number of
  * retries the branch's method allows go to the specs, which decide whether the agent resumes.
  */
@@ -2001,8 +2202,12 @@ export async function checksFailed(
   let failed: string[] = [];
   let retries = effectiveMethod(null).quality.ci_retries;
   try {
-    if (event.prNumber)
-      failed = (await changes.code.checks(token, event.fullName, event.prNumber)).failed ?? [];
+    if (event.prNumber) {
+      const read = await changes.code.checks(token, event.fullName, event.prNumber);
+      // The host ran nothing: the code is not the cause, no agent starts for it.
+      if (read.state === 'not_started') return;
+      failed = read.failed ?? [];
+    }
     const mirror = await refreshMirror({ ...changes, host: deps.host }, event.fullName, token);
     retries = effectiveMethod(
       (await filesAt(mirror, event.branch, [PLAN_FILES.method]))[PLAN_FILES.method],
@@ -2068,8 +2273,9 @@ export async function resumeWorks(
       prompt_rpc_id: number | null;
       bridge_url: string | null;
       bridge_sealed: string | null;
+      duty: Duty | null;
     }>(
-      `select w.id, w.account_id, w.project_id, p.slug, w.agent, w.last_seq, w.prompt_rpc_id,
+      `select w.id, w.account_id, w.project_id, p.slug, w.agent, w.last_seq, w.prompt_rpc_id, w.duty,
               s.bridge_url, s.bridge_sealed
        from works w join projects p on p.id = w.project_id
        left join sandboxes s on s.project_id = w.project_id
@@ -2095,6 +2301,7 @@ export async function resumeWorks(
       projectId: row.project_id,
       slug: row.slug,
       agent: row.agent,
+      ...row.duty,
     };
     if (
       !runtime ||
@@ -2478,7 +2685,10 @@ export async function captureOf(
   return row;
 }
 
-type Checks = { state: 'none' | 'pending' | 'success' | 'failure'; url: string | null };
+type Checks = {
+  state: 'none' | 'pending' | 'success' | 'failure' | 'not_started';
+  url: string | null;
+};
 type PullFiles = Awaited<ReturnType<NonNullable<WorkDeps['changes']>['code']['files']>>;
 const filesCache = new Map<string, { at: number; value: PullFiles }>();
 const checkCache = new Map<string, { at: number; value: Checks }>();

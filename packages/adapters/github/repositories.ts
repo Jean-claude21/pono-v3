@@ -1,4 +1,4 @@
-import { CHECKS_PATH, CHECKS_WORKFLOW } from './checks.ts';
+import { CHECKS_PATH, checksWorkflow } from './checks.ts';
 import type { Fetch } from './index.ts';
 
 const API = 'https://api.github.com';
@@ -261,20 +261,20 @@ export function githubRepositories(
       token: string,
       fullName: string,
       branch = 'main',
-      file = { path: CHECKS_PATH, content: CHECKS_WORKFLOW },
+      tests: 'off' | 'warn' | 'block' = 'block',
     ) {
-      const content = Buffer.from(file.content).toString('base64');
+      const content = Buffer.from(checksWorkflow(tests)).toString('base64');
       const found = await call(
         token,
         'GET',
-        `/repos/${fullName}/contents/${file.path}?ref=${encodeURIComponent(branch)}`,
+        `/repos/${fullName}/contents/${CHECKS_PATH}?ref=${encodeURIComponent(branch)}`,
       );
       if (found.status !== 200 && found.status !== 404)
         throw fail('read checks', found.status, found.data);
       const sha = found.status === 200 ? String(found.data.sha) : undefined;
       if (sha && String(found.data.content ?? '').replace(/\n/g, '') === content)
         return 'installed' as const;
-      const put = await call(token, 'PUT', `/repos/${fullName}/contents/${file.path}`, {
+      const put = await call(token, 'PUT', `/repos/${fullName}/contents/${CHECKS_PATH}`, {
         message: 'Add the project checks',
         branch,
         content,

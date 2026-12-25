@@ -323,6 +323,42 @@ describe('GitHub App code host (C3)', () => {
     expect(await app.merge('t', 'me/shop', 3)).toEqual({ merged: false, reason: 'conflict' });
   });
 
+  it('tells a check the host refused to run from one that failed (050: C8)', async () => {
+    const run = (id: number, name: string, notes: number) => ({
+      id,
+      name,
+      status: 'completed',
+      conclusion: 'failure',
+      output: { annotations_count: notes },
+    });
+    const read = async (runs: unknown[]) => {
+      const app = githubApp({
+        appId: '1',
+        privateKey: pem,
+        webhookSecret: 'w',
+        fetch: async (url) =>
+          url.includes('/pulls/')
+            ? Response.json({ head: { sha: 'abc' }, html_url: 'https://code.test/pr/3' })
+            : url.includes('/check-runs/1/')
+              ? Response.json([
+                  {
+                    message: 'The job was not started because recent account payments have failed.',
+                  },
+                ])
+              : url.includes('/annotations')
+                ? Response.json([{ message: 'Process completed with exit code 1.' }])
+                : Response.json({ total_count: runs.length, check_runs: runs }),
+      });
+      return app.checks('t', 'me/shop', 3);
+    };
+    expect(await read([run(1, 'checks', 1)])).toMatchObject({ state: 'not_started', failed: [] });
+    expect(await read([run(1, 'checks', 1), run(2, 'tests', 1)])).toMatchObject({
+      state: 'failure',
+      failed: ['tests'],
+    });
+    expect(await read([run(3, 'checks', 0)])).toMatchObject({ failed: ['checks'] });
+  });
+
   it('reads the checks of a pull request: none, pending, green, red (010: C6)', async () => {
     const cases: [unknown[], string][] = [
       [[], 'none'],
@@ -454,6 +490,7 @@ describe('GitHub App code host (C3)', () => {
         { path: 'migrations/0002_x.sql', sql: 'drop table t;\nselect 1;' },
         { path: 'migrations/big.sql', sql: null },
       ],
+      unstarted: [],
       whole: true,
     });
     const input = { commit: 'abc', title: 'Online', body: 'b' };

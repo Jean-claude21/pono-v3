@@ -66,6 +66,22 @@ export const COPIED: readonly CopiedTable[] = [
     columns: ['id', 'spec_id', 'work_id', 'state', 'items', 'created_at', 'updated_at'],
   },
   {
+    table: 'step_runs',
+    key: 'step_runs',
+    order: 'created_at',
+    columns: [
+      'id',
+      'spec_id',
+      'step',
+      'work_id',
+      'state',
+      'findings',
+      'audited',
+      'created_at',
+      'updated_at',
+    ],
+  },
+  {
     table: 'reviews',
     key: 'reviews',
     order: 'created_at',
@@ -149,6 +165,12 @@ export const COPIED: readonly CopiedTable[] = [
     key: 'autonomy_settings',
     order: 'updated_at',
     columns: ['project_id', 'settings', 'updated_at'],
+  },
+  {
+    table: 'step_settings',
+    key: 'step_settings',
+    order: 'updated_at',
+    columns: ['project_id', 'levels', 'updated_at'],
   },
   {
     table: 'app_secrets',

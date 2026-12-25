@@ -4,6 +4,7 @@ import { sendJson } from '@/account/viewer.ts';
 import * as m from '@/paraglide/messages.js';
 import { workProblem } from '@/works/labels.ts';
 import { judgedOf } from './Criteria.tsx';
+import { seriousOf } from '@/specs/Steps.tsx';
 import { gateNote } from './labels.ts';
 
 export type Answer = 'yes' | 'change' | 'abandon';
@@ -47,9 +48,12 @@ export function answersOf(spec: SpecResponse) {
     canYes,
     canChange: canYes || spec.gate === 'stuck',
     doubts,
-    /** A failed criterion puts the change first; « yes » stays possible (Pono advises). */
+    /** A failed criterion or a serious problem puts the change first; « yes » stays possible (Pono advises). */
     changeFirst:
-      spec.gate === 'stuck' || Boolean(spec.failure) || doubts.some((d) => d.verdict === 'fail'),
+      spec.gate === 'stuck' ||
+      Boolean(spec.failure) ||
+      doubts.some((d) => d.verdict === 'fail') ||
+      seriousOf(spec).length > 0,
   };
 }
 

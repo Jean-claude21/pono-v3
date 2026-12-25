@@ -2130,6 +2130,82 @@ a.rm-ev:hover {
   color: var(--red);
 }
 
+/* The level of a check (spec 050): off, warns, blocks. Native radios under the segments. */
+.lv-f legend {
+  margin-bottom: 2px;
+}
+.lv-seg {
+  justify-self: start;
+}
+.lv-seg label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 14px;
+  border-radius: 6px;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.lv-seg label:hover {
+  color: var(--text);
+}
+.lv-seg label:has(input:checked) {
+  background: var(--sec-h);
+  color: var(--text);
+}
+.lv-seg label:has(input:focus-visible) {
+  outline: 2px solid var(--acc);
+  outline-offset: 1px;
+}
+.lv-seg input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.lv {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--text-3);
+  border-radius: 2px;
+}
+.lv-warn {
+  border-color: var(--orange);
+  background: var(--orange);
+}
+.lv-block {
+  border-color: var(--text);
+  background: var(--text);
+}
+@media (max-width: 720px) {
+  .lv-seg {
+    justify-self: stretch;
+  }
+  .lv-seg label {
+    flex: 1;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 6px;
+  }
+}
+.chk-s {
+  margin-top: 14px;
+}
+.chk-t code {
+  display: block;
+  margin-top: 4px;
+  color: var(--text-2);
+  font-family: var(--mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
 /* The summary's moment (spec 036), under the « À décider » switch. */
 .summary-h {
   margin: 10px 0 0;

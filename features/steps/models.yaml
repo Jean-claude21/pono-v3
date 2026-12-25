@@ -1,0 +1,8 @@
+# Which level each step has, by kind of project. The first whose `methods` holds the project's is taken at its creation.
+- id: quick
+  levels: { tests: 'off', look: warn, safety: warn }
+- id: site
+  methods: [showcase]
+  levels: { tests: 'off', look: block, safety: warn }
+- id: app
+  levels: { tests: block, look: block, safety: block }

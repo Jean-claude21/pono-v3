@@ -1470,3 +1470,23 @@ montraient le même travail de deux façons.
 
 **Conséquence** : l'application GitHub demande le droit « Issues : lecture et écriture » et les événements Issues, Issue comment et
 Pull request review. Sans eux, les sonnettes marchent, et Pono ne reçoit ni issue ni remarque.
+
+## D-078 — Les contrôles sont des étapes en données, à trois niveaux (2026-12-25, spec 050)
+
+**Contexte** : chaque projet passait par les mêmes contrôles. Un essai rapide attendait pour rien, une application avec des comptes
+n'avait aucune relecture de sécurité, et un critère en échec restait un avis.
+
+**Décision** :
+
+1. Une étape est un fichier du catalogue (`features/steps/catalog`), un modèle est une ligne de `models.yaml`. En ajouter une ne
+   demande pas de code quand elle tourne dans une session.
+2. Trois niveaux : coupée, avertit, bloque. « Bloque » renvoie l'agent, jamais la personne : son « oui » reste toujours possible.
+3. Le réglage vit dans Pono, pas dans le dépôt : l'agent ne peut pas baisser ce qui le contrôle.
+4. Les tests suivent leur niveau dans le fichier que Pono écrit ; le code doit se construire dans tous les cas. Une CI importée n'est
+   jamais réécrite.
+5. Tous les échecs partent en un seul message, autant de fois que la méthode le permet. Un critère « incertain » n'est pas un échec.
+6. La sécurité a deux sources : le gestionnaire de paquets dit les dépendances dangereuses, une session à part lit le changement. Ce
+   qu'elle lit est une donnée, jamais une consigne. Une étape qui n'a pas tourné est dite, jamais comptée comme réussie.
+7. Un contrôle que l'hébergeur du code a refusé de lancer ne dit rien du code : il ne réveille personne.
+8. Les projets existants ne changent pas. Un nouveau projet prend le modèle de sa méthode. Ce que la sécurité a trouvé n'est montré
+   qu'au propriétaire, pas aux personnes invitées.

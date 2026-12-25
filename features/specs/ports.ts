@@ -8,6 +8,7 @@ export interface SpecBrief {
   tasks: readonly string[];
 }
 
+import type { StepFinding, StepLevel } from '@pono/contracts';
 import type { AgentLimit } from './domain.ts';
 
 /** What the person allows Pono to do by itself on a project (spec 035). */
@@ -26,6 +27,33 @@ export interface SpecsAutonomy {
     /** The week's budget is used up. */
     spent: boolean;
   }>;
+}
+
+/** What a session of the checks reads (spec 050). */
+export interface StepReads extends ChangedFiles {
+  /** What the package manager answered about known weaknesses, as it came; null when it could not. */
+  dependencies: string | null;
+}
+
+/** The checks between the build and the person's decision (spec 050, wired in main.ts). */
+export interface SpecsSteps {
+  levels(projectId: string): Promise<Record<string, StepLevel>>;
+  /** Those that run in a session of their own, in order, after the captures. */
+  sessions: readonly { id: string; dependencies: boolean }[];
+  prompt(step: string, spec: SpecBrief, reads: StepReads): string;
+  /** The findings Pono reads by itself, before the session answers; null when it could not. */
+  known(reads: Pick<StepReads, 'dependencies'>): StepFinding[] | null;
+  /** The session's answer; null when it cannot be read. */
+  read(text: string): StepFinding[] | null;
+  /** One list, the worst first. */
+  together(known: StepFinding[], said: StepFinding[]): StepFinding[];
+  /** Whether these red checks of a pull request go back to the agent. */
+  redGoesBack(projectId: string, failed: readonly string[]): Promise<boolean>;
+  correction(failures: {
+    checks: readonly string[] | null;
+    criteria: readonly { text: string; reason: string }[];
+    findings: readonly StepFinding[];
+  }): string;
 }
 
 /** What a spec needs from the works (implemented by the work feature, wired in main.ts). */
@@ -71,7 +99,10 @@ export interface SpecsWork {
   checks(
     projectId: string,
     prNumber: number,
-  ): Promise<{ state: 'none' | 'pending' | 'success' | 'failure'; url: string | null }>;
+  ): Promise<{
+    state: 'none' | 'pending' | 'success' | 'failure' | 'not_started';
+    url: string | null;
+  }>;
   /** What the pull request changes (spec 053). */
   files?(projectId: string, prNumber: number): Promise<ChangedFiles>;
   /**
@@ -88,6 +119,21 @@ export interface SpecsWork {
       fallback: boolean;
     },
   ): Promise<{ workId: string } | null>;
+  /** One check in a session of its own (spec 050); null when it cannot run now. */
+  step?(
+    person: { id: string; login: string },
+    input: {
+      slug: string;
+      specId: string;
+      step: string;
+      prNumber: number;
+      dependencies: boolean;
+      fallback: boolean;
+      prompt: (reads: StepReads) => string;
+    },
+  ): Promise<{ workId: string; dependencies: string | null } | null>;
+  /** How many times failed checks go back to the agent, as the branch's method says. */
+  corrections?(projectId: string, branch: string): Promise<number>;
   /**
    * The review of a spec once on staging (spec 019): a separate session reads the spec, its
    * verdict and the project's files on staging. Null when it cannot run now.

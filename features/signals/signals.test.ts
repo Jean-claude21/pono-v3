@@ -98,6 +98,8 @@ describe.skipIf(!adminUrl)('what breaks online, on Postgres (028)', () => {
   let db: Database;
   let app: Hono;
   let deps: SignalsDeps;
+  /** What the code host says of red checks; null: it never ran them. */
+  let failedNames: string[] | null = ['test', 'lint'];
   let level: 'signal' | 'propose' | 'build';
   let proposed: { title: string; request: string }[];
   let told: string[];
@@ -173,7 +175,7 @@ describe.skipIf(!adminUrl)('what breaks online, on Postgres (028)', () => {
       },
       ask: async (person, slug, input) => make(person, slug, 'in_progress', input.title),
       paths: async () => paths,
-      failedChecks: async () => ['test', 'lint'],
+      failedChecks: async () => failedNames,
       visit: async () => {
         visits += 1;
         const status = answers.shift() ?? 200;
@@ -413,6 +415,14 @@ describe.skipIf(!adminUrl)('what breaks online, on Postgres (028)', () => {
     await ended('staging', false);
     expect((await ana.read()).signals[0]!.state).toBe('fixed');
     await checksEnded(deps, { fullName: 'no/one', branch: 'main', red: true });
+    // The host refused to run them: nothing broke, nothing is said (050: C8).
+    failedNames = null;
+    const eve = await person();
+    await checksEnded(deps, { fullName: `${eve.login}/shop`, branch: 'main', red: true });
+    failedNames = ['test', 'lint'];
+    expect(
+      (await db.query('select 1 from signals where account_id = $1', [eve.account.id])).rowCount,
+    ).toBe(0);
   });
 
   it('lets the person ask for the repair or ignore it, for their project only (C6, C16)', async () => {

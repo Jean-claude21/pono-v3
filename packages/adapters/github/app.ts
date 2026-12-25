@@ -57,6 +57,16 @@ type Arrival =
       by: string;
     };
 
+interface CheckRun {
+  id: number;
+  name: string;
+  status: string;
+  conclusion: string | null;
+  output?: { annotations_count?: number };
+}
+const isRed = (run: Pick<CheckRun, 'conclusion'>) =>
+  !['success', 'neutral', 'skipped'].includes(run.conclusion ?? '');
+
 /**
  * Pono's GitHub App (proof E4): one-hour installation tokens limited to one repository, with
  * explicit permissions (contents and pull requests in write, nothing on workflows), revoked after
@@ -133,6 +143,23 @@ export function githubApp(options: {
     }
   }
 
+  /**
+   * The red checks the host refused to run (no minutes left, a payment refused): it calls them
+   * failed, and only says why in a note. The code has nothing to do with it (spec 050).
+   */
+  const unstartedOf = async (fullName: string, red: readonly CheckRun[], auth: string) => {
+    const names: string[] = [];
+    for (const run of red.slice(0, 10)) {
+      if (!run.output?.annotations_count) continue;
+      const notes = await call<{ message?: string | null }[]>(
+        'GET',
+        `/repos/${fullName}/check-runs/${run.id}/annotations?per_page=5`,
+        auth,
+      ).catch(() => []);
+      if (notes.some((n) => /^The job was not started/.test(n.message ?? ''))) names.push(run.name);
+    }
+    return names;
+  };
   return {
     /** Whether the code host knows the app with its key (spec 013, health). */
     async check(): Promise<void> {
@@ -206,7 +233,7 @@ export function githubApp(options: {
       fullName: string,
       number: number,
     ): Promise<{
-      state: 'none' | 'pending' | 'success' | 'failure';
+      state: 'none' | 'pending' | 'success' | 'failure' | 'not_started';
       url: string | null;
       failed: string[];
     }> {
@@ -217,7 +244,7 @@ export function githubApp(options: {
       );
       const runs = await call<{
         total_count: number;
-        check_runs: { name: string; status: string; conclusion: string | null }[];
+        check_runs: CheckRun[];
       }>(
         'GET',
         `/repos/${fullName}/commits/${pr.head.sha}/check-runs?per_page=100`,
@@ -227,10 +254,14 @@ export function githubApp(options: {
       if (!runs.total_count) return { state: 'none', url: null, failed: [] };
       if (runs.check_runs.some((run) => run.status !== 'completed'))
         return { state: 'pending', url, failed: [] };
-      const failed = runs.check_runs
-        .filter((run) => !['success', 'neutral', 'skipped'].includes(run.conclusion ?? ''))
-        .map((run) => run.name);
-      return { state: failed.length ? 'failure' : 'success', url, failed };
+      const red = runs.check_runs.filter(isRed);
+      const unstarted = await unstartedOf(fullName, red, `Bearer ${token}`);
+      const failed = red.map((run) => run.name).filter((name) => !unstarted.includes(name));
+      return {
+        state: failed.length ? 'failure' : unstarted.length ? 'not_started' : 'success',
+        url,
+        failed,
+      };
     },
     async files(token: string, fullName: string, number: number) {
       // A hundred per page; past three pages nobody reads the rest here.
@@ -299,6 +330,8 @@ export function githubApp(options: {
       commits: number;
       checks: 'none' | 'pending' | 'success' | 'failure';
       failed: string[];
+      /** Among the failed, those the host never ran. */
+      unstarted: string[];
       migrations: { path: string; sql: string | null }[];
       whole: boolean;
     }> {
@@ -313,7 +346,7 @@ export function githubApp(options: {
           ahead_by: number;
           files?: { filename: string; status: string; patch?: string }[];
         }>('GET', `/repos/${fullName}/compare/${to}...${sha}`, auth),
-        call<{ check_runs: { name: string; status: string; conclusion: string | null }[] }>(
+        call<{ check_runs: CheckRun[] }>(
           'GET',
           `/repos/${fullName}/commits/${sha}/check-runs?per_page=100`,
           auth,
@@ -325,11 +358,7 @@ export function githubApp(options: {
           r.conclusion !== 'cancelled' ||
           !runs.check_runs.some((o) => o.name === r.name && o.conclusion !== 'cancelled'),
       );
-      const red = told.filter(
-        (r) =>
-          r.status === 'completed' &&
-          !['success', 'neutral', 'skipped'].includes(r.conclusion ?? ''),
-      );
+      const red = told.filter((r) => r.status === 'completed' && isRed(r));
       const files = diff.files ?? [];
       return {
         commit: sha,
@@ -342,6 +371,7 @@ export function githubApp(options: {
               ? 'pending'
               : 'success',
         failed: red.map((r) => r.name),
+        unstarted: await unstartedOf(fullName, red, auth),
         migrations: files
           .filter((f) => f.filename.endsWith('.sql') && f.status !== 'removed')
           .map((f) => ({

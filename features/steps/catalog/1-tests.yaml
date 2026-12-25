@@ -1,0 +1,3 @@
+id: tests
+runs: pipeline
+default: block

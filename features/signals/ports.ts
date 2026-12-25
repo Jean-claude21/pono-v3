@@ -32,7 +32,7 @@ export interface SignalsDeps {
   /** The person's own error tracker for this project (spec 028b); null when none. */
   tracker?: (projectId: string) => Promise<{ name: string; page: string } | null>;
   /** The names of the checks that fail on a branch. */
-  failedChecks(repository: string, branch: string): Promise<string[]>;
+  failedChecks(repository: string, branch: string): Promise<string[] | null>;
   /** The status of a public page; throws when nothing answers. */
   visit(address: string): Promise<number>;
   /** A signal waits for the person. */
