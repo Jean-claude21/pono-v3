@@ -433,12 +433,9 @@ async function forget(
   which: (one: { projectId: string; bellId: string }) => boolean,
 ): Promise<void> {
   const now = nowOf(deps);
-  const heard = [];
-  for (const [key, one] of deps.memory.rung)
-    if (which(one)) {
-      deps.memory.rung.delete(key);
-      if (one.more > 0) heard.push(one);
-    }
+  const gone = [...deps.memory.rung].filter(([, one]) => which(one));
+  for (const [key] of gone) deps.memory.rung.delete(key);
+  const heard = gone.map(([, one]) => one).filter((one) => one.more > 0);
   if (!heard.length) return;
   await withSystem(deps.db, async (c) => {
     for (const one of heard) {
