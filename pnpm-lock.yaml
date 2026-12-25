@@ -89,6 +89,9 @@ importers:
       '@pono/autonomy':
         specifier: workspace:*
         version: link:../../features/autonomy
+      '@pono/bells':
+        specifier: workspace:*
+        version: link:../../features/bells
       '@pono/bench':
         specifier: workspace:*
         version: link:../../features/bench
@@ -277,6 +280,37 @@ importers:
         specifier: workspace:*
         version: link:../work
 
+  features/bells:
+    dependencies:
+      '@pono/accounts':
+        specifier: workspace:*
+        version: link:../accounts
+      '@pono/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@pono/platform':
+        specifier: workspace:*
+        version: link:../../packages/platform
+      '@pono/projects':
+        specifier: workspace:*
+        version: link:../projects
+      '@pono/signals':
+        specifier: workspace:*
+        version: link:../signals
+      hono:
+        specifier: ^4.13.12
+        version: 4.13.27
+    devDependencies:
+      '@pono/specs':
+        specifier: workspace:*
+        version: link:../specs
+      '@pono/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
+      '@pono/work':
+        specifier: workspace:*
+        version: link:../work
+
   features/bench:
     dependencies:
       '@pono/accounts':
@@ -310,6 +344,9 @@ importers:
       '@pono/autonomy':
         specifier: workspace:*
         version: link:../autonomy
+      '@pono/bells':
+        specifier: workspace:*
+        version: link:../bells
       '@pono/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -704,9 +741,6 @@ importers:
       '@pono/roadmap':
         specifier: workspace:*
         version: link:../roadmap
-      '@pono/signals':
-        specifier: workspace:*
-        version: link:../signals
       '@pono/specs':
         specifier: workspace:*
         version: link:../specs
@@ -822,6 +856,9 @@ importers:
       '@pono/autonomy':
         specifier: workspace:*
         version: link:../autonomy
+      '@pono/bells':
+        specifier: workspace:*
+        version: link:../bells
       '@pono/bench':
         specifier: workspace:*
         version: link:../bench

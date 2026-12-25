@@ -113,6 +113,8 @@ export interface WorkDeps {
   }) => Promise<void>;
   /** Told when the checks of any branch ended, the shared ones included (spec 028). */
   onBranchChecks?: (event: { fullName: string; branch: string; red: boolean }) => Promise<void>;
+  /** Given each verified delivery of the code host, as it came (spec 049). */
+  onDelivery?: (body: string, headers: Headers) => Promise<void> | void;
   /** Told when the code host says a pull request was merged or closed. */
   onPullRequestClosed?: (event: {
     fullName: string;

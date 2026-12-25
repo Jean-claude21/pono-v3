@@ -9,6 +9,8 @@ export {
   moveFirst,
   proposeSpec,
   pullRequestClosed,
+  remarkReceived,
+  requestsAnswered,
   pump,
   replanSpecs,
   resumeLimited,

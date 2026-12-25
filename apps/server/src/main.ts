@@ -7,6 +7,16 @@ import { githubIdentity, publicArchives } from '@pono/adapter-github';
 import { publicSkillDirectory } from '@pono/adapter-skills-directory';
 import { libraryRoutes, projectSkillSet, type LibraryDeps } from '@pono/library';
 import { goalsRoutes, openGoals, readEffects, runGoals, type GoalsDeps } from '@pono/goals';
+import {
+  bellRoutes,
+  bellsSettled,
+  codeArrived,
+  createBellsMemory,
+  openArrivals,
+  tally,
+  wakeUpRoutes,
+  type BellsDeps,
+} from '@pono/bells';
 import { loopsRoutes, openLoops, runLoops, type LoopsDeps } from '@pono/loops';
 import { figuresVariables, measuresRoutes, readMeasures, type MeasuresDeps } from '@pono/measures';
 import { effectiveMethod } from '@pono/methods';
@@ -52,6 +62,7 @@ import {
   loopKey,
   askKey,
   goalKey,
+  ringKey,
   signalKey,
   type InboxDeps,
 } from '@pono/inbox';
@@ -69,6 +80,7 @@ import {
   forgetProjectTools,
   toolsRoutes,
   agentTools,
+  answeredSpecs,
   anyServer,
   callAgentTool,
   projectHosting,
@@ -153,6 +165,8 @@ import {
   proposeSpec,
   reviewGiven,
   workEnded,
+  remarkReceived,
+  requestsAnswered,
   replanSpecs,
   resumeQueues,
   wakeSpecs,
@@ -348,6 +362,17 @@ const inbox: InboxDeps | undefined = db
           path: `/projects/${g.slug}?tab=improve#goals`,
           key: goalKey(g.id, g.since),
         })),
+        ...(await openArrivals({ db }, accountId)).map((a) => ({
+          kind: 'ring' as const,
+          project: { slug: a.slug, name: a.name },
+          subject: a.subject || a.name,
+          verdict: null,
+          since: a.since,
+          resumesAt: null,
+          held: null,
+          path: `/projects/${a.slug}?tab=tools&view=wakes#arrivals`,
+          key: ringKey(a.id, a.since),
+        })),
         ...(await openAsks({ db }, accountId)).map((k) => ({
           kind: 'ask' as const,
           project: { slug: k.slug, name: k.name },
@@ -473,6 +498,7 @@ const tools: ToolsDeps | undefined =
         ...(databaseHost ? { offerDatabase: (id: string) => databaseHost.offer(id) } : {}),
         addresses: (projectId) => siteAddresses({ db }, projectId),
         liveHost: async (projectId) => (await liveSince({ db }, projectId))?.host ?? null,
+        onAnswered: (projectId) => goOn({ projectId }),
         settled: async (projectId) => {
           if (await projectBusy({ db }, projectId)) throw new AppError('work_running', 409);
           await releasesSettled(db, projectId);
@@ -628,6 +654,56 @@ const goalsClock = alarm(
   async () => (goals ? runGoals(goals) : null),
   (error) => incident('goals', 'goals_failed', error),
 );
+// What comes from outside (spec 049): issues, remarks on a pull request, any tool that rings.
+const bells: BellsDeps | undefined =
+  db && config.PONO_SECRETS_KEY
+    ? {
+        db,
+        publicUrl: config.PONO_PUBLIC_URL,
+        memory: createBellsMemory(),
+        pass: createPasses(config.PONO_SECRETS_KEY),
+        level: async (projectId) => (await autonomyRules({ db }, projectId, new Date())).level,
+        propose: async (person, slug, input, from, level) => {
+          if (!specs) throw new AppError('sandbox_unconfigured', 503);
+          return proposeSpec(specs, person, slug, input, from, undefined, level ?? undefined);
+        },
+        remark: async (event) => (specs ? remarkReceived(specs, event) : null),
+        ...(codeHost
+          ? {
+              code: {
+                mayWrite: (repository, login) =>
+                  onRepository(repository, (t) => codeHost.mayWrite(t, repository, login)),
+                lines: (repository, number, review) =>
+                  onRepository(repository, (t) =>
+                    codeHost.reviewLines(t, repository, number, review),
+                  ),
+                answer: (repository, issue, text) => codeHost.answerIssue(repository, issue, text),
+              },
+            }
+          : {}),
+        onWaiting: async (event) => (inbox ? notifyWaiting(inbox, event) : undefined),
+        onMoved: releaseMoved,
+        wakeAt: (at) => bellsClock.wakeAt(at),
+        onFailure: (code, error) => incident('bells', code, error),
+      }
+    : undefined;
+// Counts what rang again meanwhile, at the hour; with no ring, no alarm.
+const bellsClock = alarm(
+  async () => (bells ? tally(bells) : null),
+  (error) => incident('bells', 'bells_tally', error),
+);
+if (work && bells && codeHost)
+  work.onDelivery = (body, headers) => {
+    const arrival = codeHost.arrival(body, headers);
+    // The host waits ten seconds at most: it is answered first.
+    if (arrival)
+      void codeArrived(bells, arrival).catch((error) => incident('bells', 'code_arrival', error));
+  };
+/** The agent goes on once the person answered all it had asked at a server. */
+async function goOn(of: { projectId: string } | { specId: string }): Promise<void> {
+  if (!db || !specs) return;
+  for (const id of await answeredSpecs(db, of)) await requestsAnswered(specs, id);
+}
 // The domains that wait for their records (spec 029); with none, no alarm.
 const domainClock = alarm(
   async () => (releases ? lookAtDomains(releases) : null),
@@ -739,10 +815,13 @@ const specs: SpecsDeps | undefined =
         wakeAt: (at) => alarmClock.wakeAt(at),
         onStaging: async (projectId) => {
           if (signals) await signalsSettled(signals, projectId);
+          if (bells) await bellsSettled(bells, projectId);
           if (releases) await specAccepted(releases, projectId);
         },
-        onAbandoned: async (projectId) =>
-          signals ? signalsSettled(signals, projectId) : undefined,
+        onAbandoned: async (projectId) => {
+          if (signals) await signalsSettled(signals, projectId);
+          if (bells) await bellsSettled(bells, projectId);
+        },
         autonomy: { rules: (projectId, at) => autonomyRules({ db }, projectId, at) },
         onWaiting: async (event) => (inbox ? notifyWaiting(inbox, event) : undefined),
         work: {
@@ -794,6 +873,7 @@ const autonomy: AutonomyDeps | undefined = db
       onChanged: async (projectId) => {
         if (specs) await replanSpecs(specs, projectId);
         if (signals) await signalsSettled(signals, projectId);
+        if (bells) await bellsSettled(bells, projectId);
       },
     }
   : undefined;
@@ -836,10 +916,14 @@ const bench: BenchDeps | undefined =
       }
     : undefined;
 if (work && specs) {
-  work.onWorkEnded = (ended) => workEnded(specs, ended);
+  work.onWorkEnded = async (ended) => {
+    await workEnded(specs, ended);
+    if (ended.specId) await goOn({ specId: ended.specId });
+  };
   work.onPullRequestClosed = (event) => pullRequestClosed(specs, event);
   work.onVerified = async (verified) => {
     await verdictGiven(specs, verified);
+    await goOn({ specId: verified.specId });
     if (bench) await benchVerified(bench, verified);
   };
   work.onJudged = async (judged) => {
@@ -929,6 +1013,7 @@ const app = createApp(
                 signalNoticeRoutes({ deps: signals }),
               ]
             : []),
+          ...(bells ? [wakeUpRoutes({ deps: bells }), bellRoutes({ deps: bells })] : []),
           ...(goals ? [goalsRoutes({ deps: goals, publicUrl: config.PONO_PUBLIC_URL })] : []),
           ...(loops ? [loopsRoutes({ deps: loops, publicUrl: config.PONO_PUBLIC_URL })] : []),
           ...(measures
@@ -963,6 +1048,7 @@ const app = createApp(
               measures,
               loops,
               goals,
+              bells,
               handover,
               map,
               members,

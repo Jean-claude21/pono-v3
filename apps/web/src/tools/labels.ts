@@ -66,6 +66,17 @@ const PROBLEM: Record<string, () => string> = {
 export const problemText = (code: string | null | undefined): string =>
   (PROBLEM[code ?? ''] ?? m.tool_error_failed)();
 
+const BELL_PROBLEM: Record<string, () => string> = {
+  invalid_bell: m.bells_problem_invalid,
+  too_many_bells: m.bells_problem_full,
+  not_found: m.bells_problem_gone,
+  arrival_settled: m.bells_problem_settled,
+  agent_not_connected: m.bells_problem_agent,
+};
+/** Why a bell or an arrival was left as it was (spec 049). */
+export const bellProblem = (code: string): string =>
+  (BELL_PROBLEM[code] ?? m.release_problem_other)();
+
 /** A thing the agent reads at a tool: a message named after it, as the adapters name them. */
 export function readLabel(what: string): string {
   const text = (m as unknown as Record<string, unknown>)[`tool_read_${what}`];
