@@ -235,7 +235,7 @@ function fakeWork() {
         if (checks.cannot) return null;
         const workId = `00000000-0000-4000-b000-${String(sessions.length + 1).padStart(12, '0')}`;
         const { dependencies } = checks;
-        const prompt = input.prompt({ files: [], more: false, dependencies });
+        const prompt = input.prompt({ files: [], more: false, dependencies, project: null });
         sessions.push({ specId: input.specId, step: input.step, prompt, workId });
         return { workId, dependencies };
       },
@@ -680,7 +680,10 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
   });
 
   describe('the checks between the build and the person (050)', () => {
-    const levels = { tests: 'block', look: 'block', safety: 'block' } as Record<string, StepLevel>;
+    const levels = { tests: 'block', look: 'block', safety: 'block', second: 'off' } as Record<
+      string,
+      StepLevel
+    >;
     const parse = (text: string): StepFinding[] | null => {
       try {
         return JSON.parse(text) as StepFinding[];
@@ -690,7 +693,10 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
     };
     const steps: SpecsSteps = {
       levels: async () => ({ ...levels }),
-      sessions: [{ id: 'safety', dependencies: true }],
+      sessions: [
+        { id: 'safety', dependencies: true, project: false },
+        { id: 'second', dependencies: false, project: true },
+      ],
       prompt: (step, spec) => `${step} of ${spec.title}`,
       known: ({ dependencies }) => (dependencies === null ? null : parse(dependencies)),
       read: parse,
@@ -703,7 +709,7 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
     const minor = { severity: 'low', title: 'Header', file: null, why: 'Minor.' } as const;
     const told: string[] = [];
     beforeEach(() => {
-      Object.assign(levels, { tests: 'block', look: 'block', safety: 'block' });
+      Object.assign(levels, { tests: 'block', look: 'block', safety: 'block', second: 'off' });
       Object.assign(work.checks, { cannot: false, dependencies: '[]', corrections: 2 });
       told.length = 0;
       deps.steps = steps;
@@ -738,11 +744,11 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
             { criterion: 2, verdict: second, reason: 'The table is cut.' },
           ],
         });
-      const answer = (text: string | null) =>
+      const answer = (text: string | null, step = 'safety') =>
         stepAnswered(deps, {
           workId: work.sessions.at(-1)!.workId,
           specId: s.id,
-          step: 'safety',
+          step,
           text,
         });
       await workEnded(deps, work.end(s.lastWork!.id, pr));
@@ -792,6 +798,20 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
         { id: 'safety', state: 'done', findings: [], audited: true },
       ]);
       expect(told).toEqual([s.id]);
+    });
+
+    it('the reviewer reads after the security, both send back in one message (052: C5)', async () => {
+      Object.assign(levels, { second: 'block' });
+      const s = await delivered();
+      const before = work.started.length;
+      await s.verdict('pass');
+      expect(work.sessions.at(-1)).toMatchObject({ step: 'safety' });
+      await s.answer(JSON.stringify([grave]));
+      expect(work.started.length).toBe(before);
+      expect(work.sessions.at(-1)).toMatchObject({ step: 'second', specId: s.id });
+      await s.answer(JSON.stringify([{ ...grave, title: 'Total counted twice' }, minor]), 'second');
+      expect(work.started.length).toBe(before + 1);
+      expect(last()).toMatchObject({ findings: ['Leak', 'Total counted twice'] });
     });
 
     it('a step that warns tells and stops nothing; an unclear criterion is no failure (C4)', async () => {

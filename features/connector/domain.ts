@@ -1085,7 +1085,7 @@ export const TOOLS = [
   {
     name: 'engineering_steps',
     description:
-      "The checks a spec goes through between its build and the person's decision: tests, look (a separate verifier judges the criteria on captures), safety (a separate session reads the change and the known weak packages); and, once on the test release, load (visitors at once: see load_check). Without a change, reads each level; with one, sets it, only on the person's word. off: it does not run. warn: it runs and tells, nothing stops. block: a failure goes back to the agent first (for load, Pono proposes the repair as a spec). None ever stops the person.",
+      "The checks a spec goes through between its build and the person's decision: tests, look (a separate verifier judges the criteria on captures), safety (a separate session reads the change and the known weak packages), second (another session reads the code and the architecture: what was asked and not done, what will go wrong, what already existed); and, once on the test release, load (visitors at once: see load_check). Without a change, reads each level; with one, sets it, only on the person's word. off: it does not run. warn: it runs and tells, nothing stops. block: a failure goes back to the agent first (for load, Pono proposes the repair as a spec). None ever stops the person.",
     inputSchema: {
       type: 'object',
       properties: {
@@ -1093,7 +1093,7 @@ export const TOOLS = [
         model: {
           type: 'string',
           description:
-            'Sets every step at once, by kind of project: quick (a fast trial), site (a showcase site), app (an application with accounts).',
+            'Sets every step at once, by kind of project: quick (a fast trial), site (a showcase site), app (an application with accounts), critical (a mistake costs a lot: everything blocks).',
         },
         levels: {
           type: 'object',

@@ -33,13 +33,22 @@ export interface SpecsAutonomy {
 export interface StepReads extends ChangedFiles {
   /** What the package manager answered about known weaknesses, as it came; null when it could not. */
   dependencies: string | null;
+  /** The project around the change; null when it could not be read. */
+  project: ProjectReads | null;
+}
+
+/** A project as a reader needs it: every path, its written rules, the changed files whole. */
+export interface ProjectReads {
+  paths: string[];
+  rules: string | null;
+  texts: Record<string, string | null>;
 }
 
 /** The checks between the build and the person's decision (spec 050, wired in main.ts). */
 export interface SpecsSteps {
   levels(projectId: string): Promise<Record<string, StepLevel>>;
   /** Those that run in a session of their own, in order, after the captures. */
-  sessions: readonly { id: string; dependencies: boolean }[];
+  sessions: readonly { id: string; dependencies: boolean; project: boolean }[];
   prompt(step: string, spec: SpecBrief, reads: StepReads): string;
   /** The findings Pono reads by itself, before the session answers; null when it could not. */
   known(reads: Pick<StepReads, 'dependencies'>): StepFinding[] | null;
@@ -128,6 +137,7 @@ export interface SpecsWork {
       step: string;
       prNumber: number;
       dependencies: boolean;
+      project: boolean;
       fallback: boolean;
       prompt: (reads: StepReads) => string;
     },

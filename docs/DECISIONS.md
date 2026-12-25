@@ -1505,3 +1505,18 @@ n'avait aucune relecture de sécurité, et un critère en échec restait un avis
 5. Avant la mise en ligne, un nombre non tenu avertit. Il ne bloque jamais.
 6. Un hébergeur qui refuse (429) est une limite de son offre : c'est dit, et aucun agent n'est envoyé corriger le code.
 7. La fin d'un essai est dite depuis la mémoire. Un redémarrage ferme ce qui était en cours.
+
+## D-080 — Une autre session relit le code, avec le projet autour (2026-12-25, spec 052)
+
+**Contexte** : l'agent qui écrit se relit lui-même. Une demande oubliée qui ne se voit pas à l'écran, ou une copie de ce qui existe,
+passait jusqu'à la personne.
+
+**Décision** :
+
+1. Le relecteur est une étape du catalogue de plus (D-078), sans code à lui : ses consignes sont dans un fichier.
+2. Il lit les lignes changées, les fichiers touchés en entier, le nom des fichiers du projet et `AGENTS.md`. Sans le reste du projet,
+   il ne peut pas dire qu'une chose existe déjà. Les fichiers de clés sont écartés même s'ils sont dans le dépôt.
+3. Il cherche quatre choses : demande oubliée, erreur à venir, copie, règle du projet non suivie. Jamais un goût ni un conseil.
+4. « Grave » veut dire que le code fera faux ou ne fait pas ce qui est demandé. Une copie est « à savoir » : elle ne renvoie pas l'agent.
+5. Le modèle « Application critique » met tout à « bloque ». Le modèle d'un nouveau projet est marqué dans le fichier (`usual`), il ne
+   dépend plus de l'ordre des lignes.

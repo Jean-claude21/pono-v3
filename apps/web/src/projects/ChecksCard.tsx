@@ -10,11 +10,13 @@ const MODEL: Record<string, { name: () => string; note: () => string }> = {
   quick: { name: m.check_model_quick, note: m.check_model_quick_note },
   site: { name: m.check_model_site, note: m.check_model_site_note },
   app: { name: m.check_model_app, note: m.check_model_app_note },
+  critical: { name: m.check_model_critical, note: m.check_model_critical_note },
 };
 const NOTE: Record<string, () => string> = {
   tests: m.check_tests_note,
   look: m.check_look_note,
   safety: m.check_safety_note,
+  second: m.check_second_note,
   load: m.check_load_note,
 };
 const LEVELS: { id: StepLevel; name: () => string; note: () => string }[] = [

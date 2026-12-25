@@ -2061,9 +2061,47 @@ interface StepInput {
   prNumber: number;
   /** Whether it needs the known weaknesses of the packages. */
   dependencies: boolean;
+  /** Whether it needs the project around the change. */
+  project: boolean;
   fallback: boolean;
-  prompt: (material: PullFiles & { dependencies: string | null }) => string;
+  prompt: (
+    material: PullFiles & { dependencies: string | null; project: ProjectReads | null },
+  ) => string;
 }
+interface ProjectReads {
+  paths: string[];
+  rules: string | null;
+  texts: Record<string, string | null>;
+}
+
+const READ_WHOLE = 40;
+
+/** The branch as Pono's own copy holds it: every path, the project's rules, the changed files. */
+async function projectAt(
+  deps: WorkDeps,
+  projectId: string,
+  branch: string | null,
+  { files }: PullFiles,
+): Promise<ProjectReads | null> {
+  const { changes } = deps;
+  const { fullName } = changes ? await resourcesOf(deps.db, projectId) : { fullName: null };
+  if (!changes || !fullName || !branch) return null;
+  const { token } = await changes.code.repositoryToken(fullName);
+  try {
+    const mirror = await refreshMirror({ ...changes, host: deps.host }, fullName, token);
+    const { [GUIDE]: rules = null, ...texts } = await filesAt(mirror, branch, [
+      GUIDE,
+      ...files
+        .filter((f) => f.state !== 'added' && f.state !== 'removed' && f.patch !== null)
+        .slice(0, READ_WHOLE)
+        .map((f) => f.path),
+    ]);
+    return { paths: await pathsAt(mirror, branch), rules, texts };
+  } finally {
+    await changes.code.revoke(token).catch(() => undefined);
+  }
+}
+const GUIDE = 'AGENTS.md';
 
 async function launchStep(
   deps: WorkDeps,
@@ -2109,6 +2147,9 @@ async function launchStep(
       () => null,
     );
   }
+  const around = input.project
+    ? await projectAt(deps, project.id, last.branch, changed).catch(() => null)
+    : null;
   const bridge = await ensureBridge(deps, project, externalId);
   const stepDir = `${deps.host.base.home}/step`;
   await deps.host.run(externalId, `rm -rf ${stepDir} && mkdir -p ${stepDir}`, 20_000);
@@ -2161,7 +2202,7 @@ async function launchStep(
     prompt: '',
     notes: [],
     tools: null,
-    blocks: [{ type: 'text', text: input.prompt({ ...changed, dependencies }) }],
+    blocks: [{ type: 'text', text: input.prompt({ ...changed, dependencies, project: around }) }],
   }).catch(async (error) => {
     deps.onFailure?.('step_failed', error);
     await session.finish('failed', { failure: 'agent_error' });
