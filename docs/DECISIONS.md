@@ -1552,3 +1552,12 @@ demande. La maquette validée les dessine sur un seul écran.
 4. « Coupé » pour une panne veut dire : prévenir seulement. Aucune panne en ligne ne passe sous silence.
 5. La carte « Contrôles » quitte Réglages, avec l'essai de charge ; `#checks` mène à l'usine. L'autonomie complète reste dans Réglages.
 6. Le dessin est en SVG, fait de boutons : même route pour l'œil, le clavier et le lecteur d'écran.
+
+## D-083 — Trois cartes dans le chat, avec les données de la console (2026-12-25, spec 058)
+
+1. `board` et `agent_requests` sont deux outils neufs, `goals` reçoit une carte. Un outil a toujours la même carte : une réponse sans
+   données la referme.
+2. Les comptes et l'ordre viennent du tableau de l'accueil : rien n'est recalculé pour le chat.
+3. Une demande de l'agent montre toutes ses valeurs. Au-delà de 3 000 caractères, la carte n'a pas de « oui » : il se dit dans la console.
+4. Un bouton qui demande autre chose écrit la phrase dans le chat à la place de la personne. Si l'assistant ne le permet pas, la carte
+   donne la phrase.

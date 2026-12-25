@@ -425,6 +425,8 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
     };
     expect(tools.result.tools.map((t) => t.name)).toEqual([
       'list_projects',
+      'board',
+      'agent_requests',
       'frame_project',
       'save_method',
       'start_project',
@@ -505,6 +507,18 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
       // Never the steps or the summary of another spec.
       steps: [],
       summary: null,
+    });
+    // « Show me spec 001 »: the card shows that one, not the one that waits (058).
+    const status = async (more: object) =>
+      (await call(tokens.access_token, 'project_status', { project: 'cafe', ...more }))
+        .structuredContent;
+    expect(await status({})).toMatchObject({ spec: { number: '002' } });
+    expect(await status({ spec: '1' })).toMatchObject({ spec: { number: '001' } });
+    // The lanes of the console's board, and what waits first (058).
+    expect((await call(tokens.access_token, 'board', {})).structuredContent).toMatchObject({
+      lanes: [{ count: 0 }, { lane: 'doing', count: 1 }, { lane: 'you', count: 1 }, {}, {}],
+      waiting: [{ number: '002', kind: 'validate', project: { slug: 'cafe' } }],
+      more: 0,
     });
     // The first work pushes a PR: to review; the person's « yes » given through the assistant.
     const specRow = (
@@ -900,8 +914,25 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
     const seen = (await ask('project_servers')).text;
     expect(seen).toContain('The person asked\n  values: {"title":"Ovens"}');
     const request = /- ([0-9a-f-]{36}): /.exec(seen)![1]!;
+    // The card (058): in her projects only, with the exact values.
+    const card = async (cookie: string) => {
+      const { tokens: own } = await connect(cookie);
+      const said = await call(own.access_token, 'agent_requests', {});
+      return said.structuredContent!.asks;
+    };
+    expect(await card(noa.cookie)).toMatchObject([
+      { id: request, server: 'Tickets', values: [{ name: 'title', value: 'Ovens' }], long: false },
+    ]);
+    expect(await card((await person('pia')).cookie)).toEqual([]);
     expect((await ask('answer_request', { request })).refused).toBe(true);
-    expect((await ask('answer_request', { request, yes: true })).text).toContain('ticket 7');
+    const said = await call(tokens.access_token, 'answer_request', {
+      project: 'pottery',
+      request,
+      yes: true,
+    });
+    expect(said.content[0]!.text).toContain('ticket 7');
+    expect(said).toMatchObject({ structuredContent: { state: 'done' } });
+    expect(gestures.filter((g) => g.includes('Ovens'))).toHaveLength(1);
     expect((await ask('answer_request', { request, yes: true })).refused).toBe(true);
     expect(gestures).toEqual(['create_ticket {"title":"Ovens"}']);
 
@@ -992,7 +1023,7 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
     ]);
   });
 
-  it('serves its two chat screens, safe and in both languages (012: C1, C2, C5)', async () => {
+  it('serves its chat screens, safe and in both languages (012: C1, C2, C5)', async () => {
     const fay = await person('fay', 'flowers');
     const { tokens } = await connect(fay.cookie);
     const init = (await (
@@ -1007,8 +1038,15 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
     expect(listed.result.resources).toEqual([
       { uri: 'ui://pono/progress', name: 'Pono: work', mimeType: 'text/html;profile=mcp-app' },
       { uri: 'ui://pono/preview', name: 'Pono: preview', mimeType: 'text/html;profile=mcp-app' },
+      { uri: 'ui://pono/board', name: 'Pono: all projects', mimeType: 'text/html;profile=mcp-app' },
+      {
+        uri: 'ui://pono/requests',
+        name: 'Pono: requests of the agent',
+        mimeType: 'text/html;profile=mcp-app',
+      },
+      { uri: 'ui://pono/goal', name: 'Pono: goal', mimeType: 'text/html;profile=mcp-app' },
     ]);
-    for (const uri of ['ui://pono/progress', 'ui://pono/preview']) {
+    for (const { uri } of listed.result.resources) {
       const read = (await (await mcp(tokens.access_token, 'resources/read', { uri })).json()) as {
         result: {
           contents: {
@@ -1022,6 +1060,8 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
       // The screen's script compiles as it is served (a broken escape once left a screen blank).
       const script = /<script>([\s\S]*)<\/script>/.exec(html)![1]!;
       expect(() => new Script(script)).not.toThrow();
+      // Names a page may not declare: such a card stays blank in a browser, not in Node (058).
+      expect(script).not.toMatch(/^(const|let|class) (top|window|document|location)\b/m);
       expect(script).toContain('replace(/\\*\\*|');
       expect(html).toContain('Oui, je garde');
       expect(html).toContain('Yes, keep it');
@@ -1040,6 +1080,9 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
       tools.result.tools.filter((x) => x._meta?.ui).map((x) => [x.name, x._meta!.ui!.resourceUri]),
     );
     expect(screens).toEqual({
+      board: 'ui://pono/board',
+      agent_requests: 'ui://pono/requests',
+      goals: 'ui://pono/goal',
       project_status: 'ui://pono/progress',
       propose_spec: 'ui://pono/progress',
       wait_progress: 'ui://pono/progress',
