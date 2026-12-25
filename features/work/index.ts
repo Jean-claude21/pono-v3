@@ -55,6 +55,8 @@ export {
   listWorks,
   resumeWorks,
   checksFailed,
+  correctionsAllowed,
+  startStep,
   startVerify,
   startJudge,
   startReview,

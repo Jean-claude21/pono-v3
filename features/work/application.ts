@@ -92,6 +92,13 @@ export interface WorkDeps {
   }) => Promise<void>;
   /** Told when a blind judge answered (spec 024): its raw answer, or null when it failed. */
   onJudged?: (judged: { workId: string; specId: string; text: string | null }) => Promise<void>;
+  /** Told when a check's session answered (spec 050): its raw answer, or null when it failed. */
+  onStep?: (step: {
+    workId: string;
+    specId: string;
+    step: string;
+    text: string | null;
+  }) => Promise<void>;
   /** Told when the review session answered (spec 019): the review read, or null when unreadable. */
   onReviewed?: (reviewed: {
     workId: string;

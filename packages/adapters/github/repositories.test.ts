@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { CHECKS_PATH, CHECKS_WORKFLOW } from './checks.ts';
+import { CHECKS_PATH, checksWorkflow } from './checks.ts';
 import { githubRepositories } from './repositories.ts';
+
+const CHECKS_WORKFLOW = checksWorkflow();
 
 describe('starting files on a fresh repository', () => {
   it('asks again while the new repository is not consistent yet', async () => {
@@ -39,8 +41,7 @@ describe('starting files on a fresh repository', () => {
 
 describe('the project checks (013d)', () => {
   const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
-  const file = { path: '.github/workflows/checks.yml', content: 'name: checks\n' };
-  const encoded = Buffer.from(file.content).toString('base64');
+  const encoded = Buffer.from(CHECKS_WORKFLOW).toString('base64');
 
   function host(read: Response, write: Response) {
     const puts: Record<string, unknown>[] = [];
@@ -57,7 +58,7 @@ describe('the project checks (013d)', () => {
 
   it('writes the file when missing', async () => {
     const { repos, puts } = host(json(404, {}), json(201, {}));
-    expect(await repos.pipeline('t', 'ada/shop', 'main', file)).toBe('installed');
+    expect(await repos.pipeline('t', 'ada/shop', 'main')).toBe('installed');
     expect(puts).toEqual([{ message: 'Add the project checks', branch: 'main', content: encoded }]);
   });
 
@@ -66,10 +67,10 @@ describe('the project checks (013d)', () => {
       json(200, { sha: 's1', content: `${encoded.slice(0, 8)}\n${encoded.slice(8)}` }),
       json(500, {}),
     );
-    expect(await same.repos.pipeline('t', 'ada/shop', 'main', file)).toBe('installed');
+    expect(await same.repos.pipeline('t', 'ada/shop', 'main')).toBe('installed');
     expect(same.puts).toEqual([]);
     const other = host(json(200, { sha: 's1', content: 'b2xk' }), json(200, {}));
-    expect(await other.repos.pipeline('t', 'ada/shop', 'main', file)).toBe('installed');
+    expect(await other.repos.pipeline('t', 'ada/shop', 'main')).toBe('installed');
     expect(other.puts[0]).toMatchObject({ sha: 's1', content: encoded });
   });
 
@@ -78,7 +79,7 @@ describe('the project checks (013d)', () => {
       json(404, {}),
       json(403, { message: 'refusing to allow a GitHub App to create or update workflow' }),
     );
-    expect(await repos.pipeline('t', 'ada/shop', 'main', file)).toBe('unavailable');
+    expect(await repos.pipeline('t', 'ada/shop', 'main')).toBe('unavailable');
   });
 });
 
@@ -95,6 +96,16 @@ describe('the generic checks file (013d C2, C3)', () => {
     expect(CHECKS_WORKFLOW).toContain(
       'TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres',
     );
+  });
+
+  it('follows the level of the tests, and builds the code in all three (050: C3)', () => {
+    const jobs = (level: 'off' | 'warn' | 'block') =>
+      [...checksWorkflow(level).matchAll(/^  (\w+):\n    runs-on|for script in ([^;]+);/gm)].map(
+        (m) => m[1] ?? m[2],
+      );
+    expect(jobs('block')).toEqual(['checks', 'lint typecheck build test']);
+    expect(jobs('warn')).toEqual(['checks', 'lint typecheck build', 'tests', 'test']);
+    expect(jobs('off')).toEqual(['checks', 'lint typecheck build']);
   });
 });
 

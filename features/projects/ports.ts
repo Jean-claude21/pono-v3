@@ -1,3 +1,5 @@
+import type { StepLevel } from '@pono/contracts';
+
 /** A failure a person can act on; `code` is translated by the console. */
 export class HostError extends Error {
   constructor(
@@ -27,7 +29,13 @@ export interface RepositoryHost {
    * Writes the project's generic checks on `main` (unchanged when already there); `unavailable` when the
    * code host refuses pipeline files to Pono (spec 013d).
    */
-  pipeline(token: string, fullName: string, branch?: string): Promise<'installed' | 'unavailable'>;
+  pipeline(
+    token: string,
+    fullName: string,
+    branch?: string,
+    /** How far the tests go (spec 050); they block without it. */
+    tests?: StepLevel,
+  ): Promise<'installed' | 'unavailable'>;
   /** The repositories the person administers (spec 022), newest first. */
   importable(
     token: string,

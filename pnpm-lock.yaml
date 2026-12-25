@@ -164,6 +164,9 @@ importers:
       '@pono/specs':
         specifier: workspace:*
         version: link:../../features/specs
+      '@pono/steps':
+        specifier: workspace:*
+        version: link:../../features/steps
       '@pono/tools':
         specifier: workspace:*
         version: link:../../features/tools
@@ -407,6 +410,9 @@ importers:
       '@pono/starters':
         specifier: workspace:*
         version: link:../../packages/starters
+      '@pono/steps':
+        specifier: workspace:*
+        version: link:../steps
       '@pono/tools':
         specifier: workspace:*
         version: link:../tools
@@ -916,6 +922,9 @@ importers:
       '@pono/specs':
         specifier: workspace:*
         version: link:../specs
+      '@pono/steps':
+        specifier: workspace:*
+        version: link:../steps
       '@pono/testing':
         specifier: workspace:*
         version: link:../../packages/testing
@@ -1108,6 +1117,40 @@ importers:
       '@pono/testing':
         specifier: workspace:*
         version: link:../../packages/testing
+
+  features/steps:
+    dependencies:
+      '@pono/accounts':
+        specifier: workspace:*
+        version: link:../accounts
+      '@pono/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@pono/plan':
+        specifier: workspace:*
+        version: link:../plan
+      '@pono/platform':
+        specifier: workspace:*
+        version: link:../../packages/platform
+      '@pono/projects':
+        specifier: workspace:*
+        version: link:../projects
+      hono:
+        specifier: ^4.13.12
+        version: 4.13.27
+      zod:
+        specifier: ^4.6.6
+        version: 4.6.7
+    devDependencies:
+      '@pono/specs':
+        specifier: workspace:*
+        version: link:../specs
+      '@pono/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
+      '@pono/work':
+        specifier: workspace:*
+        version: link:../work
 
   features/tools:
     dependencies:

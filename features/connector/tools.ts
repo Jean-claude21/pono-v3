@@ -122,6 +122,7 @@ export interface ConnectorDeps {
   members?: MembersDeps | undefined;
   /** How far Pono goes without the person (spec 035). */
   autonomy?: AutonomyDeps | undefined;
+  steps?: StepsDeps | undefined;
   /** The summary of what waits and moved (spec 036). */
   inbox?: Pick<InboxDeps, 'db' | 'wakeAt'> | undefined;
   /** The person's rights (spec 031), given by main.ts; absent, my_data and delete_account are refused. */
@@ -172,6 +173,11 @@ const LOOP_REFUSALS: Record<string, string> = {
   loops_full: 'the project has as many loops as it can (20)',
   not_found: 'no such loop; take its id from the list',
 };
+const STEPS_REFUSAL: Record<string, string> = {
+  invalid_steps: 'a known model, or known steps each at off, warn or block',
+  checks_not_written:
+    'the code host refused the file of the checks; the tests stay at their level until Pono may write it',
+};
 const BELL_REFUSAL: Record<string, string> = {
   invalid_bell: 'a bell needs a name, and what to do when it rings unless it only notes or tells',
   too_many_bells: 'the project has as many bells as it can (20)',
@@ -190,6 +196,7 @@ interface Person {
 import { readyFeatures } from '@pono/starters';
 import {
   autonomyText,
+  stepsText,
   databaseChoices,
   doubtProofs,
   handoverText,
@@ -213,6 +220,7 @@ import {
   type SpecView,
 } from './domain.ts';
 import { readAutonomy, setAutonomy, type AutonomyDeps } from '@pono/autonomy';
+import { readSteps, setSteps, type StepsDeps } from '@pono/steps';
 import {
   askFigure,
   askSetup as askMeasures,
@@ -1151,6 +1159,24 @@ export async function callTool(
               }),
             }
           : text(lines.join('\n'));
+      }
+      case 'engineering_steps': {
+        const project = await projectOf(deps, person, args.project);
+        const steps = need(deps.steps, 'not_found');
+        const changes = [
+          ...(args.model === undefined ? [] : [{ model: args.model }]),
+          ...(args.levels === undefined ? [] : [{ levels: args.levels }]),
+        ];
+        try {
+          // A model first, then what the person wants different from it.
+          for (const change of changes) await setSteps(steps, person, project.slug, change);
+        } catch (error) {
+          const why = error instanceof AppError ? STEPS_REFUSAL[error.code] : undefined;
+          if (!why) throw error;
+          return { ...text(`Not changed: ${why}.`), isError: true };
+        }
+        const read = await readSteps(steps, person, project.slug);
+        return text(`${changes.length ? 'Changed. ' : ''}${stepsText(project.name, read)}`);
       }
       case 'autonomy': {
         const project = await projectOf(deps, person, args.project);

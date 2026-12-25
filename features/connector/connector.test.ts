@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ACCOUNTS_MIGRATIONS, signIn } from '@pono/accounts';
 import { KEYS_MIGRATIONS } from '@pono/keys';
 import { PROJECTS_MIGRATIONS } from '@pono/projects';
+import { STEPS_MIGRATIONS } from '@pono/steps';
 import { SPECS_MIGRATIONS, workEnded, type SpecsDeps, type SpecWork } from '@pono/specs';
 import { WORK_MIGRATIONS, type WorkDeps } from '@pono/work';
 import { IMAGES_MIGRATIONS, type ImagesDeps } from '@pono/images';
@@ -57,6 +58,7 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
       TOOLS_MIGRATIONS,
       AUTONOMY_MIGRATIONS,
       INBOX_MIGRATIONS,
+      STEPS_MIGRATIONS,
     ]);
     let n = 0;
     const specs: SpecsDeps = {
@@ -176,6 +178,7 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
           secrets,
           tools,
           autonomy: { db },
+          steps: { db },
           inbox: { db },
           // Stands for main.ts's privacy (spec 031), tested on its own in @pono/privacy.
           privacy: {
@@ -439,6 +442,7 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
       'wake_ups',
       'goals',
       'project_secrets',
+      'engineering_steps',
       'autonomy',
       'routine',
       'summary',
@@ -685,6 +689,30 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
     const theirs = await connect(other.cookie);
     expect(
       (await call(theirs.tokens.access_token, 'autonomy', { project: 'bakery' })).isError,
+    ).toBe(true);
+  });
+
+  it('reads and sets the checks of a project from the chat (050: C2, C9, C10)', async () => {
+    const lia = await person('lia', 'salon');
+    const { tokens } = await connect(lia.cookie);
+    const say = (args: object) =>
+      call(tokens.access_token, 'engineering_steps', { project: 'salon', ...args });
+    const first = (await say({})).content[0]!.text;
+    expect(first).toContain('levels set by hand');
+    expect(first).toContain('- safety: off');
+    expect(first).not.toContain('Changed.');
+    const site = (await say({ model: 'site' })).content[0]!.text;
+    expect(site).toContain('Changed. salon: model site.');
+    // A model, then what the person wants different.
+    const own = (await say({ model: 'app', levels: { tests: 'warn' } })).content[0]!.text;
+    expect(own).toMatch(/levels set by hand[^]*tests: warn[^]*look: block[^]*safety: block/);
+    const wrong = await say({ levels: { tests: 'maybe' } });
+    expect(wrong.isError).toBe(true);
+    expect(wrong.content[0]!.text).toContain('off, warn or block');
+    const other = await person('noa', 'garage-noa');
+    const theirs = await connect(other.cookie);
+    expect(
+      (await call(theirs.tokens.access_token, 'engineering_steps', { project: 'salon' })).isError,
     ).toBe(true);
   });
 

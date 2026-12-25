@@ -21,6 +21,22 @@ import {
 import { loopsRoutes, openLoops, runLoops, type LoopsDeps } from '@pono/loops';
 import { figuresVariables, measuresRoutes, readMeasures, type MeasuresDeps } from '@pono/measures';
 import { effectiveMethod } from '@pono/methods';
+import {
+  correctionPrompt,
+  findingsOf,
+  readFindings,
+  readWeak,
+  redGoesBack,
+  setSteps,
+  startingTests,
+  startSteps,
+  stepLevels,
+  stepPrompt,
+  STEPS,
+  stepsRoutes,
+  weakFindings,
+  type StepsDeps,
+} from '@pono/steps';
 import { keysRoutes } from '@pono/keys';
 import { githubApp, githubRepositories } from '@pono/adapter-github';
 import { coolifyTool } from '@pono/adapter-coolify';
@@ -142,6 +158,8 @@ import {
   pullRequestChecks,
   pullRequestFiles,
   startVerify,
+  startStep,
+  correctionsAllowed,
   startJudge,
   startReview,
   relayRoutes,
@@ -161,6 +179,7 @@ import {
   checksFailed as specChecksFailed,
   pullRequestClosed,
   specsRoutes,
+  stepAnswered,
   verdictGiven,
   decideSpec,
   proposeSpec,
@@ -172,6 +191,7 @@ import {
   resumeQueues,
   wakeSpecs,
   type SpecsDeps,
+  type SpecsSteps,
 } from '@pono/specs';
 import { connectorRoutes } from '@pono/connector';
 import { roadmapRoutes } from '@pono/roadmap';
@@ -195,6 +215,7 @@ import {
   AppError,
   bypassesRowLevelSecurity,
   createDatabase,
+  type Database,
   createLogger,
   createPasses,
   createVault,
@@ -508,6 +529,34 @@ const tools: ToolsDeps | undefined =
         onFailure: (code, error) => incident('tools', code, error),
       }
     : undefined;
+/** What the specs ask of the project's checks (spec 050). */
+function specSteps(db: Database): SpecsSteps {
+  const sessions = STEPS.flatMap((s) => (s.runs === 'session' ? [s] : []));
+  const weakOf = (dependencies: string | null) =>
+    dependencies === null ? null : readWeak(dependencies);
+  return {
+    levels: (projectId) => stepLevels(db, projectId),
+    sessions: sessions.map((s) => ({ id: s.id, dependencies: s.reads.includes('dependencies') })),
+    prompt: (id, spec, { files, more, dependencies }) =>
+      stepPrompt(
+        sessions.find((s) => s.id === id)!,
+        {
+          spec,
+          files,
+          more,
+          weak: weakOf(dependencies),
+        },
+      ),
+    known: ({ dependencies }) => {
+      const weak = weakOf(dependencies);
+      return weak && weakFindings(weak);
+    },
+    read: readFindings,
+    together: findingsOf,
+    redGoesBack: (projectId, failed) => redGoesBack(db, projectId, failed),
+    correction: correctionPrompt,
+  };
+}
 /** One short token for one repository, given back at once. */
 async function onRepository<T>(repository: string, act: (token: string) => Promise<T>): Promise<T> {
   const { token } = await codeHost!.repositoryToken(repository);
@@ -739,12 +788,19 @@ if (work && tools)
         ? callReleaseTool(releases, projectId)
         : callAgentTool(tools, projectId, name, args),
   };
+if (projects)
+  projects.testsOf = ({ starter, frame }) =>
+    starter === 'app' ? startingTests(frame?.method?.id ?? null) : 'block';
 if (projects && tools) {
   projects.ownDatabase = (person, project, choice) =>
     chooseDatabase(tools, person, project, choice);
   // The person's default tools (spec 046); a repository brought in already has its own.
   projects.stackDatabase = (person) => stackDatabase(tools, person);
   projects.onReady = async (person, project) => {
+    if (db && project.starter === 'app')
+      await startSteps(db, person, project, project.frame?.method?.id ?? null).catch((error) =>
+        incident('steps', 'steps_not_kept', error),
+      );
     if (project.origin === 'created')
       await takeStack(tools, person, project.slug).catch((error) =>
         incident('tools', 'stack_failed', error),
@@ -824,6 +880,7 @@ const specs: SpecsDeps | undefined =
           if (bells) await bellsSettled(bells, projectId);
         },
         autonomy: { rules: (projectId, at) => autonomyRules({ db }, projectId, at) },
+        steps: specSteps(db),
         onWaiting: async (event) => (inbox ? notifyWaiting(inbox, event) : undefined),
         work: {
           nextBranch: (projectId, request, taken) =>
@@ -841,6 +898,8 @@ const specs: SpecsDeps | undefined =
           checks: (projectId, number) => pullRequestChecks(work, projectId, number),
           files: (projectId, number) => pullRequestFiles(work, projectId, number),
           verify: (person, input) => startVerify(work, person, input),
+          step: (person, input) => startStep(work, person, input),
+          corrections: (projectId, branch) => correctionsAllowed(work, projectId, branch),
           review: (person, input) => startReview(work, person, input),
           works: async (specId) =>
             (await worksOfSpec(db, specId)).map((w) => ({
@@ -878,6 +937,23 @@ const autonomy: AutonomyDeps | undefined = db
       },
     }
   : undefined;
+// The checks between the build and the person's decision (spec 050).
+const steps: StepsDeps | undefined = db
+  ? {
+      db,
+      ...(projects
+        ? {
+            onTests: async (person, repository, level) =>
+              projects.repositories.pipeline(
+                await projects.repositoryToken(person.id),
+                repository,
+                'staging',
+                level,
+              ),
+          }
+        : {}),
+    }
+  : undefined;
 // The quality bench (spec 024): reference applications rebuilt and judged blind when the skills change.
 const bench: BenchDeps | undefined =
   db && work && specs && projects
@@ -895,6 +971,9 @@ const bench: BenchDeps | undefined =
                 idea: reference.idea,
                 starter: 'app',
               });
+          // Measured on what the agent delivers by itself: no check sends it back.
+          if (!found && steps)
+            await setSteps(steps, person, slug, { levels: { look: 'warn', safety: 'off' } });
           if (project.state !== 'ready') {
             throw Object.assign(new Error('bench project not ready'), {
               code: project.failure ?? 'project_not_ready',
@@ -926,6 +1005,10 @@ if (work && specs) {
     await verdictGiven(specs, verified);
     await goOn({ specId: verified.specId });
     if (bench) await benchVerified(bench, verified);
+  };
+  work.onStep = async (answered) => {
+    await stepAnswered(specs, answered);
+    await goOn({ specId: answered.specId });
   };
   work.onJudged = async (judged) => {
     if (bench) await benchJudged(bench, judged);
@@ -996,6 +1079,7 @@ const app = createApp(
           ...(autonomy
             ? [autonomyRoutes({ deps: autonomy, publicUrl: config.PONO_PUBLIC_URL })]
             : []),
+          ...(steps ? [stepsRoutes({ deps: steps, publicUrl: config.PONO_PUBLIC_URL })] : []),
           ...(secrets ? [secretsRoutes({ deps: secrets, publicUrl: config.PONO_PUBLIC_URL })] : []),
           ...(library ? [libraryRoutes({ deps: library, publicUrl: config.PONO_PUBLIC_URL })] : []),
           ...(tools ? [toolsRoutes({ deps: tools, publicUrl: config.PONO_PUBLIC_URL })] : []),
@@ -1059,6 +1143,7 @@ const app = createApp(
               members,
               inbox,
               autonomy,
+              steps,
               ...(privacy
                 ? {
                     privacy: {

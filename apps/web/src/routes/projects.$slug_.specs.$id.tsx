@@ -13,6 +13,7 @@ import { usePageSearch } from '@/shell/usePageSearch.ts';
 import { Markdown } from '@/works/Markdown.tsx';
 import { Facts } from '@/works/Facts.tsx';
 import { Criteria, Score } from '@/specs/Criteria.tsx';
+import { seriousOf, StepResults } from '@/specs/Steps.tsx';
 import { Review } from '@/specs/Review.tsx';
 import { answersOf, notedText, useDecision, type Answer } from '@/specs/useDecision.ts';
 import { usePreview } from '@/specs/usePreview.ts';
@@ -129,13 +130,15 @@ function SpecPage() {
 
   const brand = BRANDS[spec.agent]!;
   const { canYes, canChange, changeFirst, doubts } = answersOf(spec);
+  const serious = seriousOf(spec);
+  const failing = doubts.length + serious.length > 0 && canChange;
   const canAbandon = spec.state !== 'on_staging' && spec.state !== 'abandoned';
   const built = spec.lastWork !== null;
 
   const items: PageTab[] = built
     ? [
         { key: 'see', label: m.spec_tab_see() },
-        { key: 'checks', label: m.spec_tab_checks(), count: doubts.length },
+        { key: 'checks', label: m.spec_tab_checks(), count: doubts.length + serious.length },
         { key: 'request', label: m.spec_request() },
         { key: 'report', label: m.spec_tab_report() },
         { key: 'details', label: m.spec_tab_details() },
@@ -223,8 +226,14 @@ function SpecPage() {
         ) : (
           <>
             <Score spec={spec} />
-            {doubts.length && canChange ? (
+            {failing ? (
               <ul className="see">
+                {serious.slice(0, 3).map((finding) => (
+                  <li key={finding.title} className="ko">
+                    <Icon name="i-alert" />
+                    <span>{finding.title}</span>
+                  </li>
+                ))}
                 {doubts.slice(0, 3).map((item) => (
                   <li key={item.criterion} className={item.verdict === 'fail' ? 'ko' : undefined}>
                     <Icon name="i-alert" />
@@ -233,7 +242,7 @@ function SpecPage() {
                 ))}
               </ul>
             ) : null}
-            {doubts.length && canChange ? (
+            {failing ? (
               <button type="button" className="lnk" onClick={() => at.go({ tab: 'checks' })}>
                 {m.spec_see_checks()}
               </button>
@@ -419,7 +428,10 @@ function SpecPage() {
                   </div>
                 </section>
               </Pane>
-              <Pane on={tab === 'checks'}>{criteria}</Pane>
+              <Pane on={tab === 'checks'}>
+                {criteria}
+                <StepResults spec={spec} />
+              </Pane>
               <Pane on={tab === 'request'}>{request}</Pane>
               <Pane on={tab === 'report'}>
                 {spec.review ? (

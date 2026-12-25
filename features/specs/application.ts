@@ -1,4 +1,4 @@
-import type { CriterionVerdict } from '@pono/contracts';
+import type { CriterionVerdict, SpecStep, StepFinding } from '@pono/contracts';
 import { findProject } from '@pono/projects';
 import { AppError, recordJournal, withAccount, withSystem, type Database } from '@pono/platform';
 import {
@@ -22,13 +22,22 @@ import {
   type Gate,
   type SpecState,
 } from './domain.ts';
-import type { ChangedFiles, SpecBrief, SpecsAutonomy, SpecsWork, SpecWork } from './ports.ts';
+import type {
+  ChangedFiles,
+  SpecBrief,
+  SpecsAutonomy,
+  SpecsSteps,
+  SpecsWork,
+  SpecWork,
+} from './ports.ts';
 
 export interface SpecsDeps {
   db: Database;
   work: SpecsWork;
   /** The person's settings (spec 035); without them, Pono proposes and starts nothing itself. */
   autonomy?: SpecsAutonomy;
+  /** The project's checks (spec 050); without them, only the verifier runs, and it only tells. */
+  steps?: SpecsSteps;
   onFailure?: (code: string, error: unknown) => void;
   /** Pono just made the spec wait for the person (spec 027): one e-mail may go. Never awaited long. */
   onWaiting?: (event: { accountId: string; specId: string }) => Promise<unknown>;
@@ -98,6 +107,8 @@ export interface Spec {
   autostart: { at: Date | null; held: 'no_window' | 'budget' | null } | null;
   /** The separate verifier's verdict on the last delivery (spec 018). */
   verdict: SpecVerdict | null;
+  /** The other checks of the last delivery (spec 050). */
+  steps: SpecStep[];
   /** The review once on staging (spec 019). */
   review: SpecReview | null;
   proposedBy:
@@ -166,6 +177,8 @@ interface SpecRow {
   independent: boolean;
   ask: string | null;
   due: 'verify' | 'review' | null;
+  /** The checks the last delivery still has to go through, in order (spec 050). */
+  steps_left: string[];
   catching_up: boolean;
   /** The person decided on it at least once: from then on, it is not Pono's own work. */
   decided: boolean;
@@ -174,7 +187,7 @@ interface SpecRow {
 const COLUMNS = `s.id, s.project_id, s.account_id, p.slug, s.number, s.branch, s.title, s.request,
   s.criteria, s.tasks, s.agent, s.state, s.position, s.pr_number, s.pr_url, s.failure, s.created_at, s.updated_at, s.version,
   s.ci_retries, s.ci_red, s.proposed_by, s.proposed_member, s.loop_level, s.resume_at, s.resumes, s.autonomy, s.starts_at, s.held,
-  s.independent, s.ask, s.due, s.catching_up, s.not_before,
+  s.independent, s.ask, s.due, s.steps_left, s.catching_up, s.not_before,
   exists (select 1 from decisions d where d.spec_id = s.id) as decided`;
 
 export interface SpecVerdict {
@@ -206,6 +219,33 @@ async function verdictOf(db: Database, specId: string, works: readonly SpecWork[
   const pushed = works.find((w) => w.delivery?.state === 'pushed');
   if (live || (pushed && v.created_at < pushed.createdAt)) return null;
   return { state: v.state, items: v.items, workId: v.work_id, at: v.updated_at };
+}
+
+/** What the sessions of the checks found on the code as it is now, in the order they ran (050). */
+async function stepsOf(
+  db: Database,
+  specId: string,
+  works: readonly SpecWork[],
+): Promise<SpecStep[]> {
+  const live = works[0] && ['starting', 'running'].includes(works[0].state);
+  if (live) return [];
+  const pushed = works.find((w) => w.delivery?.state === 'pushed');
+  const found = await withSystem(db, (c) =>
+    c.query<Omit<SpecStep, 'at'> & { created_at: Date; updated_at: Date }>(
+      `select * from (select distinct on (step) step as id, state, findings, audited, created_at, updated_at
+         from step_runs where spec_id = $1 order by step, created_at desc) r order by created_at`,
+      [specId],
+    ),
+  );
+  return found.rows
+    .filter((r) => !pushed || r.created_at >= pushed.createdAt)
+    .map(({ id, state, findings, audited, updated_at }) => ({
+      id,
+      state,
+      findings,
+      audited,
+      at: updated_at.toISOString(),
+    }));
 }
 
 async function reviewOf(db: Database, specId: string): Promise<SpecReview | null> {
@@ -273,6 +313,7 @@ async function toSpec(deps: SpecsDeps, row: SpecRow): Promise<Spec> {
         ? { at: row.starts_at, held: row.held }
         : null,
     verdict,
+    steps: await stepsOf(deps.db, row.id, works),
     review: row.state === 'on_staging' ? await reviewOf(deps.db, row.id) : null,
     proposedBy: row.proposed_by,
     proposer: row.proposed_member ? ((await loginOf(deps.db, row.proposed_member)) ?? null) : null,
@@ -512,7 +553,8 @@ export async function decideSpec(
   const claimed = await withSystem(deps.db, async (c) => {
     const updated = await c.query(
       `update specs set state = $2, failure = null, resume_at = null, resumes = 0,
-         starts_at = null, held = null, not_before = null, due = null,
+         starts_at = null, held = null, not_before = null, due = null, steps_left = '{}',
+         ci_retries = case when $5::text is null then ci_retries else 0 end,
          ask = case when $7 and ask is not null then ask || E'\n\n' || $5::text else $5::text end,
          catching_up = case when $7 then catching_up else false end,
          request = case when $6::text is null then request else request || E'\n\n' || $6 end,
@@ -609,6 +651,7 @@ async function tellAgent(
       c.query(
         `update specs set catching_up = case when state = 'in_progress' then catching_up else false end,
            state = 'in_progress', failure = null, resume_at = null, resumes = 0, due = null,
+           steps_left = '{}', ci_retries = 0,
            ask = case when ask is null then $3 else ask || E'\n\n' || $3 end,
            updated_at = now(), version = version + 1 where id = $1 and version = $2`,
         [id, row.version, text],
@@ -840,7 +883,8 @@ async function pumpWaiting(deps: SpecsDeps, projectId: string): Promise<boolean>
     const found = await c.query<SpecRow>(
       `select ${COLUMNS} from specs s join projects p on p.id = s.project_id
        where s.project_id = $1 and ((s.state = 'in_progress' and s.ask is not null)
-         or (s.state = 'to_review' and (s.ci_red is not null or s.due = 'verify'))
+         or (s.state = 'to_review'
+           and (s.ci_red is not null or s.due = 'verify' or s.steps_left <> '{}'))
          or (s.state = 'on_staging' and s.due = 'review'))
        order by case when s.ask is not null then 0 when s.state = 'to_review' and s.ci_red is not null
          then 1 when s.due = 'verify' then 2 else 3 end, s.updated_at`,
@@ -855,11 +899,11 @@ async function pumpWaiting(deps: SpecsDeps, projectId: string): Promise<boolean>
         deps.onFailure?.('spec_change_failed', failed);
         await waiting(deps, row);
       }
+    } else if (row.state === 'to_review' && (row.due === 'verify' || row.steps_left.length)) {
+      await takeDue(deps.db, row.id, 'verify');
+      await nextCheck(deps, row.id);
     } else if (row.state === 'to_review' && row.ci_red) {
       await ciRed(deps, row, row.ci_red);
-    } else if (row.due === 'verify') {
-      if ((await takeDue(deps.db, row.id, 'verify')) && !(await verifySpec(deps, row)))
-        await waiting(deps, row);
     } else if (await takeDue(deps.db, row.id, 'review')) await reviewSpec(deps, row);
     if (await deps.work.busy(projectId)) return true;
   }
@@ -961,7 +1005,7 @@ export async function resumeQueues(deps: SpecsDeps): Promise<number> {
     const found = await c.query<{ project_id: string }>(
       `select distinct project_id from specs where state = 'validated'
          or (state = 'in_progress' and ask is not null)
-         or (state = 'to_review' and ci_red is not null) or due is not null`,
+         or (state = 'to_review' and (ci_red is not null or steps_left <> '{}')) or due is not null`,
     );
     return found.rows.map((r) => r.project_id);
   });
@@ -1303,8 +1347,8 @@ export async function workEnded(
       ...(delivery.prUrl ? { prUrl: delivery.prUrl } : {}),
     });
     await journal(deps.db, row, 'pono', 'spec.to_review', { pr: delivery.prNumber });
-    // The e-mail waits for the verdict when a verifier runs, to say it (spec 027).
-    if (!(await verifySpec(deps, row))) await waiting(deps, row);
+    // The e-mail waits for the end of the checks, to say what they found (specs 027, 050).
+    await startChecks(deps, row);
   } else if (
     row.state === 'in_progress' &&
     ended?.state === 'done' &&
@@ -1318,6 +1362,8 @@ export async function workEnded(
     );
     await setState(deps.db, row.id, { state: 'to_review' });
     await journal(deps.db, row, 'pono', 'spec.to_review', { pr: row.pr_number, unchanged: true });
+    // Sent back by the checks, it had nothing to change: the person is told now.
+    if (row.ci_retries) await waiting(deps, row);
   }
   // The agent stopped without delivering (a failure, nothing to push): the spec waits for the
   // person's « change » or « abandon » (spec 027). A usage limit is one only when Pono cannot start
@@ -1334,19 +1380,11 @@ export async function workEnded(
   await pump(deps, row.project_id);
 }
 
-/**
- * Starts the separate verifier on a delivered spec (spec 018); never blocks the review. True when
- * its verdict will come, now or once the agent is free (038).
- */
-async function verifySpec(deps: SpecsDeps, row: SpecRow): Promise<boolean> {
-  if (!deps.work.verify || !row.criteria.length) return false;
-  const login = await withSystem(deps.db, async (c) => {
-    const found = await c.query<{ login: string }>('select login from accounts where id = $1', [
-      row.account_id,
-    ]);
-    return found.rows[0]?.login;
-  });
-  if (!login) return false;
+type Started = 'running' | 'busy' | 'cannot';
+
+/** The separate verifier on a delivered spec (spec 018); it never blocks the person. */
+async function verifySpec(deps: SpecsDeps, row: SpecRow, login: string): Promise<Started> {
+  if (!deps.work.verify || !row.criteria.length) return 'cannot';
   const started = await deps.work
     .verify(
       { id: row.account_id, login },
@@ -1358,12 +1396,7 @@ async function verifySpec(deps: SpecsDeps, row: SpecRow): Promise<boolean> {
       },
     )
     .catch(() => null);
-  if (!started) {
-    // Another work began first: the verifier goes after it.
-    if (!(await deps.work.busy(row.project_id))) return false;
-    await setDue(deps.db, row.id, 'verify');
-    return true;
-  }
+  if (!started) return (await deps.work.busy(row.project_id)) ? 'busy' : 'cannot';
   await withSystem(deps.db, (c) =>
     c.query('insert into verdicts (spec_id, account_id, work_id) values ($1, $2, $3)', [
       row.id,
@@ -1371,7 +1404,192 @@ async function verifySpec(deps: SpecsDeps, row: SpecRow): Promise<boolean> {
       started.workId,
     ]),
   );
-  return true;
+  return 'running';
+}
+
+/** One check in a session of its own (spec 050). What could not run is said, never taken as passed. */
+async function runStep(
+  deps: SpecsDeps,
+  row: SpecRow,
+  login: string,
+  step: SpecsSteps['sessions'][number],
+): Promise<Started> {
+  const { steps, work } = deps;
+  if (!steps || !work.step || !row.pr_number) return 'cannot';
+  const started = await work
+    .step(
+      { id: row.account_id, login },
+      {
+        slug: row.slug,
+        specId: row.id,
+        step: step.id,
+        prNumber: row.pr_number,
+        dependencies: step.dependencies,
+        fallback: (await rulesOf(deps, row.project_id)).fallback,
+        prompt: (reads) => steps.prompt(step.id, briefOf(row), reads),
+      },
+    )
+    .catch((error: unknown) => {
+      deps.onFailure?.('step_failed', error);
+      return null;
+    });
+  if (!started && (await work.busy(row.project_id))) return 'busy';
+  const known = started && step.dependencies ? steps.known(started) : [];
+  await withSystem(deps.db, (c) =>
+    c.query(
+      `insert into step_runs (spec_id, account_id, step, work_id, state, findings, audited)
+       values ($1, $2, $3, $4, $5, $6, $7)`,
+      [
+        row.id,
+        row.account_id,
+        step.id,
+        started?.workId ?? null,
+        started ? 'running' : 'missed',
+        JSON.stringify(known ?? []),
+        known !== null,
+      ],
+    ),
+  );
+  return started ? 'running' : 'cannot';
+}
+
+const LOOK = 'look';
+
+/** A spec was just delivered: every check that is not off, one after the other. */
+async function startChecks(deps: SpecsDeps, row: SpecRow): Promise<void> {
+  const levels = await deps.steps?.levels(row.project_id);
+  const left = [LOOK, ...(deps.steps?.sessions ?? []).map((s) => s.id)].filter(
+    (id) => levels?.[id] !== 'off',
+  );
+  await withSystem(deps.db, (c) =>
+    c.query('update specs set steps_left = $2 where id = $1', [row.id, left]),
+  );
+  await nextCheck(deps, row.id);
+}
+
+/** Whether a check of the last delivery has not answered yet. */
+async function checking(deps: SpecsDeps, id: string): Promise<boolean> {
+  const works = await deps.work.works(id);
+  if ((await verdictOf(deps.db, id, works))?.state === 'running') return true;
+  return (await stepsOf(deps.db, id, works)).some((s) => s.state === 'running');
+}
+
+/** Runs the next check, or says what they found once none is left. Nothing once the person decided. */
+async function nextCheck(deps: SpecsDeps, id: string): Promise<void> {
+  for (;;) {
+    const row = await rowOf(deps.db, id);
+    if (!row) return;
+    if (row.state !== 'to_review') {
+      if (row.steps_left.length)
+        await withSystem(deps.db, (c) =>
+          c.query("update specs set steps_left = '{}' where id = $1", [id]),
+        );
+      return;
+    }
+    // One is still answering: its end calls back.
+    if (await checking(deps, id)) return;
+    const next = row.steps_left[0];
+    if (!next) return settleChecks(deps, row);
+    // Taken before it runs: two calls of the queue never run the same one.
+    const taken = await withSystem(deps.db, (c) =>
+      c.query('update specs set steps_left = steps_left[2:] where id = $1 and steps_left = $2', [
+        id,
+        row.steps_left,
+      ]),
+    );
+    if (!taken.rowCount) return;
+    const login = (await loginOf(deps.db, row.account_id)) ?? 'pono';
+    const step = deps.steps?.sessions.find((s) => s.id === next);
+    const started =
+      next === LOOK
+        ? await verifySpec(deps, row, login)
+        : step
+          ? await runStep(deps, row, login, step)
+          : 'cannot';
+    if (started === 'running') return;
+    if (started === 'busy') {
+      // Another work began first: this check goes after it.
+      await withSystem(deps.db, (c) =>
+        c.query('update specs set steps_left = $2 where id = $1', [id, row.steps_left]),
+      );
+      return setDue(deps.db, id, 'verify');
+    }
+  }
+}
+
+/**
+ * Every check answered (spec 050). What failed at a step that blocks goes back to the agent, all at
+ * once, as many times as the method allows; then, or when nothing failed, the person decides.
+ */
+async function settleChecks(deps: SpecsDeps, row: SpecRow): Promise<void> {
+  const levels = (await deps.steps?.levels(row.project_id)) ?? {};
+  const works = await deps.work.works(row.id);
+  const verdict = levels[LOOK] === 'block' ? await verdictOf(deps.db, row.id, works) : null;
+  const criteria = (verdict?.state === 'done' ? verdict.items : [])
+    .filter((item) => item.verdict === 'fail')
+    .map((item) => ({ text: row.criteria[item.criterion - 1] ?? '', reason: item.reason }));
+  const ran = (await stepsOf(deps.db, row.id, works)).filter(
+    (s) => s.state === 'done' && levels[s.id] === 'block',
+  );
+  const findings = ran.flatMap((s) => s.findings.filter((f) => f.severity === 'high'));
+  const failed = [
+    ...(criteria.length ? [LOOK] : []),
+    ...ran.filter((s) => s.findings.some((f) => f.severity === 'high')).map((s) => s.id),
+  ];
+  if (failed.length && deps.steps) {
+    const retries =
+      row.ci_red?.retries ??
+      (await deps.work.corrections?.(row.project_id, row.branch).catch(() => undefined)) ??
+      CORRECTIONS;
+    if (row.ci_retries < retries) {
+      const prompt = deps.steps.correction({
+        checks: row.ci_red?.failed ?? null,
+        criteria,
+        findings,
+      });
+      return correct(deps, row, { prompt, retries, red: row.ci_red, steps: failed });
+    }
+    await journal(deps.db, row, 'pono', 'spec.checks_failed', { steps: failed });
+  }
+  if (row.ci_red) await ciRed(deps, row, row.ci_red);
+  // Sent back by its red checks, the spec waits for nobody yet.
+  if ((await rowOf(deps.db, row.id))?.state === 'to_review') await waiting(deps, row);
+}
+
+/** When the branch's method cannot be read. */
+const CORRECTIONS = 2;
+
+/** A check's session answered (spec 050): what it found is kept, then the next check runs. */
+export async function stepAnswered(
+  deps: SpecsDeps,
+  answered: { workId: string; specId: string; step: string; text: string | null },
+): Promise<void> {
+  const { steps } = deps;
+  const row = await rowOf(deps.db, answered.specId);
+  if (!row || !steps) return;
+  const said = answered.text === null ? null : steps.read(answered.text);
+  const high = await withSystem(deps.db, async (c) => {
+    const kept = await c.query<{ id: string; findings: StepFinding[] }>(
+      "select id, findings from step_runs where work_id = $1 and spec_id = $2 and state = 'running'",
+      [answered.workId, row.id],
+    );
+    const run = kept.rows[0];
+    if (!run) return null;
+    const findings = steps.together(run.findings, said ?? []);
+    await c.query(
+      'update step_runs set state = $2, findings = $3, updated_at = now() where id = $1',
+      [run.id, said ? 'done' : 'unreadable', JSON.stringify(findings)],
+    );
+    return findings.filter((f) => f.severity === 'high').length;
+  });
+  if (high === null) return;
+  await journal(deps.db, row, 'pono', 'spec.step_done', {
+    step: answered.step,
+    high,
+    readable: said !== null,
+  });
+  await nextCheck(deps, row.id);
+  await pump(deps, row.project_id);
 }
 
 /** The verifier answered (spec 018): its verdict is kept; the journal keeps only the counts. */
@@ -1393,8 +1611,6 @@ export async function verdictGiven(
     ),
   );
   if (!updated.rowCount) return;
-  // A red CI that came while the verifier ran is handled now that the agent is free.
-  if (row.ci_red) await ciRed(deps, row, row.ci_red);
   const count = (v: string) => (verified.items ?? []).filter((i) => i.verdict === v).length;
   await journal(deps.db, row, 'pono', 'spec.verified', {
     pass: count('pass'),
@@ -1402,7 +1618,8 @@ export async function verdictGiven(
     unclear: count('unclear'),
     readable: Boolean(verified.items),
   });
-  if (row.state === 'to_review') await waiting(deps, row);
+  // The next check, or the end of them: a red CI that came meanwhile is handled there.
+  await nextCheck(deps, row.id);
   await pump(deps, row.project_id);
 }
 
@@ -1430,6 +1647,7 @@ export async function checksFailed(
     return found.rows[0];
   });
   if (!row || row.state !== 'to_review') return;
+  if (deps.steps && !(await deps.steps.redGoesBack(row.project_id, event.failed))) return;
   await ciRed(deps, row, { failed: event.failed, retries: event.retries });
 }
 
@@ -1438,8 +1656,12 @@ async function ciRed(
   row: SpecRow,
   red: { failed: string[]; retries: number },
 ): Promise<void> {
-  // The verifier is running: the red CI waits for its end (no polling, its end calls back).
-  if (await deps.work.busy(row.project_id)) {
+  // The checks are running: the red CI waits for their end (no polling, their end calls back).
+  if (
+    row.steps_left.length ||
+    (await deps.work.busy(row.project_id)) ||
+    (await checking(deps, row.id))
+  ) {
     await withSystem(deps.db, (c) =>
       c.query('update specs set ci_red = $2 where id = $1', [row.id, JSON.stringify(red)]),
     );
@@ -1455,6 +1677,15 @@ async function ciRed(
     await journal(deps.db, row, 'pono', 'spec.ci_red', { retries: row.ci_retries });
     return;
   }
+  await correct(deps, row, { prompt: ciPrompt(red.failed), retries: red.retries, red, steps: [] });
+}
+
+/** The agent goes on, on the same branch, with what the checks found. Counted: never without end. */
+async function correct(
+  deps: SpecsDeps,
+  row: SpecRow,
+  what: { prompt: string; retries: number; red: SpecRow['ci_red']; steps: string[] },
+): Promise<void> {
   const works = await deps.work.works(row.id);
   const last = works[0];
   const claimed = await withSystem(deps.db, async (c) => {
@@ -1477,25 +1708,29 @@ async function ciRed(
     await deps.work.continue(
       { id: row.account_id, login },
       last.id,
-      ciPrompt(red.failed),
+      what.prompt,
       briefOf(row),
       await linkedAgent(deps, row),
     );
     await journal(deps.db, row, 'pono', 'spec.ci_retry', {
       retry: row.ci_retries + 1,
-      of: red.retries,
+      of: what.retries,
+      ...(what.steps.length ? { steps: what.steps } : {}),
     });
   } catch (error) {
     const busy = codeOf(error) === 'work_busy';
     await setState(deps.db, row.id, { state: 'to_review', failure: busy ? null : codeOf(error) });
-    // Another work began first: the red CI is seen again at its end, this retry not counted.
+    // Another work began first: this is seen again at its end, and this retry is not counted.
     if (busy)
       await withSystem(deps.db, (c) =>
-        c.query('update specs set ci_red = $2, ci_retries = ci_retries - 1 where id = $1', [
-          row.id,
-          JSON.stringify(red),
-        ]),
+        c.query(
+          `update specs set ci_red = $2, ci_retries = ci_retries - 1,
+             due = case when $3 then 'verify' else due end where id = $1`,
+          [row.id, what.red ? JSON.stringify(what.red) : null, what.steps.length > 0],
+        ),
       );
+    // It could not go on: the person decides, with what the checks found.
+    else if (what.steps.length) await waiting(deps, row);
   }
 }
 

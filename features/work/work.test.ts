@@ -43,6 +43,7 @@ import {
   specLooksClosed,
   startJudge,
   startReview,
+  startStep,
 } from './index.ts';
 import { ableAgent } from './works.ts';
 
@@ -269,6 +270,15 @@ function fakeBridge() {
         sessionUpdate: 'agent_message_chunk',
         content: { type: 'text', text: '{"A": {"design": 8}}' },
       });
+      finishPrompt('end_turn');
+    } else if (
+      msg.method === 'session/prompt' &&
+      JSON.stringify(msg.params).includes('You check the security')
+    ) {
+      // One check of a spec (050): it answers and ends, unless the test speaks for it.
+      promptId = msg.id ?? null;
+      if (JSON.stringify(msg.params).includes('Take your time')) return;
+      update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: '[]' } });
       finishPrompt('end_turn');
     } else if (
       msg.method === 'session/prompt' &&
@@ -1766,6 +1776,71 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
       expect(reviewText).toContain('--- DECISIONS.md');
       expect(git.prs.length).toBe(prsBefore);
       delete deps.onReviewed;
+
+      // A check of the engineering steps (050: C5, C8): one more separate session, in an empty
+      // folder, that reads the change as the code host tells it, and what the package manager says.
+      const answers: unknown[] = [];
+      deps.onStep = async (step) => void answers.push(step);
+      const files = deps.changes!.code.files;
+      deps.changes!.code.files = async () => ({
+        files: [{ path: 'src/a.ts', state: 'changed', added: 1, removed: 0, patch: '+const a' }],
+        more: false,
+      });
+      const inHost = hosts.host.run;
+      hosts.host.run = async (id, command, timeout) =>
+        command.includes('audit')
+          ? { exitCode: 1, stdout: '{"vulnerabilities":{}}\n', stderr: '' }
+          : inHost(id, command, timeout);
+      const check = (words: string) =>
+        startStep(
+          deps,
+          { id: pia.account.id, login: 'pia' },
+          {
+            slug: 'shop',
+            specId,
+            step: 'safety',
+            prNumber: 1,
+            dependencies: true,
+            fallback: false,
+            prompt: ({ files: read, dependencies }) =>
+              `You check the security. ${words} ${read[0]?.patch} ${dependencies}`,
+          },
+        );
+      const checked = await check('Now.');
+      expect(checked?.dependencies).toBe('{"vulnerabilities":{}}');
+      await until(async () => answers.length === 1, 'check');
+      expect(answers[0]).toEqual({ workId: checked!.workId, specId, step: 'safety', text: '[]' });
+      const checkSession = agents.received.filter((m) => m.msg?.method === 'session/new').at(-1)!;
+      expect(checkSession.msg!.params).toMatchObject({
+        cwd: `${hosts.host.base.home}/step`,
+        mcpServers: [],
+      });
+      const checkAsked = agents.received.filter((m) => m.msg?.method === 'session/prompt').at(-1)!;
+      expect(JSON.stringify(checkAsked.msg!.params)).toContain('+const a');
+
+      // Pono restarts while it reads: the session is taken up again, still knows what it answers
+      // to, and delivers nothing.
+      const slow = await check('Take your time.');
+      const promptOf = async () =>
+        (await db.query('select prompt_rpc_id from works where id = $1', [slow!.workId])).rows[0]
+          .prompt_rpc_id !== null;
+      await until(promptOf, 'the prompt');
+      // One at a time: a second check cannot start now.
+      expect(await check('Now.')).toBeNull();
+      forgetSessions();
+      agents.update({
+        sessionUpdate: 'agent_message_chunk',
+        content: { type: 'text', text: '[{"title":"Leak"}]' },
+      });
+      agents.finishPrompt('end_turn');
+      expect(await resumeWorks(deps)).toEqual({ reattached: 1, interrupted: 0 });
+      await until(async () => answers.length === 2, 'check after a restart');
+      expect(answers[1]).toMatchObject({ workId: slow!.workId, step: 'safety' });
+      expect((answers[1] as { text: string }).text).toContain('Leak');
+      expect(git.prs.length).toBe(prsBefore);
+      hosts.host.run = inHost;
+      deps.changes!.code.files = files;
+      delete deps.onStep;
       // A revoked pass: the tool refuses (the sandbox stopped).
       await send(pia.cookie, '/v1/projects/shop/sandbox/stop');
       expect(
@@ -1773,7 +1848,7 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
       ).toBe(401);
       agents.state.mcp = false;
       delete deps.camera;
-    }, 60_000);
+    }, 90_000);
 
     it('keeps ten database branches at most per project (C6)', async () => {
       const ola = await project('ola');

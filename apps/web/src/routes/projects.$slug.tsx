@@ -13,6 +13,7 @@ import { HelpCard } from '@/members/HelpCard.tsx';
 import { PeopleCard } from '@/members/PeopleCard.tsx';
 import * as m from '@/paraglide/messages.js';
 import { AutonomyCard } from '@/projects/AutonomyCard.tsx';
+import { ChecksCard } from '@/projects/ChecksCard.tsx';
 import { DeleteCard } from '@/projects/DeleteCard.tsx';
 import { FailedCard } from '@/projects/FailedCard.tsx';
 import { HandoverCard } from '@/projects/HandoverCard.tsx';
@@ -309,6 +310,7 @@ function ProjectSheet() {
           <div className="stack">
             <PeopleCard slug={slug} />
             <AutonomyCard slug={slug} />
+            <ChecksCard slug={slug} />
             <HandoverCard
               slug={slug}
               name={project.name}

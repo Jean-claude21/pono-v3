@@ -318,6 +318,44 @@ export const SpecReview = z.object({
 });
 export type SpecReview = z.infer<typeof SpecReview>;
 
+/** How far a check goes (spec 050): it does not run, it only tells, or a failure goes back to the agent. */
+export const STEP_LEVELS = ['off', 'warn', 'block'] as const;
+export type StepLevel = (typeof STEP_LEVELS)[number];
+export const StepFinding = z.object({
+  /** `high`: someone can use it now; `low`: worth knowing. */
+  severity: z.enum(['high', 'low']),
+  title: z.string(),
+  file: z.string().nullable(),
+  why: z.string(),
+});
+export type StepFinding = z.infer<typeof StepFinding>;
+/** What a step of the checks found on the last delivery of a spec. `missed`: it could not run. */
+export const SpecStep = z.object({
+  id: z.string(),
+  state: z.enum(['running', 'done', 'unreadable', 'missed']),
+  findings: z.array(StepFinding),
+  /** False when the package manager could not tell the known weaknesses. */
+  audited: z.boolean(),
+  at: z.string(),
+});
+export type SpecStep = z.infer<typeof SpecStep>;
+const StepLevels = z.record(z.string(), z.enum(STEP_LEVELS));
+/** `GET` and `PUT /v1/projects/:slug/steps` (spec 050). */
+export const StepsResponse = z.object({
+  steps: z.array(z.object({ id: z.string(), level: z.enum(STEP_LEVELS) })),
+  /** Null once a step was changed by hand. */
+  model: z.string().nullable(),
+  models: z.array(z.object({ id: z.string(), levels: StepLevels })),
+  /** An imported repository runs its own checks: Pono does not rewrite them. */
+  ownChecks: z.boolean(),
+});
+export type StepsResponse = z.infer<typeof StepsResponse>;
+export const StepsChange = z.union([
+  z.strictObject({ model: z.string() }),
+  z.strictObject({ levels: StepLevels.refine((l) => Object.keys(l).length > 0) }),
+]);
+export type StepsChange = z.infer<typeof StepsChange>;
+
 /** An autonomous work window (spec 035): days (1 Monday … 7 Sunday) and full hours, never named. */
 export const AutonomyWindow = z.object({
   days: z
@@ -401,6 +439,8 @@ export const SpecResponse = z.object({
   notBefore: z.string().nullable().default(null),
   /** The separate verifier's last verdict (spec 018). */
   verdict: SpecVerdict.nullable().default(null),
+  /** The other checks of the last delivery that ran in a session of their own (spec 050). */
+  steps: z.array(SpecStep).default([]),
   /** The review once on staging (spec 019), and the next spec it proposed. */
   review: SpecReview.nullable().default(null),
   /** Who proposed the spec: the person (through the assistant or the console) or a review. */
