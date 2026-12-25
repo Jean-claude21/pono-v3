@@ -768,6 +768,32 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
     expect((await ask({ remove: true })).text).toContain('Not done');
   });
 
+  it('reads and changes the default tools from the chat (046: C8)', async () => {
+    const kim = await person('kim', 'bakery');
+    const { tokens } = await connect(kim.cookie);
+    const ask = async (args: Record<string, unknown>) => {
+      const said = await call(tokens.access_token, 'choose_tool', args);
+      return { text: said.content[0]!.text!, refused: said.isError === true };
+    };
+    expect((await ask({})).text).toContain('stack is empty');
+    // By the tool's name, before its account is linked.
+    expect((await ask({ category: 'audience', account: 'stats' })).text).toContain(
+      'not linked yet',
+    );
+    await console_(kim.cookie, '/v1/tools', { kind: 'stats', key: 'key-of-kim', label: 'Mine' });
+    expect((await ask({})).text).toContain('say where in the account');
+    expect((await ask({ category: 'audience', account: 'mine', place: 'blog' })).text).toMatch(
+      /Done\.\n[^]*\(Mine, Blog\)/,
+    );
+    expect((await ask({ category: 'audience', account: 'mine', place: 'moon' })).refused).toBe(
+      true,
+    );
+    expect((await ask({ category: 'audience', account: 'Nobody' })).refused).toBe(true);
+    // The project that exists did not move.
+    expect((await ask({ project: 'bakery', category: 'audience' })).text).not.toContain('used now');
+    expect((await ask({ category: 'audience', remove: true })).text).toContain('stack is empty');
+  });
+
   it('opens a server to the agent and answers its requests from the chat (048: C10)', async () => {
     const noa = await person('noa', 'pottery');
     const { tokens } = await connect(noa.cookie);

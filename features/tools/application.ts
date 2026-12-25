@@ -478,7 +478,14 @@ export async function projectTools(
   const sites = rows.some((r) => GIVES[r.category]?.bell)
     ? ((await deps.addresses?.(project.id)) ?? {})
     : {};
+  const misses = await withAccount(deps.db, person.id, (c) =>
+    c.query<ProjectToolsResponse['missed'][number]>(
+      'select category, kind, problem from stack_misses where project_id = $1',
+      [project.id],
+    ),
+  );
   return {
+    missed: misses.rows.filter((r) => !rows.some((chosen) => chosen.category === r.category)),
     choices: TOOL_CATEGORIES.flatMap((category) => {
       const row = rows.find((r) => r.category === category);
       return row
@@ -533,6 +540,10 @@ export async function saveChoice(
         choice.page ?? null,
       ],
     );
+    await c.query('delete from stack_misses where project_id = $1 and category = $2', [
+      project.id,
+      category,
+    ]);
     await recordJournal(c, {
       accountId: person.id,
       actor: person.login,

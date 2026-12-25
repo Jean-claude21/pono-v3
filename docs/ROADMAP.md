@@ -182,7 +182,7 @@ outils rangés par rôle. Schéma : `pono-strategie/v3/usine-pono.html`. Les éc
 | Spec                  | Contenu                                                                          | État |
 | --------------------- | -------------------------------------------------------------------------------- | ---- |
 | 045 tool-roles        | un outil remplit plusieurs rôles ; un seul déroulement ; choix par le chat       | ✅   |
-| 046 tool-stacks       | « Ma pile » : ses outils par défaut, repris par chaque projet (écran : maquette) | ⏳   |
+| 046 tool-stacks       | « Ma pile » : ses outils par défaut, repris par chaque projet (écran : maquette) | ✅   |
 | 047 app-payments      | le paiement de l'application comme un rôle : Moneroo et Stripe                   | ✅   |
 | 048 any-mcp           | brancher n'importe quel MCP : lire, écrire, supprimer ; par projet               | ✅   |
 | 048b mcp-sign-in      | les serveurs MCP qui n'acceptent qu'une page de connexion (OAuth)                | ⏳   |

@@ -23,6 +23,7 @@ export {
   type ProjectAudience,
   type ProjectHosting,
 } from './facts.ts';
+export { clearStack, readStack, setStack, stackDatabase, takeStack } from './stack.ts';
 export { databaseMove, takeDatabases, type DatabaseMove } from './move.ts';
 export { agentTools, callAgentTool, setAgentReads } from './agent.ts';
 export { anyServer } from './any-server.ts';

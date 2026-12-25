@@ -1,5 +1,11 @@
 import { Hono } from 'hono';
-import type { ProjectServersResponse, ProjectToolsResponse, ToolsResponse } from '@pono/contracts';
+import type {
+  ProjectServersResponse,
+  ProjectToolsResponse,
+  StackResponse,
+  ToolsResponse,
+} from '@pono/contracts';
+import { clearStack, readStack, setStack, takeStack } from './stack.ts';
 import { requireSession, sameOrigin, type AccountEnv } from '@pono/accounts';
 import { AppError } from '@pono/platform';
 import {
@@ -29,6 +35,8 @@ export function toolsRoutes({ deps, publicUrl }: ToolsRoutesOptions): Hono<Accou
   for (const path of [
     '/v1/tools',
     '/v1/tools/*',
+    '/v1/stack',
+    '/v1/stack/*',
     '/v1/projects/:slug/tools',
     '/v1/projects/:slug/tools/*',
     '/v1/projects/:slug/servers',
@@ -62,6 +70,16 @@ export function toolsRoutes({ deps, publicUrl }: ToolsRoutesOptions): Hono<Accou
     return c.body(null, 204);
   });
 
+  app.get('/v1/stack', async (c) => c.json<StackResponse>(await readStack(deps, c.get('account'))));
+  app.put('/v1/stack/:category', async (c) => {
+    await setStack(deps, c.get('account'), category(c.req.param('category')), await body(c));
+    return c.body(null, 204);
+  });
+  app.delete('/v1/stack/:category', async (c) => {
+    await clearStack(deps, c.get('account'), category(c.req.param('category')));
+    return c.body(null, 204);
+  });
+
   app.get('/v1/projects/:slug/tools', async (c) =>
     c.json<ProjectToolsResponse>(await projectTools(deps, c.get('account'), c.req.param('slug'))),
   );
@@ -84,6 +102,11 @@ export function toolsRoutes({ deps, publicUrl }: ToolsRoutesOptions): Hono<Accou
       category(c.req.param('category')),
       on,
     );
+    return c.body(null, 204);
+  });
+  // The stack's tool for one need, tried again (spec 046).
+  app.post('/v1/projects/:slug/tools/:category/stack', async (c) => {
+    await takeStack(deps, c.get('account'), c.req.param('slug'), category(c.req.param('category')));
     return c.body(null, 204);
   });
   app.delete('/v1/projects/:slug/tools/:category', async (c) => {

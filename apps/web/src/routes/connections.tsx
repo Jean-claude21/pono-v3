@@ -13,7 +13,9 @@ import { getLocale } from '@/paraglide/runtime.js';
 import { Shell } from '@/shell/Shell.tsx';
 import { Pane, pageSearch, tabOf, type PageTab } from '@/shell/Tabs.tsx';
 import { usePageSearch } from '@/shell/usePageSearch.ts';
+import { StackPane } from '@/tools/StackPane.tsx';
 import { ToolsPane } from '@/tools/ToolsPane.tsx';
+import { useStack } from '@/tools/useStack.ts';
 import { useTools } from '@/tools/useTools.ts';
 import { AssistantsCard, type AssistantsList } from '@/account/AssistantsCard.tsx';
 
@@ -99,6 +101,8 @@ function Connections() {
   const { agents, assistants } = Route.useLoaderData();
   const at = usePageSearch(Route.useSearch());
   const read = useTools();
+  const stack = useStack();
+  const [wanted, setWanted] = useState<{ kind: string } | null>(null);
   const items: PageTab[] = [
     ...(assistants
       ? [
@@ -114,6 +118,7 @@ function Connections() {
       label: m.nav_agents(),
       count: agents.filter((a) => a.connectedAt).length,
     },
+    { key: 'stack', label: m.connections_stack(), count: stack.stack?.length ?? 0 },
     { key: 'tools', label: m.connections_tools(), count: read.tools?.accounts.length ?? 0 },
   ];
   const tab = tabOf(at.tab, items);
@@ -140,8 +145,19 @@ function Connections() {
         <p className="st-note">{m.agents_safety()}</p>
         {agents.some((a) => a.connectedAt) ? <p className="st-note">{m.agents_limit()}</p> : null}
       </Pane>
+      <Pane on={tab === 'stack'}>
+        <StackPane
+          read={read}
+          own={stack}
+          shown={tab === 'stack'}
+          onLink={(kind) => {
+            setWanted({ kind });
+            at.go({ tab: 'tools' });
+          }}
+        />
+      </Pane>
       <Pane on={tab === 'tools'}>
-        <ToolsPane read={read} />
+        <ToolsPane read={read} wanted={wanted} />
       </Pane>
     </Shell>
   );

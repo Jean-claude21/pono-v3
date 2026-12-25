@@ -965,6 +965,23 @@ export const ToolsResponse = z.object({
 });
 export type ToolsResponse = z.infer<typeof ToolsResponse>;
 
+/** `GET /v1/stack`: the person's default tool for each need, taken by every project they create (046). */
+export const StackResponse = z.object({
+  stack: z.array(
+    z.object({
+      category: ToolCategory,
+      kind: z.string(),
+      /** What a new project would use today; null when something is missing. */
+      tool: z.string().nullable(),
+      place: z.string().nullable(),
+      sender: z.string().nullable(),
+      /** What the person still has to do: link an account, or say which one, where, or from whom. */
+      needs: z.enum(['link', 'account', 'place', 'sender']).nullable(),
+    }),
+  ),
+});
+export type StackResponse = z.infer<typeof StackResponse>;
+
 /** `GET /v1/projects/:slug/tools`: the account used in each category that has one. */
 export const ProjectToolsResponse = z.object({
   choices: z.array(
@@ -990,6 +1007,8 @@ export const ProjectToolsResponse = z.object({
       agentReads: z.boolean(),
     }),
   ),
+  /** What the person's stack proposed at the creation and could not give, with the reason (046). */
+  missed: z.array(z.object({ category: ToolCategory, kind: z.string(), problem: z.string() })),
 });
 export type ProjectToolsResponse = z.infer<typeof ProjectToolsResponse>;
 

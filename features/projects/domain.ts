@@ -67,7 +67,8 @@ export const NewProject = z.object({
   phases: z.array(PhaseInput).max(12).optional(),
   /** What the repository starts from (spec 023): Pono's application starter, or nothing. */
   starter: z.enum(['app', 'none']).default('app'),
-  database: OwnDatabase.optional(),
+  /** Null: Pono's. Nothing said: the person's stack decides (spec 046). */
+  database: OwnDatabase.nullish(),
 });
 export type NewProject = z.infer<typeof NewProject>;
 
@@ -122,7 +123,7 @@ export const ImportProject = z.object({
     .regex(/^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/)?[A-Za-z0-9._-]{1,100}$/),
   idea: z.string().trim().max(500).default(''),
   method: z.string().trim().max(40).optional(),
-  database: OwnDatabase.optional(),
+  database: OwnDatabase.nullish(),
 });
 export type ImportProject = z.infer<typeof ImportProject>;
 

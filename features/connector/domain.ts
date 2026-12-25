@@ -16,6 +16,7 @@ import {
   type ProjectServersResponse,
   type ProjectToolsResponse,
   type ToolCategory,
+  type StackResponse,
   type ToolsResponse,
   Measure,
   MeasuresResponse,
@@ -373,7 +374,7 @@ export const TOOLS = [
         database: {
           type: 'object',
           description:
-            "Only when the person wants the project's databases on their own account (frame_project lists them): its tool and place ids. Left out, Pono hosts them. It cannot change later.",
+            "Only when the person wants the project's databases on their own account (frame_project lists them): its tool and place ids. tool 'pono': Pono hosts them. Left out: the person's stack decides (choose_tool), Pono's when it says nothing. It cannot change later.",
           properties: { tool: { type: 'string' }, place: { type: 'string' } },
           required: ['tool'],
         },
@@ -465,13 +466,21 @@ export const TOOLS = [
   {
     name: 'choose_tool',
     description:
-      "Which of the person's linked accounts a project uses for one need: hosting, email, payment, errors, audience. Without an account, lists the accounts that can serve and where they put things. With one, chooses it; remove stops using it. Only on the person's word in this conversation. An account is linked in the console, never here: no key in the chat. Databases are chosen when the project is created, then moved with handover.",
+      "Which of the person's linked accounts a project uses for one need: hosting, email, payment, errors, audience. Without a project: the person's own default tools, their stack, which every project they create takes; no existing project moves. Without an account, lists the accounts that can serve and where they put things. With one, chooses it; remove stops using it. Only on the person's word in this conversation. An account is linked in the console, never here: no key in the chat. Databases are chosen when the project is created, then moved with handover.",
     inputSchema: {
       type: 'object',
       properties: {
         project: { type: 'string', description: "The project's name or slug." },
-        category: { type: 'string', enum: TOOL_CATEGORIES.filter((c) => c !== 'database') },
-        account: { type: 'string', description: 'The linked account, by its name or its id.' },
+        category: {
+          type: 'string',
+          enum: TOOL_CATEGORIES,
+          description: 'database: for the stack only.',
+        },
+        account: {
+          type: 'string',
+          description:
+            'The linked account, by its name or its id; for the stack, also a tool not linked yet, by its name.',
+        },
         place: {
           type: 'string',
           description: 'Where in it, by name or id; needed only when there are several.',
@@ -480,9 +489,11 @@ export const TOOLS = [
           type: 'string',
           description: 'For email: the address the application sends from.',
         },
-        remove: { type: 'boolean', description: 'True: the project stops using its tool.' },
+        remove: {
+          type: 'boolean',
+          description: 'True: the project, or the stack, stops using its tool.',
+        },
       },
-      required: ['project', 'category'],
     },
   },
   {
@@ -1551,6 +1562,49 @@ export function toolOptionsText(
       : []),
     `Pono knows ${kinds.join(', ')} for this. The person links an account in the console: ${link}.`,
   ].join('\n');
+}
+
+const STACK_NEEDS: Record<NonNullable<StackResponse['stack'][number]['needs']>, string> = {
+  link: 'not linked yet',
+  account: 'several accounts: say which',
+  place: 'say where in the account',
+  sender: 'say the address the application sends from',
+};
+
+/** The person's default tools, and what each still needs (spec 046). */
+export function stackText(tools: ToolsResponse, { stack }: StackResponse, link: string): string {
+  const nameOf = (kind: string) => tools.kinds.find((k) => k.id === kind)?.name ?? kind;
+  return [
+    stack.length
+      ? "The person's stack, taken by every project they create:"
+      : "The person's stack is empty: a new project starts without outside tools.",
+    ...stack.map((s) => {
+      const account = tools.accounts.find((a) => a.id === s.tool);
+      const place = account?.places.find((p) => p.id === s.place)?.name;
+      return `- ${TOOL_CATEGORY[s.category]}: ${nameOf(s.kind)}${account ? ` (${[account.label, s.sender ?? place].filter(Boolean).join(', ')})` : ''}${s.needs ? `, ${STACK_NEEDS[s.needs]}` : ''}`;
+    }),
+    `The person sees and changes it in the console too: ${link}.`,
+  ].join('\n');
+}
+
+/** What a project just created took from the stack, and what it could not (spec 046). */
+export function takenText(
+  tools: ToolsResponse,
+  { choices, missed }: ProjectToolsResponse,
+  why: (problem: string) => string,
+): string[] {
+  const nameOf = (kind: string) => tools.kinds.find((k) => k.id === kind)?.name ?? kind;
+  const taken = choices.map((c) => {
+    const kind = tools.accounts.find((a) => a.id === c.tool)?.kind ?? '';
+    return `${TOOL_CATEGORY[c.category]}: ${nameOf(kind)}`;
+  });
+  return [
+    ...(taken.length ? [`From the person's stack: ${taken.join('; ')}.`] : []),
+    ...missed.map(
+      (x) =>
+        `Not taken from the stack: ${nameOf(x.kind)} for ${TOOL_CATEGORY[x.category]}, ${why(x.problem)}.`,
+    ),
+  ];
 }
 
 const clip = (text: string, max: number) =>
