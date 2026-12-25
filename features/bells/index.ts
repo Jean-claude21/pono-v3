@@ -11,6 +11,7 @@ export {
   readWakeUps,
   removeBell,
   replaceAddress,
+  pruneArrivals,
   tally,
   writeBell,
 } from './application.ts';

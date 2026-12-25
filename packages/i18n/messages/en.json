@@ -1921,7 +1921,7 @@
   "arrivals_why_no_agent": "Pono could not prepare the card. Check that an agent is connected, then try again.",
   "arrivals_why_full": "Three cards from outside are already open. This one follows as soon as there is room.",
   "arrivals_why_card": "Pono prepared spec {number}.",
-  "arrivals_why_agent": "The agent went on with spec {number}, with these words.",
+  "arrivals_why_agent": "Passed to the agent of spec {number}, which goes on in the same branch.",
   "arrivals_see_spec": "See spec {number}",
   "inbox_kind_ring": "A tool tells you",
   "board_from_issue": "From an issue",

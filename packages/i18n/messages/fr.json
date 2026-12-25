@@ -1921,7 +1921,7 @@
   "arrivals_why_no_agent": "Pono n’a pas pu préparer la carte. Vérifie qu’un agent est relié, puis réessaie.",
   "arrivals_why_full": "Trois cartes venues de l’extérieur sont déjà ouvertes. Celle-ci suivra dès qu’une place se libère.",
   "arrivals_why_card": "Pono a préparé la spec {number}.",
-  "arrivals_why_agent": "L’agent a repris la spec {number} avec ces mots.",
+  "arrivals_why_agent": "Transmise à l’agent de la spec {number}, qui continue sur la même branche.",
   "arrivals_see_spec": "Voir la spec {number}",
   "inbox_kind_ring": "Un outil te prévient",
   "board_from_issue": "Venue d’une issue",

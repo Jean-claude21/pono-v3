@@ -25,6 +25,7 @@ import {
   codeArrived,
   createBellsMemory,
   openArrivals,
+  pruneArrivals,
   tally,
   wakeUpRoutes,
   type BellsDeps,
@@ -285,7 +286,7 @@ describe.skipIf(!adminUrl)('what wakes Pono, on Postgres (049)', () => {
     expect(answers).toEqual([{ issue: 12, text: expect.stringContaining('001') }]);
     const [one, ...more] = (await ana.read()).arrivals;
     expect(more).toEqual([]);
-    expect(one).toMatchObject({ outcome: 'card', count: 2, spec: { number: '001' } });
+    expect(one).toMatchObject({ outcome: 'card', count: 1, spec: { number: '001' } });
     // Reopened once its spec ended: a new card.
     await end();
     await ana.issue();
@@ -346,6 +347,11 @@ describe.skipIf(!adminUrl)('what wakes Pono, on Postgres (049)', () => {
     await rings(slow.address, { text: 'Slow since 11:02' });
     expect(proposed).toHaveLength(1);
     expect((await ana.read()).arrivals[0]!.count).toBe(7);
+    // Changing the bell keeps what was counted.
+    await rings(slow.address, { text: 'Slow since 11:03' });
+    const changed = { name: 'Watch', ask: 'Find why it is slow', level: 'propose' };
+    await ana.call('PUT', `/bells/${slow.id}`, changed);
+    expect((await ana.read()).arrivals[0]!.count).toBe(8);
 
     const note = await ana.bell({ name: 'Log', level: 'note' });
     const tells = await ana.bell({ name: 'Form', level: 'signal' });
@@ -427,6 +433,15 @@ describe.skipIf(!adminUrl)('what wakes Pono, on Postgres (049)', () => {
       'card',
       'card',
     ]);
+  });
+
+  it('forgets after a month, on a day when nothing comes too, but never what is still open', async () => {
+    const ana = await person();
+    await ana.issue({ by: 'nobody' });
+    await ana.issue({ number: 13 });
+    clock += 31 * 24 * 3_600_000;
+    await pruneArrivals(deps);
+    expect((await ana.read()).arrivals.map((a) => a.outcome)).toEqual(['card']);
   });
 
   it('tells the person when it may not, or cannot, prepare a card', async () => {

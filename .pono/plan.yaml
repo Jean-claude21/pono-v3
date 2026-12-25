@@ -254,7 +254,7 @@ phases:
         state: todo
       - id: '049'
         name: 'wake-ups'
-        state: todo
+        state: done
       - id: '050'
         name: 'engineering-steps'
         state: todo

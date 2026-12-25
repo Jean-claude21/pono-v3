@@ -108,10 +108,11 @@ async function take(deps: BellsDeps, project: Project, coming: Coming): Promise<
         ),
       });
       if (!sorted) {
-        await c.query('update arrivals set count = count + 1, last_at = $2 where id = $1', [
-          before!.id,
-          now,
-        ]);
+        // An issue told again is the same issue: only a bell rings several times.
+        await c.query(
+          `update arrivals set count = count + (source = 'bell')::int, last_at = $2 where id = $1`,
+          [before!.id, now],
+        );
         return null;
       }
       // Waiting until its spec exists: cut there, it takes its place at the next one.
@@ -120,7 +121,8 @@ async function take(deps: BellsDeps, project: Project, coming: Coming): Promise<
         `insert into arrivals (project_id, account_id, source, bell_id, fingerprint, title, detail,
            url, author, outcome, reason, first_at, last_at, since)
          values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12, $12)
-         on conflict (project_id, fingerprint) do update set count = arrivals.count + 1,
+         on conflict (project_id, fingerprint) do update set
+           count = arrivals.count + (arrivals.source = 'bell')::int,
            title = excluded.title, detail = excluded.detail, bell_id = excluded.bell_id,
            outcome = excluded.outcome, reason = excluded.reason, last_at = excluded.last_at,
            since = excluded.since, spec_id = null, seen_at = null
@@ -142,7 +144,7 @@ async function take(deps: BellsDeps, project: Project, coming: Coming): Promise<
       );
       return { row: written.rows[0]!, card: sorted.outcome === 'card' };
     });
-    await prune(deps);
+    await pruneArrivals(deps);
     if (kept?.card) await makeCard(deps, kept.row);
     else if (kept?.row.outcome === 'told') await tell(deps, kept.row);
   });
@@ -425,16 +427,19 @@ export async function ring(
   }
 }
 
-/** At the hour: writes what was counted meanwhile, then listens anew. */
-export async function tally(deps: BellsDeps): Promise<null> {
-  const { memory } = deps;
-  const heard = [...memory.rung.values()].filter((one) => one.more > 0);
-  memory.rung.clear();
+/** Writes how often the same thing rang meanwhile, then hears it anew. */
+async function forget(
+  deps: BellsDeps,
+  which: (one: { projectId: string; bellId: string }) => boolean,
+): Promise<void> {
   const now = nowOf(deps);
-  for (const counts of [memory.minutes, memory.hours])
-    for (const [id, one] of counts) if (+now - one.from >= HOUR) counts.delete(id);
-  for (const [id, one] of memory.quiet) if (one.until <= +now) memory.quiet.delete(id);
-  if (!heard.length) return null;
+  const heard = [];
+  for (const [key, one] of deps.memory.rung)
+    if (which(one)) {
+      deps.memory.rung.delete(key);
+      if (one.more > 0) heard.push(one);
+    }
+  if (!heard.length) return;
   await withSystem(deps.db, async (c) => {
     for (const one of heard) {
       await c.query(
@@ -445,14 +450,23 @@ export async function tally(deps: BellsDeps): Promise<null> {
     }
   });
   for (const id of new Set(heard.map((one) => one.projectId))) deps.onMoved?.(id);
+}
+
+/** At the hour: writes what was counted meanwhile, then listens anew. */
+export async function tally(deps: BellsDeps): Promise<null> {
+  const { memory } = deps;
+  const now = nowOf(deps);
+  for (const counts of [memory.minutes, memory.hours])
+    for (const [id, one] of counts) if (+now - one.from >= HOUR) counts.delete(id);
+  for (const [id, one] of memory.quiet) if (one.until <= +now) memory.quiet.delete(id);
+  await forget(deps, () => true);
   return null;
 }
 
 /** A spec ended, or Pono may go further: what waited for a place takes it, the oldest first. */
 export async function bellsSettled(deps: BellsDeps, projectId: string): Promise<void> {
   // What comes again after its spec ended is a new thing.
-  for (const [key, one] of deps.memory.rung)
-    if (one.projectId === projectId) deps.memory.rung.delete(key);
+  await forget(deps, (one) => one.projectId === projectId);
   await inOrder(projectId, async () => {
     const rows = await withSystem(deps.db, async (c) => {
       const found = await c.query<ArrivalRow>(
@@ -468,7 +482,8 @@ export async function bellsSettled(deps: BellsDeps, projectId: string): Promise<
   });
 }
 
-async function prune(deps: BellsDeps): Promise<void> {
+/** Old arrivals go, at most once a day: when something comes, or with the journal's own cleaning. */
+export async function pruneArrivals(deps: BellsDeps): Promise<void> {
   const now = +nowOf(deps);
   if (now - deps.memory.prunedAt < 24 * HOUR) return;
   deps.memory.prunedAt = now;
@@ -617,15 +632,15 @@ export async function writeBell(
     });
     return row.id;
   });
-  hearAgain(deps, kept);
+  await hearAgain(deps, kept);
   deps.onMoved?.(project.id);
   return { id: kept, address: addressOf(deps, kept) };
 }
 
 /** Forgets what was known of a bell: its next ring is read with what the person wants now. */
-function hearAgain({ memory }: BellsDeps, id: string) {
-  memory.quiet.delete(id);
-  for (const [key, one] of memory.rung) if (one.bellId === id) memory.rung.delete(key);
+async function hearAgain(deps: BellsDeps, id: string): Promise<void> {
+  deps.memory.quiet.delete(id);
+  await forget(deps, (one) => one.bellId === id);
 }
 
 /** The address was seen by someone else: a new one, and the old one rings no more. */
@@ -652,7 +667,7 @@ export async function replaceAddress(
     });
     return moved.rows[0].id;
   });
-  hearAgain(deps, id);
+  await hearAgain(deps, id);
   deps.onMoved?.(project.id);
   return { id: next, address: addressOf(deps, next) };
 }
@@ -678,7 +693,7 @@ export async function removeBell(
       data: {},
     });
   });
-  hearAgain(deps, id);
+  await hearAgain(deps, id);
   deps.onMoved?.(project.id);
 }
 

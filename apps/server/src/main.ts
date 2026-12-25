@@ -13,6 +13,7 @@ import {
   codeArrived,
   createBellsMemory,
   openArrivals,
+  pruneArrivals,
   tally,
   wakeUpRoutes,
   type BellsDeps,
@@ -1024,10 +1025,14 @@ const app = createApp(
             ? [
                 privacyRoutes({
                   deps: privacy,
-                  onPruned: (lines, error) =>
-                    error
-                      ? incident('privacy', 'journal_prune_failed', error)
-                      : log.info('journal pruned', { lines }),
+                  onPruned: (lines, error) => {
+                    if (error) return incident('privacy', 'journal_prune_failed', error);
+                    log.info('journal pruned', { lines });
+                    if (bells)
+                      pruneArrivals(bells).catch((failed) =>
+                        incident('bells', 'bells_prune', failed),
+                      );
+                  },
                 }),
               ]
             : []),

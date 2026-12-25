@@ -222,7 +222,7 @@ function Row({
       <details open={fresh}>
         <summary>
           <b id={about}>{name}</b>
-          <span className={paused ? 'state idle' : bell.rangAt ? 'state ok' : 'state'}>
+          <span className={bell.rangAt && !paused ? 'state ok' : 'state idle'}>
             <i aria-hidden="true" />
             {paused
               ? m.bells_off()
