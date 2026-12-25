@@ -46,6 +46,9 @@ const PROBLEM: Record<string, () => string> = {
   tool_key_limited: m.tool_error_key_limited,
   tool_key_mode: m.tool_error_key_mode,
   tool_key_needed: m.tool_error_key_needed,
+  tool_sign_in_ended: m.tool_error_sign_in_ended,
+  tool_sign_in_refused: m.tool_error_sign_in_refused,
+  tool_sign_in_unavailable: m.tool_error_sign_in_unavailable,
   servers_full: m.tool_error_servers_full,
   ask_decided: m.tool_error_ask_decided,
   tool_api_off: m.tool_error_api_off,
@@ -63,6 +66,8 @@ const PROBLEM: Record<string, () => string> = {
   stack_place: m.stack_error_place,
   stack_sender: m.stack_error_sender,
 };
+/** Whether a page was reached with one of those codes (048b). */
+export const isProblem = (code: string | null) => code !== null && Object.hasOwn(PROBLEM, code);
 export const problemText = (code: string | null | undefined): string =>
   (PROBLEM[code ?? ''] ?? m.tool_error_failed)();
 

@@ -1036,6 +1036,8 @@ export const ToolAccount = z.object({
   modes: z.array(z.enum(['test', 'live'])),
   /** For a linked server: how many gestures of each kind it has (spec 048). */
   gestures: z.object({ read: z.number(), write: z.number(), delete: z.number() }).nullable(),
+  /** The site where the person signed in, when they gave no key (spec 048b). */
+  signedIn: z.string().nullable().default(null),
   /** What went wrong at the last check, as a code. */
   problem: z.string().nullable(),
   checkedAt: z.string(),

@@ -1,8 +1,25 @@
-import { callMcpTool, listMcpTools } from '@pono/platform';
+import {
+  askSignIn,
+  callMcpTool,
+  endSignIn,
+  finishSignIn,
+  listMcpTools,
+  renewSignIn,
+  type SignInAsked,
+} from '@pono/platform';
 import { GESTURES_MAX } from './gestures.ts';
 import type { ToolAccess, ToolHost, ToolProblem } from './ports.ts';
 
 const failed = (code: ToolProblem) => Object.assign(new Error(code), { code });
+const SIGN_IN: Record<string, ToolProblem> = {
+  sign_in_unavailable: 'tool_sign_in_unavailable',
+  sign_in_refused: 'tool_sign_in_refused',
+  sign_in_ended: 'tool_sign_in_ended',
+  address_refused: 'tool_address_refused',
+};
+const said = (error: { code?: string }): never => {
+  throw failed(SIGN_IN[error.code ?? ''] ?? 'tool_unreachable');
+};
 
 /**
  * Any MCP server at an address the person gives (spec 048). `fetch` must refuse private addresses and
@@ -41,6 +58,13 @@ export function anyServer(options: {
     server: {
       call: (access, input) =>
         callMcpTool({ ...at(access), tool: input.gesture, arguments: input.arguments }),
+      signIn: {
+        begin: (input) => askSignIn({ ...input, fetch: options.fetch, name: 'Pono' }).catch(said),
+        finish: ({ asked, ...input }) =>
+          finishSignIn({ ...input, asked: asked as SignInAsked, fetch: options.fetch }).catch(said),
+        renew: (signed) => renewSignIn(options.fetch, signed).catch(said),
+        end: (signed) => endSignIn(options.fetch, signed),
+      },
     },
   };
 }

@@ -157,7 +157,7 @@ function Connections() {
         />
       </Pane>
       <Pane on={tab === 'tools'}>
-        <ToolsPane read={read} wanted={wanted} />
+        <ToolsPane read={read} wanted={wanted} back={at.view ?? null} />
       </Pane>
     </Shell>
   );

@@ -1561,3 +1561,12 @@ demande. La maquette validée les dessine sur un seul écran.
 3. Une demande de l'agent montre toutes ses valeurs. Au-delà de 3 000 caractères, la carte n'a pas de « oui » : il se dit dans la console.
 4. Un bouton qui demande autre chose écrit la phrase dans le chat à la place de la personne. Si l'assistant ne le permet pas, la carte
    donne la phrase.
+
+## D-084 — Un serveur sans clé : on se connecte chez lui (2026-12-25, spec 048b)
+
+1. La personne colle l'adresse. Pono découvre la page de connexion du serveur, s'y inscrit seul et la nomme avant le bouton.
+2. Exigé : `https`, inscription automatique, PKCE S256, et une description qui parle bien de ce serveur. Sinon, une clé.
+3. Une connexion commencée sert une fois, dix minutes, dans la session qui l'a ouverte.
+4. Le jeton est scellé à la place de la clé. Il est renouvelé sous verrou, une minute avant sa fin ou après un refus. L'agent ne le voit
+   jamais.
+5. Une connexion finie se dit « à refaire » et garde les réglages des projets. Retirer le compte rend l'accès au serveur.

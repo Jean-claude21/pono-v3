@@ -18,4 +18,12 @@ export {
   type McpFailure,
   type RemoteTool,
 } from './mcp-client.ts';
+export {
+  askSignIn,
+  endSignIn,
+  finishSignIn,
+  renewSignIn,
+  type SignedIn,
+  type SignInAsked,
+} from './mcp-sign-in.ts';
 export { readZip } from './unzip.ts';

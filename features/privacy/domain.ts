@@ -219,7 +219,17 @@ export const COPIED: readonly CopiedTable[] = [
     table: 'tool_accounts',
     key: 'tool_accounts',
     order: 'created_at',
-    columns: ['id', 'kind', 'label', 'address', 'identity', 'places', 'modes', 'created_at'],
+    columns: [
+      'id',
+      'kind',
+      'label',
+      'address',
+      'identity',
+      'places',
+      'modes',
+      'signed_in',
+      'created_at',
+    ],
   },
   {
     table: 'stack_tools',
@@ -557,6 +567,7 @@ export const COPIED: readonly CopiedTable[] = [
 export const SKIPPED: Readonly<Record<string, string>> = {
   account_grants: 'only the sealed code host authorisation',
   model_passes: 'only the hash of the pass given to the agent',
+  tool_sign_ins: 'a sign-in under way at a server, for ten minutes at most',
   oauth_codes: 'only the hash of a one-minute code',
   oauth_tokens: 'only the hash of an access token',
   bench_captures: 'images of a benchmark, listed in bench_entries',

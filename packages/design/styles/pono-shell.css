@@ -5745,3 +5745,21 @@ input:checked + .rd {
     max-height: 60vh;
   }
 }
+
+/* Something went well, said on the page the person comes back to (spec 048b). */
+.ok-line {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  line-height: 1.45;
+}
+.ok-line .ico {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+  color: var(--green);
+}
+.agent-form a.btn {
+  text-decoration: none;
+}
