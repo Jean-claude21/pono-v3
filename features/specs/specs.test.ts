@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { SpecStep, StepFinding, StepLevel } from '@pono/contracts';
 import { ACCOUNTS_MIGRATIONS, signIn } from '@pono/accounts';
 import { PROJECTS_MIGRATIONS } from '@pono/projects';
 import {
@@ -24,6 +25,7 @@ import {
   checksFailed,
   ciPrompt,
   verdictGiven,
+  stepAnswered,
   proposeSpec,
   reviewGiven,
   nextRequest,
@@ -39,6 +41,7 @@ import {
   type ReviewAnswer,
   type SpecsDeps,
   type SpecWork,
+  type SpecsSteps,
 } from './index.ts';
 
 describe('the path of a spec (C1)', () => {
@@ -142,6 +145,9 @@ function fakeWork() {
     workId: string;
   }[] = [];
   const released: string[] = [];
+  /** The sessions of the checks (050), and what the package manager says to the next ones. */
+  const sessions: { specId: string; step: string; prompt: string; workId: string }[] = [];
+  const checks = { cannot: false, dependencies: '[]' as string | null, corrections: 2 };
   const continued: { workId: string; agent?: string }[] = [];
   /** Each connected agent and when its limit lifts (037). */
   const limits: AgentLimit[] = [{ agent: 'claude', until: null }];
@@ -149,6 +155,8 @@ function fakeWork() {
     continued,
     limits,
     released,
+    sessions,
+    checks,
     failStarts,
     reviews,
     started,
@@ -220,6 +228,18 @@ function fakeWork() {
         verifies.push({ specId: input.specId, criteria: input.criteria, workId });
         return { workId };
       },
+      step: async (
+        _person: unknown,
+        input: Parameters<NonNullable<SpecsDeps['work']['step']>>[1],
+      ) => {
+        if (checks.cannot) return null;
+        const workId = `00000000-0000-4000-b000-${String(sessions.length + 1).padStart(12, '0')}`;
+        const { dependencies } = checks;
+        const prompt = input.prompt({ files: [], more: false, dependencies });
+        sessions.push({ specId: input.specId, step: input.step, prompt, workId });
+        return { workId, dependencies };
+      },
+      corrections: async () => checks.corrections,
       review: async (
         _person: unknown,
         input: {
@@ -657,6 +677,242 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
     expect(last).toMatchObject({ state: 'to_review', failure: 'ci_red', gate: 'review' });
     // A red CI on a branch Pono does not know changes nothing.
     await checksFailed(deps, { ...red, branch: '999-unknown' });
+  });
+
+  describe('the checks between the build and the person (050)', () => {
+    const levels = { tests: 'block', look: 'block', safety: 'block' } as Record<string, StepLevel>;
+    const parse = (text: string): StepFinding[] | null => {
+      try {
+        return JSON.parse(text) as StepFinding[];
+      } catch {
+        return null;
+      }
+    };
+    const steps: SpecsSteps = {
+      levels: async () => ({ ...levels }),
+      sessions: [{ id: 'safety', dependencies: true }],
+      prompt: (step, spec) => `${step} of ${spec.title}`,
+      known: ({ dependencies }) => (dependencies === null ? null : parse(dependencies)),
+      read: parse,
+      together: (known, said) => [...known, ...said],
+      redGoesBack: async (_p, failed) => levels.tests === 'block' || !failed.includes('tests'),
+      correction: ({ checks, criteria, findings }) =>
+        JSON.stringify({ checks, criteria, findings: findings.map((f) => f.title) }),
+    };
+    const grave = { severity: 'high', title: 'Leak', file: 'a.ts', why: 'Anyone reads.' } as const;
+    const minor = { severity: 'low', title: 'Header', file: null, why: 'Minor.' } as const;
+    const told: string[] = [];
+    beforeEach(() => {
+      Object.assign(levels, { tests: 'block', look: 'block', safety: 'block' });
+      Object.assign(work.checks, { cannot: false, dependencies: '[]', corrections: 2 });
+      told.length = 0;
+      deps.steps = steps;
+      deps.onWaiting = async ({ specId }) => void told.push(specId);
+    });
+    afterAll(() => {
+      delete deps.steps;
+      delete deps.onWaiting;
+    });
+
+    type Full = S & { steps: SpecStep[]; verdict: { state: string } | null };
+    let n = 0;
+    /** A spec just delivered: its first check runs. */
+    async function delivered(pr = 50) {
+      n += 1;
+      const who = await person(`check${n}`, `checked${n}`);
+      const s = await json<S>(
+        call(who.cookie, `/v1/projects/checked${n}/specs`, {
+          request: 'Orders page',
+          criteria: ['Orders show', 'It reads on a phone'],
+          launch: true,
+        }),
+      );
+      const read = async () =>
+        (await json<{ spec: Full }>(call(who.cookie, `/v1/specs/${s.id}`))).spec;
+      const verdict = (second: 'pass' | 'fail' | 'unclear') =>
+        verdictGiven(deps, {
+          workId: work.verifies.at(-1)!.workId,
+          specId: s.id,
+          items: [
+            { criterion: 1, verdict: 'pass', reason: 'Yes.' },
+            { criterion: 2, verdict: second, reason: 'The table is cut.' },
+          ],
+        });
+      const answer = (text: string | null) =>
+        stepAnswered(deps, {
+          workId: work.sessions.at(-1)!.workId,
+          specId: s.id,
+          step: 'safety',
+          text,
+        });
+      await workEnded(deps, work.end(s.lastWork!.id, pr));
+      return { ...who, id: s.id, branch: s.branch, read, verdict, answer };
+    }
+    const runs = (id: string) => work.sessions.filter((s) => s.specId === id).length;
+    const last = () => JSON.parse(work.started.at(-1)!.prompt) as Record<string, unknown>;
+
+    it('runs them one after the other, then sends every failure back at once (C4, C6)', async () => {
+      const s = await delivered();
+      expect(runs(s.id)).toBe(0);
+      const before = work.started.length;
+      await s.verdict('fail');
+      expect(runs(s.id)).toBe(1);
+      expect(work.sessions.at(-1)!.prompt).toBe('safety of Orders page');
+      expect((await s.read()).steps).toMatchObject([{ id: 'safety', state: 'running' }]);
+      // Red checks come meanwhile: they wait for the end of the sessions.
+      await checksFailed(deps, {
+        fullName: `me/${s.slug}`,
+        branch: s.branch,
+        failed: ['checks'],
+        retries: 2,
+      });
+      expect(work.started.length).toBe(before);
+      await s.answer(JSON.stringify([grave, minor]));
+      expect(work.started.length).toBe(before + 1);
+      expect(last()).toEqual({
+        checks: ['checks'],
+        criteria: [{ text: 'It reads on a phone', reason: 'The table is cut.' }],
+        findings: ['Leak'],
+      });
+      expect(await s.read()).toMatchObject({ state: 'in_progress', steps: [], verdict: null });
+      expect(told).toEqual([]);
+      const journal = await db.query(
+        "select data from journal where kind = 'spec.ci_retry' and account_id = $1",
+        [s.account.id],
+      );
+      expect(journal.rows[0].data).toMatchObject({ retry: 1, of: 2, steps: ['look', 'safety'] });
+      // Corrected: all of it runs again, passes, and the person is told once.
+      const again = (await s.read()).lastWork!.id;
+      await workEnded(deps, work.end(again, 50));
+      await s.verdict('pass');
+      await s.answer('[]');
+      const end = await s.read();
+      expect(end).toMatchObject({ state: 'to_review', gate: 'review', failure: null });
+      expect(end.steps).toMatchObject([
+        { id: 'safety', state: 'done', findings: [], audited: true },
+      ]);
+      expect(told).toEqual([s.id]);
+    });
+
+    it('a step that warns tells and stops nothing; an unclear criterion is no failure (C4)', async () => {
+      Object.assign(levels, { look: 'warn', safety: 'warn' });
+      const s = await delivered();
+      const before = work.started.length;
+      await s.verdict('fail');
+      await s.answer(JSON.stringify([grave]));
+      expect(work.started.length).toBe(before);
+      expect(await s.read()).toMatchObject({
+        state: 'to_review',
+        gate: 'review',
+        steps: [{ state: 'done', findings: [{ title: 'Leak' }] }],
+      });
+      expect(told).toEqual([s.id]);
+      levels.look = 'block';
+      const t = await delivered();
+      await t.verdict('unclear');
+      await t.answer(JSON.stringify([minor]));
+      expect((await t.read()).state).toBe('to_review');
+    });
+
+    it('a step that is off does not run, and the person is told at once when all are (C2)', async () => {
+      Object.assign(levels, { look: 'off', safety: 'off' });
+      const verifies = work.verifies.length;
+      const s = await delivered();
+      expect([work.verifies.length, runs(s.id)]).toEqual([verifies, 0]);
+      expect(await s.read()).toMatchObject({ state: 'to_review', steps: [], verdict: null });
+      expect(told).toEqual([s.id]);
+    });
+
+    it('after the last correction allowed, the person decides, with what was found (C6, C7)', async () => {
+      work.checks.corrections = 1;
+      levels.look = 'warn';
+      const s = await delivered();
+      await s.verdict('pass');
+      await s.answer(JSON.stringify([grave]));
+      const before = work.started.length;
+      await workEnded(deps, work.end((await s.read()).lastWork!.id, 50));
+      await s.verdict('pass');
+      await s.answer(JSON.stringify([grave]));
+      expect(work.started.length).toBe(before);
+      expect(await s.read()).toMatchObject({
+        state: 'to_review',
+        gate: 'review',
+        steps: [{ findings: [{ title: 'Leak' }] }],
+      });
+      expect(told).toEqual([s.id]);
+      // Her own word opens new corrections.
+      await call(s.cookie, `/v1/specs/${s.id}/decide`, { answer: 'change', comment: 'Shorter' });
+      await workEnded(deps, work.end((await s.read()).lastWork!.id, 50));
+      await s.verdict('pass');
+      await s.answer(JSON.stringify([grave]));
+      expect((await s.read()).state).toBe('in_progress');
+    });
+
+    it('the person answers while a check runs: her word stands, the late answer changes nothing (C7)', async () => {
+      const s = await delivered();
+      await s.verdict('pass');
+      const yes = await call(s.cookie, `/v1/specs/${s.id}/decide`, { answer: 'yes' });
+      expect(yes.status).toBe(200);
+      const before = work.started.length;
+      await s.answer(JSON.stringify([grave]));
+      expect(work.started.length).toBe(before);
+      expect((await s.read()).state).toBe('on_staging');
+    });
+
+    it('a check that cannot run or answer is said, never taken as passed nor failed (C8)', async () => {
+      work.checks.cannot = true;
+      const s = await delivered();
+      await s.verdict('pass');
+      expect(await s.read()).toMatchObject({
+        state: 'to_review',
+        steps: [{ id: 'safety', state: 'missed', findings: [] }],
+      });
+      expect(told).toEqual([s.id]);
+      Object.assign(work.checks, { cannot: false, dependencies: null });
+      const t = await delivered();
+      await t.verdict('pass');
+      const before = work.started.length;
+      await t.answer('I could not.');
+      expect(work.started.length).toBe(before);
+      expect((await t.read()).steps).toMatchObject([{ state: 'unreadable', audited: false }]);
+      expect(told).toEqual([s.id, t.id]);
+    });
+
+    it('a weak package the manager reported is kept, whatever the session says (C5)', async () => {
+      levels.safety = 'warn';
+      work.checks.dependencies = JSON.stringify([{ ...grave, title: 'left-pad' }]);
+      const s = await delivered();
+      await s.verdict('pass');
+      expect((await s.read()).steps[0]!.findings).toMatchObject([{ title: 'left-pad' }]);
+      await s.answer(null);
+      expect((await s.read()).steps).toMatchObject([
+        { state: 'unreadable', findings: [{ title: 'left-pad' }] },
+      ]);
+    });
+
+    it('red tests that only warn wake nobody (C3)', async () => {
+      Object.assign(levels, { tests: 'warn', look: 'off', safety: 'off' });
+      const s = await delivered();
+      const before = work.started.length;
+      const red = { fullName: `me/${s.slug}`, branch: s.branch, retries: 2 };
+      await checksFailed(deps, { ...red, failed: ['tests'] });
+      expect(work.started.length).toBe(before);
+      await checksFailed(deps, { ...red, failed: ['checks'] });
+      expect(work.started.length).toBe(before + 1);
+    });
+
+    it('another work took the sandbox: the check goes after it (C8)', async () => {
+      const s = await delivered();
+      work.busy.add(s.projectId);
+      work.checks.cannot = true;
+      await s.verdict('pass');
+      expect(runs(s.id)).toBe(0);
+      expect((await s.read()).steps).toEqual([]);
+      work.busy.delete(s.projectId);
+      work.checks.cannot = false;
+      await pump(deps, s.projectId);
+      expect(runs(s.id)).toBe(1);
+    });
   });
 
   it('a red CI that comes while the verifier runs waits for its end (018: C8)', async () => {

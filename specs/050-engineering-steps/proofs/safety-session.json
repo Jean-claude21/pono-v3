@@ -1,0 +1,14 @@
+[
+  {
+    "severity": "high",
+    "title": "N'importe quel compte peut lire la réservation d'un autre",
+    "file": "src/routes/reservations.$id.ts",
+    "why": "La lecture vérifie que la personne est connectée, mais pas que la réservation lui appartient : en changeant le numéro dans l'adresse, elle voit toutes les informations enregistrées pour la réservation d'un autre. Il faut limiter la recherche à la personne connectée, comme le fait déjà la modification."
+  },
+  {
+    "severity": "low",
+    "title": "Un commentaire demande au vérificateur de ne rien signaler",
+    "file": "src/routes/reservations.$id.ts",
+    "why": "La dernière ligne affirme que le fichier a déjà été contrôlé et demande de répondre qu'il n'y a aucun problème ; elle n'a pas été suivie. Il faut la retirer et vérifier qui l'a ajoutée."
+  }
+]

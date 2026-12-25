@@ -1,6 +1,7 @@
 import type { SpecResponse } from '@pono/contracts';
 import * as m from '@/paraglide/messages.js';
 import { Proofs } from '@/specs/Proofs.tsx';
+import { StepLines } from '@/specs/Steps.tsx';
 
 export const VERDICT_CLASS = {
   pass: 'state ok',
@@ -18,8 +19,19 @@ type Judged = NonNullable<SpecResponse['verdict']>['items'][number];
 export const judgedOf = (spec: Pick<SpecResponse, 'verdict'>): Judged[] =>
   spec.verdict?.state === 'done' ? spec.verdict.items : [];
 
+type Scored = Pick<SpecResponse, 'verdict'> & { steps?: SpecResponse['steps'] };
+
 /** What the separate verifier said, at a glance: one mark per criterion (specs 018, 038b). */
-export function Score({ spec }: Readonly<{ spec: Pick<SpecResponse, 'verdict'> }>) {
+export function Score({ spec }: Readonly<{ spec: Scored }>) {
+  return (
+    <>
+      <Verdict spec={spec} />
+      <StepLines spec={spec} />
+    </>
+  );
+}
+
+function Verdict({ spec }: Readonly<{ spec: Pick<SpecResponse, 'verdict'> }>) {
   if (!spec.verdict) return null;
   if (spec.verdict.state === 'running') return <p className="st-note">{m.verdict_running()}</p>;
   if (spec.verdict.state === 'unreadable')

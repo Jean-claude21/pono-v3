@@ -1,3 +1,4 @@
+import type { StepLevel } from '@pono/contracts';
 import {
   AppError,
   recordJournal,
@@ -67,6 +68,8 @@ export interface ProjectsDeps {
   stackDatabase?: (person: Person) => Promise<NewProject['database']>;
   /** A project of their own is ready: it takes the rest of the stack. Never throws. */
   onReady?: (person: Person, project: Project) => Promise<void>;
+  /** How far the tests go in a project being created (spec 050). */
+  testsOf?: (project: Pick<Project, 'starter' | 'frame'>) => StepLevel;
   /**
    * What other features own outside Pono's database (spec 022b): the sandbox and the mirror. Runs
    * first; throws `work_running` while an agent works. Must accept what is already gone.
@@ -434,7 +437,12 @@ async function runStep(
     case 'ci': {
       const token = await deps.repositoryToken(person.id);
       return {
-        detail: await deps.repositories.pipeline(token, await repository()),
+        detail: await deps.repositories.pipeline(
+          token,
+          await repository(),
+          'main',
+          deps.testsOf?.(project),
+        ),
       };
     }
     case 'staging_branch': {

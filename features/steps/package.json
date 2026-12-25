@@ -1,0 +1,26 @@
+{
+  "name": "@pono/steps",
+  "private": true,
+  "type": "module",
+  "description": "The checks between the build and the review, as data: each one off, warns or blocks (spec 050).",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@pono/accounts": "workspace:*",
+    "@pono/contracts": "workspace:*",
+    "@pono/platform": "workspace:*",
+    "@pono/projects": "workspace:*",
+    "@pono/plan": "workspace:*",
+    "hono": "^4.13.12",
+    "zod": "^4.6.6"
+  },
+  "devDependencies": {
+    "@pono/specs": "workspace:*",
+    "@pono/testing": "workspace:*",
+    "@pono/work": "workspace:*"
+  }
+}

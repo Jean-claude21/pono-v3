@@ -21,6 +21,7 @@
     "@pono/handover": "workspace:*",
     "@pono/work": "workspace:*",
     "@pono/specs": "workspace:*",
+    "@pono/steps": "workspace:*",
     "@pono/secrets": "workspace:*",
     "@pono/library": "workspace:*",
     "@pono/tools": "workspace:*",

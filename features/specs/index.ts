@@ -1,7 +1,15 @@
 import { join } from 'node:path';
 import type { MigrationSource } from '@pono/platform';
 export * from './domain.ts';
-export type { ChangedFiles, SpecBrief, SpecsAutonomy, SpecsWork, SpecWork } from './ports.ts';
+export type {
+  ChangedFiles,
+  SpecBrief,
+  SpecsAutonomy,
+  SpecsSteps,
+  SpecsWork,
+  StepReads,
+  SpecWork,
+} from './ports.ts';
 export {
   decideSpec,
   filesOf,
@@ -20,6 +28,7 @@ export {
   startOn,
   checksFailed,
   ciPrompt,
+  stepAnswered,
   verdictGiven,
   wakeSpecs,
   reviewGiven,

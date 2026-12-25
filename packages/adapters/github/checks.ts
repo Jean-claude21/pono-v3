@@ -1,12 +1,7 @@
 /** Where Pono puts the project's checks; the agent may never change this folder (rule `workflows` in work). */
 export const CHECKS_PATH = '.github/workflows/checks.yml';
 
-/**
- * The project's checks, written by Pono at creation (spec 013d, D-025). Generic: nothing to check in
- * an empty repository; with a package.json, install from the lockfile, then run lint, typecheck,
- * build and test when the project has them, with a Postgres service for the tests (spec 023b). The default `npm init` test script is skipped.
- */
-export const CHECKS_WORKFLOW = [
+const HEAD = [
   '# Written by Pono when the project was created. The agent does not change it.',
   'name: checks',
   'on:',
@@ -20,7 +15,10 @@ export const CHECKS_WORKFLOW = [
   '  group: checks-${{ github.ref }}',
   '  cancel-in-progress: true',
   'jobs:',
-  '  checks:',
+];
+/** One job: install, then the scripts the project has. */
+const job = (id: string, scripts: string) => [
+  `  ${id}:`,
   '    runs-on: ubuntu-latest',
   '    timeout-minutes: 20',
   '    # A real Postgres for the tests that touch the database (they read TEST_DATABASE_URL).',
@@ -68,7 +66,7 @@ export const CHECKS_WORKFLOW = [
   '        env:',
   '          MANAGER: ${{ steps.find.outputs.manager }}',
   '        run: |',
-  '          for script in lint typecheck build test; do',
+  `          for script in ${scripts}; do`,
   `            body=$(node -p "(require('./package.json').scripts || {})['$script'] || ''")`,
   '            if [ -z "$body" ]; then echo "No $script script."; continue; fi',
   '            case "$body" in *"no test specified"*) echo "Default test script: skipped."; continue ;; esac',
@@ -76,5 +74,19 @@ export const CHECKS_WORKFLOW = [
   '            "$MANAGER" run "$script"',
   '            echo "::endgroup::"',
   '          done',
-  '',
-].join('\n');
+];
+
+/**
+ * The project's checks, written by Pono at creation (spec 013d, D-025). Generic: nothing to check in
+ * an empty repository; with a package.json, install from the lockfile, then run lint, typecheck,
+ * build and test when the project has them, with a Postgres service for the tests (spec 023b).
+ * The tests follow their level (spec 050): in the same job when they block, in a job of their own
+ * when they only warn, nowhere when they are off. The code must build in all three. The default `npm init` test script is skipped.
+ */
+export const checksWorkflow = (tests: 'off' | 'warn' | 'block' = 'block'): string =>
+  [
+    ...HEAD,
+    ...job('checks', `lint typecheck build${tests === 'block' ? ' test' : ''}`),
+    ...(tests === 'warn' ? job('tests', 'test') : []),
+    '',
+  ].join('\n');

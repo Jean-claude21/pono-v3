@@ -30,6 +30,7 @@
     "@pono/adapter-skills-directory": "workspace:*",
     "@pono/autonomy": "workspace:*",
     "@pono/bells": "workspace:*",
+    "@pono/steps": "workspace:*",
     "@pono/bench": "workspace:*",
     "@pono/connector": "workspace:*",
     "@pono/contracts": "workspace:*",

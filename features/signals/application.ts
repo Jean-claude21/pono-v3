@@ -195,6 +195,8 @@ export async function checksEnded(
     return;
   }
   const names = await deps.failedChecks(event.fullName, event.branch).catch(() => []);
+  // The host refused to run them: nothing broke in the code.
+  if (!names) return;
   await note(
     deps,
     { projectId: project.id, accountId: project.account_id },
