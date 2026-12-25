@@ -1,4 +1,5 @@
 import type { Measure } from '@pono/contracts';
+import type { SignedIn } from '@pono/platform';
 import type { Category, Mode, Place, Scope } from './domain.ts';
 
 export interface MeasurePeriod {
@@ -27,6 +28,12 @@ export type ToolProblem =
   | 'tool_key_mode'
   /** An open door was tried, and the server wants a key. */
   | 'tool_key_needed'
+  /** The access was ended at the server: the person signs in again. */
+  | 'tool_sign_in_ended'
+  /** The person said no on the server's page, or came back too late. */
+  | 'tool_sign_in_refused'
+  /** The server's sign-in page is not one Pono can use. */
+  | 'tool_sign_in_unavailable'
   /** The tool's API is turned off (self-hosted). */
   | 'tool_api_off'
   /** Private, unencrypted or redirecting address. */
@@ -39,6 +46,9 @@ export const TOOL_PROBLEMS: readonly ToolProblem[] = [
   'tool_key_limited',
   'tool_key_mode',
   'tool_key_needed',
+  'tool_sign_in_ended',
+  'tool_sign_in_refused',
+  'tool_sign_in_unavailable',
   'tool_api_off',
   'tool_address_refused',
   'tool_unreachable',
@@ -196,6 +206,15 @@ export interface Opening {
   };
 }
 
+/** What an account answers when its key is tried. */
+export interface ToolProbe {
+  identity: string;
+  places: Place[];
+  modes?: Mode[];
+  /** What a server says it can do, as it says it (spec 048). */
+  gestures?: readonly Record<string, unknown>[];
+}
+
 /** One kind of tool Pono can use, as its adapter gives it. Errors carry a `ToolProblem` as `code`. */
 export interface ToolHost {
   id: string;
@@ -213,13 +232,7 @@ export interface ToolHost {
   /** Where the key is made; for a self-hosted tool, a path added to its address. */
   keyPage: string;
   /** Tries the key: whose account it is, and where it can put things. */
-  probe(access: ToolAccess): Promise<{
-    identity: string;
-    places: Place[];
-    modes?: Mode[];
-    /** What a server says it can do, as it says it (spec 048). */
-    gestures?: readonly Record<string, unknown>[];
-  }>;
+  probe(access: ToolAccess): Promise<ToolProbe>;
   /**
    * A server a project's agent uses gesture by gesture, under the person's rules (spec 048). An error
    * with `sent` came after the call left: it may have been done.
@@ -229,6 +242,18 @@ export interface ToolHost {
       access: ToolAccess,
       input: { gesture: string; arguments: Record<string, unknown> },
     ): Promise<{ text: string; failed: boolean }>;
+    /** Signing in on the server's own page, for one that takes no key (spec 048b). */
+    signIn?: {
+      /** `asked` is kept sealed until the person is back. */
+      begin(input: {
+        address: string;
+        state: string;
+        redirect: string;
+      }): Promise<{ url: string; asked: unknown }>;
+      finish(input: { asked: unknown; code: string; iss: string | null }): Promise<SignedIn>;
+      renew(signed: SignedIn): Promise<SignedIn>;
+      end(signed: SignedIn): Promise<void>;
+    };
   };
   /** Databases: taking one that Pono's account made for a project (spec 030). */
   databases?: {

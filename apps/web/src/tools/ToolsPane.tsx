@@ -5,9 +5,9 @@ import { getLocale } from '@/paraglide/runtime.js';
 import * as m from '@/paraglide/messages.js';
 import { Views } from '@/shell/Tabs.tsx';
 import { zone } from '@/shell/zone.ts';
-import { CATEGORY_LABEL, CATEGORY_NOTE, keyHelp, problemText } from './labels.ts';
+import { CATEGORY_LABEL, CATEGORY_NOTE, keyHelp, problemText, isProblem } from './labels.ts';
 import { ServerLogo, ToolLogo } from './ToolLogo.tsx';
-import { send, type useTools } from './useTools.ts';
+import { send, signInPage, type useTools } from './useTools.ts';
 
 type Kind = ToolsResponse['kinds'][number];
 
@@ -15,10 +15,13 @@ type Kind = ToolsResponse['kinds'][number];
 export function ToolsPane({
   read,
   wanted = null,
+  back = null,
 }: Readonly<{
   read: ReturnType<typeof useTools>;
   /** The kind of account to link, when the person comes from somewhere that asks for one. */
   wanted?: { kind: string } | null;
+  /** How a sign-in at a server ended, when the person comes back from it. */
+  back?: string | null;
 }>) {
   const { tools, failed, load } = read;
   const [linking, setLinking] = useState<Kind | null>(null);
@@ -36,6 +39,14 @@ export function ToolsPane({
   return (
     <>
       <p className="msg">{m.tools_intro()}</p>
+      {back === 'signed-in' ? (
+        <p className="ok-line" role="status">
+          <Icon name="i-check" />
+          <span>{m.tool_signed_in()}</span>
+        </p>
+      ) : (
+        <Problem code={isProblem(back) ? back : null} />
+      )}
       {linking ? (
         <LinkForm
           key={linking.id}
@@ -305,6 +316,9 @@ function OpeningFields({
   );
 }
 
+/** The next step takes the focus once, when it appears. */
+const focusOn = (element: HTMLElement | null) => element?.focus();
+
 /** Links an account: the key is tried at the tool before it is kept. */
 function LinkForm({
   kind,
@@ -318,6 +332,9 @@ function LinkForm({
   const [label, setLabel] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [door, setDoor] = useState<{ url: string; site: string } | null>(null);
+  /** A key typed meanwhile is tried instead. */
+  const there = given(opening) ? null : door;
   // It opens above the list: brought into view, for the keyboard too.
   useEffect(() => title.current?.focus(), []);
 
@@ -326,6 +343,12 @@ function LinkForm({
     setBusy(true);
     setProblem(null);
     const code = await send('POST', '/v1/tools', { kind: kind.id, ...opening, address, label });
+    if (code === 'tool_key_needed') {
+      // No key to paste: where the server lets people sign in.
+      const page = await signInPage({ kind: kind.id, address, label });
+      setBusy(false);
+      return 'url' in page ? setDoor(page) : setProblem(page.problem);
+    }
     setBusy(false);
     if (code) return setProblem(code);
     onLinked();
@@ -347,7 +370,10 @@ function LinkForm({
               id={`${id}-address`}
               className="in-t mono"
               value={address}
-              onChange={(e) => setAddress(e.target.value)}
+              onChange={(e) => {
+                setAddress(e.target.value);
+                setDoor(null);
+              }}
               placeholder={
                 isServer(kind)
                   ? m.server_address_placeholder()
@@ -378,14 +404,25 @@ function LinkForm({
           />
         </div>
         <Problem code={problem} />
+        {there ? (
+          <p className="msg" role="status">
+            {m.tool_sign_in_there({ site: there.site })}
+          </p>
+        ) : null}
         <div className="acts">
-          <button
-            type="submit"
-            className="btn pri"
-            disabled={busy || !(kind.keyless || given(opening))}
-          >
-            {busy ? m.tool_trying() : m.tool_try_and_link()}
-          </button>
+          {there ? (
+            <a className="btn pri" href={there.url} ref={focusOn}>
+              {m.tool_sign_in_go({ site: there.site })}
+            </a>
+          ) : (
+            <button
+              type="submit"
+              className="btn pri"
+              disabled={busy || !(kind.keyless || given(opening))}
+            >
+              {busy ? m.tool_trying() : m.tool_try_and_link()}
+            </button>
+          )}
           <button type="button" className="btn ghost" onClick={onClose}>
             {m.agents_cancel()}
           </button>
@@ -454,6 +491,7 @@ function Account({
           </small>
         ) : null}
         {account.address ? <small className="mono">{account.address}</small> : null}
+        {account.signedIn ? <small>{m.tool_signed_in_at({ site: account.signedIn })}</small> : null}
       </span>
       <span className={account.problem ? 'state bad' : 'state ok'}>
         <i aria-hidden="true" />
@@ -526,9 +564,27 @@ function Account({
                   >
                     {busy ? m.tool_trying() : m.tool_check()}
                   </button>
-                  <button type="button" className="btn ghost" onClick={() => setMode('key')}>
-                    {m.tool_replace_key()}
-                  </button>
+                  {account.signedIn ? (
+                    <button
+                      type="button"
+                      className={account.problem ? 'btn' : 'btn ghost'}
+                      disabled={busy}
+                      onClick={() =>
+                        void act(async () => {
+                          const page = await signInPage({ tool: account.id });
+                          if (!('url' in page)) return page.problem;
+                          window.location.assign(page.url);
+                          return null;
+                        })
+                      }
+                    >
+                      {m.tool_sign_in_again()}
+                    </button>
+                  ) : (
+                    <button type="button" className="btn ghost" onClick={() => setMode('key')}>
+                      {m.tool_replace_key()}
+                    </button>
+                  )}
                   {account.projects.length ? null : (
                     <button type="button" className="btn ghost" onClick={() => setMode('remove')}>
                       {m.secrets_remove()}

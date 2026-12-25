@@ -251,7 +251,7 @@ phases:
         state: done
       - id: '048b'
         name: 'mcp-sign-in'
-        state: todo
+        state: done
       - id: '049'
         name: 'wake-ups'
         state: done

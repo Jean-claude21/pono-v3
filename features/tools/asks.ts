@@ -8,7 +8,7 @@ import {
   type Database,
 } from '@pono/platform';
 import { findProject } from '@pono/projects';
-import { accessOf, type Person, type ToolRow, type ToolsDeps } from './application.ts';
+import { type Person, type ToolRow, type ToolsDeps } from './application.ts';
 import {
   canonical,
   levelOf,
@@ -17,6 +17,7 @@ import {
   type GestureRules,
 } from './gestures.ts';
 import { ASK_STATE } from './servers.ts';
+import { freshAccess } from './sign-in.ts';
 
 /** What the agent reads in one go, at most. */
 export const TEXT_MAX = 20_000;
@@ -207,8 +208,14 @@ async function perform(
   const server = deps.hosts.find((h) => h.id === row.kind)?.server;
   if (!server) return { state: 'failed', text: 'Pono no longer knows this kind of server.' };
   try {
-    const access = accessOf(deps, row);
-    const said = await server.call(access, { gesture, arguments: args });
+    let access = await freshAccess(deps, row);
+    const call = () => server.call(access, { gesture, arguments: args });
+    const said = await call().catch(async (error: { code?: string }) => {
+      // Refused, so not done: a token ended before its time is renewed, and the call made again once.
+      if (!row.signed_in || error.code !== 'refused') throw error;
+      access = await freshAccess(deps, row, access.key);
+      return call();
+    });
     const { value } = mcpKey(access.key);
     const text = cutText(value ? said.text.replaceAll(value, '•••') : said.text);
     return { state: said.failed ? 'failed' : 'done', text };
@@ -218,9 +225,11 @@ async function perform(
     return {
       state: 'failed',
       text:
-        code === 'refused'
-          ? `« ${row.label} » refuses the person's key: this account must be checked in Connections.`
-          : `« ${row.label} » does not answer now.`,
+        code === 'tool_sign_in_ended' || (row.signed_in && code === 'refused')
+          ? `« ${row.label} » ended the person's access: they sign in again in Connections.`
+          : code === 'refused'
+            ? `« ${row.label} » refuses the person's key: this account must be checked in Connections.`
+            : `« ${row.label} » does not answer now.`,
     };
   }
 }

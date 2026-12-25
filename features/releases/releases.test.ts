@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { Hono } from 'hono';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ACCOUNTS_MIGRATIONS, signIn } from '@pono/accounts';
 import type { LiveReleasesResponse, ProjectReleasesResponse } from '@pono/contracts';
 import {
@@ -856,7 +856,8 @@ describe.skipIf(!adminUrl)('the test release on Postgres (025)', () => {
     deps.onLive = async ({ stage }) => void lives.push(stage);
     deps.load = async () => load;
     await tested(ana);
-    expect(lives).toEqual(['staging']);
+    // Told once the release is written as live: a moment later on a busy machine.
+    await vi.waitFor(() => expect(lives).toEqual(['staging']));
     const read = async () =>
       (await ana.call('GET', '/live/checks')).body.checks.filter(
         (c: { id: string }) => c.id === 'load',
@@ -872,7 +873,8 @@ describe.skipIf(!adminUrl)('the test release on Postgres (025)', () => {
       error: { code: 'release_confirm' },
     });
     await live(ana, { ...yes, accept: ['load'] });
-    expect(lives).toEqual(['staging', 'production']);
+    // Told once the release is written as live: a moment later on a busy machine.
+    await vi.waitFor(() => expect(lives).toEqual(['staging', 'production']));
   });
 
   it('says since when each spec is online, and keeps the first date (043: G4)', async () => {
