@@ -23,6 +23,7 @@ import {
   specsRoutes,
   titleOf,
   checksFailed,
+  checksPassed,
   ciPrompt,
   verdictGiven,
   stepAnswered,
@@ -147,7 +148,13 @@ function fakeWork() {
   const released: string[] = [];
   /** The sessions of the checks (050), and what the package manager says to the next ones. */
   const sessions: { specId: string; step: string; prompt: string; workId: string }[] = [];
-  const checks = { cannot: false, dependencies: '[]' as string | null, corrections: 2 };
+  const checks = {
+    cannot: false,
+    dependencies: '[]' as string | null,
+    corrections: 2,
+    /** What the code host says of the pull request (057). */
+    host: 'success' as 'pending' | 'success' | 'failure' | 'none',
+  };
   const continued: { workId: string; agent?: string }[] = [];
   /** Each connected agent and when its limit lifts (037). */
   const limits: AgentLimit[] = [{ agent: 'claude', until: null }];
@@ -215,7 +222,7 @@ function fakeWork() {
         released.push(branch);
         throw new Error('the host may fail: the decision still stands');
       },
-      checks: async () => ({ state: 'success' as const, url: 'https://code.test/checks' }),
+      checks: async () => ({ state: checks.host, url: 'https://code.test/checks' }),
       files: async () => ({
         files: [{ path: 'src/a.ts', state: 'changed' as const, added: 2, removed: 1, patch: '@@' }],
         more: false,
@@ -1300,6 +1307,7 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
         await json<{
           spec: S & {
             agent: string;
+            accepting: boolean;
             autostart: { at: string | null; held: string | null } | null;
             quota: { until: string; resumesAt: string | null } | null;
           };
@@ -1422,6 +1430,210 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
       [p.account.id],
     );
     expect(journal.rows).toEqual([{ actor: 'pono' }]);
+  });
+
+  describe('puts a good spec in test without asking (057)', () => {
+    const LEVELS: Record<string, StepLevel> = { look: 'block', safety: 'block' };
+    const grave = { title: 'Leak', why: 'Anyone reads it.', file: 'a.ts', severity: 'high' };
+    let pr = 5700;
+    beforeEach(() => {
+      Object.assign(LEVELS, { look: 'block', safety: 'block' });
+      Object.assign(work.checks, { cannot: false, dependencies: '[]', host: 'success' });
+      work.answerMerge({ merged: true });
+      deps.steps = {
+        levels: async () => ({ ...LEVELS }),
+        sessions: [{ id: 'safety', dependencies: true, project: false }],
+        prompt: (step, spec) => `${step} of ${spec.title}`,
+        known: ({ dependencies }) => (dependencies === null ? null : []),
+        read: (text) => (text.startsWith('[') ? (JSON.parse(text) as StepFinding[]) : null),
+        together: (known, said) => [...known, ...said],
+        redGoesBack: async () => true,
+        correction: () => 'Correct it.',
+      };
+    });
+    afterAll(() => {
+      delete deps.steps;
+      Object.assign(work.checks, { cannot: false, dependencies: '[]', host: 'success' });
+      work.answerMerge({ merged: true });
+    });
+
+    /** A spec from `origin`, built and read: `mark` for its criterion, `found` by the safety step. */
+    let n = 0;
+    const built = async (
+      set: {
+        origin?: Parameters<typeof proposeSpec>[4];
+        mark?: 'pass' | 'fail' | 'unclear';
+        found?: string | null;
+        level?: Rules['level'];
+      } = {},
+    ) => {
+      n += 1;
+      const p = await autonomous(`auto${n}`, { level: set.level ?? 'test', opensAt: past });
+      const spec = await proposeSpec(
+        deps,
+        { id: p.account.id, login: p.account.login },
+        p.slug,
+        { request: 'Next page', criteria: ['It shows'] },
+        set.origin ?? 'review',
+        set.origin === 'member' ? p.account.id : undefined,
+      );
+      if ((await p.read(spec.id)).gate === 'validate')
+        await call(p.cookie, `/v1/specs/${spec.id}/decide`, { answer: 'yes' });
+      const before = { told: waitingCalls.length, merges: work.merges.length };
+      const finish = async (
+        mark: 'pass' | 'fail' | 'unclear' = set.mark ?? 'pass',
+        found: string | null = set.found === undefined ? '[]' : set.found,
+      ) => {
+        pr += 1;
+        await workEnded(deps, work.end((await p.read(spec.id)).lastWork!.id, pr));
+        if (LEVELS.look !== 'off')
+          await verdictGiven(deps, {
+            workId: work.verifies.at(-1)!.workId,
+            specId: spec.id,
+            items: [{ criterion: 1, verdict: mark, reason: 'Seen.' }],
+          });
+        if (LEVELS.safety !== 'off' && !work.checks.cannot)
+          await stepAnswered(deps, {
+            workId: work.sessions.at(-1)!.workId,
+            specId: spec.id,
+            step: 'safety',
+            text: found,
+          });
+      };
+      await finish();
+      return {
+        ...p,
+        id: spec.id,
+        finish,
+        spec: () => p.read(spec.id),
+        told: () => waitingCalls.slice(before.told).filter((id) => id === spec.id).length,
+        merged: () => work.merges.length - before.merges,
+        by: async () =>
+          (
+            await db.query('select gate, answer, actor, source from decisions where spec_id = $1', [
+              spec.id,
+            ])
+          ).rows,
+        green: async () =>
+          checksPassed(deps, {
+            fullName: `me/${p.slug}`,
+            branch: (await p.read(spec.id)).branch,
+          }),
+      };
+    };
+
+    it('all is good: it reaches staging, and the history says who did it (C1, C7)', async () => {
+      const s = await built();
+      expect(await s.spec()).toMatchObject({ state: 'on_staging', gate: null, accepting: false });
+      expect([s.told(), s.merged()]).toEqual([0, 1]);
+      expect(await s.by()).toEqual([
+        { gate: 'review', answer: 'yes', actor: 'pono', source: 'pono' },
+      ]);
+      expect(work.reviews.at(-1)!.specId).toBe(s.id);
+      // The checks a person turned off are not asked for.
+      LEVELS.look = 'off';
+      LEVELS.safety = 'off';
+      expect(await (await built()).spec()).toMatchObject({ state: 'on_staging' });
+    });
+
+    it('any doubt leaves it to the person (C2)', async () => {
+      const waits = async (s: Awaited<ReturnType<typeof built>>) => {
+        expect(await s.spec()).toMatchObject({ state: 'to_review', accepting: false });
+        expect([s.told(), s.merged()]).toEqual([1, 0]);
+      };
+      await waits(await built({ mark: 'unclear' }));
+      await waits(await built({ found: null }));
+      LEVELS.safety = LEVELS.look = 'warn';
+      await waits(await built({ mark: 'fail' }));
+      await waits(await built({ found: JSON.stringify([grave]) }));
+      work.checks.dependencies = null;
+      await waits(await built());
+      work.checks.dependencies = '[]';
+      work.checks.cannot = true;
+      await waits(await built());
+      work.checks.cannot = false;
+      for (const host of ['failure', 'none'] as const) {
+        work.checks.host = host;
+        await waits(await built());
+      }
+    });
+
+    it('waits for the end of the code host’s checks, then goes on once (C3)', async () => {
+      work.checks.host = 'pending';
+      const s = await built();
+      expect(await s.spec()).toMatchObject({ state: 'to_review', accepting: true });
+      expect([s.told(), s.merged()]).toEqual([0, 0]);
+      expect(wakes.at(-1)!.getMinutes()).toBe(0);
+      // Still running for another part of the checks: it keeps waiting, with nothing said.
+      await s.green();
+      expect(await s.spec()).toMatchObject({ accepting: true });
+      work.checks.host = 'success';
+      await Promise.all([s.green(), s.green()]);
+      expect(await s.spec()).toMatchObject({ state: 'on_staging', accepting: false });
+      expect([s.told(), s.merged()]).toEqual([0, 1]);
+      // No word at the full hour: the person decides, told once.
+      work.checks.host = 'pending';
+      const late = await built();
+      const hour = wakes.at(-1)!;
+      expect(+(await wakeSpecs(deps, new Date(+hour - 1000)))!).toBeLessThanOrEqual(+hour);
+      expect(late.told()).toBe(0);
+      await wakeSpecs(deps, new Date(+hour + 1000));
+      await wakeSpecs(deps, new Date(+hour + 2000));
+      expect(await late.spec()).toMatchObject({ state: 'to_review', accepting: false });
+      expect([late.told(), late.merged()]).toEqual([1, 0]);
+    });
+
+    it('what comes from outside always waits for the person (C4)', async () => {
+      for (const origin of ['issue', 'bell', 'member', 'production', 'loop', 'goal'] as const) {
+        const s = await built({ origin });
+        expect([origin, (await s.spec()).state, s.merged()]).toEqual([origin, 'to_review', 0]);
+      }
+      for (const origin of ['console', 'assistant', 'routine', 'check'] as const) {
+        const s = await built({ origin });
+        expect([origin, (await s.spec()).state]).toEqual([origin, 'on_staging']);
+      }
+    });
+
+    it('a conflict goes to the agent, then everything is read again (C5)', async () => {
+      work.answerMerge({ merged: false, reason: 'conflict' });
+      const s = await built();
+      expect(await s.spec()).toMatchObject({ state: 'in_progress', verdict: null });
+      expect([s.told(), await s.by()]).toEqual([0, []]);
+      work.answerMerge({ merged: true });
+      await s.finish();
+      expect(await s.spec()).toMatchObject({ state: 'on_staging' });
+      // Refused for another reason: the person reads which one.
+      work.answerMerge({ merged: false, reason: 'merge_failed' });
+      const refused = await built();
+      expect(await refused.spec()).toMatchObject({
+        state: 'to_review',
+        failure: 'merge_failed',
+        accepting: false,
+      });
+      expect([refused.told(), await refused.by()]).toEqual([1, []]);
+    });
+
+    it('the person answers first: her word stands, nothing is done twice (C6)', async () => {
+      work.checks.host = 'pending';
+      const s = await built();
+      await call(s.cookie, `/v1/specs/${s.id}/decide`, { answer: 'yes' });
+      work.checks.host = 'success';
+      await s.green();
+      expect(await s.spec()).toMatchObject({ state: 'on_staging' });
+      expect(s.merged()).toBe(1);
+      expect((await s.by()).map((d) => d.source)).toEqual(['console']);
+    });
+
+    it('another level behaves as before, at once when it changes (C8)', async () => {
+      expect(await (await built({ level: 'build' })).spec()).toMatchObject({ state: 'to_review' });
+      work.checks.host = 'pending';
+      const s = await built();
+      expect(await s.spec()).toMatchObject({ accepting: true });
+      s.rules.level = 'propose';
+      await replanSpecs(deps, s.projectId);
+      expect(await s.spec()).toMatchObject({ state: 'to_review', accepting: false });
+      expect(s.told()).toBe(1);
+    });
   });
 
   it('« build » outside a window plans one start, with one alarm (035: C4, C5, C8)', async () => {

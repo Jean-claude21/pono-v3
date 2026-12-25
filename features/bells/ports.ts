@@ -46,7 +46,7 @@ export interface BellsDeps {
   /** The same words for the same context, that nobody else can say. */
   pass(context: string): string;
   /** How far the person lets Pono go on this project (spec 035). */
-  level(projectId: string): Promise<'signal' | 'propose' | 'build'>;
+  level(projectId: string): Promise<'signal' | 'propose' | 'build' | 'test'>;
   propose(
     person: Person,
     slug: string,

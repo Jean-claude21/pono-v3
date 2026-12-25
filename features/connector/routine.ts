@@ -19,7 +19,7 @@ export const routineSetup = (): string =>
 export interface RoutineProject {
   name: string;
   slug: string;
-  level: 'signal' | 'propose' | 'build';
+  level: 'signal' | 'propose' | 'build' | 'test';
   /** The spec already waiting, queued or being built, if any, or enough of them to review. */
   active: string | null;
   /** The specs still to review: only an independent one may be prepared meanwhile (spec 038). */

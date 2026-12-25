@@ -22,14 +22,16 @@ export const GATE_NOTE: Record<Gate, () => string> = {
   queued: m.spec_gate_queued,
 };
 
-export const decisionLabel = (gate: string, answer: string): string =>
-  answer === 'abandon'
-    ? m.spec_decision_abandon()
-    : answer === 'change'
-      ? m.spec_decision_change()
-      : gate === 'review'
-        ? m.spec_decision_review_yes()
-        : m.spec_decision_validate_yes();
+export const decisionLabel = (gate: string, answer: string, source?: string): string =>
+  source === 'pono'
+    ? m.spec_decision_test_pono()
+    : answer === 'abandon'
+      ? m.spec_decision_abandon()
+      : answer === 'change'
+        ? m.spec_decision_change()
+        : gate === 'review'
+          ? m.spec_decision_review_yes()
+          : m.spec_decision_validate_yes();
 
 export function specStateClass(state: SpecState): string {
   if (state === 'on_staging') return 'state ok';
@@ -52,7 +54,7 @@ export const specFailure = (code: string) => (SPEC_FAILURE[code] ?? m.spec_failu
  */
 export const needsPerson = (spec: SpecResponse) =>
   (spec.gate === 'validate' && !spec.autostart?.at) ||
-  spec.gate === 'review' ||
+  (spec.gate === 'review' && !spec.accepting) ||
   (spec.gate === 'stuck' && !spec.quota?.resumesAt);
 
 export const dayAndHour = (at: string) => ({
@@ -95,10 +97,12 @@ export function gateNote(
         | 'askWaiting'
         | 'catchingUp'
         | 'notBefore'
+        | 'accepting'
       >
     >,
 ): string | null {
   if (spec.catchingUp) return m.spec_catching_up();
+  if (spec.accepting) return m.spec_gate_accepting();
   if (spec.askWaiting) return m.spec_gate_asked();
   if (spec.quota) return quotaNote(spec.quota);
   if (spec.gate === 'queued' && spec.notBefore) return m.spec_gate_dated(dated(spec.notBefore));

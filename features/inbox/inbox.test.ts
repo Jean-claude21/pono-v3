@@ -240,6 +240,14 @@ describe.skipIf(!adminUrl)('what waits for the person, on a real Postgres (027)'
     expect((await app.request('/v1/me/waiting', { headers: { origin: PUBLIC } })).status).toBe(401);
   });
 
+  it('leaves out a good spec that only waits for the checks of the code host (057)', async () => {
+    const pia = await person('pia', 'pia@example.test');
+    const id = await spec(pia, '002', 'to_review', 5);
+    expect((await list(pia.cookie)).items).toHaveLength(1);
+    await db.query('update specs set accept_by = now() where id = $1', [id]);
+    expect((await list(pia.cookie)).items).toEqual([]);
+  });
+
   it('sends one e-mail per wait, none when off, without address or without mailer (C2, C4)', async () => {
     const cy = await person('cy', 'cy@example.test');
     const id = await spec(cy, '002', 'proposed', 5);

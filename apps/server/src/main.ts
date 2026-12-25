@@ -178,6 +178,7 @@ import {
 } from '@pono/work';
 import {
   checksFailed as specChecksFailed,
+  checksPassed as specChecksPassed,
   pullRequestClosed,
   specsRoutes,
   stepAnswered,
@@ -1049,6 +1050,12 @@ if (work && specs) {
   };
   work.onReviewed = (reviewed) => reviewGiven(specs, reviewed);
   work.onChecksFailed = (event) => specChecksFailed(specs, event);
+  // Green on a spec's branch: what only waited for it reaches staging (spec 057).
+  const branchEnded = work.onBranchChecks;
+  work.onBranchChecks = async (event) => {
+    await branchEnded?.(event);
+    if (!event.red) await specChecksPassed(specs, event);
+  };
 }
 
 // Monitoring: health checked when the administrator looks, never on a timer (D-023).

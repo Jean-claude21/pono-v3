@@ -697,6 +697,10 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
     expect(changed).toContain('0 minutes of 90');
     expect(changed).toContain('waits for the same agent');
     expect(changed).toContain('Only the person’s « yes » reaches staging'.replace('’', "'"));
+    const alone = (await say({ level: 'test' })).content[0]!.text;
+    expect(alone).toContain('puts it on staging by itself when every check is good');
+    expect(alone).toContain('nothing goes live without them');
+    expect(alone).not.toContain('Only the person');
     expect((await say({ weekly_minutes: 0 })).content[0]!.text).toContain('no budget');
     const wrong = await say({ level: 'merge' });
     expect(wrong.isError).toBe(true);

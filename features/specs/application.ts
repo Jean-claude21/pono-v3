@@ -112,6 +112,8 @@ export interface Spec {
   quota: { until: Date | null; resumesAt: Date | null } | null;
   /** The person chose when it may start (spec 053). */
   notBefore: Date | null;
+  /** Everything is good, only the code host's checks are awaited: Pono puts it in test itself (057). */
+  accepting: boolean;
   /** A proposed spec Pono starts by itself, or why it waits for the person instead (spec 035). */
   autostart: { at: Date | null; held: 'no_window' | 'budget' | null } | null;
   /** The separate verifier's verdict on the last delivery (spec 018). */
@@ -200,6 +202,8 @@ interface SpecRow {
   autonomy: boolean;
   starts_at: Date | null;
   not_before: Date | null;
+  /** Pono puts it in test once the code host's checks end; after that hour, the person decides (057). */
+  accept_by: Date | null;
   held: 'no_window' | 'budget' | null;
   independent: boolean;
   ask: string | null;
@@ -214,7 +218,7 @@ interface SpecRow {
 const COLUMNS = `s.id, s.project_id, s.account_id, p.slug, s.number, s.branch, s.title, s.request,
   s.criteria, s.tasks, s.agent, s.state, s.position, s.pr_number, s.pr_url, s.failure, s.created_at, s.updated_at, s.version,
   s.ci_retries, s.ci_red, s.proposed_by, s.proposed_member, s.loop_level, s.resume_at, s.resumes, s.autonomy, s.starts_at, s.held,
-  s.independent, s.ask, s.due, s.steps_left, s.catching_up, s.not_before,
+  s.independent, s.ask, s.due, s.steps_left, s.catching_up, s.not_before, s.accept_by,
   exists (select 1 from decisions d where d.spec_id = s.id) as decided`;
 
 export interface SpecVerdict {
@@ -347,6 +351,7 @@ async function toSpec(deps: SpecsDeps, row: SpecRow): Promise<Spec> {
     independent: row.independent,
     askWaiting: row.ask !== null,
     notBefore: row.state === 'validated' ? row.not_before : null,
+    accepting: row.state === 'to_review' && row.accept_by !== null,
     catchingUp: row.catching_up && row.state === 'in_progress',
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -580,7 +585,7 @@ export async function decideSpec(
   const claimed = await withSystem(deps.db, async (c) => {
     const updated = await c.query(
       `update specs set state = $2, failure = null, resume_at = null, resumes = 0,
-         starts_at = null, held = null, not_before = null, due = null, steps_left = '{}',
+         starts_at = null, held = null, not_before = null, due = null, accept_by = null, steps_left = '{}',
          ci_retries = case when $5::text is null then ci_retries else 0 end,
          ask = case when $7 and ask is not null then ask || E'\n\n' || $5::text else $5::text end,
          catching_up = case when $7 then catching_up else false end,
@@ -625,39 +630,166 @@ export async function decideSpec(
     // Its work's end calls the queue, which gives it the words first.
     await journal(deps.db, row, person.login, 'spec.changes_requested', { source, during: true });
   } else if (effect === 'merge') {
-    const merged = row.pr_number
-      ? await deps.work
-          .merge(row.project_id, row.pr_number)
-          .catch(() => ({ merged: false, reason: 'merge_failed' }) as const)
-      : ({ merged: false, reason: 'no_pull_request' } as const);
-    if (merged.merged) {
-      await journal(deps.db, row, person.login, 'spec.on_staging', { source });
-      // Before the next spec starts (pump): the staging database has few branches.
-      await releaseBranch(deps, row, true);
-      await onStaging(deps, row.project_id);
-      await reviewSpec(deps, row);
-    } else if (merged.reason === 'conflict' && current.lastWork) {
-      // Another spec reached staging first: the agent brings it in, then the person reads again,
-      // since the code changed (038).
-      await withSystem(deps.db, (c) =>
-        c.query(
-          `update specs set state = 'in_progress', ask = $2, catching_up = true, failure = null,
-             updated_at = now(), version = version + 1 where id = $1`,
-          [id, catchUpPrompt(row.title)],
-        ),
-      );
-      await journal(deps.db, row, 'pono', 'spec.catching_up', { source });
-    } else {
-      // Back to review, with the reason the code host gave.
-      await setState(deps.db, id, { state: 'to_review', failure: merged.reason });
-      await journal(deps.db, row, person.login, 'spec.merge_refused', {
-        source,
-        code: merged.reason,
-      });
-    }
+    await bringIn(deps, row, { actor: person.login, source }, current.lastWork !== null);
   }
   await pump(deps, row.project_id);
   return toSpec(deps, (await rowOf(deps.db, id))!);
+}
+
+/**
+ * The spec, already claimed, reaches staging; or the agent first brings in what conflicts with it; or
+ * it comes back to review with the reason the code host gave.
+ */
+async function bringIn(
+  deps: SpecsDeps,
+  row: SpecRow,
+  by: { actor: string; source: Source | 'pono' },
+  built: boolean,
+): Promise<'merged' | 'catching_up' | 'refused'> {
+  const { source } = by;
+  const merged = row.pr_number
+    ? await deps.work
+        .merge(row.project_id, row.pr_number)
+        .catch(() => ({ merged: false, reason: 'merge_failed' }) as const)
+    : ({ merged: false, reason: 'no_pull_request' } as const);
+  if (merged.merged) {
+    if (source === 'pono')
+      await withAccount(deps.db, row.account_id, (c) =>
+        c.query(
+          `insert into decisions (spec_id, account_id, gate, answer, actor, source)
+           values ($1, $2, 'review', 'yes', $3, $4)`,
+          [row.id, row.account_id, by.actor, source],
+        ),
+      );
+    await journal(deps.db, row, by.actor, 'spec.on_staging', { source });
+    // Before the next spec starts (pump): the staging database has few branches.
+    await releaseBranch(deps, row, true);
+    await onStaging(deps, row.project_id);
+    await reviewSpec(deps, row);
+    return 'merged';
+  }
+  if (merged.reason === 'conflict' && built) {
+    // Another spec reached staging first: the agent brings it in, then it is read again, since the
+    // code changed (038).
+    await withSystem(deps.db, (c) =>
+      c.query(
+        `update specs set state = 'in_progress', ask = $2, catching_up = true, failure = null,
+           updated_at = now(), version = version + 1 where id = $1`,
+        [row.id, catchUpPrompt(row.title)],
+      ),
+    );
+    await journal(deps.db, row, 'pono', 'spec.catching_up', { source });
+    return 'catching_up';
+  }
+  // Back to review, with the reason the code host gave.
+  await setState(deps.db, row.id, { state: 'to_review', failure: merged.reason });
+  await journal(deps.db, row, by.actor, 'spec.merge_refused', { source, code: merged.reason });
+  return 'refused';
+}
+
+/**
+ * What the person wants, or Pono drew from it: these may reach the test release without asking
+ * (spec 057). What comes from outside, from a member or from what broke online never does; a loop
+ * and a goal keep what their own sentence says.
+ */
+const OWN_WISHES: readonly SpecRow['proposed_by'][] = ['person', 'review', 'routine', 'check'];
+
+/** Whether everything the project asks to check ran and found nothing: any doubt is a no. */
+async function allGood(deps: SpecsDeps, row: SpecRow): Promise<boolean> {
+  if (row.state !== 'to_review' || !row.pr_number || row.failure || row.ci_red || row.ask)
+    return false;
+  const levels = (await deps.steps?.levels(row.project_id)) ?? {};
+  const works = await deps.work.works(row.id);
+  if (levels[LOOK] !== 'off') {
+    const verdict = await verdictOf(deps.db, row.id, works);
+    if (
+      verdict?.state !== 'done' ||
+      verdict.items.length < row.criteria.length ||
+      verdict.items.some((item) => item.verdict !== 'pass')
+    )
+      return false;
+  }
+  const ran = await stepsOf(deps.db, row.id, works);
+  return (deps.steps?.sessions ?? [])
+    .filter(({ id }) => levels[id] !== 'off')
+    .every(({ id }) => {
+      const run = ran.find((r) => r.id === id);
+      return (
+        run?.state === 'done' && run.audited && run.findings.every((f) => f.severity !== 'high')
+      );
+    });
+}
+
+const HOUR = 3_600_000;
+
+/**
+ * « Met en test sans demander » (spec 057): a delivered spec whose checks are all good reaches
+ * staging by itself. False when the person decides. While the code host still checks, Pono waits for
+ * its word, and reads once more at the next full hour (`last`).
+ */
+async function acceptAlone(deps: SpecsDeps, id: string, last = false): Promise<boolean> {
+  const row = await rowOf(deps.db, id);
+  // Decided meanwhile, or sent back to the agent: nothing to ask.
+  if (row?.state !== 'to_review') return true;
+  const forget = () =>
+    withSystem(deps.db, (c) => c.query('update specs set accept_by = null where id = $1', [id]));
+  if (
+    !OWN_WISHES.includes(row.proposed_by) ||
+    (await rulesOf(deps, row.project_id)).level !== 'test' ||
+    !(await allGood(deps, row))
+  ) {
+    if (row.accept_by) await forget();
+    return false;
+  }
+  const checks = await deps.work.checks(row.project_id, row.pr_number!).catch(() => null);
+  if (checks?.state === 'pending' && !last) {
+    const at = row.accept_by ?? new Date((Math.floor(Date.now() / HOUR) + 1) * HOUR);
+    await withSystem(deps.db, (c) =>
+      c.query("update specs set accept_by = $2 where id = $1 and state = 'to_review'", [id, at]),
+    );
+    deps.wakeAt?.(at);
+    return true;
+  }
+  if (checks?.state !== 'success') {
+    if (row.accept_by) await forget();
+    return false;
+  }
+  const claimed = await withSystem(deps.db, (c) =>
+    c.query(
+      `update specs set state = 'on_staging', accept_by = null, updated_at = now(), version = version + 1
+       where id = $1 and state = 'to_review' and version = $2`,
+      [id, row.version],
+    ),
+  );
+  // The person answered at the same moment: their word stands.
+  if (!claimed.rowCount) return true;
+  return (await bringIn(deps, row, { actor: 'pono', source: 'pono' }, true)) !== 'refused';
+}
+
+/** The code host's checks of a spec's branch ended green: what only waited for them goes on (057). */
+export async function checksPassed(
+  deps: SpecsDeps,
+  event: { fullName: string; branch: string },
+): Promise<void> {
+  const row = await withSystem(deps.db, async (c) => {
+    const found = await c.query<{ id: string; account_id: string; project_id: string }>(
+      `select s.id, s.account_id, s.project_id from specs s
+       join project_resources r on r.project_id = s.project_id and r.step = 'repository'
+       where r.external_id = $1 and s.branch = $2 and s.accept_by is not null`,
+      [event.fullName, event.branch],
+    );
+    return found.rows[0];
+  });
+  if (row) await acceptOrAsk(deps, row);
+}
+
+async function acceptOrAsk(
+  deps: SpecsDeps,
+  row: { id: string; account_id: string; project_id: string },
+  last = false,
+): Promise<void> {
+  if (!(await acceptAlone(deps, row.id, last))) await waiting(deps, row);
+  await pump(deps, row.project_id);
 }
 
 /**
@@ -969,12 +1101,7 @@ export async function pump(deps: SpecsDeps, projectId: string): Promise<void> {
   if (next.autonomy && !next.decided) {
     const now = new Date();
     const rules = await rulesOf(deps, projectId, now);
-    if (
-      levelFor(rules, next) !== 'build' ||
-      rules.spent ||
-      !rules.startsAt ||
-      rules.startsAt > now
-    ) {
+    if (!builds(levelFor(rules, next)) || rules.spent || !rules.startsAt || rules.startsAt > now) {
       await withSystem(deps.db, (c) =>
         c.query(
           `update specs set state = 'proposed', autonomy = false, updated_at = now(), version = version + 1
@@ -1100,8 +1227,11 @@ const allowedAgents = (
 async function mayGoOn(deps: SpecsDeps, row: SpecRow, at: Date): Promise<Date | null> {
   if (!row.autonomy || row.decided) return at;
   const rules = await rulesOf(deps, row.project_id, at);
-  return levelFor(rules, row) === 'build' && !rules.spent ? rules.startsAt : null;
+  return builds(levelFor(rules, row)) && !rules.spent ? rules.startsAt : null;
 }
+
+/** The levels at which Pono starts a spec by itself; `test` goes further, at the end (057). */
+const builds = (level: Rules['level'] | null) => level === 'build' || level === 'test';
 
 /** What breaks online has a level of its own (spec 028). */
 const levelFor = (
@@ -1117,7 +1247,7 @@ const levelFor = (
 /**
  * A spec the review or a routine proposed, with the level « build » (spec 035): started now inside a window,
  * planned for the next one, or held with the reason. True when the person has nothing to do. It
- * stops at « to review » like any other: only the person's « yes » reaches staging.
+ * stops at « to review » like any other, unless the project lets good ones go on (057).
  */
 async function autoStart(deps: SpecsDeps, specId: string, now = new Date()): Promise<boolean> {
   const row = await rowOf(deps.db, specId);
@@ -1125,7 +1255,7 @@ async function autoStart(deps: SpecsDeps, specId: string, now = new Date()): Pro
   // Only the owner's « yes » starts what they or a member proposed (039).
   if (row.proposed_by === 'person' || row.proposed_by === 'member') return false;
   const rules = await rulesOf(deps, row.project_id, now);
-  const build = levelFor(rules, row) === 'build';
+  const build = builds(levelFor(rules, row));
   const held = !build ? null : rules.spent ? 'budget' : rules.startsAt ? null : 'no_window';
   const at = build && !held ? rules.startsAt : null;
   const launch = at !== null && at <= now;
@@ -1166,7 +1296,21 @@ export async function replanSpecs(deps: SpecsDeps, projectId: string): Promise<v
     return found.rows.map((r) => r.id);
   });
   for (const id of planned) await autoStart(deps, id);
+  // About to reach the test release alone: only if the person still wants it (057).
+  for (const row of await accepting(deps, 'project_id = $1', projectId))
+    await acceptOrAsk(deps, row);
 }
+
+/** The specs Pono is about to put in test by itself. */
+const accepting = (deps: SpecsDeps, where: string, value: string | Date) =>
+  withSystem(deps.db, async (c) => {
+    const found = await c.query<{ id: string; account_id: string; project_id: string }>(
+      `select id, account_id, project_id from specs
+       where state = 'to_review' and accept_by is not null and ${where}`,
+      [value],
+    );
+    return found.rows;
+  });
 
 /** The dates the person chose that have come (spec 053): those specs wait their turn like the others. */
 async function wakeDated(deps: SpecsDeps, now: Date): Promise<Date | null> {
@@ -1211,10 +1355,15 @@ export async function wakeSpecs(deps: SpecsDeps, now = new Date()): Promise<Date
       deps.onFailure?.('spec_autostart_failed', error);
     }
   }
+  for (const row of await accepting(deps, 'accept_by <= $1', now))
+    await acceptOrAsk(deps, row, true).catch((error: unknown) =>
+      deps.onFailure?.('spec_accept_failed', error),
+    );
   const resumes = await resumeLimited(deps, now);
   const starts = await withSystem(deps.db, async (c) => {
     const found = await c.query<{ at: Date | null }>(
-      "select min(starts_at) as at from specs where state = 'proposed' and starts_at > $1",
+      `select least(min(starts_at) filter (where state = 'proposed' and starts_at > $1),
+         min(accept_by) filter (where state = 'to_review' and accept_by > $1)) as at from specs`,
       [now],
     );
     return found.rows[0]?.at ?? null;
@@ -1490,7 +1639,7 @@ async function startChecks(deps: SpecsDeps, row: SpecRow): Promise<void> {
     (id) => levels?.[id] !== 'off',
   );
   await withSystem(deps.db, (c) =>
-    c.query('update specs set steps_left = $2 where id = $1', [row.id, left]),
+    c.query('update specs set steps_left = $2, accept_by = null where id = $1', [row.id, left]),
   );
   await nextCheck(deps, row.id);
 }
@@ -1581,7 +1730,7 @@ async function settleChecks(deps: SpecsDeps, row: SpecRow): Promise<void> {
   }
   if (row.ci_red) await ciRed(deps, row, row.ci_red);
   // Sent back by its red checks, the spec waits for nobody yet.
-  if ((await rowOf(deps.db, row.id))?.state === 'to_review') await waiting(deps, row);
+  if (!(await acceptAlone(deps, row.id))) await waiting(deps, row);
 }
 
 /** When the branch's method cannot be read. */
@@ -1809,7 +1958,7 @@ export interface DecisionRecord {
   answer: Answer;
   comment: string | null;
   actor: string;
-  source: Source;
+  source: Source | 'pono';
   at: Date;
 }
 

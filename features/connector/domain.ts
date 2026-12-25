@@ -353,6 +353,7 @@ export function autonomyText(name: string, read: AutonomyResponse): string {
     signal: 'Pono only writes the review of each spec',
     propose: 'Pono proposes the next spec and waits for the yes to build it',
     build: 'Pono builds the next spec in an autonomous work window, then waits for the yes',
+    test: 'Pono builds the next spec in an autonomous work window and puts it on staging by itself when every check is good; at any doubt it waits for the yes',
   };
   const ONLINE = {
     signal: 'Pono only tells the person',
@@ -360,11 +361,11 @@ export function autonomyText(name: string, read: AutonomyResponse): string {
     build: 'Pono builds the repair in an autonomous work window, then waits for the yes',
   };
   return [
-    `${name}: ${LEVEL[level]}. Only the person's « yes » reaches staging.`,
+    `${name}: ${LEVEL[level]}. ${level === 'test' ? 'What comes from outside (an issue, a bell, a member, a repair) always waits for their « yes », and nothing goes live without them.' : "Only the person's « yes » reaches staging."}`,
     `When something breaks online: ${ONLINE[production]}.`,
     windows.length
       ? `Windows (${timeZone}): ${windows.map((w) => `${w.days.map((d) => DAY[d - 1]).join(' ')} ${hour(w.from)} to ${hour(w.to)}${w.to <= w.from ? ' the day after' : ''}`).join('; ')}.`
-      : `No autonomous work window${level === 'build' ? ': nothing starts by itself until the person sets one' : ''}.`,
+      : `No autonomous work window${level === 'build' || level === 'test' ? ': nothing starts by itself until the person sets one' : ''}.`,
     `Worked by itself over seven days: ${read.minutesUsed} minutes${weeklyMinutes === null ? ', no budget' : ` of ${weeklyMinutes}`}.`,
     fallback
       ? 'At a usage limit, the other connected agent may go on.'
@@ -1125,16 +1126,16 @@ export const TOOLS = [
   {
     name: 'autonomy',
     description:
-      "How far Pono goes without the person on a project: reads the settings, or changes the ones given, only on the person's word. Whatever the level, only their « yes » reaches staging.",
+      "How far Pono goes without the person on a project: reads the settings, or changes the ones given, only on the person's word. Only their « yes » reaches staging, except at the level test, which they must choose themselves; nothing ever goes live without them.",
     inputSchema: {
       type: 'object',
       properties: {
         project: { type: 'string' },
         level: {
           type: 'string',
-          enum: ['signal', 'propose', 'build'],
+          enum: ['signal', 'propose', 'build', 'test'],
           description:
-            'signal: the review of each spec only. propose: the next spec waits for their yes. build: Pono also builds it in an autonomous work window, then waits for their yes.',
+            'signal: the review of each spec only. propose: the next spec waits for their yes. build: Pono also builds it in an autonomous work window, then waits for their yes. test: Pono also puts it on staging by itself when every check is good.',
         },
         production: {
           type: 'string',

@@ -523,7 +523,9 @@ async function screenData(
   const specs = deps.specs ? await listSpecs(deps.specs, person, project.slug) : [];
   const spec =
     specs.find((s) => s.id === specId) ??
-    specs.find((s) => s.gate === 'review' || s.gate === 'stuck' || s.gate === 'validate') ??
+    specs.find(
+      (s) => (s.gate === 'review' && !s.accepting) || s.gate === 'stuck' || s.gate === 'validate',
+    ) ??
     // The one being built, before one whose request waits for the agent (038).
     specs.find((s) => s.state === 'in_progress' && !s.gate) ??
     specs.find((s) => s.state === 'in_progress') ??
@@ -737,7 +739,7 @@ export async function callTool(
           const waiting = specs.filter(
             (s) =>
               (s.gate === 'validate' && !s.autostart?.at) ||
-              s.gate === 'review' ||
+              (s.gate === 'review' && !s.accepting) ||
               (s.gate === 'stuck' && !s.quota?.resumesAt),
           );
           lines.push(

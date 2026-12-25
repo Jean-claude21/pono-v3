@@ -107,7 +107,11 @@ describe.skipIf(!adminUrl)('the autonomy settings on a real Postgres', () => {
     const second = await read(bea.put({ fallback: false }));
     expect(second.settings).toMatchObject({ level: 'build', windows, fallback: false });
     expect(changed).toEqual([bea.projectId, bea.projectId]);
+    const alone = await read(bea.put({ level: 'test' }));
+    expect(alone.settings).toEqual({ ...second.settings, level: 'test' });
+    // A repair is never put in test by itself: that level does not exist for it (057).
     for (const wrong of [
+      { production: 'test' },
       { level: 'merge' },
       { windows: [{ days: [8], from: 1, to: 2 }] },
       { windows: [{ days: [1], from: 1, to: 24 }] },
@@ -119,7 +123,7 @@ describe.skipIf(!adminUrl)('the autonomy settings on a real Postgres', () => {
     ])
       expect((await bea.put(wrong)).status, JSON.stringify(wrong)).toBe(400);
     expect((await bea.put({ level: 'signal' }, undefined, 'https://evil.test')).status).toBe(403);
-    expect((await read(bea.read())).settings).toEqual(second.settings);
+    expect((await read(bea.read())).settings).toEqual(alone.settings);
     // The journal keeps the level and a count, never the hours.
     const journal = await db.query("select data from journal where kind = 'autonomy.changed'");
     expect(journal.rows[0].data).toEqual({

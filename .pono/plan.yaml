@@ -273,6 +273,9 @@ phases:
       - id: '055'
         name: 'skill-files'
         state: done
+      - id: '057'
+        name: 'auto-test'
+        state: done
       - id: '056'
         name: 'factory-screen'
         state: todo
