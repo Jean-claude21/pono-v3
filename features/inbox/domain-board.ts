@@ -55,7 +55,7 @@ export function startOf(
   };
 }
 
-export function stepOf(spec: Pick<SpecFacts, 'asked' | 'resumeAt' | 'work'>) {
+export function stepOf(spec: Pick<SpecFacts, 'state' | 'asked' | 'resumeAt' | 'work'>) {
   const { work } = spec;
   const step = (
     kind: NonNullable<BoardCard['step']>['kind'],
@@ -68,7 +68,8 @@ export function stepOf(spec: Pick<SpecFacts, 'asked' | 'resumeAt' | 'work'>) {
       : step('verify');
   if (spec.asked) return step('asked');
   if (spec.resumeAt) return step('resumes', null, spec.resumeAt);
-  return step('build');
+  // Read and good, it waits for the code host's checks alone (057).
+  return step(spec.state === 'to_review' ? 'verify' : 'build');
 }
 
 const URGENT: Waiting['kind'][] = ['secret', 'stuck', 'release', 'signal'];

@@ -17,6 +17,7 @@ const LEVELS: { id: AutonomySettings['level']; label: () => string; note: () => 
   { id: 'signal', label: m.autonomy_signal, note: m.autonomy_signal_note },
   { id: 'propose', label: m.autonomy_propose, note: m.autonomy_propose_note },
   { id: 'build', label: m.autonomy_build, note: m.autonomy_build_note },
+  { id: 'test', label: m.autonomy_test, note: m.autonomy_test_note },
 ];
 const ONLINE: { id: AutonomySettings['production']; label: () => string; note: () => string }[] = [
   { id: 'signal', label: m.autonomy_online_signal, note: m.autonomy_online_signal_note },
@@ -34,7 +35,7 @@ function windowText({ days, from, to }: AutonomyWindow): string {
 
 /**
  * How far Pono goes without the person on this project (spec 035). Every change is saved at once;
- * whatever the level, only the person's « yes » reaches staging.
+ * nothing goes live without the person, and only the level `test` reaches staging by itself (057).
  */
 export function AutonomyCard({ slug }: Readonly<{ slug: string }>) {
   const [read, setRead] = useState<AutonomyResponse | null>(null);
@@ -93,7 +94,7 @@ export function AutonomyCard({ slug }: Readonly<{ slug: string }>) {
         <p className="msg">
           {LEVELS.find((l) => l.id === level)!.note()}{' '}
           {ONLINE.find((l) => l.id === production)!.note()}{' '}
-          {level !== 'build' && production !== 'build'
+          {level !== 'build' && level !== 'test' && production !== 'build'
             ? null
             : read.nextStart
               ? new Date(read.nextStart) <= new Date()
@@ -130,7 +131,9 @@ export function AutonomyCard({ slug }: Readonly<{ slug: string }>) {
               <span>{choice.label()}</span>
             </label>
           ))}
-          <p className="st-note">{m.autonomy_yes_note()}</p>
+          <p className="st-note">
+            {level === 'test' ? m.autonomy_yes_test_note() : m.autonomy_yes_note()}
+          </p>
         </fieldset>
 
         <div className="auto-f" role="group" aria-labelledby="autonomy-windows">

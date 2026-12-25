@@ -80,7 +80,7 @@ export async function waitingFor(
                           where spec_id = s.id order by created_at desc limit 1) w on true
        left join lateral (select items from verdicts
                           where spec_id = s.id and state = 'done' order by created_at desc limit 1) v on true
-       where s.account_id = $1 and (s.state in ('proposed', 'to_review')
+       where s.account_id = $1 and (s.state = 'proposed' or (s.state = 'to_review' and s.accept_by is null)
          -- What was asked while the agent was busy waits for the agent, not for the person (038).
          or (s.state = 'in_progress' and s.ask is null))`,
       [accountId],

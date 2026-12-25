@@ -247,7 +247,13 @@ function SpecPage() {
                 {m.spec_see_checks()}
               </button>
             ) : null}
-            <p className="msg">{gateNote(spec) ?? STATE_NOTE[spec.state]?.() ?? null}</p>
+            <p className="msg">
+              {gateNote(spec) ??
+                (spec.state === 'on_staging' && decisions.at(-1)?.source === 'pono'
+                  ? m.spec_note_test_pono()
+                  : STATE_NOTE[spec.state]?.()) ??
+                null}
+            </p>
           </>
         )}
         {spec.failure ? (
@@ -562,16 +568,18 @@ function SpecPage() {
                         <time dateTime={d.at}>{dateTime(d.at)}</time>
                         <i aria-hidden="true" />
                         <p>
-                          <b>{decisionLabel(d.gate, d.answer)}</b>
+                          <b>{decisionLabel(d.gate, d.answer, d.source)}</b>
                           {d.comment ? <> {d.comment}</> : null}
                           <small>
-                            {m.spec_decision_by({
-                              actor: d.actor,
-                              source:
-                                d.source === 'assistant'
-                                  ? m.spec_source_assistant()
-                                  : m.spec_source_console(),
-                            })}
+                            {d.source === 'pono'
+                              ? m.spec_decision_by_pono()
+                              : m.spec_decision_by({
+                                  actor: d.actor,
+                                  source:
+                                    d.source === 'assistant'
+                                      ? m.spec_source_assistant()
+                                      : m.spec_source_console(),
+                                })}
                           </small>
                         </p>
                       </li>

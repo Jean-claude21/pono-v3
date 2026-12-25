@@ -27,6 +27,7 @@ export {
   specOf,
   startOn,
   checksFailed,
+  checksPassed,
   ciPrompt,
   stepAnswered,
   verdictGiven,
