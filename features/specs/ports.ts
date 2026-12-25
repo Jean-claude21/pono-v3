@@ -99,7 +99,10 @@ export interface SpecsWork {
   checks(
     projectId: string,
     prNumber: number,
-  ): Promise<{ state: 'none' | 'pending' | 'success' | 'failure'; url: string | null }>;
+  ): Promise<{
+    state: 'none' | 'pending' | 'success' | 'failure' | 'not_started';
+    url: string | null;
+  }>;
   /** What the pull request changes (spec 053). */
   files?(projectId: string, prNumber: number): Promise<ChangedFiles>;
   /**

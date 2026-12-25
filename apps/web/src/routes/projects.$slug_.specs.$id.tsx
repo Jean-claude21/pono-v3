@@ -504,7 +504,9 @@ function SpecPage() {
                             ? m.spec_ci_pending()
                             : checks.state === 'success'
                               ? m.spec_ci_success()
-                              : m.spec_ci_failure()}
+                              : checks.state === 'not_started'
+                                ? m.spec_ci_not_started()
+                                : m.spec_ci_failure()}
                       </span>
                       {checks.url ? (
                         <>

@@ -38,7 +38,7 @@ export function StepLines({ spec }: Readonly<{ spec: WithSteps }>) {
 /** What each check found, the worst first, with the file to look at. */
 export function StepResults({ spec }: Readonly<{ spec: WithSteps }>) {
   return (spec.steps ?? []).map((step) => (
-    <section key={step.id} className="stack" aria-labelledby={`check-${step.id}`}>
+    <section key={step.id} className="stack chk-s" aria-labelledby={`check-${step.id}`}>
       <h2 id={`check-${step.id}`} className="sub-h">
         {nameOf(step)}
       </h2>

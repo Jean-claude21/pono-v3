@@ -629,11 +629,14 @@ const signals: SignalsDeps | undefined =
         ask: releases.ask,
         paths: releases.code.paths,
         tracker: (projectId) => (tools ? projectTracker(tools, projectId) : Promise.resolve(null)),
-        failedChecks: async (repository, branch) =>
-          codeHost
-            ? (await onRepository(repository, (t) => codeHost.ahead(t, repository, branch, branch)))
-                .failed
-            : [],
+        failedChecks: async (repository, branch) => {
+          if (!codeHost) return [];
+          const { failed, unstarted } = await onRepository(repository, (t) =>
+            codeHost.ahead(t, repository, branch, branch),
+          );
+          const names = failed.filter((name) => !unstarted.includes(name));
+          return names.length || !unstarted.length ? names : null;
+        },
         visit: releases.visit,
         onWaiting: async (event) => (inbox ? notifyWaiting(inbox, event) : undefined),
         onMoved: releaseMoved,

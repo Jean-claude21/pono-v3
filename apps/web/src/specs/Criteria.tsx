@@ -19,10 +19,10 @@ type Judged = NonNullable<SpecResponse['verdict']>['items'][number];
 export const judgedOf = (spec: Pick<SpecResponse, 'verdict'>): Judged[] =>
   spec.verdict?.state === 'done' ? spec.verdict.items : [];
 
+type Scored = Pick<SpecResponse, 'verdict'> & { steps?: SpecResponse['steps'] };
+
 /** What the separate verifier said, at a glance: one mark per criterion (specs 018, 038b). */
-export function Score({
-  spec,
-}: Readonly<{ spec: Pick<SpecResponse, 'verdict'> & Partial<Pick<SpecResponse, 'steps'>> }>) {
+export function Score({ spec }: Readonly<{ spec: Scored }>) {
   return (
     <>
       <Verdict spec={spec} />

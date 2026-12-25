@@ -2033,8 +2033,10 @@ async function launchReview(
  * answer, or null. Asked from the project's folder, with the lockfile's own manager.
  */
 const AUDIT = [
-  'if [ -f pnpm-lock.yaml ]; then corepack pnpm audit --prod --json 2>/dev/null;',
+  'if [ -f pnpm-lock.yaml ]; then $(command -v pnpm || echo corepack pnpm) audit --prod --json 2>/dev/null;',
   'elif [ -f package-lock.json ]; then npm audit --omit=dev --json 2>/dev/null;',
+  // Without a single dependency there is nothing to know.
+  `elif [ ! -f package.json ]; then echo '{"vulnerabilities":{}}';`,
   'fi | head -c 400000',
 ].join(' ');
 
@@ -2200,8 +2202,12 @@ export async function checksFailed(
   let failed: string[] = [];
   let retries = effectiveMethod(null).quality.ci_retries;
   try {
-    if (event.prNumber)
-      failed = (await changes.code.checks(token, event.fullName, event.prNumber)).failed ?? [];
+    if (event.prNumber) {
+      const read = await changes.code.checks(token, event.fullName, event.prNumber);
+      // The host ran nothing: the code is not the cause, no agent starts for it.
+      if (read.state === 'not_started') return;
+      failed = read.failed ?? [];
+    }
     const mirror = await refreshMirror({ ...changes, host: deps.host }, event.fullName, token);
     retries = effectiveMethod(
       (await filesAt(mirror, event.branch, [PLAN_FILES.method]))[PLAN_FILES.method],
@@ -2679,7 +2685,10 @@ export async function captureOf(
   return row;
 }
 
-type Checks = { state: 'none' | 'pending' | 'success' | 'failure'; url: string | null };
+type Checks = {
+  state: 'none' | 'pending' | 'success' | 'failure' | 'not_started';
+  url: string | null;
+};
 type PullFiles = Awaited<ReturnType<NonNullable<WorkDeps['changes']>['code']['files']>>;
 const filesCache = new Map<string, { at: number; value: PullFiles }>();
 const checkCache = new Map<string, { at: number; value: Checks }>();

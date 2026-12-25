@@ -257,7 +257,7 @@ phases:
         state: done
       - id: '050'
         name: 'engineering-steps'
-        state: todo
+        state: done
       - id: '051'
         name: 'load-check'
         state: todo

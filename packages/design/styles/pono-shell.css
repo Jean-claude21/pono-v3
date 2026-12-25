@@ -2131,9 +2131,8 @@ a.rm-ev:hover {
 }
 
 /* The level of a check (spec 050): off, warns, blocks. Native radios under the segments. */
-.lv-f + .lv-f {
-  padding-top: 18px;
-  border-top: 1px solid var(--b1);
+.lv-f legend {
+  margin-bottom: 2px;
 }
 .lv-seg {
   justify-self: start;
@@ -2169,9 +2168,6 @@ a.rm-ev:hover {
   opacity: 0;
   cursor: pointer;
 }
-fieldset:disabled .lv-seg label {
-  cursor: default;
-}
 .lv {
   flex: none;
   width: 10px;
@@ -2197,6 +2193,9 @@ fieldset:disabled .lv-seg label {
     min-height: 44px;
     padding: 0 6px;
   }
+}
+.chk-s {
+  margin-top: 14px;
 }
 .chk-t code {
   display: block;

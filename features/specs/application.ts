@@ -1795,7 +1795,10 @@ export async function specOf(
   spec: Spec;
   works: SpecWork[];
   decisions: DecisionRecord[];
-  checks: { state: 'none' | 'pending' | 'success' | 'failure'; url: string | null } | null;
+  checks: {
+    state: 'none' | 'pending' | 'success' | 'failure' | 'not_started';
+    url: string | null;
+  } | null;
 }> {
   const row = await ownRow(deps, person, id);
   const decisions = await withAccount(deps.db, person.id, async (c) => {

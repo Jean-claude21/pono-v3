@@ -45,6 +45,8 @@ export function ChecksCard({ slug }: Readonly<{ slug: string }>) {
   }, [path]);
 
   async function save(change: StepsChange) {
+    // Never disabled while saving: the keyboard would lose its place.
+    if (saving) return;
     setSaving(true);
     setProblem(null);
     const response = await sendJson('PUT', path, change).catch(() => null);
@@ -74,7 +76,6 @@ export function ChecksCard({ slug }: Readonly<{ slug: string }>) {
             id="checks-model"
             className="in-t"
             value={model ?? ''}
-            disabled={saving}
             aria-describedby="checks-model-note"
             onChange={(event) => void save({ model: event.target.value })}
           >
@@ -90,7 +91,7 @@ export function ChecksCard({ slug }: Readonly<{ slug: string }>) {
           </p>
         </div>
         {steps.map(({ id, level }) => (
-          <fieldset key={id} className="auto-f lv-f" disabled={saving}>
+          <fieldset key={id} className="auto-f lv-f">
             <legend>{CHECK_NAME[id]?.() ?? id}</legend>
             <p className="st-note">
               {id === 'tests' && ownChecks ? m.check_tests_own_note() : NOTE[id]?.()}

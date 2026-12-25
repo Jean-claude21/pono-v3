@@ -148,7 +148,7 @@ export interface CodeHost {
     fullName: string,
     number: number,
   ): Promise<{
-    state: 'none' | 'pending' | 'success' | 'failure';
+    state: 'none' | 'pending' | 'success' | 'failure' | 'not_started';
     url: string | null;
     /** The names of the checks that ended red (spec 018). */
     failed?: string[];

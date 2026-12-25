@@ -483,7 +483,8 @@ export const SpecDetailResponse = z.object({
   /** The pull request's checks at the code host (spec 010). */
   checks: z
     .object({
-      state: z.enum(['none', 'pending', 'success', 'failure']),
+      /** `not_started`: the host refused to run them (its minutes, a payment). */
+      state: z.enum(['none', 'pending', 'success', 'failure', 'not_started']),
       url: z.string().nullable(),
     })
     .nullable(),

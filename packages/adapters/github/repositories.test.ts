@@ -100,7 +100,7 @@ describe('the generic checks file (013d C2, C3)', () => {
 
   it('follows the level of the tests, and builds the code in all three (050: C3)', () => {
     const jobs = (level: 'off' | 'warn' | 'block') =>
-      [...checksWorkflow(level).matchAll(/^  (\w+):\n    runs-on|for script in ([^;]+);/gm)].map(
+      [...checksWorkflow(level).matchAll(/^ {2}(\w+):\n {4}runs-on|for script in ([^;]+);/gm)].map(
         (m) => m[1] ?? m[2],
       );
     expect(jobs('block')).toEqual(['checks', 'lint typecheck build test']);
