@@ -5,7 +5,7 @@ export type { Person };
 /** The same figures, clock and doors as the loops (spec 042), and when a spec came online. */
 export interface GoalsDeps extends Pick<
   LoopsDeps,
-  'db' | 'figures' | 'offered' | 'propose' | 'onMoved' | 'wakeAt' | 'onFailure' | 'now'
+  'db' | 'figures' | 'offered' | 'propose' | 'hears' | 'onMoved' | 'wakeAt' | 'onFailure' | 'now'
 > {
   /** When each spec came online for everyone; absent while it has not. */
   onlineSince(projectId: string, specIds: readonly string[]): Promise<Map<string, Date>>;

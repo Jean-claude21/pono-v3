@@ -330,9 +330,29 @@ export async function readGoals(
   };
 }
 
+/** The person cut the figures in the factory: kept as a failure that is nobody's fault (056). */
+const CUT = 'cut';
+
+/** The person changed what the factory listens to: a goal stopped by it waits for its next reading. */
+export async function goalsHeard(deps: Pick<GoalsDeps, 'db' | 'hears'>, projectId: string) {
+  if ((await deps.hears?.(projectId)) === false) return;
+  await withSystem(deps.db, (c) =>
+    c.query('update goals set failure = null where project_id = $1 and failure = $2', [
+      projectId,
+      CUT,
+    ]),
+  );
+}
+
 /** Said to the person: what it does at the next reading is « next ». */
 const waitOf = (row: GoalRow, step: Step) =>
-  step.kind === 'wait' ? step.for : step.kind === 'try' && row.failure ? 'failure' : 'next';
+  step.kind === 'wait'
+    ? step.for
+    : step.kind === 'try' && row.failure
+      ? row.failure === CUT
+        ? 'cut'
+        : 'failure'
+      : 'next';
 
 const TOLD = {
   fr: {
@@ -476,7 +496,17 @@ async function advance(deps: GoalsDeps, goal: Due, at: Date): Promise<boolean> {
     await end(deps, goal, step.outcome, at);
     return true;
   }
-  if (step.kind === 'try') await propose(deps, person, goal, figures, tried, at);
+  if (step.kind === 'try') {
+    // Cut in the factory (056): it goes on reading, and proposes nothing. Their choice: no notice.
+    if ((await deps.hears?.(goal.project_id)) === false)
+      await withSystem(deps.db, (c) =>
+        c.query(
+          'update goals set failure = $2, failed_at = null where id = $1 and outcome is null',
+          [goal.id, CUT],
+        ),
+      );
+    else await propose(deps, person, goal, figures, tried, at);
+  }
   deps.onMoved?.(goal.project_id);
   return false;
 }

@@ -30,6 +30,8 @@ import {
 
 /** What a tool says about a spec (the fields it reads, from the specs feature). */
 export interface SpecView {
+  accepting?: boolean;
+  dateOff?: boolean;
   number: string;
   title: string;
   state: string;
@@ -247,6 +249,12 @@ export const specLine = (spec: SpecView) =>
     spec.askWaiting
       ? 'what was asked is kept: the agent takes it as soon as it finishes its current work'
       : null,
+    spec.accepting
+      ? 'every check is good: Pono puts it on staging by itself once the code host ends its checks, nothing to do'
+      : null,
+    spec.dateOff
+      ? 'the person cut the dates of this project: only their word starts it (queue, with first)'
+      : null,
     spec.catchingUp
       ? 'it conflicted with staging: the agent brings the changes of staging into it, then the person reads it again'
       : null,
@@ -348,7 +356,8 @@ export function stepText({ id, state, findings, audited }: SpecStep): string {
 
 /** The autonomy of a project, in plain words (spec 035). */
 export function autonomyText(name: string, read: AutonomyResponse): string {
-  const { level, production, windows, timeZone, weeklyMinutes, fallback } = read.settings;
+  const { level, production, windows, timeZone, weeklyMinutes, fallback, listens, first } =
+    read.settings;
   const LEVEL = {
     signal: 'Pono only writes the review of each spec',
     propose: 'Pono proposes the next spec and waits for the yes to build it',
@@ -370,6 +379,10 @@ export function autonomyText(name: string, read: AutonomyResponse): string {
     fallback
       ? 'At a usage limit, the other connected agent may go on.'
       : 'At a usage limit, Pono waits for the same agent.',
+    `The dates of the plan ${listens.plan ? 'start their specs' : 'start nothing: the person cut them'}. Goals and loops ${listens.figure ? 'may propose a spec when a figure asks for it' : 'read their figures and propose nothing: the person cut them'}.`,
+    ...(first
+      ? [`${first === 'claude' ? 'Claude Code' : 'Codex'} starts, when it is connected.`]
+      : []),
   ].join('\n');
 }
 
@@ -1168,6 +1181,20 @@ export const TOOLS = [
           description:
             'Whether their other connected agent may go on when one reaches its usage limit.',
         },
+        plan_dates: {
+          type: 'boolean',
+          description: 'false: a date chosen for a spec no longer starts it. true: it does again.',
+        },
+        figures: {
+          type: 'boolean',
+          description:
+            'false: goals and loops read their figures and propose no spec. true: they may again.',
+        },
+        first_agent: {
+          type: 'string',
+          enum: ['claude', 'codex'],
+          description: 'The connected agent that starts the next specs of this project.',
+        },
       },
       required: ['project'],
     },
@@ -1535,6 +1562,7 @@ const GOAL_WAIT: Record<string, string> = {
   figure: 'a figure: it is unknown for now, and unknown is not zero',
   early: 'enough days measured to have a start to compare with',
   failure: 'a way to propose its next spec: the person links a coding agent in Connections',
+  cut: 'the person to listen to the figures again (autonomy, figures): it reads and proposes nothing',
   next: 'the next daily reading',
   follow: 'nothing: it only follows the figure',
 };

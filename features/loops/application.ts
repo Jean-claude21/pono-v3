@@ -443,7 +443,8 @@ async function speak(
   now: Date,
 ): Promise<void> {
   await journal(deps, person.id, 'pono', 'loop.fired', slug);
-  if (loop.level !== 'signal')
+  // Cut in the factory (056): the loop still tells the person.
+  if (loop.level !== 'signal' && (await deps.hears?.(loop.project_id)) !== false)
     try {
       const request = requestOf(loop, loop.named, figures, loop.lang);
       const spec = await deps.propose(person, slug, request, loop.level);

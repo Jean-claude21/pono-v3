@@ -1975,6 +1975,42 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
     expect((await made('bell', 'build')).autostart).toMatchObject({ held: 'no_window' });
   });
 
+  it('a date the person cut starts nothing, and starts again once listened to (056: C3)', async () => {
+    const p = await autonomous('cut', { listens: { plan: false } });
+    deps.onWaiting = async () => undefined;
+    const a = await launch(p.cookie, p.slug, 'Alpha page');
+    const b = await launch(p.cookie, p.slug, 'Beta page', { independent: true });
+    const at = new Date(Date.now() + 2 * 3_600_000).toISOString();
+    await call(p.cookie, `/v1/specs/${b.id}/start-on`, { at });
+    const dated = () => p.read(b.id) as Promise<S & { dateOff?: boolean }>;
+    expect(await dated()).toMatchObject({ dateOff: true });
+    await workEnded(deps, work.end(a.lastWork!.id, 85));
+    // Its hour is past: the spec stays planned, and the alarm does not ring for it again.
+    await db.query("update specs set not_before = now() - interval '1 hour' where id = $1", [b.id]);
+    await wakeSpecs(deps);
+    await pump(deps, p.projectId);
+    expect(await dated()).toMatchObject({ state: 'validated', dateOff: true });
+    p.rules.listens = { plan: true };
+    await replanSpecs(deps, p.projectId);
+    expect(await dated()).toMatchObject({ state: 'in_progress', dateOff: false });
+  });
+
+  it('the agent put first starts, when it is connected (056: C7)', async () => {
+    const agents = work.port.agents;
+    const p = await autonomous('first', { first: 'codex' });
+    const agentOf = async (request: string) => (await p.read((await p.proposed(request)).id)).agent;
+    expect(await agentOf('Alpha page')).toBe('claude');
+    work.port.agents = async () => ['claude', 'codex'] as never;
+    expect(await agentOf('Beta page')).toBe('codex');
+    const list = await json<{ agents: string[] }>(
+      app.request(`/v1/projects/${p.slug}/specs`, {
+        headers: { cookie: p.cookie, origin: PUBLIC },
+      }),
+    );
+    expect(list.agents).toEqual(['codex', 'claude']);
+    work.port.agents = agents;
+  });
+
   it('a chosen date holds a spec, not the others, and starts it once (053: C6)', async () => {
     const p = await person('dat', 'agenda');
     const a = await launch(p.cookie, 'agenda', 'Alpha page');

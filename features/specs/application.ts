@@ -112,6 +112,8 @@ export interface Spec {
   quota: { until: Date | null; resumesAt: Date | null } | null;
   /** The person chose when it may start (spec 053). */
   notBefore: Date | null;
+  /** The person cut the dates of this project: only their word starts it (spec 056). */
+  dateOff: boolean;
   /** Everything is good, only the code host's checks are awaited: Pono puts it in test itself (057). */
   accepting: boolean;
   /** A proposed spec Pono starts by itself, or why it waits for the person instead (spec 035). */
@@ -351,6 +353,10 @@ async function toSpec(deps: SpecsDeps, row: SpecRow): Promise<Spec> {
     independent: row.independent,
     askWaiting: row.ask !== null,
     notBefore: row.state === 'validated' ? row.not_before : null,
+    dateOff:
+      row.state === 'validated' &&
+      row.not_before !== null &&
+      (await rulesOf(deps, row.project_id)).listens?.plan === false,
     accepting: row.state === 'to_review' && row.accept_by !== null,
     catchingUp: row.catching_up && row.state === 'in_progress',
     createdAt: row.created_at,
@@ -465,7 +471,7 @@ export async function proposeSpec(
   const project = await findProject(deps.db, person.id, slug);
   if (source === 'routine' && (await rulesOf(deps, project.id)).level === 'signal')
     throw new AppError('autonomy_signal', 409);
-  const agents = await deps.work.agents(person.id);
+  const agents = await agentsFor(deps, person.id, project.id);
   // A member never learns which agents the owner has: without any, the owner links one to say yes.
   const agent = spec.agent ?? agents[0] ?? (source === 'member' ? 'claude' : undefined);
   if (!agent || (source !== 'member' && !agents.includes(agent)))
@@ -1078,6 +1084,7 @@ async function pumpWaiting(deps: SpecsDeps, projectId: string): Promise<boolean>
 export async function pump(deps: SpecsDeps, projectId: string): Promise<void> {
   if (await deps.work.busy(projectId)) return;
   if (await pumpWaiting(deps, projectId)) return;
+  const dates = (await rulesOf(deps, projectId)).listens?.plan !== false;
   const next = await withSystem(deps.db, async (c) => {
     const found = await c.query<SpecRow & { login: string }>(
       `with open as (
@@ -1087,11 +1094,11 @@ export async function pump(deps: SpecsDeps, projectId: string): Promise<void> {
        select ${COLUMNS}, a.login from specs s join projects p on p.id = s.project_id
        join accounts a on a.id = s.account_id cross join open
        where s.project_id = $1 and s.state = 'validated' and open.building = 0
-         and (s.not_before is null or s.not_before <= now())
+         and (s.not_before is null or ($3 and s.not_before <= now()))
          and (open.reading = 0 or (s.independent and (open.reading < $2 or not s.autonomy
            or exists (select 1 from decisions d where d.spec_id = s.id))))
        order by s.position limit 1`,
-      [projectId, MAX_OPEN],
+      [projectId, MAX_OPEN, dates],
     );
     return found.rows[0];
   });
@@ -1213,6 +1220,17 @@ async function rulesOf(deps: SpecsDeps, projectId: string, at = new Date()): Pro
   );
 }
 
+/** The connected agents, the one the person puts first on this project ahead (spec 056). */
+export async function agentsFor(
+  deps: SpecsDeps,
+  accountId: string,
+  projectId: string,
+): Promise<AgentLimit['agent'][]> {
+  const agents = await deps.work.agents(accountId);
+  const { first } = await rulesOf(deps, projectId);
+  return first && agents.includes(first) ? [first, ...agents.filter((a) => a !== first)] : agents;
+}
+
 /** Without the person's word for a backup agent, only the spec's own agent goes on (spec 035). */
 const allowedAgents = (
   limits: readonly AgentLimit[],
@@ -1299,6 +1317,8 @@ export async function replanSpecs(deps: SpecsDeps, projectId: string): Promise<v
   // About to reach the test release alone: only if the person still wants it (057).
   for (const row of await accepting(deps, 'project_id = $1', projectId))
     await acceptOrAsk(deps, row);
+  // The dates that came while they were cut (056).
+  await pump(deps, projectId);
 }
 
 /** The specs Pono is about to put in test by itself. */
@@ -1316,16 +1336,25 @@ const accepting = (deps: SpecsDeps, where: string, value: string | Date) =>
 async function wakeDated(deps: SpecsDeps, now: Date): Promise<Date | null> {
   const due = await withSystem(deps.db, async (c) => {
     const found = await c.query<{ project_id: string }>(
-      `update specs set not_before = null, updated_at = now(), version = version + 1
-       where state = 'validated' and not_before <= $1 returning project_id`,
+      `select distinct project_id from specs where state = 'validated' and not_before <= $1`,
       [now],
     );
-    return [...new Set(found.rows.map((r) => r.project_id))];
+    return found.rows.map((r) => r.project_id);
   });
-  for (const projectId of due)
+  for (const projectId of due) {
+    // Cut by the person: the date starts nothing, the spec stays planned (056).
+    if ((await rulesOf(deps, projectId, now)).listens?.plan === false) continue;
+    await withSystem(deps.db, (c) =>
+      c.query(
+        `update specs set not_before = null, updated_at = now(), version = version + 1
+         where state = 'validated' and project_id = $1 and not_before <= $2`,
+        [projectId, now],
+      ),
+    );
     await pump(deps, projectId).catch((error: unknown) =>
       deps.onFailure?.('spec_date_failed', error),
     );
+  }
   return withSystem(deps.db, async (c) => {
     const found = await c.query<{ at: Date | null }>(
       "select min(not_before) as at from specs where state = 'validated' and not_before > $1",

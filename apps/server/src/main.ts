@@ -6,7 +6,14 @@ import { devIdentity } from '@pono/adapter-dev-identity';
 import { githubIdentity, publicArchives } from '@pono/adapter-github';
 import { publicSkillDirectory } from '@pono/adapter-skills-directory';
 import { libraryRoutes, projectSkillSet, type LibraryDeps } from '@pono/library';
-import { goalsRoutes, openGoals, readEffects, runGoals, type GoalsDeps } from '@pono/goals';
+import {
+  goalsHeard,
+  goalsRoutes,
+  openGoals,
+  readEffects,
+  runGoals,
+  type GoalsDeps,
+} from '@pono/goals';
 import {
   bellRoutes,
   bellsSettled,
@@ -65,7 +72,7 @@ import {
   workersAiGenerator,
 } from '@pono/adapter-images';
 import { imagesRoutes, type ImagesDeps } from '@pono/images';
-import { autonomyRoutes, autonomyRules, type AutonomyDeps } from '@pono/autonomy';
+import { autonomyRoutes, autonomyRules, plansCut, type AutonomyDeps } from '@pono/autonomy';
 import {
   releaseSecrets,
   secretsChangedSince,
@@ -413,6 +420,7 @@ const inbox: InboxDeps | undefined = db
       board: {
         online: (accountId) => specsOnline({ db }, accountId),
         effects: (accountId) => readEffects({ db }, accountId),
+        datesCut: (accountId) => plansCut(db, accountId),
       },
     }
   : undefined;
@@ -689,6 +697,8 @@ const loops: LoopsDeps | undefined =
           if (!specs) throw new AppError('sandbox_unconfigured', 503);
           return proposeSpec(specs, person, slug, input, 'loop', undefined, level);
         },
+        hears: async (projectId) =>
+          (await autonomyRules({ db }, projectId, new Date())).listens.figure,
         onWaiting: async (event) => (inbox ? notifyWaiting(inbox, event) : undefined),
         onMoved: releaseMoved,
         wakeAt: (at) => loopsClock.wakeAt(at),
@@ -706,6 +716,7 @@ const goals: GoalsDeps | undefined =
         db: loops.db,
         figures: loops.figures,
         offered: loops.offered,
+        ...(loops.hears ? { hears: loops.hears } : {}),
         propose: async (person, slug, input, level) => {
           if (!specs) throw new AppError('sandbox_unconfigured', 503);
           return proposeSpec(specs, person, slug, input, 'goal', undefined, level);
@@ -890,6 +901,7 @@ const specs: SpecsDeps | undefined =
         onStaging: async (projectId) => {
           if (signals) await signalsSettled(signals, projectId);
           if (bells) await bellsSettled(bells, projectId);
+          if (goals) await goalsHeard(goals, projectId);
           if (releases) await specAccepted(releases, projectId);
         },
         onAbandoned: async (projectId) => {

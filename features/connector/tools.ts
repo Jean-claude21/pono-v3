@@ -1209,8 +1209,18 @@ export async function callTool(
       case 'autonomy': {
         const project = await projectOf(deps, person, args.project);
         const autonomy = need(deps.autonomy, 'not_found');
+        const now = (await readAutonomy(autonomy, person, project.slug)).settings;
         const change = {
           ...(args.level === undefined ? {} : { level: args.level }),
+          ...(args.first_agent === undefined ? {} : { first: args.first_agent }),
+          ...(args.plan_dates === undefined && args.figures === undefined
+            ? {}
+            : {
+                listens: {
+                  plan: args.plan_dates ?? now.listens.plan,
+                  figure: args.figures ?? now.listens.figure,
+                },
+              }),
           ...(args.production === undefined ? {} : { production: args.production }),
           ...(args.windows === undefined ? {} : { windows: args.windows }),
           ...(args.time_zone === undefined ? {} : { timeZone: args.time_zone }),
