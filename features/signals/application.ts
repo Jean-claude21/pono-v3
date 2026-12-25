@@ -1,5 +1,5 @@
-import type { Measure, SignalsResponse } from '@pono/contracts';
-import { AppError, recordJournal, withAccount, withSystem } from '@pono/platform';
+import { langOf, type Measure, type SignalsResponse } from '@pono/contracts';
+import { AppError, createQueue, recordJournal, withAccount, withSystem } from '@pono/platform';
 import { findProject } from '@pono/projects';
 import {
   Fault,
@@ -7,7 +7,6 @@ import {
   GRACE_MS,
   kept,
   KEPT_DAYS,
-  langOf,
   MAX_OPEN_SIGNALS,
   MAX_REPAIRS,
   nextHour,
@@ -45,18 +44,7 @@ const wait = (deps: SignalsDeps, ms: number) =>
   deps.pause?.(ms) ?? new Promise<void>((resolve) => setTimeout(resolve, ms).unref());
 
 /** One thing at a time on a project: the same fault told twice at once makes one signal. */
-const queues = new Map<string, Promise<unknown>>();
-function inOrder<T>(projectId: string, act: () => Promise<T>): Promise<T> {
-  const before = queues.get(projectId) ?? Promise.resolve();
-  const next = before.catch(() => undefined).then(act);
-  queues.set(projectId, next);
-  void next
-    .catch(() => undefined)
-    .then(() => {
-      if (queues.get(projectId) === next) queues.delete(projectId);
-    });
-  return next;
-}
+const inOrder = createQueue();
 
 /* ---- the live site ---- */
 

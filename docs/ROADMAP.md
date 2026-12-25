@@ -186,7 +186,7 @@ outils rangés par rôle. Schéma : `pono-strategie/v3/usine-pono.html`. Les éc
 | 047 app-payments      | le paiement de l'application comme un rôle : Moneroo et Stripe                   | ✅   |
 | 048 any-mcp           | brancher n'importe quel MCP : lire, écrire, supprimer ; par projet               | ✅   |
 | 048b mcp-sign-in      | les serveurs MCP qui n'acceptent qu'une page de connexion (OAuth)                | ⏳   |
-| 049 wake-ups          | sonnette générique, issues et remarques de PR, un seul tri                       | ⏳   |
+| 049 wake-ups          | sonnette générique, issues et remarques de PR, un seul tri                       | ✅   |
 | 050 engineering-steps | étapes de contrôle en données : coupée, avertit, bloque ; tests réglables        | ⏳   |
 | 051 load-check        | montée en charge sur la version de test, à la demande                            | ⏳   |
 | 052 second-reviewer   | relecture du code et de l'architecture par une autre session                     | ⏳   |

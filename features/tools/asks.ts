@@ -27,7 +27,7 @@ const WAITING_MAX = 20;
 /** Shown whole at once; beyond, their names only, to be searched. */
 const DETAILED = 12;
 
-type AskDeps = Pick<ToolsDeps, 'db' | 'vault' | 'hosts' | 'onAsked' | 'onFailure'>;
+type AskDeps = Pick<ToolsDeps, 'db' | 'vault' | 'hosts' | 'onAsked' | 'onAnswered' | 'onFailure'>;
 interface Said {
   text: string;
   failed: boolean;
@@ -385,7 +385,14 @@ export async function answerAsk(
     });
     return row;
   });
-  if (!yes) return { state: 'refused', answer: null };
+  const answered = () =>
+    deps
+      .onAnswered?.(project.id)
+      .catch((error: unknown) => deps.onFailure?.('ask_answered', error));
+  if (!yes) {
+    await answered();
+    return { state: 'refused', answer: null };
+  }
   const server = (await openServers(deps.db, project.id)).find((s) => s.id === taken.tool_id);
   const said = server
     ? await perform(deps, server, taken.gesture, taken.arguments)
@@ -397,7 +404,30 @@ export async function answerAsk(
       said.text || null,
     ]),
   );
+  await answered();
   return { state: said.state, answer: said.text || null };
+}
+
+/**
+ * The specs whose agent has something new to read (049): each of its requests has an answer, one at
+ * least was accepted, and it has read none of it. After refusals alone it already went on without.
+ */
+export async function answeredSpecs(
+  db: Database,
+  of: { projectId: string } | { specId: string },
+): Promise<string[]> {
+  return withSystem(db, async (c) => {
+    const found = await c.query<{ spec_id: string }>(
+      `select w.spec_id from tool_asks k join lateral (
+         select spec_id from works where project_id = k.project_id and created_at <= k.asked_at
+         order by created_at desc limit 1) w on w.spec_id is not null
+       where k.told_at is null and ${'projectId' in of ? 'k.project_id = $1' : 'w.spec_id = $1'}
+       group by w.spec_id having bool_and(k.state not in ('waiting', 'running'))
+         and bool_or(k.state <> 'refused')`,
+      ['projectId' in of ? of.projectId : of.specId],
+    );
+    return found.rows.map((r) => r.spec_id);
+  });
 }
 
 export interface OpenAsk {

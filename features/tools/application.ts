@@ -52,6 +52,8 @@ export interface ToolsDeps {
   offerDatabase?: (databaseId: string) => Promise<string>;
   /** The agent asked something at a server (spec 048): the person may be away. */
   onAsked?: (event: { accountId: string; askId: string }) => Promise<unknown>;
+  /** The person answered a request of the agent (spec 049). */
+  onAnswered?: (projectId: string) => Promise<unknown>;
   /** Refuses while an agent works or a release is under way: their databases must not move. */
   settled?: (projectId: string) => Promise<void>;
 }

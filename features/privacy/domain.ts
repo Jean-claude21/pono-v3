@@ -467,6 +467,38 @@ export const COPIED: readonly CopiedTable[] = [
     ],
   },
   {
+    table: 'wake_sources',
+    key: 'wake_sources',
+    order: 'updated_at',
+    columns: ['project_id', 'issues', 'remarks', 'updated_at'],
+  },
+  {
+    // Without the address: whoever knows it can ring.
+    table: 'bells',
+    key: 'bells',
+    order: 'created_at',
+    columns: ['project_id', 'name', 'ask', 'level', 'paused', 'rang_at', 'created_at'],
+  },
+  {
+    table: 'arrivals',
+    key: 'arrivals',
+    order: 'first_at',
+    columns: [
+      'project_id',
+      'source',
+      'title',
+      'detail',
+      'url',
+      'author',
+      'count',
+      'outcome',
+      'reason',
+      'spec_id',
+      'first_at',
+      'last_at',
+    ],
+  },
+  {
     table: 'journal',
     key: 'journal',
     order: 'at',

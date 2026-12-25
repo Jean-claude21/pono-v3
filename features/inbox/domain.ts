@@ -9,7 +9,8 @@ export type WaitingKind =
   | 'signal'
   | 'loop'
   | 'goal'
-  | 'ask';
+  | 'ask'
+  | 'ring';
 
 export interface Waiting {
   kind: WaitingKind;
@@ -47,6 +48,9 @@ export const loopKey = (loopId: string, since: Date) => `loop:${loopId}:${since.
 /** Each end, or each failure, of a goal is a new wait. */
 export const goalKey = (goalId: string, since: Date) => `goal:${goalId}:${since.getTime()}`;
 
+/** What rang and only tells (spec 049); the same thing again is a new wait. */
+export const ringKey = (arrivalId: string, since: Date) => `ring:${arrivalId}:${since.getTime()}`;
+
 /** One request of an agent at a server (spec 048). */
 export const askKey = (askId: string) => `ask:${askId}`;
 
@@ -62,6 +66,7 @@ const WHAT = {
     loop: 'un chiffre à regarder',
     goal: 'des nouvelles d’un but',
     ask: 'ton agent demande un accord',
+    ring: 'un outil te prévient',
   },
   en: {
     validate: 'a spec to validate',
@@ -74,6 +79,7 @@ const WHAT = {
     loop: 'a figure to look at',
     goal: 'news of a goal',
     ask: 'your agent asks for a yes',
+    ring: 'a tool tells you something',
   },
 } as const;
 
@@ -88,6 +94,7 @@ const LEAD = {
     loop: 'Un chiffre a fait parler une de tes boucles. Regarde-le, puis dis à Pono que tu l’as vu.',
     goal: 'Ton but est terminé, ou ne peut plus avancer sans toi. Regarde le bilan de ses essais.',
     ask: 'Ton agent veut changer quelque chose dans un de tes outils. Rien n’est fait sans ton « oui ».',
+    ring: 'Quelque chose est arrivé de l’extérieur. Regarde-le, puis fais-en une carte ou range-le.',
     signal: 'Ton application en ligne a un problème. Tu peux demander la correction ou l’ignorer.',
   },
   en: {
@@ -100,6 +107,7 @@ const LEAD = {
     loop: 'A figure set off one of your loops. Look at it, then tell Pono you have seen it.',
     goal: 'Your goal ended, or cannot go on without you. Look at what its tries gave.',
     ask: 'Your agent wants to change something in one of your tools. Nothing is done without your « yes ».',
+    ring: 'Something came from outside. Look at it, then make a card of it or put it away.',
     signal: 'Your application online has a problem. You can ask for the repair or ignore it.',
   },
 } as const;

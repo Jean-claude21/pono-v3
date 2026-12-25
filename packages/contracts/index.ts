@@ -405,7 +405,7 @@ export const SpecResponse = z.object({
   review: SpecReview.nullable().default(null),
   /** Who proposed the spec: the person (through the assistant or the console) or a review. */
   proposedBy: z
-    .enum(['person', 'review', 'routine', 'production', 'member', 'loop', 'goal'])
+    .enum(['person', 'review', 'routine', 'production', 'member', 'loop', 'goal', 'issue', 'bell'])
     .default('person'),
   /** The contributor who proposed it (spec 039); null once their account is gone. */
   proposer: z.string().nullable().default(null),
@@ -583,6 +583,7 @@ export const WaitingResponse = z.object({
         'loop',
         'goal',
         'ask',
+        'ring',
       ]),
       project: z.object({ slug: z.string(), name: z.string() }),
       subject: z.string(),
@@ -1295,6 +1296,76 @@ export {
   valueFits,
   type LoopNamed,
 } from './loops.ts';
+
+export { clean, langOf } from './outside.ts';
+/** What comes from outside and may wake Pono (spec 049). */
+export const BELL_LEVELS = ['note', 'signal', 'propose', 'build'] as const;
+export const ARRIVAL_OUTCOMES = ['noted', 'told', 'card', 'agent', 'waiting'] as const;
+export type ArrivalOutcome = (typeof ARRIVAL_OUTCOMES)[number];
+/** Why: `work` and `chosen` are the ordinary ways; the others say what stopped it. */
+export const ARRIVAL_REASONS = [
+  'work',
+  'chosen',
+  'stranger',
+  'full',
+  'over',
+  'level',
+  'no_agent',
+] as const;
+export type ArrivalReason = (typeof ARRIVAL_REASONS)[number];
+
+export const WakeSources = z.object({ issues: z.boolean(), remarks: z.boolean() });
+export type WakeSources = z.infer<typeof WakeSources>;
+export const NewBell = z
+  .object({
+    name: z.string().trim().min(1).max(60),
+    /** What the person wants done when it rings, in their words. */
+    ask: z.string().trim().max(MAX_LOOP_ASK).default(''),
+    level: z.enum(BELL_LEVELS).default('propose'),
+    paused: z.boolean().default(false),
+  })
+  // A card needs to say what is to be done.
+  .refine((b) => b.level === 'note' || b.level === 'signal' || b.ask.length >= 3);
+export type NewBell = z.infer<typeof NewBell>;
+
+/** `GET /v1/projects/:slug/wake-ups` (spec 049). */
+export const WakeUpsResponse = z.object({
+  /** Null while Pono hears nothing from the code host. */
+  sources: WakeSources.nullable(),
+  bells: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      ask: z.string(),
+      level: z.enum(BELL_LEVELS),
+      paused: z.boolean(),
+      /** Whoever knows it can ring. */
+      address: z.string(),
+      rangAt: z.string().nullable(),
+    }),
+  ),
+  arrivals: z.array(
+    z.object({
+      id: z.string(),
+      source: z.enum(['issue', 'remark', 'bell']),
+      /** The name of its bell; null once it is removed, and for the others. */
+      bell: z.string().nullable(),
+      title: z.string(),
+      detail: z.string().nullable(),
+      url: z.string().nullable(),
+      author: z.string().nullable(),
+      count: z.number(),
+      outcome: z.enum(ARRIVAL_OUTCOMES),
+      reason: z.enum(ARRIVAL_REASONS),
+      /** « Tell me »: it waits to be seen. */
+      waits: z.boolean(),
+      spec: z.object({ id: z.string(), number: z.string(), state: z.string() }).nullable(),
+      firstAt: z.string(),
+      lastAt: z.string(),
+    }),
+  ),
+});
+export type WakeUpsResponse = z.infer<typeof WakeUpsResponse>;
 
 /** `GET /v1/projects/:slug/loops` (spec 042). */
 export const LoopsResponse = z.object({

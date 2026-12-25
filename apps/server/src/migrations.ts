@@ -13,6 +13,7 @@ import { SECRETS_MIGRATIONS } from '@pono/secrets';
 import { TOOLS_MIGRATIONS } from '@pono/tools';
 import { LIBRARY_MIGRATIONS } from '@pono/library';
 import { RELEASES_MIGRATIONS } from '@pono/releases';
+import { BELLS_MIGRATIONS } from '@pono/bells';
 import { GOALS_MIGRATIONS } from '@pono/goals';
 import { LOOPS_MIGRATIONS } from '@pono/loops';
 import { MEASURES_MIGRATIONS } from '@pono/measures';
@@ -44,6 +45,7 @@ export const MIGRATIONS = [
   MEASURES_MIGRATIONS,
   LOOPS_MIGRATIONS,
   GOALS_MIGRATIONS,
+  BELLS_MIGRATIONS,
   HANDOVER_MIGRATIONS,
   MEMBERS_MIGRATIONS,
   AUTONOMY_MIGRATIONS,

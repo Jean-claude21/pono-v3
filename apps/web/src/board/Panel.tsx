@@ -497,6 +497,7 @@ function OtherPanel({ card, onClose, onChanged }: Readonly<PanelProps>) {
     signal: m.board_signal_text(),
     loop: m.board_loop_text(),
     goal: m.board_goal_text(),
+    ring: m.board_ring_text(),
   };
   return (
     <Frame card={card} onClose={onClose} foot={link(m.board_open())}>

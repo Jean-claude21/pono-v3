@@ -17,7 +17,8 @@ import { PROJECTS_MIGRATIONS } from '@pono/projects';
 import { SPECS_MIGRATIONS } from '@pono/specs';
 import { createTestDatabase, type TestDatabase } from '@pono/testing';
 import { WORK_MIGRATIONS } from '@pono/work';
-import { clean, kept, langOf, nextHour, pageOf, repairRequest } from './domain.ts';
+import { clean, langOf } from '@pono/contracts';
+import { kept, nextHour, pageOf, repairRequest } from './domain.ts';
 import {
   checksEnded,
   createSignalsMemory,

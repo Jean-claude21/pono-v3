@@ -112,6 +112,7 @@ export interface ConnectorDeps {
   measures?: MeasuresDeps | undefined;
   /** The sentences the person wrote on those figures (spec 042). */
   loops?: LoopsDeps | undefined;
+  bells?: BellsDeps | undefined;
   /** The figure to reach, one spec at a time (spec 043). */
   goals?: GoalsDeps | undefined;
   map?: MapDeps | undefined;
@@ -171,6 +172,13 @@ const LOOP_REFUSALS: Record<string, string> = {
   loops_full: 'the project has as many loops as it can (20)',
   not_found: 'no such loop; take its id from the list',
 };
+const BELL_REFUSAL: Record<string, string> = {
+  invalid_bell: 'a bell needs a name, and what to do when it rings unless it only notes or tells',
+  too_many_bells: 'the project has as many bells as it can (20)',
+  not_found: 'no bell or arrival of that id here',
+  arrival_settled: 'this one is settled already',
+  agent_not_connected: 'the person must connect an agent in the console first',
+};
 const loopRefusal = (error: unknown) =>
   error instanceof AppError ? LOOP_REFUSALS[error.code] : undefined;
 
@@ -196,6 +204,7 @@ import {
   releaseText,
   measuresText,
   loopsText,
+  wakeUpsText,
   goalsText,
   mapText,
   signalsText,
@@ -224,6 +233,16 @@ import {
   type Answer,
   type LoopsDeps,
 } from '@pono/loops';
+import {
+  arrivalSeen,
+  cardOf,
+  listenTo,
+  readWakeUps,
+  removeBell,
+  replaceAddress,
+  writeBell,
+  type BellsDeps,
+} from '@pono/bells';
 import { askSetup, ignoreSignal, readSignals, repairSignal, type SignalsDeps } from '@pono/signals';
 import { readSummary, setSummary, summaryOf, summaryWords, type InboxDeps } from '@pono/inbox';
 import { memberProjects, membersRefusal, ownerHelp, ownerPeople } from './members.ts';
@@ -1573,6 +1592,76 @@ export async function callTool(
             }
           }
           return said(lines.join('\n'));
+        }
+      }
+      case 'wake_ups': {
+        const project = await projectOf(deps, person, args.project);
+        const bells = need(deps.bells, 'sandbox_unconfigured');
+        const base = (deps.publicUrl ?? '').replace(/\/$/, '');
+        const page = base ? `${base}/projects/${project.slug}` : 'the project page';
+        const { slug } = project;
+        const id = typeof args.id === 'string' ? args.id : '';
+        const said = async (first = '', isError = false): Promise<ToolResult> => ({
+          ...text(
+            [first, wakeUpsText(project.name, await readWakeUps(bells, person, slug), page)]
+              .filter(Boolean)
+              .join('\n'),
+          ),
+          ...(isError ? { isError } : {}),
+        });
+        const pasted = (address: string) =>
+          `Address to paste where the tool asks for a webhook, private like a password: ${address}`;
+        try {
+          switch (args.action) {
+            case 'listen':
+              await listenTo(bells, person, slug, {
+                ...(typeof args.issues === 'boolean' ? { issues: args.issues } : {}),
+                ...(typeof args.remarks === 'boolean' ? { remarks: args.remarks } : {}),
+              });
+              return await said('Done.');
+            case 'write':
+            case 'pause':
+            case 'resume': {
+              const known = id
+                ? (await readWakeUps(bells, person, slug)).bells.find((b) => b.id === id)
+                : undefined;
+              if ((id || args.action !== 'write') && !known) throw new AppError('not_found', 404);
+              const kept = await writeBell(
+                bells,
+                person,
+                slug,
+                {
+                  name: args.name ?? known?.name,
+                  ask: args.ask ?? known?.ask,
+                  level: args.level ?? known?.level,
+                  paused: args.action === 'write' ? known?.paused : args.action === 'pause',
+                },
+                'assistant',
+                id || undefined,
+              );
+              return await said(known ? 'Changed.' : `Made. ${pasted(kept.address)}`);
+            }
+            case 'address':
+              return await said(
+                `The old address no longer rings. ${pasted((await replaceAddress(bells, person, slug, id)).address)}`,
+              );
+            case 'remove':
+              await removeBell(bells, person, slug, id);
+              return await said('Removed. The cards it made stay.');
+            case 'card': {
+              const { number } = await cardOf(bells, person, slug, id);
+              return await said(`Spec ${number} is prepared and waits for the person's « yes ».`);
+            }
+            case 'seen':
+              await arrivalSeen(bells, person, slug, id);
+              return await said('Seen: it no longer waits for the person.');
+            default:
+              return await said();
+          }
+        } catch (error) {
+          const why = error instanceof AppError ? BELL_REFUSAL[error.code] : undefined;
+          if (!why) throw error;
+          return await said(`Not done: ${why}.`, true);
         }
       }
       case 'project_map': {

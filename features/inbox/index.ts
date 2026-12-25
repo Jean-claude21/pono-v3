@@ -8,6 +8,7 @@ export {
   loopKey,
   askKey,
   goalKey,
+  ringKey,
   secretKey,
   specKey,
   type Waiting,

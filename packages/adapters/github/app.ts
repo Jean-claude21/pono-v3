@@ -21,6 +21,42 @@ const FILE_STATE: Record<string, 'added' | 'changed' | 'removed' | 'renamed'> = 
   renamed: 'renamed',
 };
 
+interface Written {
+  id: number;
+  body: string | null;
+  html_url: string;
+}
+const ISSUE_ACTION: Record<string, 'opened' | 'labelled' | 'closed'> = {
+  opened: 'opened',
+  reopened: 'opened',
+  labeled: 'labelled',
+  closed: 'closed',
+};
+/** An issue or a remark, in Pono's words (the bells feature's CodeArrival). */
+type Arrival =
+  | {
+      kind: 'issue';
+      action: 'opened' | 'labelled' | 'closed';
+      fullName: string;
+      number: number;
+      title: string;
+      body: string;
+      url: string;
+      by: string;
+      label: string | null;
+    }
+  | {
+      kind: 'remark';
+      fullName: string;
+      number: number;
+      review: number | null;
+      id: string;
+      asks: boolean;
+      body: string;
+      url: string;
+      by: string;
+    };
+
 /**
  * Pono's GitHub App (proof E4): one-hour installation tokens limited to one repository, with
  * explicit permissions (contents and pull requests in write, nothing on workflows), revoked after
@@ -379,6 +415,97 @@ export function githubApp(options: {
       return event.action === 'closed' && fullName && branch
         ? { fullName, branch, merged: event.pull_request?.merged === true }
         : null;
+    },
+    /** What someone wrote at the host that may be for Pono (spec 049); never what a robot did. */
+    arrival(body: string, headers: Headers): Arrival | null {
+      const name = headers.get('x-github-event');
+      if (!['issues', 'issue_comment', 'pull_request_review'].includes(name ?? '')) return null;
+      const event = JSON.parse(body) as {
+        action?: string;
+        sender?: { login?: string; type?: string };
+        repository?: { full_name?: string };
+        label?: { name?: string };
+        issue?: Written & { number: number; title: string; pull_request?: unknown };
+        comment?: Written;
+        review?: Written & { state?: string };
+        pull_request?: { number: number };
+      };
+      const fullName = event.repository?.full_name;
+      const by = event.sender?.login;
+      if (!fullName || !by || event.sender?.type !== 'User') return null;
+      if (name === 'issues') {
+        const action = ISSUE_ACTION[event.action ?? ''];
+        const { issue } = event;
+        return action && issue
+          ? {
+              kind: 'issue',
+              action,
+              fullName,
+              number: issue.number,
+              title: issue.title,
+              body: issue.body ?? '',
+              url: issue.html_url,
+              by,
+              label: event.label?.name ?? null,
+            }
+          : null;
+      }
+      const review = name === 'pull_request_review' ? event.review : undefined;
+      const written = review ?? event.comment;
+      const number =
+        event.pull_request?.number ?? (event.issue?.pull_request ? event.issue.number : undefined);
+      if (!written || !number || event.action !== (review ? 'submitted' : 'created')) return null;
+      return {
+        kind: 'remark',
+        fullName,
+        number,
+        review: review ? review.id : null,
+        id: `${review ? 'review' : 'comment'}:${written.id}`,
+        asks: review?.state?.toLowerCase() === 'changes_requested',
+        body: written.body ?? '',
+        url: written.html_url,
+        by,
+      };
+    },
+    /** Whether this person may write in the repository; someone the host does not know may not. */
+    async mayWrite(token: string, fullName: string, login: string): Promise<boolean> {
+      try {
+        const { permission } = await call<{ permission: string }>(
+          'GET',
+          `/repos/${fullName}/collaborators/${encodeURIComponent(login)}/permission`,
+          `Bearer ${token}`,
+        );
+        return permission === 'admin' || permission === 'write';
+      } catch (error) {
+        if ((error as { status?: number }).status === 404) return false;
+        throw error;
+      }
+    },
+    /** What a review says of each line it points at. */
+    async reviewLines(token: string, fullName: string, number: number, review: number) {
+      const said = await call<
+        { path: string; line?: number | null; original_line?: number | null; body: string }[]
+      >(
+        'GET',
+        `/repos/${fullName}/pulls/${number}/reviews/${review}/comments?per_page=100`,
+        `Bearer ${token}`,
+      );
+      return said.map((l) => ({
+        path: l.path,
+        line: l.line ?? l.original_line ?? null,
+        body: l.body,
+      }));
+    },
+    /** Answers under an issue, with a token for that alone; refused when the app has no such right. */
+    async answerIssue(fullName: string, number: number, text: string): Promise<void> {
+      const { token } = await grant(fullName, { issues: 'write', metadata: 'read' });
+      try {
+        await call('POST', `/repos/${fullName}/issues/${number}/comments`, `Bearer ${token}`, {
+          body: text,
+        });
+      } finally {
+        await call('DELETE', '/installation/token', `Bearer ${token}`).catch(() => undefined);
+      }
     },
     /** The checks of a branch ended, green or red; cancelled ones say nothing (spec 028). */
     endedChecks(
