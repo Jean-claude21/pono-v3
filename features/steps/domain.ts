@@ -8,7 +8,7 @@ export const STEP_NEEDS = ['changes', 'dependencies'] as const;
 export type StepNeed = (typeof STEP_NEEDS)[number];
 
 export const StepFile = z.discriminatedUnion('runs', [
-  z.strictObject({ id: Id, runs: z.enum(['pipeline', 'captures']), default: Level }),
+  z.strictObject({ id: Id, runs: z.enum(['pipeline', 'captures', 'load']), default: Level }),
   z.strictObject({
     id: Id,
     runs: z.literal('session'),

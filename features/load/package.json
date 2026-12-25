@@ -1,0 +1,23 @@
+{
+  "name": "@pono/load",
+  "private": true,
+  "type": "module",
+  "description": "How many visitors at once the test release holds (spec 051).",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@pono/accounts": "workspace:*",
+    "@pono/contracts": "workspace:*",
+    "@pono/platform": "workspace:*",
+    "@pono/projects": "workspace:*",
+    "hono": "^4.13.12"
+  },
+  "devDependencies": {
+    "@pono/specs": "workspace:*",
+    "@pono/testing": "workspace:*"
+  }
+}

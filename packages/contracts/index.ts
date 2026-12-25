@@ -356,6 +356,45 @@ export const StepsChange = z.union([
 ]);
 export type StepsChange = z.infer<typeof StepsChange>;
 
+/** The visitors at once a person may want held (spec 051). */
+export const LOAD_VISITORS = [10, 25, 50, 100] as const;
+export const LoadChange = z.strictObject({ visitors: z.literal(LOAD_VISITORS) });
+/** What one number of visitors at once gave. */
+export const LoadRung = z.object({
+  visitors: z.number(),
+  opened: z.number(),
+  failed: z.number(),
+  /** Among the failed, those the host refused by itself: its plan is the limit, not the code. */
+  limited: z.number(),
+  /** 95 pages in 100 came within this many milliseconds. */
+  p95: z.number(),
+  held: z.boolean(),
+});
+export type LoadRung = z.infer<typeof LoadRung>;
+/** `GET`, `PUT` and `POST /v1/projects/:slug/load`; `?wait=1` answers at the end of a trial. */
+export const LoadResponse = z.object({
+  /** There is a test release to try. */
+  ready: z.boolean(),
+  visitors: z.number(),
+  /** The newest first. */
+  runs: z.array(
+    z.object({
+      id: z.string(),
+      source: z.enum(['person', 'release']),
+      state: z.enum(['running', 'done', 'failed']),
+      failure: z.string().nullable(),
+      wanted: z.number(),
+      held: z.number().nullable(),
+      pages: z.array(z.string()),
+      rungs: z.array(LoadRung),
+      /** The repair Pono proposed. */
+      spec: z.string().nullable(),
+      at: z.string(),
+    }),
+  ),
+});
+export type LoadResponse = z.infer<typeof LoadResponse>;
+
 /** An autonomous work window (spec 035): days (1 Monday … 7 Sunday) and full hours, never named. */
 export const AutonomyWindow = z.object({
   days: z
@@ -445,7 +484,18 @@ export const SpecResponse = z.object({
   review: SpecReview.nullable().default(null),
   /** Who proposed the spec: the person (through the assistant or the console) or a review. */
   proposedBy: z
-    .enum(['person', 'review', 'routine', 'production', 'member', 'loop', 'goal', 'issue', 'bell'])
+    .enum([
+      'person',
+      'review',
+      'routine',
+      'production',
+      'member',
+      'loop',
+      'goal',
+      'issue',
+      'bell',
+      'check',
+    ])
     .default('person'),
   /** The contributor who proposed it (spec 039); null once their account is gone. */
   proposer: z.string().nullable().default(null),
@@ -1189,7 +1239,7 @@ export const LiveReleasesResponse = ProjectReleasesResponse.extend({
 export type LiveReleasesResponse = z.infer<typeof LiveReleasesResponse>;
 
 /** `GET …/releases/live/checks`: the same for every project; a warning can be accepted, never a block. */
-export const LIVE_CHECKS = ['test', 'ci', 'keys', 'migrations'] as const;
+export const LIVE_CHECKS = ['test', 'ci', 'keys', 'migrations', 'load'] as const;
 export const LiveChecksResponse = z.object({
   /** The exact commit these checks are about; what goes live is that one. */
   commit: z.string(),

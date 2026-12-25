@@ -119,6 +119,7 @@ export function gateNote(
   if (spec.gate === 'validate' && spec.proposedBy === 'goal') return m.spec_gate_validate_goal();
   if (spec.gate === 'validate' && spec.proposedBy === 'issue') return m.spec_gate_validate_issue();
   if (spec.gate === 'validate' && spec.proposedBy === 'bell') return m.spec_gate_validate_bell();
+  if (spec.gate === 'validate' && spec.proposedBy === 'check') return m.spec_gate_validate_check();
   if (spec.gate === 'validate' && spec.proposedBy === 'review')
     return m.spec_gate_validate_review();
   return spec.gate ? GATE_NOTE[spec.gate]() : null;

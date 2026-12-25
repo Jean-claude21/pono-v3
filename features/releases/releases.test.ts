@@ -849,6 +849,32 @@ describe.skipIf(!adminUrl)('the test release on Postgres (025)', () => {
     expect(written.rows).toMatchObject([{ data: { accepted: ['keys', 'migrations'] } }]);
   });
 
+  it('tells what the test release does not hold, and never blocks on it (051: C8)', async () => {
+    const ana = await person();
+    const lives: string[] = [];
+    let load: { held: number; wanted: number } | null = null;
+    deps.onLive = async ({ stage }) => void lives.push(stage);
+    deps.load = async () => load;
+    await tested(ana);
+    expect(lives).toEqual(['staging']);
+    const read = async () =>
+      (await ana.call('GET', '/live/checks')).body.checks.filter(
+        (c: { id: string }) => c.id === 'load',
+      );
+    expect(await read()).toEqual([]);
+    load = { held: 25, wanted: 25 };
+    expect(await read()).toEqual([{ id: 'load', state: 'ok', reason: null, items: [] }]);
+    load = { held: 5, wanted: 25 };
+    expect(await read()).toEqual([
+      { id: 'load', state: 'warns', reason: 'load_low', items: ['5', '25'] },
+    ]);
+    expect((await ana.call('POST', '/live', yes)).body).toEqual({
+      error: { code: 'release_confirm' },
+    });
+    await live(ana, { ...yes, accept: ['load'] });
+    expect(lives).toEqual(['staging', 'production']);
+  });
+
   it('says since when each spec is online, and keeps the first date (043: G4)', async () => {
     const ana = await person();
     const first = await spec(ana.account.id, 'shop', '001');

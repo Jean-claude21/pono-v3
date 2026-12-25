@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ACCOUNTS_MIGRATIONS, signIn } from '@pono/accounts';
 import { KEYS_MIGRATIONS } from '@pono/keys';
 import { PROJECTS_MIGRATIONS } from '@pono/projects';
+import { LOAD_MIGRATIONS } from '@pono/load';
 import { STEPS_MIGRATIONS } from '@pono/steps';
 import { SPECS_MIGRATIONS, workEnded, type SpecsDeps, type SpecWork } from '@pono/specs';
 import { WORK_MIGRATIONS, type WorkDeps } from '@pono/work';
@@ -33,6 +34,9 @@ const pkce = (verifier: string) => createHash('sha256').update(verifier).digest(
 describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
   let test: TestDatabase;
   let db: Database;
+  /** The test release the load is tried on, and a clock of its own. */
+  let testAddress: string | null = null;
+  let loadClock = 0;
   let app: Hono;
   let secrets: SecretsDeps;
   let tools: ToolsDeps;
@@ -59,6 +63,7 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
       AUTONOMY_MIGRATIONS,
       INBOX_MIGRATIONS,
       STEPS_MIGRATIONS,
+      LOAD_MIGRATIONS,
     ]);
     let n = 0;
     const specs: SpecsDeps = {
@@ -179,6 +184,15 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
           tools,
           autonomy: { db },
           steps: { db },
+          load: {
+            db,
+            address: async () => testAddress,
+            open: async () => ({ status: 200, text: async () => '<a href="/menu">Menu</a>' }),
+            level: async () => 'off',
+            propose: async () => ({ id: '' }),
+            now: () => (loadClock += 10),
+            pause: async () => undefined,
+          },
           inbox: { db },
           // Stands for main.ts's privacy (spec 031), tested on its own in @pono/privacy.
           privacy: {
@@ -443,6 +457,7 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
       'goals',
       'project_secrets',
       'engineering_steps',
+      'load_check',
       'autonomy',
       'routine',
       'summary',
@@ -713,6 +728,26 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
     const theirs = await connect(other.cookie);
     expect(
       (await call(theirs.tokens.access_token, 'engineering_steps', { project: 'salon' })).isError,
+    ).toBe(true);
+  });
+
+  it('tries the load of the test release from the chat (051: C2, C9, C10)', async () => {
+    const mia = await person('mia', 'gym');
+    const { tokens } = await connect(mia.cookie);
+    const say = async (args: object) =>
+      (await call(tokens.access_token, 'load_check', { project: 'gym', ...args })).content[0]!.text;
+    expect(await say({})).toMatch(
+      /25 visitors at once wanted[^]*No test release yet[^]*Never tried/,
+    );
+    expect(await say({ run: true })).toContain('Not done: there is no test release yet');
+    expect(await say({ visitors: 7 })).toContain('10, 25, 50 or 100');
+    testAddress = 'https://test.gym.test';
+    expect(await say({ visitors: 50, run: true })).toMatch(/50 visitors[^]*trial is going on/);
+    expect(await say({})).toMatch(/holds 100 or more visitors at once\. Pages: \/, \/menu/);
+    const other = await person('ned', 'club');
+    const theirs = await connect(other.cookie);
+    expect(
+      (await call(theirs.tokens.access_token, 'load_check', { project: 'gym', run: true })).isError,
     ).toBe(true);
   });
 

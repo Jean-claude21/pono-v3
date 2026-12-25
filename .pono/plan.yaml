@@ -260,7 +260,7 @@ phases:
         state: done
       - id: '051'
         name: 'load-check'
-        state: todo
+        state: done
       - id: '052'
         name: 'second-reviewer'
         state: todo

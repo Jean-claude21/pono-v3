@@ -5,6 +5,7 @@ export const CHECK_NAME: Record<string, () => string> = {
   tests: m.check_tests,
   look: m.check_look,
   safety: m.check_safety,
+  load: m.check_load,
 };
 const nameOf = (step: SpecStep) => CHECK_NAME[step.id]?.() ?? step.id;
 type WithSteps = Partial<Pick<SpecResponse, 'steps'>>;

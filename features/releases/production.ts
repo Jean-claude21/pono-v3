@@ -107,13 +107,14 @@ export async function liveChecks(
   const facts = await projectFacts(deps, project.id, 'production');
   // Compared with what people see: after going back, that is not the end of main.
   const { served } = await liveRows(deps, person.id, project.id);
-  const [ahead, test, given, needed, changed, site] = await Promise.all([
+  const [ahead, test, given, needed, changed, site, load] = await Promise.all([
     deps.code.ahead(facts.repository, served?.commit_sha ?? null),
     latest(deps.db, project.id, 'staging'),
     deps.secrets(person.id, project.id, 'production'),
     deps.secrets(person.id, project.id, 'staging'),
     served ? (deps.changedKeys?.(person.id, project.id, served.created_at) ?? []) : [],
     siteOf(deps.db, project.id, 'production'),
+    deps.load?.(project.id) ?? null,
   ]);
   // A site receives its keys at a release only: one removed since is still there.
   const own = ownVariables(deps, person.id, project.id);
@@ -155,6 +156,18 @@ export async function liveChecks(
             items: breaking,
           }
         : ok('migrations'),
+      ...(load
+        ? [
+            load.held < load.wanted
+              ? {
+                  id: 'load' as const,
+                  state: 'warns' as const,
+                  reason: 'load_low',
+                  items: [String(load.held), String(load.wanted)],
+                }
+              : ok('load'),
+          ]
+        : []),
     ],
   };
 }

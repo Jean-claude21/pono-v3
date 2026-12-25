@@ -74,10 +74,19 @@ interface Person {
 export type Source = 'console' | 'assistant';
 /**
  * Who proposes: the person through a door, the review of the spec before (019), what broke online
- * (028), a contributor of the project (039), what came from outside (049).
+ * (028), a contributor of the project (039), what came from outside (049), a check that failed on the test release (051).
  */
 type ProposedFrom =
-  Source | 'review' | 'routine' | 'production' | 'member' | 'loop' | 'goal' | 'issue' | 'bell';
+  | Source
+  | 'review'
+  | 'routine'
+  | 'production'
+  | 'member'
+  | 'loop'
+  | 'goal'
+  | 'issue'
+  | 'bell'
+  | 'check';
 
 export interface Spec {
   id: string;
@@ -112,7 +121,16 @@ export interface Spec {
   /** The review once on staging (spec 019). */
   review: SpecReview | null;
   proposedBy:
-    'person' | 'review' | 'routine' | 'production' | 'member' | 'loop' | 'goal' | 'issue' | 'bell';
+    | 'person'
+    | 'review'
+    | 'routine'
+    | 'production'
+    | 'member'
+    | 'loop'
+    | 'goal'
+    | 'issue'
+    | 'bell'
+    | 'check';
   /** The contributor who proposed it (spec 039); null once their account is gone. */
   proposer: string | null;
   /** Needs nothing from the specs still open: it does not wait for them (spec 038). */
@@ -165,7 +183,16 @@ interface SpecRow {
   ci_retries: number;
   ci_red: { failed: string[]; retries: number } | null;
   proposed_by:
-    'person' | 'review' | 'routine' | 'production' | 'member' | 'loop' | 'goal' | 'issue' | 'bell';
+    | 'person'
+    | 'review'
+    | 'routine'
+    | 'production'
+    | 'member'
+    | 'loop'
+    | 'goal'
+    | 'issue'
+    | 'bell'
+    | 'check';
   loop_level: 'propose' | 'build' | null;
   proposed_member: string | null;
   resume_at: Date | null;
