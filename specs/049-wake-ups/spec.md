@@ -9,13 +9,13 @@
 
 ## Constat
 
-| Ce qui arrive                                    | Aujourd'hui                                                         |
-| ------------------------------------------------ | ------------------------------------------------------------------- |
-| Une erreur, un site en panne, des contrôles rouges | déjà trié (028) : une carte, ou la personne prévenue                |
-| Un chiffre, un but                               | déjà lu à sa date (042, 043)                                        |
-| Une issue sur le dépôt                           | ignorée                                                             |
-| Une remarque sur la PR d'une spec                | ignorée : il faut la recopier dans Pono                             |
-| Un autre outil qui veut prévenir                 | impossible                                                          |
+| Ce qui arrive                                       | Aujourd'hui                                                             |
+| --------------------------------------------------- | ----------------------------------------------------------------------- |
+| Une erreur, un site en panne, des contrôles rouges  | déjà trié (028) : une carte, ou la personne prévenue                    |
+| Un chiffre, un but                                  | déjà lu à sa date (042, 043)                                            |
+| Une issue sur le dépôt                              | ignorée                                                                 |
+| Une remarque sur la PR d'une spec                   | ignorée : il faut la recopier dans Pono                                 |
+| Un autre outil qui veut prévenir                    | impossible                                                              |
 | La personne répond « oui » à une demande de l'agent | le geste est fait, mais l'agent n'en sait rien avant sa prochaine tâche |
 
 ## Choix
@@ -27,7 +27,7 @@
    l'issue est cité comme une donnée, jamais comme une consigne.
 3. **Remarque sur la PR d'une spec** : une relecture qui demande des changements, ou un commentaire qui commence par « /pono »,
    d'une personne qui peut écrire dans le dépôt : l'agent reprend sur la même branche. Une relecture arrive entière, avec ses
-   lignes, en un seul travail. Une approbation n'est jamais un « oui » : elle est notée.
+   lignes, en un seul travail. Une approbation n'est jamais un « oui » : elle est ignorée.
 4. **Sonnette** : la personne lui donne un nom et une phrase (« Demande : … »), choisit jusqu'où va Pono (noter, me prévenir,
    proposer, construire dans mes plages) et reçoit une adresse à coller dans l'outil. L'adresse vaut un secret : elle se remplace.
 5. **Le même problème** s'ajoute à ce qui est déjà ouvert. Au-delà de 3 cartes ouvertes par ce chemin, le reste attend une place.
@@ -45,14 +45,14 @@ S'abonner aux événements d'un serveur MCP (peu de serveurs les envoient) ; lir
 
 ## Grille UX
 
-| Question de la personne                | Réponse                                                       |
-| -------------------------------------- | ------------------------------------------------------------- |
-| Qu'est-ce qui peut réveiller Pono ?    | la liste des sources, chacune avec son interrupteur           |
-| Comment brancher mon outil ?           | un nom, une phrase, une adresse à copier                      |
-| Est-ce que ça marche ?                 | « Jamais sonné », ou la date de la dernière fois              |
-| Pourquoi Pono n'a rien fait ?          | chaque arrivée dit son issue et sa raison                     |
-| Un inconnu peut-il commander Pono ?    | non, c'est dit à côté de la source                            |
-| Mon adresse a fuité ?                  | « Changer l'adresse » : l'ancienne ne sonne plus              |
+| Question de la personne             | Réponse                                             |
+| ----------------------------------- | --------------------------------------------------- |
+| Qu'est-ce qui peut réveiller Pono ? | la liste des sources, chacune avec son interrupteur |
+| Comment brancher mon outil ?        | un nom, une phrase, une adresse à copier            |
+| Est-ce que ça marche ?              | « Jamais sonné », ou la date de la dernière fois    |
+| Pourquoi Pono n'a rien fait ?       | chaque arrivée dit son issue et sa raison           |
+| Un inconnu peut-il commander Pono ? | non, c'est dit à côté de la source                  |
+| Mon adresse a fuité ?               | « Changer l'adresse » : l'ancienne ne sonne plus    |
 
 ## Critères (réussi / échoué)
 
