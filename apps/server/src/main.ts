@@ -537,8 +537,12 @@ function specSteps(db: Database): SpecsSteps {
     dependencies === null ? null : readWeak(dependencies);
   return {
     levels: (projectId) => stepLevels(db, projectId),
-    sessions: sessions.map((s) => ({ id: s.id, dependencies: s.reads.includes('dependencies') })),
-    prompt: (id, spec, { files, more, dependencies }) =>
+    sessions: sessions.map((s) => ({
+      id: s.id,
+      dependencies: s.reads.includes('dependencies'),
+      project: s.reads.includes('project'),
+    })),
+    prompt: (id, spec, { files, more, dependencies, project }) =>
       stepPrompt(
         sessions.find((s) => s.id === id)!,
         {
@@ -546,6 +550,7 @@ function specSteps(db: Database): SpecsSteps {
           files,
           more,
           weak: weakOf(dependencies),
+          project,
         },
       ),
     known: ({ dependencies }) => {
@@ -1000,7 +1005,9 @@ const bench: BenchDeps | undefined =
               });
           // Measured on what the agent delivers by itself: no check sends it back.
           if (!found && steps)
-            await setSteps(steps, person, slug, { levels: { look: 'warn', safety: 'off' } });
+            await setSteps(steps, person, slug, {
+              levels: { look: 'warn', safety: 'off', second: 'off' },
+            });
           if (project.state !== 'ready') {
             throw Object.assign(new Error('bench project not ready'), {
               code: project.failure ?? 'project_not_ready',

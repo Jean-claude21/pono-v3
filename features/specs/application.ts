@@ -1452,6 +1452,7 @@ async function runStep(
         step: step.id,
         prNumber: row.pr_number,
         dependencies: step.dependencies,
+        project: step.project,
         fallback: (await rulesOf(deps, row.project_id)).fallback,
         prompt: (reads) => steps.prompt(step.id, briefOf(row), reads),
       },

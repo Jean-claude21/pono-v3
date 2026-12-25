@@ -2004,5 +2004,9 @@
   "load_when": "Essai du {at}. Pages ouvertes : {pages}",
   "load_problem_no_answer": "La version de test n’a pas répondu. Ouvre-la pour voir, puis relance l’essai.",
   "load_problem_interrupted": "L’essai a été coupé. Relance-le.",
-  "load_problem_busy": "D’autres essais sont en cours. Réessaie dans une minute."
+  "load_problem_busy": "D’autres essais sont en cours. Réessaie dans une minute.",
+  "check_second": "Relecteur",
+  "check_second_note": "Une autre session relit le code et l’architecture, sans avoir écrit le code.",
+  "check_model_critical": "Application critique",
+  "check_model_critical_note": "Une erreur coûte cher : tout est contrôlé."
 }

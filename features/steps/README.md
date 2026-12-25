@@ -7,7 +7,7 @@ The checks a spec goes through between its build and the person's decision (spec
   - `pipeline`: the project's tests at the code host.
   - `captures`: the separate verifier judges the criteria from captures (`@pono/work`).
   - `load`: visitors at once on the test release (`@pono/load`), after the person's « yes ».
-  - `session`: a separate session reads what the step needs and answers a list of findings.
+  - `session`: a separate session reads what the step needs (`changes`, `dependencies`, `project`) and answers a list of findings.
 - A level: `off` (it does not run), `warn` (it runs, nothing stops), `block` (a failure goes back to
   the agent first). None ever stops the person.
 - `models.yaml`: the levels by kind of project. A new project takes the one of its method.

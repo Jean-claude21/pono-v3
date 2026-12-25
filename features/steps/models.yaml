@@ -1,8 +1,11 @@
-# Which level each step has, by kind of project. The first whose `methods` holds the project's is taken at its creation.
+# Which level each step has, by kind of project. A new project takes the first whose `methods` holds its own, else the `usual` one.
 - id: quick
-  levels: { tests: 'off', look: warn, safety: warn, load: 'off' }
+  levels: { tests: 'off', look: warn, safety: warn, second: 'off', load: 'off' }
 - id: site
   methods: [showcase]
-  levels: { tests: 'off', look: block, safety: warn, load: 'off' }
+  levels: { tests: 'off', look: block, safety: warn, second: 'off', load: 'off' }
 - id: app
-  levels: { tests: block, look: block, safety: block, load: 'off' }
+  usual: true
+  levels: { tests: block, look: block, safety: block, second: warn, load: 'off' }
+- id: critical
+  levels: { tests: block, look: block, safety: block, second: block, load: block }

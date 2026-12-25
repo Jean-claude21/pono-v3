@@ -1808,9 +1808,10 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
             step: 'safety',
             prNumber: 1,
             dependencies: true,
+            project: words !== 'Now.',
             fallback: false,
-            prompt: ({ files: read, dependencies }) =>
-              `You check the security. ${words} ${read[0]?.patch} ${dependencies}`,
+            prompt: ({ files: read, dependencies, project }) =>
+              `You check the security. ${words} ${read[0]?.patch} ${dependencies} ${JSON.stringify(project)}`,
           },
         );
       const checked = await check('Now.');
@@ -1832,6 +1833,11 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
         (await db.query('select prompt_rpc_id from works where id = $1', [slow!.workId])).rows[0]
           .prompt_rpc_id !== null;
       await until(promptOf, 'the prompt');
+      // This one asked for the project around the change (052: C4): the branch, not staging.
+      const around = agents.received.filter((m) => m.msg?.method === 'session/prompt').at(-1)!;
+      expect(JSON.stringify(checkAsked.msg!.params)).toMatch(/ null"/);
+      expect(JSON.stringify(around.msg!.params)).toContain('gallery.html');
+      expect(JSON.stringify(around.msg!.params)).toContain('src/a.ts');
       // One at a time: a second check cannot start now.
       expect(await check('Now.')).toBeNull();
       forgetSessions();

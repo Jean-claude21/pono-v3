@@ -2004,5 +2004,9 @@
   "load_when": "Trial of {at}. Pages opened: {pages}",
   "load_problem_no_answer": "The test release did not answer. Open it to see, then start the trial again.",
   "load_problem_interrupted": "The trial was cut. Start it again.",
-  "load_problem_busy": "Other trials are going on. Try again in a minute."
+  "load_problem_busy": "Other trials are going on. Try again in a minute.",
+  "check_second": "Reviewer",
+  "check_second_note": "Another session reads the code and the architecture, without having written the code.",
+  "check_model_critical": "Critical application",
+  "check_model_critical_note": "A mistake costs a lot: everything is checked."
 }

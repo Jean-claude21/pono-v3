@@ -4,7 +4,7 @@ import { STEP_LEVELS, type StepFinding, type StepLevel } from '@pono/contracts';
 const Id = z.string().regex(/^[a-z]+$/);
 const Level = z.enum(STEP_LEVELS);
 
-export const STEP_NEEDS = ['changes', 'dependencies'] as const;
+export const STEP_NEEDS = ['changes', 'dependencies', 'project'] as const;
 export type StepNeed = (typeof STEP_NEEDS)[number];
 
 export const StepFile = z.discriminatedUnion('runs', [
@@ -24,6 +24,8 @@ export const ModelsFile = z.array(
     id: Id,
     /** The project methods that take it at the creation. */
     methods: z.array(z.string()).default([]),
+    /** The one of a new project whose method has none of its own. */
+    usual: z.boolean().default(false),
     levels: z.record(Id, Level),
   }),
 );
@@ -47,9 +49,9 @@ export const modelOf = (models: readonly StepModel[], levels: Levels): string | 
   models.find((m) => Object.entries(levels).every(([id, level]) => m.levels[id] === level))?.id ??
   null;
 
-/** A new project's model: its method's, else the most careful one, the last of the file. */
+/** A new project's model: its method's, else the usual one. */
 export const modelFor = (models: readonly StepModel[], method: string | null): StepModel =>
-  models.find((m) => method !== null && m.methods.includes(method)) ?? models.at(-1)!;
+  models.find((m) => method !== null && m.methods.includes(method)) ?? models.find((m) => m.usual)!;
 
 /** What a session step reads: the change as the code host tells it, and the known weak packages. */
 export interface StepMaterial {
@@ -59,6 +61,14 @@ export interface StepMaterial {
   more: boolean;
   /** Null when the package manager could not answer. */
   weak: WeakPackage[] | null;
+  /** The project around the change; null when it was not asked for, or could not be read. */
+  project: {
+    paths: readonly string[];
+    /** Its written rules. */
+    rules: string | null;
+    /** The files the change touches, whole, by path. */
+    texts: Readonly<Record<string, string | null>>;
+  } | null;
 }
 export interface WeakPackage {
   name: string;
@@ -73,12 +83,43 @@ const NOISE = /(^|\/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|.*\.(min\.js
 const FILE_LIMIT = 24_000;
 export const CHANGES_LIMIT = 160_000;
 
+/** Never given to a session, even if a repository holds one. */
+const PRIVATE = /(^|\/)(\.env[^/]*|[^/]*\.(pem|key|p12|pfx))$/i;
+const PICTURE = /\.(png|jpe?g|webp|gif|ico|avif|woff2?|ttf|mp4|pdf)$/i;
+const PATHS = 600;
+const RULES_LIMIT = 12_000;
+export const TEXTS_LIMIT = 120_000;
+
+/** The project around the change: its rules, the names of its files, and those touched, whole. */
+export function projectText(
+  { paths, rules, texts }: NonNullable<StepMaterial['project']>,
+  files: StepMaterial['files'],
+): string {
+  const named = paths.filter((p) => !NOISE.test(p) && !PICTURE.test(p) && !PRIVATE.test(p));
+  let left = TEXTS_LIMIT;
+  const whole: string[] = [];
+  for (const { path, state } of files) {
+    const text = texts[path];
+    // A new file is already whole in the change.
+    if (!text || state === 'added' || NOISE.test(path) || PRIVATE.test(path) || left <= 0) continue;
+    const size = Math.min(FILE_LIMIT, left);
+    whole.push(`--- ${path}${text.length > size ? ' (cut)' : ''}\n${text.slice(0, size)}`);
+    left -= Math.min(text.length, size);
+  }
+  return [
+    ...(rules ? ['The rules the project wrote:', rules.slice(0, RULES_LIMIT), ''] : []),
+    `The files of the project${named.length > PATHS ? ` (the first ${PATHS} of ${named.length})` : ''}:`,
+    named.slice(0, PATHS).join('\n'),
+    ...(whole.length ? ['', 'The files the change touches, whole:', whole.join('\n\n')] : []),
+  ].join('\n');
+}
+
 export function changesText(material: Pick<StepMaterial, 'files' | 'more'>): string {
   let left = CHANGES_LIMIT;
   const parts: string[] = [];
   const unread: string[] = [];
   for (const file of material.files) {
-    if (NOISE.test(file.path)) continue;
+    if (NOISE.test(file.path) || PRIVATE.test(file.path)) continue;
     const patch = file.patch ?? '';
     if (!patch || left <= 0) {
       unread.push(file.path);
@@ -110,12 +151,15 @@ export function stepPrompt(step: Extract<StepFile, { runs: 'session' }>, materia
           ...material.weak.slice(0, 20).map((w) => `- ${w.name}: ${w.title}`),
         ]
       : []),
+    ...(step.reads.includes('project') && material.project
+      ? ['', projectText(material.project, material.files)]
+      : []),
     '',
     'The change, file by file:',
     changesText(material),
     '',
     'Answer with only a JSON array, nothing before or after it, one object per problem, the worst first, ten at most:',
-    '[{"severity": "high", "title": "…", "file": "src/…", "why": "one or two sentences: who can do what, and what to change"}]',
+    '[{"severity": "high", "title": "…", "file": "src/…", "why": "one or two sentences: what will happen to whom, and what to change"}]',
   ].join('\n');
 }
 
