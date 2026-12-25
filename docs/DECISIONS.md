@@ -1490,3 +1490,18 @@ n'avait aucune relecture de sécurité, et un critère en échec restait un avis
 7. Un contrôle que l'hébergeur du code a refusé de lancer ne dit rien du code : il ne réveille personne.
 8. Les projets existants ne changent pas. Un nouveau projet prend le modèle de sa méthode. Ce que la sécurité a trouvé n'est montré
    qu'au propriétaire, pas aux personnes invitées.
+
+## D-079 — La charge s'essaie sur la version de test, jamais en ligne (2026-12-25, spec 051)
+
+**Contexte** : rien ne disait si une application tient plus d'un visiteur. La personne le découvrait avec ses clients.
+
+**Décision** :
+
+1. Pono simule lui-même les visiteurs : 5, 10, 25, 50, puis 100 en même temps, quelques secondes chacun. Pas de service ajouté.
+2. « Tenir » veut dire 1 % d'erreurs au plus et 95 pages sur 100 en moins de deux secondes. L'essai s'arrête au premier nombre non tenu.
+3. Seulement l'adresse de la version de test que Pono a faite, seulement des lectures. La fonctionnalité ne connaît pas l'adresse en
+   ligne : elle ne peut pas la charger par erreur.
+4. Le niveau dit quand l'essai part seul. « Bloque » propose la correction comme une spec : elle suit l'autonomie du projet.
+5. Avant la mise en ligne, un nombre non tenu avertit. Il ne bloque jamais.
+6. Un hébergeur qui refuse (429) est une limite de son offre : c'est dit, et aucun agent n'est envoyé corriger le code.
+7. La fin d'un essai est dite depuis la mémoire. Un redémarrage ferme ce qui était en cours.

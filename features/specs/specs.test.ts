@@ -1725,9 +1725,9 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
     expect(await requestsAnswered(deps, a.id)).toBe(false);
   });
 
-  it('an issue follows the level of the project, a bell its own (049: C1, C5)', async () => {
+  it('an issue and a check follow the level of the project, a bell its own (049: C1, C5; 051: C4)', async () => {
     const p = await person('out', 'outside');
-    const made = (from: 'issue' | 'bell', level?: 'propose' | 'build') =>
+    const made = (from: 'issue' | 'bell' | 'check', level?: 'propose' | 'build') =>
       proposeSpec(
         deps,
         { id: p.account.id, login: 'out' },
@@ -1738,6 +1738,7 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
         level,
       );
     expect(await made('issue')).toMatchObject({ state: 'proposed', proposedBy: 'issue' });
+    expect(await made('check')).toMatchObject({ state: 'proposed', proposedBy: 'check' });
     expect(await made('bell')).toMatchObject({ state: 'proposed', proposedBy: 'bell' });
     expect((await made('bell', 'build')).autostart).toMatchObject({ held: 'no_window' });
   });
