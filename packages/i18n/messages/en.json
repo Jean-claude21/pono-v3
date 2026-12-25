@@ -1658,9 +1658,9 @@
   "servers_title": "Other tools (MCP)",
   "servers_note": "Any tool with an MCP server: tickets, messages, documents… You then choose, in each project, what your agent may do there.",
   "server_link": "Link an MCP server",
-  "tool_help_mcp": "Paste the key the tool gives you. If its documentation names a header, write it first, for example “X-Api-Key: your-key”. Servers that only accept a sign-in page (OAuth) cannot be linked yet.",
+  "tool_help_mcp": "Leave the key empty if you have none: if the server asks you to sign in, Pono shows you where. If its documentation names a header, write it before the key, for example “X-Api-Key: your-key”.",
   "tool_key_optional": "Access key, if the server asks for one",
-  "tool_error_key_needed": "This server asks for a key. If it only offers a sign-in page, Pono cannot link it yet.",
+  "tool_error_key_needed": "This server asks for a key: create it there, then paste it here.",
   "tool_error_servers_full": "Ten servers are already open in this project. Stop one first.",
   "tool_error_ask_decided": "This request was already answered.",
   "tool_gestures": "{read} to read · {write} to write · {remove} to delete",
@@ -2131,5 +2131,13 @@
   "screen_aim_lower": "Aim lower",
   "screen_say_higher": "I want to aim higher for “{name}” in the project {project}.",
   "screen_say_lower": "I want to aim lower for “{name}” in the project {project}.",
-  "screen_goal_count": "tries: {done} of {most}"
+  "screen_goal_count": "tries: {done} of {most}",
+  "tool_signed_in": "The server is linked. Now open it to your agent, in the “Tools and skills” tab of a project.",
+  "tool_signed_in_at": "Signed in at {site}",
+  "tool_sign_in_there": "This server needs no key: it asks you to sign in at its own site, {site}. You come back here right after.",
+  "tool_sign_in_go": "Continue at {site}",
+  "tool_sign_in_again": "Sign in again",
+  "tool_error_sign_in_ended": "The sign-in at this server has ended. Click “Sign in again”: the settings of your projects stay.",
+  "tool_error_sign_in_refused": "Nothing was linked: the sign-in was refused, or took more than ten minutes. You can start again.",
+  "tool_error_sign_in_unavailable": "This server asks for a key: create it there, then paste it here. Pono cannot use its sign-in page."
 }

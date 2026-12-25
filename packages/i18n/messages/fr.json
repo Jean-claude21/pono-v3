@@ -1658,9 +1658,9 @@
   "servers_title": "Autres outils (MCP)",
   "servers_note": "N'importe quel outil qui a un serveur MCP : tickets, messages, documents… Tu choisis ensuite, dans chaque projet, ce que ton agent peut y faire.",
   "server_link": "Relier un serveur MCP",
-  "tool_help_mcp": "Colle la clé que l'outil te donne. Si sa documentation nomme un en-tête, écris-le devant, par exemple « X-Api-Key: ta-clé ». Les serveurs qui n'acceptent qu'une page de connexion (OAuth) ne peuvent pas encore être reliés.",
+  "tool_help_mcp": "Laisse la clé vide si tu n’en as pas : si le serveur te demande de te connecter, Pono te montre où. Si sa documentation nomme un en-tête, écris-le devant la clé, par exemple « X-Api-Key: ta-clé ».",
   "tool_key_optional": "Clé d'accès, si le serveur en demande une",
-  "tool_error_key_needed": "Ce serveur demande une clé. S'il ne propose qu'une page de connexion, Pono ne peut pas encore le relier.",
+  "tool_error_key_needed": "Ce serveur demande une clé : crée-la chez lui, puis colle-la ici.",
   "tool_error_servers_full": "Dix serveurs sont déjà ouverts dans ce projet. Arrête-en un d'abord.",
   "tool_error_ask_decided": "Cette demande a déjà reçu une réponse.",
   "tool_gestures": "{read} pour lire · {write} pour écrire · {remove} pour supprimer",
@@ -2131,5 +2131,13 @@
   "screen_aim_lower": "Viser plus bas",
   "screen_say_higher": "Je veux viser plus haut pour « {name} » dans le projet {project}.",
   "screen_say_lower": "Je veux viser plus bas pour « {name} » dans le projet {project}.",
-  "screen_goal_count": "essais : {done} sur {most}"
+  "screen_goal_count": "essais : {done} sur {most}",
+  "tool_signed_in": "Le serveur est relié. Ouvre-le maintenant à ton agent, dans l’onglet « Outils et skills » d’un projet.",
+  "tool_signed_in_at": "Connecté sur {site}",
+  "tool_sign_in_there": "Ce serveur n’a pas besoin de clé : il te demande de te connecter chez lui, sur {site}. Tu reviens ici juste après.",
+  "tool_sign_in_go": "Continuer sur {site}",
+  "tool_sign_in_again": "Se reconnecter",
+  "tool_error_sign_in_ended": "La connexion à ce serveur est finie. Clique « Se reconnecter » : les réglages de tes projets restent.",
+  "tool_error_sign_in_refused": "Rien n’a été relié : la connexion a été refusée, ou elle a pris plus de dix minutes. Tu peux recommencer.",
+  "tool_error_sign_in_unavailable": "Ce serveur demande une clé : crée-la chez lui, puis colle-la ici. Pono ne peut pas utiliser sa page de connexion."
 }

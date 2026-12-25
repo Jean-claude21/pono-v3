@@ -4,7 +4,14 @@ import {
   type ToolAccount,
   type ToolsResponse,
 } from '@pono/contracts';
-import { AppError, recordJournal, withAccount, type Database, type Vault } from '@pono/platform';
+import {
+  AppError,
+  recordJournal,
+  withAccount,
+  type Database,
+  type SignedIn,
+  type Vault,
+} from '@pono/platform';
 import { findProject } from '@pono/projects';
 import { removeSecret, setSecret, type SecretsDeps } from '@pono/secrets';
 import {
@@ -30,9 +37,11 @@ import {
   type Opening,
   type ToolAccess,
   type ToolHost,
+  type ToolProbe,
   type ToolProblem,
 } from './ports.ts';
 import { gesturesOf, type Gesture } from './gestures.ts';
+import { freshAccess, leaveServer } from './sign-in.ts';
 
 export interface ToolsDeps {
   db: Database;
@@ -70,6 +79,8 @@ export interface ToolRow {
   label: string;
   address: string | null;
   sealed: string;
+  /** The site where the person signed in, instead of a key (spec 048b). */
+  signed_in: string | null;
   identity: string;
   places: Place[];
   modes: Mode[];
@@ -84,7 +95,7 @@ export function problemOf(error: unknown): ToolProblem {
   return TOOL_PROBLEMS.find((p) => p === code) ?? 'tool_unreachable';
 }
 
-const refuse = (error: unknown): never => {
+export const refuse = (error: unknown): never => {
   if (error instanceof AppError) throw error;
   const problem = problemOf(error);
   // Never a 5xx: a tool that does not answer is not an incident of Pono's.
@@ -97,10 +108,14 @@ export function hostOf(deps: Pick<ToolsDeps, 'hosts'>, kind: string): ToolHost {
   return host;
 }
 
-export const accessOf = (deps: Pick<ToolsDeps, 'vault'>, row: ToolRow): ToolAccess => ({
-  key: deps.vault.open(row.sealed, sealContext(row.account_id, row.id)),
-  address: row.address,
-});
+/** What opens an account as it is kept; a token may be about to end: servers go by `freshAccess`. */
+export const accessOf = (deps: Pick<ToolsDeps, 'vault'>, row: ToolRow): ToolAccess => {
+  const kept = deps.vault.open(row.sealed, sealContext(row.account_id, row.id));
+  return {
+    key: row.signed_in ? (JSON.parse(kept) as SignedIn).access : kept,
+    address: row.address,
+  };
+};
 
 export async function toolRow(
   db: Database,
@@ -132,7 +147,7 @@ export async function listTools(
       }
     >(
       `select t.id, t.account_id, t.kind, t.label, t.address, t.identity, t.places, t.modes,
-         t.problem, t.checked_at,
+         t.problem, t.checked_at, t.signed_in,
          case when t.gestures is not null then (select jsonb_build_object(
            'read', count(*) filter (where g->>'kind' = 'read'),
            'write', count(*) filter (where g->>'kind' = 'write'),
@@ -185,6 +200,7 @@ export async function listTools(
         places: r.places,
         modes: r.modes,
         gestures: r.gestures,
+        signedIn: r.signed_in,
         problem: r.problem,
         checkedAt: r.checked_at.toISOString(),
         projects: r.projects,
@@ -217,38 +233,66 @@ export async function connectTool(
   const key = keyGiven(host, parsed.data);
   if (!key && !host.keyless) throw new AppError('tool_invalid', 422);
   const probe = await host.probe({ key, address }).catch(refuse);
+  return keepTool(deps, person, { host, label: parsed.data.label, address, key, probe });
+}
+
+/** Keeps an account that answered: a new one, or the one signed in at again (`again`). */
+export async function keepTool(
+  deps: Pick<ToolsDeps, 'db' | 'vault'>,
+  person: Person,
+  given: {
+    host: ToolHost;
+    label: string;
+    address: string | null;
+    key: string;
+    probe: ToolProbe;
+    signedIn?: string;
+    again?: string | null;
+  },
+): Promise<{ id: string }> {
+  const { host, address, probe, signedIn = null } = given;
   return withAccount(deps.db, person.id, async (c) => {
-    const known = await c.query<{ label: string }>(
-      'select label from tool_accounts where account_id = $1',
+    const known = await c.query<{ id: string; label: string; gestures: Gesture[] | null }>(
+      'select id, label, gestures from tool_accounts where account_id = $1',
       [person.id],
     );
-    if (known.rows.length >= TOOL_LIMIT) throw new AppError('tools_full', 409);
-    const taken = known.rows.map((r) => r.label);
-    const inserted = await c.query<{ id: string }>('select gen_random_uuid() as id');
-    const id = inserted.rows[0]!.id;
-    const label = freeLabel(parsed.data.label || (host.server ? probe.identity : host.name), taken);
+    const former = known.rows.find((r) => r.id === given.again);
+    if (given.again && !former) throw new AppError('not_found', 404);
+    if (!former && known.rows.length >= TOOL_LIMIT) throw new AppError('tools_full', 409);
+    const id =
+      former?.id ?? (await c.query<{ id: string }>('select gen_random_uuid() as id')).rows[0]!.id;
+    const label =
+      former?.label ??
+      freeLabel(
+        given.label || (host.server ? probe.identity : host.name),
+        known.rows.map((r) => r.label),
+      );
     await c.query(
-      `insert into tool_accounts (id, account_id, kind, label, address, sealed, identity, places, modes, gestures)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      `insert into tool_accounts (id, account_id, kind, label, address, sealed, identity, places, modes,
+         gestures, signed_in) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+       on conflict (id) do update set sealed = excluded.sealed, identity = excluded.identity,
+         gestures = excluded.gestures, signed_in = excluded.signed_in, problem = null,
+         checked_at = now()`,
       [
         id,
         person.id,
         host.id,
         label,
         address,
-        deps.vault.seal(key, sealContext(person.id, id)),
+        deps.vault.seal(given.key, sealContext(person.id, id)),
         probe.identity.slice(0, 200),
         JSON.stringify(probe.places),
         probe.modes ?? [],
-        probe.gestures ? JSON.stringify(gesturesOf(probe.gestures)) : null,
+        probe.gestures ? JSON.stringify(gesturesOf(probe.gestures, former?.gestures ?? [])) : null,
+        signedIn,
       ],
     );
     await recordJournal(c, {
       accountId: person.id,
       actor: person.login,
-      kind: 'tool.connected',
+      kind: former ? 'tool.signed_in_again' : 'tool.connected',
       subject: label,
-      data: { kind: host.id },
+      data: { kind: host.id, ...(signedIn ? { site: signedIn } : {}) },
     });
     return { id };
   });
@@ -257,8 +301,15 @@ export async function connectTool(
 /** Tries the key again, on the person's click: what the tool says now is kept and answered. */
 export async function checkTool(deps: ToolsDeps, person: Person, id: string): Promise<void> {
   const row = await toolRow(deps.db, person, id);
-  const result = await hostOf(deps, row.kind)
-    .probe(accessOf(deps, row))
+  const host = hostOf(deps, row.kind);
+  const result = await freshAccess(deps, row)
+    .then((access) =>
+      host.probe(access).catch(async (error: { code?: string }) => {
+        // A token ended before its time: once more with a new one.
+        if (!row.signed_in || error.code !== 'tool_key_refused') throw error;
+        return host.probe(await freshAccess(deps, row, access.key));
+      }),
+    )
     .then((probe) => ({ probe, problem: null }))
     .catch((error) => ({ probe: null, problem: problemOf(error) }));
   await withAccount(deps.db, person.id, (c) =>
@@ -306,7 +357,7 @@ export async function replaceKey(
       throw new AppError('tool_other_account', 409);
     await c.query(
       `update tool_accounts set sealed = $2, identity = $3, places = $4, modes = $5,
-         gestures = $6, problem = null, checked_at = now() where id = $1`,
+         gestures = $6, problem = null, signed_in = null, checked_at = now() where id = $1`,
       [
         row.id,
         deps.vault.seal(key, sealContext(person.id, row.id)),
@@ -384,6 +435,7 @@ export async function removeTool(deps: ToolsDeps, person: Person, id: string): P
       data: { kind: row.kind },
     });
   });
+  await leaveServer(deps, row);
 }
 
 type Bells = Partial<Record<Scope, { url: string; id: string | null }>>;

@@ -22,6 +22,7 @@ import {
 import { setAgentReads } from './agent.ts';
 import { answerAsk } from './asks.ts';
 import { Category } from './domain.ts';
+import { beginSignIn, endSignIn, SIGNED_IN_PATH } from './sign-in.ts';
 import { closeServer, projectServers, setServer } from './servers.ts';
 
 export interface ToolsRoutesOptions {
@@ -57,6 +58,21 @@ export function toolsRoutes({ deps, publicUrl }: ToolsRoutesOptions): Hono<Accou
   app.post('/v1/tools', async (c) =>
     c.json(await connectTool(deps, c.get('account'), await body(c)), 201),
   );
+  // A server that takes no key (048b): the person signs in there, and comes back here.
+  app.post('/v1/tools/sign-in', async (c) =>
+    c.json(await beginSignIn(deps, c.get('account'), await body(c), publicUrl)),
+  );
+  app.get(SIGNED_IN_PATH, async (c) => {
+    const problem = await endSignIn(deps, c.get('account'), c.req.query()).then(
+      () => null,
+      (error: unknown) => (error instanceof AppError ? error.code : 'tool_unreachable'),
+    );
+    const back = new URL('/connections?tab=tools', publicUrl);
+    back.searchParams.set('view', problem ?? 'signed-in');
+    c.header('cache-control', 'no-store');
+    c.header('referrer-policy', 'no-referrer');
+    return c.redirect(back.href, 302);
+  });
   app.post('/v1/tools/:id/check', async (c) => {
     await checkTool(deps, c.get('account'), c.req.param('id'));
     return c.body(null, 204);
