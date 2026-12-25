@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { boardRender, CARD_STYLE, goalRender, requestsRender } from './cards-screens.ts';
 
 /**
  * Pono's screens in the chat (spec 012, MCP Apps): HTML resources the assistant shows in a sandboxed
@@ -10,12 +11,16 @@ export const SCREEN_MIME = 'text/html;profile=mcp-app';
 export const PROGRESS_SCREEN = 'ui://pono/progress';
 export const PREVIEW_SCREEN = 'ui://pono/preview';
 
+/** The console's own words the cards say too (spec 058): one text for one thing. */
+const SHARED =
+  /^(screen_|board_lane_|inbox_kind_|goals_wait_|goals_(start|now|at_end)$|ask_(at|no|no_value|done|failed|unknown|unknown_note|refused)$)/;
+
 const require = createRequire(import.meta.url);
 const messages = (locale: 'fr' | 'en'): Record<string, string> => {
   const all = JSON.parse(
     readFileSync(require.resolve(`@pono/i18n/messages/${locale}.json`), 'utf8'),
   ) as Record<string, string>;
-  return Object.fromEntries(Object.entries(all).filter(([key]) => key.startsWith('screen_')));
+  return Object.fromEntries(Object.entries(all).filter(([key]) => SHARED.test(key)));
 };
 /** The screens' texts, from the same messages as the console (French and English). */
 const TEXTS = JSON.stringify({ fr: messages('fr'), en: messages('en') }).replace(/</g, '\\u003c');
@@ -83,7 +88,7 @@ const open=(url)=>request('ui/open-link',{url});
 let current=null;
 window.addEventListener('message',(e)=>{const m=e.data;if(!m||m.jsonrpc!=='2.0')return;
   if(m.id&&pending[m.id]){pending[m.id](m.result||{error:m.error});delete pending[m.id];return;}
-  if(m.method==='ui/notifications/tool-result'){current=m.params&&m.params.structuredContent;if(current&&current.screen===${JSON.stringify(screen)})render(current);}
+  if(m.method==='ui/notifications/tool-result'){current=m.params&&m.params.structuredContent;if(current&&current.screen===${JSON.stringify(screen)})render(current);else{current=null;document.getElementById('app').replaceChildren();resize();}}
   if(m.method==='ui/notifications/host-context-changed')context(m.params||{});
 });
 function context(c){if(c.theme)document.documentElement.classList.toggle('dark',c.theme==='dark');const l=String(c.locale||c.language||'').slice(0,2);if(l==='en'||l==='fr')lang=l;if(current)render(current);}
@@ -182,32 +187,37 @@ function render(d){
 }
 `;
 
-function page(screen: 'progress' | 'preview'): string {
-  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${STYLE}</style></head><body><div id="app"><p class="sec mute" id="wait"></p></div><script>${bridge(screen)}${screen === 'progress' ? progressRender : previewRender}document.getElementById('wait').textContent=t('screen_loading');</script></body></html>`;
+const RENDER = {
+  progress: progressRender,
+  preview: previewRender,
+  board: boardRender,
+  requests: requestsRender,
+  goal: goalRender,
+};
+const NAME: Record<keyof typeof RENDER, string> = {
+  progress: 'Pono: work',
+  preview: 'Pono: preview',
+  board: 'Pono: all projects',
+  requests: 'Pono: requests of the agent',
+  goal: 'Pono: goal',
+};
+
+function page(screen: keyof typeof RENDER): string {
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${STYLE}${CARD_STYLE}</style></head><body><div id="app"><p class="sec mute" id="wait"></p></div><script>${bridge(screen)}${RENDER[screen]}document.getElementById('wait').textContent=t('screen_loading');</script></body></html>`;
 }
 
 /** The screens as MCP resources: nothing loaded from outside, no frame. */
 export function screenResources() {
-  const meta = () => ({
-    ui: {
-      csp: { frameDomains: [], resourceDomains: [], connectDomains: [] },
-      prefersBorder: true,
+  return (Object.keys(RENDER) as (keyof typeof RENDER)[]).map((screen) => ({
+    uri: `ui://pono/${screen}`,
+    name: NAME[screen],
+    mimeType: SCREEN_MIME,
+    text: page(screen),
+    _meta: {
+      ui: {
+        csp: { frameDomains: [], resourceDomains: [], connectDomains: [] },
+        prefersBorder: true,
+      },
     },
-  });
-  return [
-    {
-      uri: PROGRESS_SCREEN,
-      name: 'Pono: work',
-      mimeType: SCREEN_MIME,
-      text: page('progress'),
-      _meta: meta(),
-    },
-    {
-      uri: PREVIEW_SCREEN,
-      name: 'Pono: preview',
-      mimeType: SCREEN_MIME,
-      text: page('preview'),
-      _meta: meta(),
-    },
-  ];
+  }));
 }

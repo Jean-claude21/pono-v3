@@ -26,7 +26,11 @@ describe.skipIf(!adminUrl)('goals in the chat (043)', () => {
 
   const say = async (args: Record<string, unknown>) => {
     const result = await callTool(deps, ana, 'goals', { project: 'shop', language: 'en', ...args });
-    return { text: (result.content[0] as { text: string }).text, isError: result.isError === true };
+    return {
+      text: (result.content[0] as { text: string }).text,
+      isError: result.isError === true,
+      card: result.structuredContent,
+    };
   };
   const wanted = {
     action: 'write',
@@ -111,11 +115,14 @@ describe.skipIf(!adminUrl)('goals in the chat (043)', () => {
   });
 
   it('writes on the word of the person, reads the sentence back, and stops it (G1, G8)', async () => {
-    expect((await say({})).text).toContain('no goal yet');
+    const none = await say({});
+    expect(none.text).toContain('no goal yet');
+    expect(none.card).toMatchObject({ screen: 'goal', goal: null });
     const kept = await say(wanted);
     expect(kept.isError).toBe(false);
     expect(kept.text).toContain('reach 50 over 7 days');
     expect(kept.text).toContain('in at most 3 tries, propose one spec at a time: keep the tone');
+    expect(kept.card).toMatchObject({ goal: { name: { en: 'Sign-ups' }, tries: 3, done: 0 } });
     const id = idOf(kept.text);
     expect((await say({ ...wanted, target: 60 })).text).toContain('runs already');
     const moved = await say({ action: 'limits', id, tries: 5, until: '2027-03-31' });
