@@ -65,6 +65,7 @@ export const specView = (spec: Spec): SpecResponse => ({
     ? { at: spec.autostart.at?.toISOString() ?? null, held: spec.autostart.held }
     : null,
   notBefore: spec.notBefore?.toISOString() ?? null,
+  accepting: spec.accepting,
   verdict: spec.verdict ? { ...spec.verdict, at: spec.verdict.at.toISOString() } : null,
   steps: spec.steps,
   review: spec.review ? { ...spec.review, at: spec.review.at.toISOString() } : null,

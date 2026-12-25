@@ -419,8 +419,9 @@ const isTimeZone = (value: string) => {
 
 /** How far Pono goes without the person on a project (spec 035). */
 export const AutonomySettings = z.object({
-  level: z.enum(['signal', 'propose', 'build']),
-  /** The same three levels for what breaks online (spec 028). */
+  /** `test`: built, then put in the test release without asking when every check is good (057). */
+  level: z.enum(['signal', 'propose', 'build', 'test']),
+  /** The first three levels for what breaks online (spec 028). */
   production: z.enum(['signal', 'propose', 'build']),
   windows: z.array(AutonomyWindow).max(10),
   timeZone: z.string().min(1).max(60).refine(isTimeZone),
@@ -476,6 +477,8 @@ export const SpecResponse = z.object({
   autostart: SpecAutostart.nullable().default(null),
   /** When the person chose to let it start (spec 053); null: in its turn. */
   notBefore: z.string().nullable().default(null),
+  /** All good: Pono puts it in test itself once the code host's checks end (spec 057). */
+  accepting: z.boolean().default(false),
   /** The separate verifier's last verdict (spec 018). */
   verdict: SpecVerdict.nullable().default(null),
   /** The other checks of the last delivery that ran in a session of their own (spec 050). */
@@ -526,7 +529,8 @@ export const SpecDetailResponse = z.object({
       answer: z.enum(['yes', 'change', 'abandon']),
       comment: z.string().nullable(),
       actor: z.string(),
-      source: z.enum(['console', 'assistant']),
+      /** `pono`: put in test without asking, as the person chose (spec 057). */
+      source: z.enum(['console', 'assistant', 'pono']),
       at: z.string(),
     }),
   ),

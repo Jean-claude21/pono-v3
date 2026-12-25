@@ -1520,3 +1520,19 @@ passait jusqu'à la personne.
 4. « Grave » veut dire que le code fera faux ou ne fait pas ce qui est demandé. Une copie est « à savoir » : elle ne renvoie pas l'agent.
 5. Le modèle « Application critique » met tout à « bloque ». Le modèle d'un nouveau projet est marqué dans le fichier (`usual`), il ne
    dépend plus de l'ordre des lignes.
+
+## D-081 — Pono peut mettre en test sans demander, si tout est bon (2026-12-25, spec 057)
+
+**Contexte** : la maquette validée de l'usine propose trois niveaux, le dernier étant « Met en test sans demander ». Jusqu'ici, rien
+n'entrait dans la version de test sans le « oui » de la personne (D-049).
+
+**Décision** :
+
+1. Un quatrième niveau d'autonomie, `test`, choisi par la personne, projet par projet. Les trois autres ne changent pas.
+2. Tout doit être bon : critères tous réussis, aucun problème grave, chaque contrôle allumé a vraiment répondu, contrôles du code
+   verts. Un contrôle absent ou illisible n'est pas une réussite : la personne décide.
+3. Pendant que GitHub finit, Pono attend son message et relit une fois à l'heure pile suivante. Aucun sondage (D-023).
+4. Une issue, une sonnette, un membre et une réparation attendent toujours son « oui » : du texte écrit par quelqu'un d'autre ne doit
+   pas devenir du code en test sans elle. Une boucle et un but gardent leur propre niveau.
+5. L'historique porte `pono` comme source : ce n'est jamais écrit comme un « oui » de la personne.
+6. La mise en ligne ne change pas : elle attend toujours son « oui ».

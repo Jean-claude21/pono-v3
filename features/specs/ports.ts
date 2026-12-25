@@ -17,7 +17,7 @@ export interface SpecsAutonomy {
     projectId: string,
     at: Date,
   ): Promise<{
-    level: 'signal' | 'propose' | 'build';
+    level: 'signal' | 'propose' | 'build' | 'test';
     /** The same for what breaks online (spec 028). */
     production?: 'signal' | 'propose' | 'build';
     /** Whether the other connected agent may take over at a usage limit. */

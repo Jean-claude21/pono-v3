@@ -24,7 +24,7 @@ export function Log({ slug, detail }: Readonly<{ slug: string; detail: SpecDetai
     })),
     ...detail.decisions.map((said) => ({
       at: said.at,
-      text: decisionLabel(said.gate, said.answer),
+      text: decisionLabel(said.gate, said.answer, said.source),
       ...(said.comment ? { detail: said.comment } : {}),
     })),
   ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
