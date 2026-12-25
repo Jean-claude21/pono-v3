@@ -7,6 +7,8 @@ import { laneOf, startOf, stepOf, waitsOf, type SpecFacts } from './domain-board
 export interface BoardFacts {
   /** The specs in the versions people see now. */
   online(accountId: string): Promise<string[]>;
+  /** The projects whose dates start nothing (spec 056). */
+  datesCut?(accountId: string): Promise<string[]>;
   /** The tries of goals whose effect was read. */
   effects(
     accountId: string,
@@ -80,10 +82,11 @@ export async function boardOf(
   accountId: string,
   slug: string | null = null,
 ): Promise<BoardResponse> {
-  const [waiting, online, effects] = await Promise.all([
+  const [waiting, online, effects, cut] = await Promise.all([
     waitingFor(deps, accountId),
     deps.board ? deps.board.online(accountId) : ([] as string[]),
     deps.board ? deps.board.effects(accountId) : [],
+    deps.board?.datesCut ? deps.board.datesCut(accountId) : ([] as string[]),
   ]);
   const { specs, works } = await withAccount(deps.db, accountId, async (c) => ({
     specs: (
@@ -198,7 +201,7 @@ export async function boardOf(
         at: (lane === 'effect' && read ? read.at : row.updated_at).toISOString(),
         by: row.proposed_by,
         agent: row.work_agent ?? row.agent,
-        start: lane === 'todo' ? startOf(spec, facts) : null,
+        start: lane === 'todo' ? startOf(spec, facts, cut.includes(row.project_id)) : null,
         step: lane === 'doing' ? stepOf(spec) : null,
         online: online.includes(row.id),
         effect: lane === 'effect' && read ? effectOf(read) : null,

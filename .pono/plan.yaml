@@ -278,4 +278,4 @@ phases:
         state: done
       - id: '056'
         name: 'factory-screen'
-        state: todo
+        state: done

@@ -1,4 +1,4 @@
-import type { MouseEvent, ReactNode } from 'react';
+import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react';
 import * as m from '@/paraglide/messages.js';
 
 export interface PageTab {
@@ -33,13 +33,20 @@ export const tabOf = (tab: string | undefined, items: readonly { key: string }[]
 
 /** The tabs of a page, under its title: each one is an address, so back, reload and links work. */
 export function PageTabs({ items, current, onSelect }: Readonly<PageTabsProps>) {
+  // On a phone the row is longer than the screen: the tab that is open is always seen.
+  const row = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const open = row.current?.querySelector<HTMLElement>('[aria-current]');
+    if (row.current && open)
+      row.current.scrollLeft = open.offsetLeft - (row.current.clientWidth - open.offsetWidth) / 2;
+  }, [current]);
   function select(event: MouseEvent, key: string) {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
     event.preventDefault();
     onSelect(key);
   }
   return (
-    <nav className="pt" aria-label={m.tabs_label()}>
+    <nav ref={row} className="pt" aria-label={m.tabs_label()}>
       {items.map((item) => (
         <a
           key={item.key}

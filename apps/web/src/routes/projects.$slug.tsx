@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { createFileRoute, notFound } from '@tanstack/react-router';
+import { createFileRoute, notFound, useRouter } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequestHeader } from '@tanstack/react-start/server';
 import type {
@@ -9,11 +9,11 @@ import type {
   WorkListResponse,
 } from '@pono/contracts';
 import { requireMember } from '@/account/guards.ts';
+import { FactoryPane } from '@/factory/FactoryPane.tsx';
 import { HelpCard } from '@/members/HelpCard.tsx';
 import { PeopleCard } from '@/members/PeopleCard.tsx';
 import * as m from '@/paraglide/messages.js';
 import { AutonomyCard } from '@/projects/AutonomyCard.tsx';
-import { ChecksCard } from '@/projects/ChecksCard.tsx';
 import { DeleteCard } from '@/projects/DeleteCard.tsx';
 import { FailedCard } from '@/projects/FailedCard.tsx';
 import { HandoverCard } from '@/projects/HandoverCard.tsx';
@@ -120,12 +120,15 @@ const ANCHOR: Record<string, { tab: string; view?: string }> = {
   '#goals': { tab: 'improve' },
   '#loops': { tab: 'improve' },
   '#measures': { tab: 'improve', view: FIGURES },
+  // Moved out of the settings (spec 056).
+  '#checks': { tab: 'factory' },
 };
 
 function ProjectSheet() {
   const { viewer } = Route.useRouteContext();
   const { project, steps, sandbox, works, specs } = Route.useLoaderData();
   const at = usePageSearch(Route.useSearch());
+  const router = useRouter();
   const ready = project.state === 'ready';
   const slug = project.slug;
   const read = useRoadmap(slug, ready);
@@ -191,6 +194,7 @@ function ProjectSheet() {
     },
     { key: 'publish', label: m.tab_publish() },
     { key: 'improve', label: m.tab_improve() },
+    { key: 'factory', label: m.tab_factory() },
     { key: 'tools', label: m.tab_tools() },
     { key: 'settings', label: m.tab_settings() },
   ];
@@ -270,6 +274,16 @@ function ProjectSheet() {
           releases={releases}
         />
       </Pane>
+      <Pane on={tab === 'factory'}>
+        <FactoryPane
+          slug={slug}
+          on={tab === 'factory'}
+          station={tab === 'factory' ? at.view : undefined}
+          onStation={(view) => at.go({ tab, ...(view ? { view } : {}) }, true)}
+          agents={specs?.agents ?? []}
+          onAgents={() => void router.invalidate()}
+        />
+      </Pane>
       <Pane on={tab === 'tools'}>
         <Views label={m.tab_tools()} items={tools} current={tool} onSelect={setView} />
         <Pane on={tool === 'tools'}>
@@ -309,8 +323,7 @@ function ProjectSheet() {
         <div className="g-main">
           <div className="stack">
             <PeopleCard slug={slug} />
-            <AutonomyCard slug={slug} />
-            <ChecksCard slug={slug} />
+            <AutonomyCard slug={slug} on={tab === 'settings'} />
             <HandoverCard
               slug={slug}
               name={project.name}

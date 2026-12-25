@@ -1536,3 +1536,19 @@ n'entrait dans la version de test sans le « oui » de la personne (D-049).
    pas devenir du code en test sans elle. Une boucle et un but gardent leur propre niveau.
 5. L'historique porte `pono` comme source : ce n'est jamais écrit comme un « oui » de la personne.
 6. La mise en ligne ne change pas : elle attend toujours son « oui ».
+
+## D-082 — L'usine montre et règle, sans réglage à elle (2026-12-25, spec 056)
+
+**Contexte** : les moteurs de l'usine (035, 049 à 052, 057) se réglaient à trois endroits, et personne ne voyait le chemin d'une
+demande. La maquette validée les dessine sur un seul écran.
+
+**Décision** :
+
+1. L'écran lit et écrit les réglages existants (autonomie, contrôles, réveils). Rien n'est copié : le chat et la console montrent la
+   même chose.
+2. Trois réglages sont ajoutés à l'autonomie, parce qu'un interrupteur dessiné doit agir : les dates du plan, les chiffres (buts et
+   boucles) et l'agent qui commence.
+3. Couper n'efface rien. Une spec datée reste prévue, un but et une boucle lisent toujours leur chiffre. Rallumé, tout reprend.
+4. « Coupé » pour une panne veut dire : prévenir seulement. Aucune panne en ligne ne passe sous silence.
+5. La carte « Contrôles » quitte Réglages, avec l'essai de charge ; `#checks` mène à l'usine. L'autonomie complète reste dans Réglages.
+6. Le dessin est en SVG, fait de boutons : même route pour l'œil, le clavier et le lecteur d'écran.

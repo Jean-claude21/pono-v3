@@ -15,7 +15,14 @@ import { PROJECTS_MIGRATIONS } from '@pono/projects';
 import { SPECS_MIGRATIONS } from '@pono/specs';
 import { createTestDatabase, type TestDatabase } from '@pono/testing';
 import { WORK_MIGRATIONS } from '@pono/work';
-import { GOALS_MIGRATIONS, goalsRoutes, openGoals, runGoals, type GoalsDeps } from './index.ts';
+import {
+  GOALS_MIGRATIONS,
+  goalsHeard,
+  goalsRoutes,
+  openGoals,
+  runGoals,
+  type GoalsDeps,
+} from './index.ts';
 
 const adminUrl = process.env.PONO_TEST_DATABASE_URL;
 const ORIGIN = 'https://pono.test';
@@ -282,6 +289,25 @@ describe.skipIf(!adminUrl)('the goals of a project, on Postgres (043)', () => {
     await readAgain(21);
     expect(proposed).toMatchObject([{ level: 'build' }]);
     expect(await openGoals(deps, ana.id)).toEqual([]);
+  });
+
+  it('goes on reading and proposes nothing while the figures are cut (056: C4)', async () => {
+    await write({ level: 'build' });
+    let heard = false;
+    deps.hears = async () => heard;
+    await readAgain(21);
+    expect(proposed).toEqual([]);
+    expect(told).toEqual([]);
+    expect(await current()).toMatchObject({ waits: 'cut', unseen: false, attempts: [] });
+    // Someone else's change on the project leaves it as it is.
+    const project = (await db.query('select project_id from goals')).rows[0].project_id;
+    await goalsHeard(deps, project);
+    expect(await current()).toMatchObject({ waits: 'cut' });
+    heard = true;
+    await goalsHeard(deps, project);
+    expect(await current()).toMatchObject({ waits: 'next' });
+    await readAgain(21);
+    expect(proposed).toMatchObject([{ level: 'build' }]);
   });
 
   it('only follows when asked to change nothing', async () => {

@@ -7,7 +7,9 @@ import type {
 } from '@pono/contracts';
 import { requireSession, sameOrigin, type AccountEnv } from '@pono/accounts';
 import { AppError, type Database } from '@pono/platform';
+import { findProject } from '@pono/projects';
 import {
+  agentsFor,
   decideSpec,
   filesOf,
   listSpecs,
@@ -65,6 +67,7 @@ export const specView = (spec: Spec): SpecResponse => ({
     ? { at: spec.autostart.at?.toISOString() ?? null, held: spec.autostart.held }
     : null,
   notBefore: spec.notBefore?.toISOString() ?? null,
+  dateOff: spec.dateOff,
   accepting: spec.accepting,
   verdict: spec.verdict ? { ...spec.verdict, at: spec.verdict.at.toISOString() } : null,
   steps: spec.steps,
@@ -91,10 +94,12 @@ export function specsRoutes({ db, deps, publicUrl }: SpecsRoutesOptions): Hono<A
 
   app.get('/v1/projects/:slug/specs', async (c) => {
     const person = c.get('account');
-    const specs = await listSpecs(ready(), person, c.req.param('slug'));
+    const slug = c.req.param('slug');
+    const specs = await listSpecs(ready(), person, slug);
+    const project = await findProject(db, person.id, slug);
     return c.json<SpecListResponse>({
       specs: specs.map(specView),
-      agents: await ready().work.agents(person.id),
+      agents: await agentsFor(ready(), person.id, project.id),
     });
   });
   app.post('/v1/projects/:slug/specs', async (c) => {

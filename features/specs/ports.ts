@@ -26,6 +26,10 @@ export interface SpecsAutonomy {
     startsAt: Date | null;
     /** The week's budget is used up. */
     spent: boolean;
+    /** Whether a date of the plan starts its spec (056); absent: it does. */
+    listens?: { plan: boolean };
+    /** The agent that starts, when it is connected (056). */
+    first?: 'claude' | 'codex' | null;
   }>;
 }
 

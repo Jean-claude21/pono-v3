@@ -429,6 +429,10 @@ export const AutonomySettings = z.object({
   weeklyMinutes: z.number().int().min(10).max(10080).nullable(),
   /** Whether the other connected agent may take over at a usage limit. */
   fallback: z.boolean(),
+  /** What may start or propose work by itself (spec 056): the dates of the plan, a goal or a loop. */
+  listens: z.object({ plan: z.boolean(), figure: z.boolean() }),
+  /** The connected agent that starts; null: the first connected (056). */
+  first: z.enum(['claude', 'codex']).nullable(),
 });
 export type AutonomySettings = z.infer<typeof AutonomySettings>;
 
@@ -477,6 +481,8 @@ export const SpecResponse = z.object({
   autostart: SpecAutostart.nullable().default(null),
   /** When the person chose to let it start (spec 053); null: in its turn. */
   notBefore: z.string().nullable().default(null),
+  /** Its date starts nothing: the person cut « the plan » in the factory (spec 056). */
+  dateOff: z.boolean().default(false),
   /** All good: Pono puts it in test itself once the code host's checks end (spec 057). */
   accepting: z.boolean().default(false),
   /** The separate verifier's last verdict (spec 018). */
@@ -1532,6 +1538,8 @@ export const GOAL_WAITS = [
   'figure',
   'early',
   'failure',
+  /** The person cut the figures in the factory (spec 056). */
+  'cut',
   'next',
   'follow',
 ] as const;
@@ -1912,6 +1920,8 @@ export const BoardCard = z.object({
     .object({
       at: z.string().nullable(),
       after: z.string().nullable(),
+      /** The person cut the dates: only their word starts it (spec 056). */
+      cut: z.boolean().default(false),
       /** It should have started and could not: why. */
       failure: z.string().nullable(),
     })

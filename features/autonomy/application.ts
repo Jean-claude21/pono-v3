@@ -43,6 +43,18 @@ async function minutesUsed(db: Database, projectId: string, at: Date): Promise<n
   });
 }
 
+/** The projects of an account whose plan starts nothing by itself (spec 056). */
+export async function plansCut(db: Database, accountId: string): Promise<string[]> {
+  return withAccount(db, accountId, async (c) => {
+    const found = await c.query<{ project_id: string }>(
+      `select project_id from autonomy_settings
+       where account_id = $1 and settings->'listens'->>'plan' = 'false'`,
+      [accountId],
+    );
+    return found.rows.map((r) => r.project_id);
+  });
+}
+
 /** What the specs ask before Pono starts something by itself (wired in main.ts). */
 export async function autonomyRules(
   deps: Pick<AutonomyDeps, 'db'>,
@@ -52,6 +64,8 @@ export async function autonomyRules(
   level: AutonomySettings['level'];
   production: AutonomySettings['production'];
   fallback: boolean;
+  listens: AutonomySettings['listens'];
+  first: AutonomySettings['first'];
   startsAt: Date | null;
   spent: boolean;
 }> {
@@ -60,6 +74,8 @@ export async function autonomyRules(
     level: settings.level,
     production: settings.production,
     fallback: settings.fallback,
+    listens: settings.listens,
+    first: settings.first,
     startsAt: startIn(settings, at),
     spent:
       settings.weeklyMinutes !== null &&

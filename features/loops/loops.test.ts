@@ -315,6 +315,14 @@ describe.skipIf(!adminUrl)('the loops of a project, on Postgres (042)', () => {
     expect((await list()).loops[0]).toMatchObject({ waits: true, spec: null });
   });
 
+  it('tells and proposes nothing while the figures are cut (056: C4)', async () => {
+    const id = await write({ level: 'build' });
+    deps.hears = async () => false;
+    await readAgain(40);
+    expect([proposed, told]).toEqual([[], [id]]);
+    expect((await list()).loops[0]).toMatchObject({ waits: true, spec: null });
+  });
+
   it('says nothing of an unknown, small or new figure, and says why (C3)', async () => {
     await write();
     await readAgain(null);

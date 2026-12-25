@@ -269,7 +269,12 @@ describe.skipIf(!adminUrl)('the board, on a real Postgres (053)', () => {
       workId: running,
       step: { kind: 'build', text: 'Writes the tests' },
     });
-    expect(of('008').start).toEqual({ at: null, after: '007', failure: null });
+    expect(of('008').start).toEqual({
+      at: null,
+      after: '007',
+      cut: false,
+      failure: null,
+    });
     expect(of('009').start).toMatchObject({ at: soon.toISOString(), after: null });
     expect(of('010').start!.at).toBe(soon.toISOString());
     expect(of('011').start).toMatchObject({ after: '008', failure: 'start_failed' });

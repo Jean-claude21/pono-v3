@@ -61,6 +61,7 @@ export function startText({ start, plan }: Card): string {
     return plan.notBefore
       ? m.board_plan_date({ date: dayLabel(plan.notBefore) })
       : m.board_in_plan();
+  if (start?.cut) return m.board_cut();
   if (start?.at) return m.board_at(dayHour(start.at));
   if (start?.failure) return m.board_not_started();
   return start?.after ? m.board_after({ number: start.after }) : m.board_free();
