@@ -7,11 +7,13 @@ ENV CI=true COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 # The build server's IPv6 route to the npm registry has stalled before: IPv4 first, more retries.
 ENV NODE_OPTIONS=--dns-result-order=ipv4first npm_config_fetch_retries=5 npm_config_fetch_retry_mintimeout=20000
 
+# The same for Debian's packages: 10 kB/s over IPv6 on the test server, 27 MB/s over IPv4.
 # git: the projects' mirrors. chromium: the pictures of the works. pg_dump 17: the database copies.
-RUN apt-get update \
+RUN echo 'Acquire::ForceIPv4 "true";' > /etc/apt/apt.conf.d/99ipv4 \
+ && apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl git chromium fonts-liberation \
  && install -d /usr/share/postgresql-common/pgdg \
- && curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+ && curl -4 -fsSL -o /usr/share/postgresql-common/pgdg/apt.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc \
  && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.asc] https://apt.postgresql.org/pub/repos/apt bookworm-pgdg main" > /etc/apt/sources.list.d/pgdg.list \
  && apt-get update \
  && apt-get install -y --no-install-recommends postgresql-client-17 \
