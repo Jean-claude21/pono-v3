@@ -1,11 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { needsTerms, roleFor, sessionExpiry, TERMS_VERSION } from './domain.ts';
+import { mayEnter, needsTerms, roleFor, sessionExpiry, TERMS_VERSION } from './domain.ts';
 
 describe('accounts domain', () => {
   it('gives the admin role only to listed logins, whatever the case', () => {
     expect(roleFor('Ada', ['ada', 'bob'])).toBe('admin');
     expect(roleFor('eve', ['ada'])).toBe('member');
     expect(roleFor('ada', [])).toBe('member');
+  });
+
+  it('lets in everyone without a list, then only the listed and the admins (059: C5)', () => {
+    expect(mayEnter('eve', [], ['ada'])).toBe(true);
+    expect(mayEnter('Bob', ['bob'], ['ada'])).toBe(true);
+    expect(mayEnter('ADA', ['bob'], ['ada'])).toBe(true);
+    expect(mayEnter('eve', ['bob'], ['ada'])).toBe(false);
   });
 
   it('asks for the terms until the current version is accepted', () => {

@@ -15,6 +15,7 @@ import {
   accountsRoutes,
   acceptTerms,
   hashToken,
+  listAccounts,
   resolveSession,
   signIn,
   TERMS_VERSION,
@@ -86,6 +87,34 @@ describe.skipIf(!adminUrl)('accounts on a real Postgres', () => {
       .split(';')[0]!;
     return { cookie: session, landing: back.headers.get('location')! };
   }
+
+  it('turns away a login that is not listed, and creates nothing (059: C4)', async () => {
+    const closed = new Hono().route(
+      '/',
+      accountsRoutes({
+        db,
+        providers: [fakeProvider],
+        adminLogins: ['root'],
+        signInLogins: ['guest'],
+        publicUrl: PUBLIC,
+        log: createLogger('error', () => {}),
+      }),
+    );
+    const enter = async (login: string) => {
+      const start = await closed.request('/auth/sign-in/fake');
+      const state = new URL(start.headers.get('location')!).searchParams.get('state')!;
+      const back = await closed.request(`/auth/callback/fake?code=${login}&state=${state}`, {
+        headers: { cookie: start.headers.get('set-cookie')!.split(';')[0]! },
+      });
+      return {
+        to: back.headers.get('location'),
+        session: back.headers.getSetCookie().some((c) => c.startsWith('pono_session=')),
+      };
+    };
+    expect(await enter('stranger')).toEqual({ to: '/sign-in?error=closed', session: false });
+    expect((await listAccounts(db)).map((a) => a.login)).not.toContain('stranger');
+    expect((await enter('guest')).session).toBe(true);
+  });
 
   it('signs a new person in, then the same account again (C1)', async () => {
     const first = await signIn(db, await fakeProvider.exchange('ada', ''), { adminLogins: [] });

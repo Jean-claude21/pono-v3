@@ -22,6 +22,7 @@
   "sign_in_unavailable": "Aucune connexion n’est configurée sur ce serveur.",
   "sign_in_error_state": "La connexion a expiré ou a été interrompue. Recommence.",
   "sign_in_error_provider": "GitHub a refusé la connexion. Recommence, ou écris-nous si cela continue.",
+  "sign_in_error_closed": "Pono est en test, ouvert à quelques comptes seulement. Le tien n’est pas encore dans la liste : rien n’a été créé.",
   "welcome_title": "Bienvenue sur Pono",
   "welcome_intro": "Avant de commencer, lis et accepte les conditions.",
   "welcome_signed_as": "Connecté en tant que {login}",

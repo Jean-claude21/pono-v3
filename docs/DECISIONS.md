@@ -1570,3 +1570,12 @@ demande. La maquette validée les dessine sur un seul écran.
 4. Le jeton est scellé à la place de la clé. Il est renouvelé sous verrou, une minute avant sa fin ou après un refus. L'agent ne le voit
    jamais.
 5. Une connexion finie se dit « à refaire » et garde les réglages des projets. Retirer le compte rend l'accès au serveur.
+
+## D-085 — Une version de test en ligne, fermée aux inconnus (2026-12-26, spec 059)
+
+1. Une seule image : la console est la seule porte publique, l'API reste à l'intérieur. Si l'une tombe, l'image s'arrête et repart.
+2. Les migrations passent avant le démarrage, avec le compte propriétaire. Le serveur n'a jamais cette adresse : son compte lit et
+   écrit, ne possède aucune table et obéit à l'isolation des comptes.
+3. `PONO_SIGN_IN_LOGINS` nomme les comptes admis. Un compte refusé ne crée rien. Vide : tout le monde.
+4. La base de test est à part. Rien ne vient de la v2, et la production n'est pas touchée : la bascule reste la 034.
+5. La CI construit l'image et la démarre sur une base vide à chaque changement.

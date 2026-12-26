@@ -22,6 +22,7 @@
   "sign_in_unavailable": "No sign-in is configured on this server.",
   "sign_in_error_state": "The sign-in expired or was interrupted. Try again.",
   "sign_in_error_provider": "GitHub refused the sign-in. Try again, or write to us if it keeps happening.",
+  "sign_in_error_closed": "Pono is being tested and open to a few accounts only. Yours is not on the list yet: nothing was created.",
   "welcome_title": "Welcome to Pono",
   "welcome_intro": "Before you start, read and accept the terms.",
   "welcome_signed_as": "Signed in as {login}",

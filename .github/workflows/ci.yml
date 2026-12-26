@@ -54,3 +54,11 @@ jobs:
       - uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # The image the hosts run (spec 059): built, started on an empty database, answering, stopping whole.
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t pono .
+      - run: bash deploy/try-image.sh pono

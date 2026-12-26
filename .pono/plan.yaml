@@ -282,3 +282,6 @@ phases:
       - id: '058'
         name: 'chat-cards'
         state: done
+      - id: '059'
+        name: 'online-staging'
+        state: in_progress
