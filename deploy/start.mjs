@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const API_PORT = '8787';
 const API = `http://127.0.0.1:${API_PORT}`;
-const { DATABASE_OWNER_URL: _owner, ...withoutOwner } = process.env;
+const withoutOwner = { ...process.env };
+delete withoutOwner.DATABASE_OWNER_URL;
 const { NODE_ENV, PORT, PONO_STAGE, PATH, HOME } = process.env;
 
 function run(folder, args, env) {
