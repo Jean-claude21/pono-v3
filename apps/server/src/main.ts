@@ -1117,6 +1117,7 @@ const app = createApp(
             db,
             providers,
             adminLogins: config.PONO_ADMIN_LOGINS,
+            signInLogins: config.PONO_SIGN_IN_LOGINS,
             publicUrl: config.PONO_PUBLIC_URL,
             log,
             vault,

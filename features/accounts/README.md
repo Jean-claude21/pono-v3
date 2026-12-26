@@ -4,6 +4,8 @@ Who is there. A person signs in through an identity provider (GitHub in producti
 development), gets an account and a session cookie, accepts the current terms once (dated), and
 has a role: `member`, or `admin` when their login is listed in `PONO_ADMIN_LOGINS`.
 
+When `PONO_SIGN_IN_LOGINS` names logins, only they and the admins enter (spec 059).
+
 - `domain.ts`: account, role, terms version, rules (pure).
 - `ports.ts`: `IdentityProvider`, implemented in `packages/adapters/`.
 - `application.ts`: sign in, resolve and end a session, accept the terms, list accounts.

@@ -196,6 +196,7 @@ outils rangés par rôle. Schéma : `pono-strategie/v3/usine-pono.html`. Les éc
 | 057 auto-test         | « Met en test sans demander » : quand tous les contrôles sont bons, avant la 056 | ✅   |
 | 056 factory-screen    | l'usine dessinée et réglable, quand ses moteurs (049 à 052) existent             | ✅   |
 | 058 chat-cards        | dans le chat : tous les projets, la demande de l'agent, le but                   | ✅   |
+| 059 online-staging    | la version de test en ligne : une image, une base à part, porte fermée           | 🔨   |
 
 Fin de P5 : une usine partie d'un modèle, réglée par la personne, fait progresser une vraie application vers son but.
 
