@@ -1,6 +1,12 @@
 // Applies pending migrations, then exits. Run before each start in every environment.
 // It connects as the tables' owner (DATABASE_OWNER_URL), or as DATABASE_URL when only one is set.
-import { createDatabase, createLogger, loadConfig, runMigrations } from '@pono/platform';
+import {
+  createDatabase,
+  createLogger,
+  grantToServer,
+  loadConfig,
+  runMigrations,
+} from '@pono/platform';
 import { MIGRATIONS } from './migrations.ts';
 
 const config = loadConfig(process.env);
@@ -13,6 +19,8 @@ if (!url) {
 const db = createDatabase(url);
 try {
   const applied = await runMigrations(db, MIGRATIONS);
+  const role = config.DATABASE_URL ? decodeURIComponent(new URL(config.DATABASE_URL).username) : '';
+  if (role && role !== decodeURIComponent(new URL(url).username)) await grantToServer(db, role);
   log.info('migrations applied', { count: applied.length, applied });
 } catch (error) {
   log.error('migration failed', { error });

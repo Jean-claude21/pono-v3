@@ -71,15 +71,9 @@ import {
   type Work,
   type WorkDeps,
 } from '@pono/work';
+import { hasNoPhase, methodsText, methodText, planProject, UNFRAMED } from './framing.ts';
 import { AppError, type Database } from '@pono/platform';
-import {
-  effectiveMethod,
-  FRAMING_STEPS,
-  listMethods,
-  readMethod,
-  saveMethod,
-  specGaps,
-} from '@pono/methods';
+import { effectiveMethod, listMethods, readMethod, saveMethod, specGaps } from '@pono/methods';
 import {
   planLine,
   PLAN_FILE_KEYS,
@@ -127,6 +121,10 @@ export interface ConnectorDeps {
   load?: LoadDeps | undefined;
   /** The summary of what waits and moved (spec 036). */
   inbox?: Pick<InboxDeps, 'db' | 'wakeAt' | 'others' | 'board'> | undefined;
+  /** Hears each refusal: the tool and the code, never a value (spec 060). */
+  onRefused?: ((tool: string, code: string) => void) | undefined;
+  /** How long a « yes » may take to answer before the rest goes on behind it (spec 060). */
+  decideWithinMs?: number | undefined;
   /** The person's rights (spec 031), given by main.ts; absent, my_data and delete_account are refused. */
   privacy?: PrivacyTools | undefined;
 }
@@ -788,56 +786,21 @@ export async function callTool(
       case 'frame_project': {
         const methods = await listMethods(deps.db, person.id);
         const known = methods.find((m) => m.method.id === args.method);
-        if (!known)
-          return text(
-            [
-              'Methods (pick the one that fits the idea, then call frame_project with its id):',
-              ...methods.map(
-                (m) =>
-                  `- ${m.method.id}: ${m.method.label}${m.mine ? " (the person's own)" : ''}. ${m.method.when}`,
-              ),
-              'The person may also write their own method: save_method.',
-            ].join('\n'),
-          );
-        const { method } = known;
-        const ownDatabases = deps.tools ? databaseChoices(await listTools(deps.tools, person)) : [];
+        if (!known) return text(methodsText(methods));
         return text(
-          [
-            `${method.label} (${method.id})${known.mine ? ", the person's own method" : ''}. ${method.when}`,
-            '',
-            'Questions (only those the idea leaves open):',
-            ...method.questions.map((q, i) => `${i + 1}. ${q}`),
-            '',
-            'Phases (the workflow of this method; adjust them with the person):',
-            ...method.phases.map(
-              (p, i) => `${i + 1}. ${p.title}: ${p.exit ?? ''} Specs: ${p.specs.join('; ')}.`,
-            ),
-            ...(method.requirements.length
-              ? [
-                  '',
-                  'Requirements the agent will follow:',
-                  ...method.requirements.map((r) => `- ${r}`),
-                ]
-              : []),
-            ...(method.spec
-              ? [
-                  '',
-                  'How each spec is written (show it with propose_spec before any code):',
-                  ...(method.spec.criteria
-                    ? [
-                        `- criteria: ${method.spec.criteria.min ?? 0} to ${method.spec.criteria.max ?? 20}`,
-                      ]
-                    : []),
-                  ...(method.spec.tasks
-                    ? [`- tasks: ${method.spec.tasks.min ?? 0} to ${method.spec.tasks.max ?? 20}`]
-                    : []),
-                  ...method.spec.rules.map((r) => `- ${r}`),
-                ]
-              : []),
-            ...ownDatabases,
-            '',
-            ...FRAMING_STEPS,
-          ].join('\n'),
+          methodText(known, deps.tools ? databaseChoices(await listTools(deps.tools, person)) : []),
+        );
+      }
+      case 'plan_project': {
+        const project = await projectOf(deps, person, args.project);
+        return text(
+          await planProject(
+            need(deps.projects, 'projects_unconfigured'),
+            person,
+            project,
+            await filesOf(deps, project.id),
+            args,
+          ),
         );
       }
       case 'save_method': {
@@ -868,6 +831,7 @@ export async function callTool(
                 name: args.name,
                 idea: args.idea,
                 ...(args.method !== undefined ? { method: args.method } : {}),
+                ...(args.level !== undefined ? { level: args.level } : {}),
                 ...(args.brief !== undefined ? { brief: args.brief } : {}),
                 ...(args.phases !== undefined ? { phases: args.phases } : {}),
                 ...(args.starter !== undefined ? { starter: args.starter } : {}),
@@ -911,7 +875,7 @@ export async function callTool(
               : 'Plan: no phase yet.',
             phases.length
               ? "Next: write the first spec of phase 1 (title, criteria, tasks) and show it with propose_spec; it starts on the person's « yes »."
-              : 'Next: frame the first change and show it with propose_spec.',
+              : UNFRAMED,
           ].join('\n'),
         );
       }
@@ -1981,6 +1945,8 @@ export async function callTool(
         // when the repository cannot be read now.
         const method = files ? effectiveMethod(files.texts.method) : null;
         const gaps = specGaps(method?.spec, spec);
+        // Built one change after the other without a plan, an idea stays small: it is said (061).
+        const unframed = args.routine !== true && project.origin === 'created' && hasNoPhase(files);
         const lines = [
           `${specLine(spec)}.`,
           `Criteria: ${spec.criteria.length}. Tasks: ${spec.tasks.length}.`,
@@ -1992,6 +1958,7 @@ export async function callTool(
             : method?.spec
               ? ['The spec fits the method.']
               : []),
+          ...(unframed ? [UNFRAMED] : []),
           name === 'request_change'
             ? spec.state === 'in_progress'
               ? 'The agent started. Use wait_progress to follow it.'
@@ -2012,7 +1979,7 @@ export async function callTool(
                 person,
                 project,
                 'progress',
-                { gaps },
+                { gaps, unframed },
                 spec.id,
               ),
             }
@@ -2032,14 +1999,40 @@ export async function callTool(
       case 'decide': {
         const project = await projectOf(deps, person, args.project);
         const spec = await specNamed(deps, person, project.slug, args.spec);
-        const decided = await decideSpec(
+        // The word is kept at once; what follows (opening the sandbox, merging) may take half a
+        // minute, longer than an assistant waits: past a few seconds it goes on behind the answer.
+        const carried = decideSpec(
           need(deps.specs, 'specs_unconfigured'),
           person,
           spec.id,
           { answer: args.answer, ...(args.comment ? { comment: args.comment } : {}) },
           'assistant',
         );
-        return text(`${specLine(decided)}.`);
+        const late = Symbol('late');
+        let timer: NodeJS.Timeout | undefined;
+        const first = await Promise.race([
+          carried,
+          new Promise<typeof late>((r) => {
+            timer = setTimeout(() => r(late), deps.decideWithinMs ?? 8_000);
+          }),
+        ]);
+        clearTimeout(timer);
+        if (first === late)
+          carried.catch((error: unknown) =>
+            deps.onRefused?.(name, error instanceof AppError ? error.code : 'unexpected'),
+          );
+        const decided =
+          first === late ? await specNamed(deps, person, project.slug, spec.number) : first;
+        return {
+          ...text(
+            first === late
+              ? `The person's word is kept; Pono is carrying it out. ${specLine(decided)}. Use wait_progress to follow it; never call decide again for it.`
+              : `${specLine(decided)}.`,
+          ),
+          structuredContent: {
+            decided: { number: decided.number, state: decided.state, gate: decided.gate },
+          },
+        };
       }
       case 'wait_progress': {
         const project = await projectOf(deps, person, args.project);
@@ -2167,6 +2160,7 @@ export async function callTool(
     }
   } catch (error) {
     const code = error instanceof AppError ? error.code : 'unexpected';
+    deps.onRefused?.(name, code);
     const why = code.startsWith('stack_') ? ` (${TOOL_REFUSED[code]})` : '';
     return { content: [{ type: 'text', text: `Pono refused: ${code}${why}.` }], isError: true };
   }

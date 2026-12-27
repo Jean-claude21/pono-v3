@@ -16,6 +16,27 @@ phases:
   - title: Online
     exit: Legal pages if public, the application at its address.
     specs: [Legal pages, Address and launch]
+levels:
+  trial:
+    for: Show the idea working, with sample data.
+    leaves_out: It is not ready for real people, and nothing is kept for them.
+    phases:
+      - title: Something to try
+        exit: The main use can be tried from start to end with sample data, marked as a demo.
+        specs: [The main use with sample data]
+  launch:
+    for: Real people use it, at its address.
+    leaves_out: The second uses, and the figures.
+  full:
+    for: The launch, then the second uses and the figures.
+    leaves_out: Nothing of what was said; each later phase is framed when it comes.
+    adds:
+      - title: The second uses
+        exit: What people ask for next works too.
+        specs: [The second use]
+      - title: Grow
+        exit: The owner knows what is used and what is not.
+        specs: [Usage figures]
 spec:
   criteria: { min: 2, max: 8 }
   tasks: { min: 1, max: 12 }

@@ -846,6 +846,21 @@ export const MethodReview = z.looseObject({
   next: z.enum(['propose', 'signal'], { error: 'propose or signal' }).default('propose'),
 });
 export type MethodReview = z.infer<typeof MethodReview>;
+/** What version 1 is for (spec 061): the level changes how far the plan goes, never the care. */
+export const PROJECT_LEVELS = ['trial', 'launch', 'full'] as const;
+export type ProjectLevel = (typeof PROJECT_LEVELS)[number];
+const levelPhases = z.array(MethodPhase).min(1).max(12).optional();
+export const MethodLevel = z.looseObject({
+  /** What the person gets, in one sentence. */
+  for: z.string().trim().min(1).max(200),
+  /** What this level does not do yet, said before the person chooses. */
+  leaves_out: z.string().trim().min(1).max(200),
+  /** The phases of this level, instead of the method's. */
+  phases: levelPhases,
+  /** The phases that come after them. */
+  adds: levelPhases,
+});
+export type MethodLevel = z.infer<typeof MethodLevel>;
 export const METHOD_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 export const MethodFile = z.looseObject({
   version: z.literal(1),
@@ -862,6 +877,20 @@ export const MethodFile = z.looseObject({
     .max(12)
     .nullish()
     .transform((p) => p ?? []),
+  /** How far version 1 goes (spec 061); a level left out is read from the phases. */
+  levels: z
+    .strictObject(
+      {
+        trial: MethodLevel.optional(),
+        launch: MethodLevel.optional(),
+        full: MethodLevel.optional(),
+      },
+      {
+        error: (issue) =>
+          issue.code === 'unrecognized_keys' ? 'trial, launch or full' : undefined,
+      },
+    )
+    .optional(),
   requirements: z
     .array(z.string().trim().min(1).max(300))
     .max(20)

@@ -10,6 +10,7 @@ import {
   PLATFORM_MIGRATIONS,
   readJournal,
   recordJournal,
+  grantToServer,
   runMigrations,
   withAccount,
   withSystem,
@@ -46,6 +47,17 @@ describe.skipIf(!adminUrl)('platform foundations on a real Postgres', () => {
   it('applies the migrations once, then nothing (C1)', async () => {
     expect(await runMigrations(db, [PLATFORM_MIGRATIONS])).toEqual(['platform/0001_platform.sql']);
     expect(await runMigrations(db, [PLATFORM_MIGRATIONS])).toEqual([]);
+  });
+
+  it('lets the server read and write, own nothing, and not see the migrations (059: C2)', async () => {
+    await grantToServer(db, test.restrictedRole);
+    const { rows } = await db.query(
+      `select has_table_privilege($1, 'journal', 'insert') as writes,
+        has_table_privilege($1, 'pono_migrations', 'select') as migrations,
+        (select count(*)::int from pg_tables where tableowner = $1) as owned`,
+      [test.restrictedRole],
+    );
+    expect(rows[0]).toEqual({ writes: true, migrations: false, owned: 0 });
   });
 
   it('refuses a migration edited after it was applied (C2)', async () => {

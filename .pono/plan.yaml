@@ -282,3 +282,15 @@ phases:
       - id: '058'
         name: 'chat-cards'
         state: done
+      - id: '059'
+        name: 'online-staging'
+        state: done
+      - id: '060'
+        name: 'true-checks'
+        state: done
+      - id: '061'
+        name: 'framing-levels'
+        state: done
+      - id: '062'
+        name: 'online-trial'
+        state: done

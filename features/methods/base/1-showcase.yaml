@@ -19,6 +19,27 @@ phases:
   - title: Online
     exit: The site lives at its address and can be found.
     specs: [Address and search engines]
+levels:
+  trial:
+    for: See what the site would look like, with sample texts and pictures.
+    leaves_out: The contact form sends nothing yet, and the texts are not the real ones.
+    phases:
+      - title: A site to look at
+        exit: Home and the main pages can be visited on a phone, with sample content marked as such.
+        specs: [Home and main pages with sample content]
+  launch:
+    for: Real visitors read it and get in touch.
+    leaves_out: News, a page the owner edits alone, and visit figures.
+  full:
+    for: The launch, then a site the owner keeps alive alone.
+    leaves_out: Nothing of what was said; each later phase is framed when it comes.
+    adds:
+      - title: The owner updates it
+        exit: The owner changes texts and photos without help.
+        specs: [Owner sign-in, Edit pages and photos]
+      - title: Grow
+        exit: News are published, and the owner knows what brings visitors.
+        specs: [News, Visit figures]
 requirements:
   - Every page reads well on a phone first.
 spec:

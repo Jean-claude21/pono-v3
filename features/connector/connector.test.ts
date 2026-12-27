@@ -25,6 +25,7 @@ import {
 } from '@pono/platform';
 import { createTestDatabase, type TestDatabase } from '@pono/testing';
 import { CONNECTOR_MIGRATIONS, connectorRoutes } from './index.ts';
+import { connectedAssistants } from './oauth.ts';
 
 const adminUrl = process.env.PONO_TEST_DATABASE_URL;
 const PUBLIC = 'https://console.test';
@@ -37,6 +38,8 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
   /** The test release the load is tried on, and a clock of its own. */
   let testAddress: string | null = null;
   let loadClock = 0;
+  /** The visitors of a load trial wait here: the trial cannot end before its first answer is read. */
+  let visitorsWait: Promise<void> = Promise.resolve();
   let app: Hono;
   let secrets: SecretsDeps;
   let tools: ToolsDeps;
@@ -79,6 +82,7 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
         busy: async () => false,
         start: async (_person, _slug, input, spec) => {
           n += 1;
+          if (opening) await opening;
           const id = `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
           works.set(id, {
             id,
@@ -191,9 +195,11 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
             level: async () => 'off',
             propose: async () => ({ id: '' }),
             now: () => (loadClock += 10),
-            pause: async () => undefined,
+            pause: () => visitorsWait,
           },
           inbox: { db },
+          decideWithinMs: 300,
+          onRefused: (tool, code) => void refused.push(`${tool} ${code}`),
           // Stands for main.ts's privacy (spec 031), tested on its own in @pono/privacy.
           privacy: {
             link: async (who) => `${PUBLIC}/v1/data/link-of-${who.login}`,
@@ -278,6 +284,9 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
     ).json()) as { access_token: string; refresh_token: string };
     return { client, tokens };
   }
+  /** A sandbox slow to open, until the test lets it go; and the refusals main.ts would log (060). */
+  let opening: Promise<void> | null = null;
+  const refused: string[] = [];
   const privacyAsked: Record<string, unknown>[] = [];
   const mcp = (access: string | null, method: string, params?: unknown) =>
     app.request('/mcp', {
@@ -409,6 +418,23 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
     };
     expect(list.url).toBe(`${PUBLIC}/mcp`);
     expect(list.assistants.map((a) => a.name)).toEqual(['ChatGPT']);
+    // Online, the server's role obeys the isolation of accounts, unlike the one of these tests: the
+    // name of an assistant is kept in a table no account reads (061).
+    const url = new URL(test.url);
+    url.username = 'assistants_probe';
+    url.password = randomBytes(12).toString('hex');
+    await db.query(`create role assistants_probe login password '${url.password}'`);
+    await db.query('grant select on all tables in schema public to assistants_probe');
+    const online = createDatabase(url.toString());
+    try {
+      const mine = await connectedAssistants(online, ben.account.id);
+      expect(mine.map((a) => a.name)).toEqual(['ChatGPT']);
+      const other = await person('bob');
+      expect(await connectedAssistants(online, other.account.id)).toEqual([]);
+    } finally {
+      await online.end();
+      await db.query('drop owned by assistants_probe; drop role assistants_probe');
+    }
     await console_(ben.cookie, `/v1/assistants/${list.assistants[0]!.id}/revoke`, {});
     expect((await mcp(tokens.access_token, 'tools/list')).status).toBe(401);
   });
@@ -430,6 +456,7 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
       'frame_project',
       'save_method',
       'start_project',
+      'plan_project',
       'delete_project',
       'handover',
       'choose_tool',
@@ -564,6 +591,35 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
     expect(denied.content[0]!.text).toContain('project_not_found');
   });
 
+  it('answers a « yes » before a slow start, once, and tells each refusal (060: C5, C7, C8)', async () => {
+    const eve = await person('eve', 'slow');
+    const { tokens } = await connect(eve.cookie);
+    const spec = {
+      project: 'slow',
+      request: 'A contact page',
+      criteria: ['The page opens', 'It reads on a phone'],
+      tasks: ['Write the page'],
+    };
+    await call(tokens.access_token, 'propose_spec', spec);
+    let open = () => {};
+    opening = new Promise((r) => (open = r));
+    const before = works.size;
+    const yes = { project: 'slow', spec: '1', answer: 'yes' };
+    const kept = await call(tokens.access_token, 'decide', yes);
+    expect(kept.isError).toBeUndefined();
+    expect(kept.content[0]!.text).toContain("The person's word is kept");
+    expect(kept.structuredContent).toEqual({
+      decided: { number: '001', state: 'in_progress', gate: null },
+    });
+    refused.length = 0;
+    const again = await call(tokens.access_token, 'decide', yes);
+    expect(again.content[0]!.text).toBe('Pono refused: decision_not_allowed.');
+    expect(refused).toEqual(['decide decision_not_allowed']);
+    open();
+    opening = null;
+    await expect.poll(() => works.size).toBe(before + 1);
+  });
+
   it('frames with methods: base and own ones, saved after a check (015: C4, C5)', async () => {
     const io = await person('io');
     const { tokens } = await connect(io.cookie);
@@ -573,9 +629,9 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
     const shop = (await call(tokens.access_token, 'frame_project', { method: 'shop' })).content[0]!
       .text!;
     expect(shop).toContain('Questions (only those the idea leaves open):');
-    expect(shop).toContain('1. The catalogue:');
+    expect(shop).toContain('  1. The catalogue:');
     expect(shop).toContain('Requirements the agent will follow:');
-    expect(shop).toContain('call start_project with name, idea, method, brief and phases');
+    expect(shop).toContain('call start_project with name, idea, method, level, brief and phases');
 
     const refused = (
       await call(tokens.access_token, 'save_method', {
@@ -767,8 +823,13 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
     expect(await say({ run: true })).toContain('Not done: there is no test release yet');
     expect(await say({ visitors: 7 })).toContain('10, 25, 50 or 100');
     testAddress = 'https://test.gym.test';
+    let arrive = () => {};
+    visitorsWait = new Promise((r) => (arrive = r));
     expect(await say({ visitors: 50, run: true })).toMatch(/50 visitors[^]*trial is going on/);
-    expect(await say({})).toMatch(/holds 100 or more visitors at once\. Pages: \/, \/menu/);
+    arrive();
+    await expect
+      .poll(() => say({}), { timeout: 5000 })
+      .toMatch(/holds 100 or more visitors at once\. Pages: \/, \/menu/);
     const other = await person('ned', 'club');
     const theirs = await connect(other.cookie);
     expect(
@@ -1077,7 +1138,9 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
       result: { tools: { name: string; _meta?: { ui?: { resourceUri: string } } }[] };
     };
     const screens = Object.fromEntries(
-      tools.result.tools.filter((x) => x._meta?.ui).map((x) => [x.name, x._meta!.ui!.resourceUri]),
+      tools.result.tools
+        .filter((x) => x._meta?.ui?.resourceUri)
+        .map((x) => [x.name, x._meta!.ui!.resourceUri]),
     );
     expect(screens).toEqual({
       board: 'ui://pono/board',

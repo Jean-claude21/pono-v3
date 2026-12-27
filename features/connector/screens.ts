@@ -96,13 +96,27 @@ request('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'pono-${scre
 `;
 
 const progressRender = `
+// An assistant may never answer a card: the wait ends, and null says so.
+const within=(asked,ms)=>Promise.race([asked,new Promise((r)=>setTimeout(()=>r(null),ms))]);
+const failed=(r)=>!r||r.error||r.isError;
+// Under the buttons, or under what the card became.
+function note(words){const app=document.getElementById('app');let n=app.querySelector('.said');if(!n){n=el('p','sec note said');n.setAttribute('role','status');app.append(n);}n.textContent=words;resize();}
 async function decide(answer,comment,box){
+  const asked=current;const {gate,state}=asked.spec;
   for(const b of box.querySelectorAll('button'))b.disabled=true;
-  const r=await request('tools/call',{name:'decide',arguments:{project:current.project.slug,spec:current.spec.number,answer,...(comment?{comment}:{})}});
-  const msg=box.querySelector('.note')||box.appendChild(el('p','note'));
-  const failed=!r||r.error||r.isError;
-  msg.textContent=failed?t('screen_refused',{reason:((r&&r.content&&r.content[0]&&r.content[0].text)||'').replace(/^Pono refused: /,'')}):t('screen_sent');
-  if(failed)for(const b of box.querySelectorAll('button'))b.disabled=false;resize();
+  const r=await within(request('tools/call',{name:'decide',arguments:{project:asked.project.slug,spec:asked.spec.number,answer,...(comment?{comment}:{})}}),20000);
+  const moved=!failed(r)&&r.structuredContent&&r.structuredContent.decided;
+  if(moved){Object.assign(asked.spec,{state:moved.state,gate:moved.gate});if(current===asked)render(asked);note(t('screen_sent'));return;}
+  if(!failed(r)){note(t('screen_sent'));return;}
+  // It may have been decided by another way (the chat, the console), or have passed without its
+  // answer coming back: what Pono holds now is read before anything is said (spec 060).
+  const read=await within(request('tools/call',{name:'project_status',arguments:{project:asked.project.slug,spec:asked.spec.number}}),15000);
+  const now=!failed(read)&&read.structuredContent;
+  if(now&&now.spec&&now.spec.number===asked.spec.number&&(now.spec.gate!==gate||now.spec.state!==state)){current=now;render(now);note(t('screen_already',{state:t('screen_state_'+(now.spec.gate==='stuck'?'stuck':now.spec.state))}));return;}
+  for(const b of box.querySelectorAll('button'))b.disabled=false;
+  const why=((r&&r.isError&&r.content&&r.content[0]&&r.content[0].text)||'').replace(/^Pono refused: /,'').trim();
+  const words=answer==='change'?t('screen_say_change',{number:asked.spec.number,comment}):t('screen_say_yes',{number:asked.spec.number});
+  note(why?t('screen_refused',{reason:why}):t('screen_no_answer',{words}));
 }
 function band(p){
   const box=el('div','sec');const h=el('div','band-h');
@@ -147,6 +161,7 @@ function render(d){
     app.append(listSec(t('screen_criteria'),d.spec.criteria&&d.spec.criteria.length?d.spec.criteria:[t('screen_none')]));
     app.append(listSec(t('screen_tasks'),d.spec.tasks&&d.spec.tasks.length?d.spec.tasks:[t('screen_none')]));
     if(d.gaps&&d.gaps.length)app.append(listSec(t('screen_gaps'),d.gaps));
+    if(d.unframed)app.append(el('p','sec note',t('screen_unframed')));
   }
   if(d.plan)app.append(band(d.plan));
   const steps=el('div','sec');steps.append(el('h2',null,t('screen_steps')));

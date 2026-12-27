@@ -11,7 +11,7 @@ import {
   signIn,
   signOut,
 } from './application.ts';
-import { needsTerms, SESSION_DAYS, type Account } from './domain.ts';
+import { mayEnter, needsTerms, SESSION_DAYS, type Account } from './domain.ts';
 import type { IdentityProvider } from './ports.ts';
 
 export const SESSION_COOKIE = 'pono_session';
@@ -21,6 +21,8 @@ export interface AccountsRoutesOptions {
   db: Database;
   providers: readonly IdentityProvider[];
   adminLogins: readonly string[];
+  /** The only logins admitted, with the admins; empty or absent: everyone (spec 059). */
+  signInLogins?: readonly string[];
   /** The console's public address: the provider comes back there, and POSTs must come from it. */
   publicUrl: string;
   log: Logger;
@@ -135,6 +137,9 @@ export function accountsRoutes(options: AccountsRoutesOptions): Hono<Env> {
     } catch (error) {
       log.warn('sign-in refused by the provider', { provider: p.id, error });
       return c.redirect('/sign-in?error=provider');
+    }
+    if (!mayEnter(identity.login, options.signInLogins ?? [], adminLogins)) {
+      return c.redirect('/sign-in?error=closed');
     }
     const { token, account } = await signIn(db, identity, { adminLogins });
     if (identity.grant && vault) await keepGrant(db, vault, account.id, p.id, identity.grant);

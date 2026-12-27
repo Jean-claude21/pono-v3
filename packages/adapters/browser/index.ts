@@ -1,4 +1,4 @@
-import { chromium, type Browser, type Page } from 'playwright-core';
+import { chromium, type Browser, type Locator, type Page } from 'playwright-core';
 
 /** Longest capture kept: a page taller than this is cut (most of what changed is above). */
 const MAX_HEIGHT = 2400;
@@ -67,6 +67,52 @@ async function closedPage(
   }
 }
 
+type Language = 'fr' | 'en';
+const LOCALE = { fr: 'fr-FR', en: 'en-US' } as const;
+
+/**
+ * What a person clicks when they read these words (spec 060): the exact name first, then the whole
+ * words, then a part of a longer name. « M » is a size, never the « m » of a logo: words of one or
+ * two letters are not looked for inside others.
+ */
+async function named(page: Page, words: string): Promise<Locator> {
+  const whole = new RegExp(
+    `(?<![\\p{L}\\p{N}])${words.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}(?![\\p{L}\\p{N}])`,
+    'iu',
+  );
+  const ways: { name: string | RegExp; exact: boolean }[] = [
+    { name: words, exact: true },
+    { name: whole, exact: false },
+    ...(words.trim().length > 2 ? [{ name: words, exact: false }] : []),
+  ];
+  const find = async (): Promise<Locator | null> => {
+    for (const { name, exact } of ways) {
+      const pressed = page
+        .getByRole('button', { name, exact })
+        .or(page.getByRole('link', { name, exact }))
+        .or(page.getByRole('tab', { name, exact }))
+        .or(page.getByRole('menuitem', { name, exact }));
+      // A choice is often drawn by its label, over a control the eye does not see: the label is clicked.
+      const chosen = page.locator('label').filter({
+        has: page
+          .getByRole('radio', { name, exact })
+          .or(page.getByRole('checkbox', { name, exact })),
+      });
+      for (const found of [pressed, chosen, page.getByText(name, { exact })]) {
+        const seen = found.filter({ visible: true });
+        if (await seen.count()) return seen.first();
+      }
+    }
+    return null;
+  };
+  // The page may still be drawing it.
+  for (const end = Date.now() + STEP_MS; ; await page.waitForTimeout(200)) {
+    const found = await find();
+    if (found) return found;
+    if (Date.now() > end) throw new Error(`nothing to click reads « ${words} »`);
+  }
+}
+
 /** One step played like a person: a field by its label (or placeholder), a button by its text. */
 async function play(page: Page, step: Step): Promise<void> {
   if ('goto' in step) {
@@ -80,11 +126,7 @@ async function play(page: Page, step: Step): Promise<void> {
       await page.waitForLoadState('networkidle', { timeout: STEP_MS }).catch(() => undefined);
     } else await field.fill(step.with, { timeout: STEP_MS });
   } else if ('click' in step) {
-    const byRole = page
-      .getByRole('button', { name: step.click })
-      .or(page.getByRole('link', { name: step.click }));
-    const target = (await byRole.count()) ? byRole.first() : page.getByText(step.click).first();
-    await target.click({ timeout: STEP_MS });
+    await (await named(page, step.click)).click({ timeout: STEP_MS });
     await page.waitForLoadState('networkidle', { timeout: STEP_MS }).catch(() => undefined);
   } else if ('check' in step) {
     await page.getByLabel(step.check, { exact: false }).first().check({ timeout: STEP_MS });
@@ -122,10 +164,15 @@ export function browserCamera(options: {
   return {
     async capture(
       url: string,
-      shot: { width?: number } = {},
+      shot: { width?: number; language?: Language } = {},
     ): Promise<{ bytes: Buffer; mime: string } | null> {
       const wide = shot.width ?? width;
-      const page = await (await open()).newPage({ viewport: { width: wide, height } });
+      const page = await (
+        await open()
+      ).newPage({
+        viewport: { width: wide, height },
+        locale: LOCALE[shot.language ?? 'en'],
+      });
       try {
         await page.goto(url, { waitUntil: 'networkidle', timeout: 20_000 });
         if (onErrorPage(page)) return null;
@@ -146,14 +193,17 @@ export function browserCamera(options: {
     },
     async journey(
       steps: readonly Step[],
-      limits: { max: number },
+      limits: { max: number; language?: Language },
     ): Promise<{
       shots: { step: number; bytes: Buffer; mime: string }[];
       failed: { step: number; reason: string } | null;
     }> {
       const shots: { step: number; bytes: Buffer; mime: string }[] = [];
       const chrome = await open();
-      const page = await chrome.newPage({ viewport: { width, height } });
+      const page = await chrome.newPage({
+        viewport: { width, height },
+        locale: LOCALE[limits.language ?? 'en'],
+      });
       const asked: { url: string; status: number | null } = { url: '', status: null };
       let unopened = false;
       page.on('request', (request) => {

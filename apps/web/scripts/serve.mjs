@@ -45,14 +45,23 @@ async function file(pathname) {
   });
 }
 
+// A test version stays out of the search engines (spec 059).
+const HIDDEN = process.env.PONO_STAGE === 'staging';
+function seal(response) {
+  if (!HIDDEN) return response;
+  const headers = new globalThis.Headers(response.headers);
+  headers.set('x-robots-tag', 'noindex, nofollow');
+  return new globalThis.Response(response.body, { status: response.status, headers });
+}
+
 serve({
   port: Number(process.env.PORT ?? 3000),
   hostname: '0.0.0.0',
   async fetch(request) {
     if (request.method === 'GET' || request.method === 'HEAD') {
       const found = await file(new URL(request.url).pathname);
-      if (found) return found;
+      if (found) return seal(found);
     }
-    return app.fetch(request);
+    return seal(await app.fetch(request));
   },
 });

@@ -8,6 +8,7 @@ import { Entry, ErrorLine } from '@/shell/Entry.tsx';
 const ERRORS: Record<string, () => string> = {
   state: m.sign_in_error_state,
   provider: m.sign_in_error_provider,
+  closed: m.sign_in_error_closed,
 };
 
 export const Route = createFileRoute('/sign-in')({

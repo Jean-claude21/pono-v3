@@ -37,6 +37,18 @@ export function needsTerms(account: Pick<Account, 'termsVersion'>): boolean {
   return account.termsVersion !== TERMS_VERSION;
 }
 
+/** Who may enter: everyone when no login is listed; otherwise the listed ones and the admins. */
+export function mayEnter(
+  login: string,
+  allowed: readonly string[],
+  adminLogins: readonly string[],
+): boolean {
+  const wanted = login.toLowerCase();
+  return (
+    allowed.length === 0 || [...allowed, ...adminLogins].some((l) => l.toLowerCase() === wanted)
+  );
+}
+
 /** The role follows the configured list at each sign-in: listed logins are admins, others members. */
 export function roleFor(login: string, adminLogins: readonly string[]): Role {
   const wanted = login.toLowerCase();

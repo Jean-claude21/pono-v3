@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   checkJourneys,
   journeysNote,
+  languageOf,
   mendJourneys,
   stepText,
   isPagePath,
@@ -12,6 +13,7 @@ import {
   clearSkillsCommand,
   verifierPrompt,
   specFilesNote,
+  criteriaIn,
   taskCount,
   agentEnvironment,
   decidePermission,
@@ -235,6 +237,21 @@ describe('passes, names, states', () => {
   });
 });
 
+describe('the criteria the agent wrote (062: C2)', () => {
+  it('reads the list under its heading, in either language, and nothing else', () => {
+    expect(
+      criteriaIn(
+        "# Spec 001\n\n- a note\n\n## Critères d'acceptation\n- La page montre le **champ**.\n- Ajouter une idée la garde\n  en haut de la liste.\n\n## Hors sujet\n- les comptes\n",
+      ),
+    ).toEqual(['La page montre le champ.', 'Ajouter une idée la garde en haut de la liste.']);
+    expect(
+      criteriaIn('## Acceptance criteria\n1. [ ] It shows\n   - a detail\n2) It adds'),
+    ).toEqual(['It shows - a detail', 'It adds']);
+    expect(criteriaIn('# Spec\nNo list here.')).toEqual([]);
+    expect(criteriaIn(`## Criteria\n${'- same thing\n'.repeat(30)}`)).toHaveLength(20);
+  });
+});
+
 describe('the tasks of a spec (017)', () => {
   it('counts the ticked tasks of a checklist, and tells the agent where to write it', () => {
     expect(
@@ -305,6 +322,21 @@ describe('quality of a work (018)', () => {
     );
     expect(readVerdict('I cannot tell.', 2)).toBeNull();
     expect(readVerdict('[not json]', 2)).toBeNull();
+  });
+});
+
+describe('the language the application is opened in (060: C3)', () => {
+  it('follows the request, and the journeys file when it says so', () => {
+    expect(languageOf('Créer une vraie boutique en ligne de chemises pour Samira.')).toBe('fr');
+    expect(languageOf('Le visiteur choisit une taille et ajoute au panier.')).toBe('fr');
+    expect(languageOf('The visitor picks a size and adds it to the cart.')).toBe('en');
+    expect(languageOf('Contact')).toBe('fr');
+    const journeys = [{ name: 'x', steps: [{ click: 'M' }] }];
+    const read = (lang?: string) => checkJourneys({ ok: true, value: { lang, journeys } });
+    expect(read('en').lang).toBe('en');
+    expect(read().lang).toBeUndefined();
+    // A language Pono does not open is left out; the journeys are still played.
+    expect(read('de')).toMatchObject({ problems: [], journeys: [{ name: 'x' }] });
   });
 });
 

@@ -260,10 +260,39 @@ describe.skipIf(!adminUrl)('projects on a real Postgres', () => {
     const plan = readPlan(files['.pono/plan.yaml']!);
     expect(plan.problems).toEqual([]);
     expect(planLine(plan.summary!)).toBe(
-      'Plan: phase 1 of 3, « The catalogue » — 0/8 specs done — next: p1.1 « Product pages » (todo), p1.2 « Categories and search » (todo)',
+      'Plan: phase 1 of 3, « The catalogue » — 0/9 specs done — next: p1.1 « Product pages » (todo), p1.2 « Categories and search » (todo), p1.3 « Products managed by the owner » (todo)',
     );
     expect(files['.pono/method.yaml']).toContain('id: shop');
     expect(readMethod(files['.pono/method.yaml']!).problems).toEqual([]);
+  });
+
+  it('writes the phases of the level and what version 1 is for (061: C5)', async () => {
+    const gus = await person('gus');
+    const made = async (more: object) => {
+      hosts.seeded.length = 0;
+      const answer = await send(gus.cookie, 'POST', '/v1/projects', { idea: 'Bread', ...more });
+      expect(answer.status).toBe(201);
+      return Object.fromEntries(hosts.seeded[0]!.map((f) => [f.path, f.content]));
+    };
+    const phases = (files: Record<string, string>) =>
+      readPlan(files['.pono/plan.yaml']!).summary!.phases;
+    const trial = await made({ name: 'Try', method: 'shop', level: 'trial' });
+    expect(phases(trial)).toBe(1);
+    expect(trial['brief.md']).toContain('## What version 1 is for\n\nTrial:');
+    expect(phases(await made({ name: 'All', method: 'shop', level: 'full' }))).toBe(6);
+    const own = await made({
+      name: 'Own',
+      method: 'shop',
+      level: 'full',
+      phases: [{ title: 'Mine' }],
+    });
+    expect(phases(own)).toBe(1);
+    // From the console: the level alone, the phases come with the assistant.
+    const alone = await made({ name: 'Alone', level: 'launch' });
+    expect(phases(alone)).toBe(0);
+    expect(alone['brief.md']).toContain('Launch: real people use it.');
+    const wrong = await send(gus.cookie, 'POST', '/v1/projects', { name: 'Bad', level: 'huge' });
+    expect(wrong.status).toBe(400);
   });
 
   it('takes the phases the person agreed, refuses an unknown method, keeps the short brief without framing (015: C6, C7)', async () => {

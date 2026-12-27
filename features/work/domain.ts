@@ -417,7 +417,7 @@ export type ModelRefusal = { kind: 'quota'; resetsAt: Date | null } | { kind: 't
 
 /** What the agent writes down for a spec (spec 017): the spec and its tasks, ticked as it goes. */
 export function specFilesNote(branch: string): string {
-  return `Write the spec down in specs/${branch}/spec.md (the request, the acceptance criteria) and its tasks in specs/${branch}/tasks.md as a checklist ("- [ ] task"). Tick a task ("- [x] task") only when it is done and checked, in the same commit; leave it unticked when you could not do or check it, and say why in your summary. Keep both files short.`;
+  return `Write the spec down in specs/${branch}/spec.md (the request, then the acceptance criteria as a list under a heading "Criteria" or "Critères", 2 to 6 when none was given, each one checkable on screen) and its tasks in specs/${branch}/tasks.md as a checklist ("- [ ] task"). Tick a task ("- [x] task") only when it is done and checked, in the same commit; leave it unticked when you could not do or check it, and say why in your summary. Keep both files short.`;
 }
 
 /**
@@ -453,6 +453,19 @@ export const JOURNEYS_MAX = 8;
 /** Captures of journeys given to the verifier: twenty-four at most (024e). */
 export const JOURNEY_SHOTS_MAX = 24;
 
+const FRENCH =
+  /\b(le|la|les|des|une?|du|et|est|pour|avec|dans|sur|que|qui|je|mon|ma|mes)\b|[àâçéèêëîïôûùœ]/giu;
+const ENGLISH = /\b(the|a|an|of|and|is|for|with|in|on|to|that|my|it|should|when)\b/giu;
+
+/**
+ * The language a request is written in (spec 060): the person's application is opened in it, so that
+ * the captures and the journeys show what they asked for. French when nothing tells.
+ */
+export function languageOf(text: string): 'fr' | 'en' {
+  const count = (words: RegExp) => text.match(words)?.length ?? 0;
+  return count(ENGLISH) > count(FRENCH) ? 'en' : 'fr';
+}
+
 /** The journeys file of a spec, beside its spec.md. */
 export const journeysPath = (branch: string) => `specs/${branch}/journeys.yaml`;
 
@@ -482,12 +495,20 @@ export function mendJourneys(text: string): string {
 /** The journeys file read (its parsed YAML): the journeys, or the problems in one line each. */
 export function checkJourneys(
   parsed: { ok: true; value: unknown } | { ok: false; message: string },
-): { journeys: Journey[]; problems: string[] } {
+): { journeys: Journey[]; problems: string[]; lang?: 'fr' | 'en' } {
   if (!parsed.ok) return { journeys: [], problems: [parsed.message] };
   const checked = z
-    .object({ journeys: z.array(Journey).min(1).max(JOURNEYS_MAX) })
+    .object({
+      lang: z.enum(['fr', 'en']).optional().catch(undefined),
+      journeys: z.array(Journey).min(1).max(JOURNEYS_MAX),
+    })
     .safeParse(parsed.value);
-  if (checked.success) return { journeys: checked.data.journeys, problems: [] };
+  if (checked.success)
+    return {
+      journeys: checked.data.journeys,
+      problems: [],
+      ...(checked.data.lang ? { lang: checked.data.lang } : {}),
+    };
   return {
     journeys: [],
     problems: checked.error.issues.map(
@@ -510,9 +531,9 @@ export function stepText(step: JourneyStep): string {
 export function journeysNote(branch: string): string {
   return [
     `When a criterion needs a person's actions (a form sent, signing in, a refusal) or a page that only a signed-in person sees, write ${journeysPath(branch)}: Pono plays it in a browser on your preview for the separate verifier, who sees a capture after each click.`,
-    `Write one journey per criterion that needs actions, so each such criterion is shown on its own. Format: "journeys:" then up to ${JOURNEYS_MAX} items, each with "name", "criteria" (the numbers it shows) and "steps" (15 at most), one step per line starting with "- ": goto: /path · click: <button or link text> · check: <checkbox label> · see: <text that must appear> · shot: <capture name>; a field takes two lines, "- fill: <field label>" then "with: <value>" indented under it (for a list, the choice as it reads). Put every text in double quotes. Example:`,
-    '```yaml\njourneys:\n  - name: "Sign up"\n    criteria: [1]\n    steps:\n      - goto: /sign-up\n      - fill: "E-mail"\n        with: "ana@example.test"\n      - click: "Create my account"\n      - see: "Welcome"\n```',
-    'Find fields and buttons by the words a person reads on screen. Use made-up test data (a new e-mail each time, such as one with the date). Never put a secret in it.',
+    `Write one journey per criterion that needs actions, so each such criterion is shown on its own. Format: "lang: fr" or "lang: en" on the first line (the site is opened in that language: write every text as it reads in it), "journeys:" then up to ${JOURNEYS_MAX} items, each with "name", "criteria" (the numbers it shows) and "steps" (15 at most), one step per line starting with "- ": goto: /path · click: <button or link text> · check: <checkbox label> · see: <text that must appear> · shot: <capture name>; a field takes two lines, "- fill: <field label>" then "with: <value>" indented under it (for a list, the choice as it reads). Put every text in double quotes. Example:`,
+    '```yaml\nlang: en\njourneys:\n  - name: "Sign up"\n    criteria: [1]\n    steps:\n      - goto: /sign-up\n      - fill: "E-mail"\n        with: "ana@example.test"\n      - click: "Create my account"\n      - see: "Welcome"\n```',
+    'Find fields and buttons by the exact words a person reads on screen, complete: a size is "M", a button is "Add to cart". Use made-up test data (a new e-mail each time, such as one with the date). Never put a secret in it.',
   ].join('\n');
 }
 
@@ -527,6 +548,35 @@ export function taskCount(text: string): { done: number; total: number } {
     if (m[1] !== ' ') done += 1;
   }
   return { done, total };
+}
+
+/**
+ * The acceptance criteria the agent wrote in its spec.md (spec 062), in either language: the list
+ * under the heading that names them. A line that goes on under its item belongs to it.
+ */
+export function criteriaIn(text: string): string[] {
+  const found: string[] = [];
+  let inside = false;
+  let open = false;
+  for (const line of text.split(/\r?\n/)) {
+    const heading = /^#{1,6}\s+(.*)$/.exec(line);
+    if (heading) {
+      inside = /crit(?:è|e\u0300|e)r/i.test(heading[1]!);
+      open = false;
+      continue;
+    }
+    if (!inside) continue;
+    const item = /^(\s*)(?:[-*]|\d+[.)])\s+(?:\[[ xX]\]\s+)?(\S.*)$/.exec(line);
+    if (item && item[1]!.length < 2) {
+      found.push(item[2]!.trim());
+      open = true;
+    } else if (open && line.trim()) found[found.length - 1] += ` ${line.trim()}`;
+    else open = false;
+  }
+  return found
+    .map((c) => c.replace(/\*\*/g, '').slice(0, 300).trim())
+    .filter((c) => c.length >= 3)
+    .slice(0, 20);
 }
 
 /** The width of a phone, for the captures (spec 018). */
@@ -602,7 +652,7 @@ export const clearSkillsCommand = (skillsDir: string | undefined): string =>
 
 /** What the agent is told when Pono gives it the look tool (spec 018). */
 export const LOOK_NOTE =
-  'Pono gives you a look tool: it photographs your application at a path (desktop or phone) and shows you the image. Look at each page you changed, on desktop and phone, fix what you see, and look again before you finish.';
+  'Pono gives you a look tool: it photographs your application at a path (desktop or phone) and shows you the image. Look at each page you changed, on desktop and phone, fix what you see, and look again before you finish. It starts the application itself: you do not need a server of your own.';
 
 /** The readings at the tools the person linked (spec 038f). */
 export const outsideNote = (names: readonly string[]): string =>

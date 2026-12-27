@@ -1570,3 +1570,37 @@ demande. La maquette validée les dessine sur un seul écran.
 4. Le jeton est scellé à la place de la clé. Il est renouvelé sous verrou, une minute avant sa fin ou après un refus. L'agent ne le voit
    jamais.
 5. Une connexion finie se dit « à refaire » et garde les réglages des projets. Retirer le compte rend l'accès au serveur.
+
+## D-085 — Une version de test en ligne, fermée aux inconnus (2026-12-26, spec 059)
+
+1. Une seule image : la console est la seule porte publique, l'API reste à l'intérieur. Si l'une tombe, l'image s'arrête et repart.
+2. Les migrations passent avant le démarrage, avec le compte propriétaire. Le serveur n'a jamais cette adresse : son compte lit et
+   écrit, ne possède aucune table et obéit à l'isolation des comptes.
+3. `PONO_SIGN_IN_LOGINS` nomme les comptes admis. Un compte refusé ne crée rien. Vide : tout le monde.
+4. La base de test est à part. Rien ne vient de la v2, et la production n'est pas touchée : la bascule reste la 034.
+5. La CI construit l'image et la démarre sur une base vide à chaque changement.
+
+## D-086 — Le vérificateur clique et lit comme la personne (2026-12-27, spec 060)
+
+1. Un clic cherche le nom exact, puis le mot entier, puis une partie du nom. Un texte de un ou deux caractères n'est jamais cherché dans un
+   autre mot.
+2. Le site est ouvert dans la langue de la demande ; `lang` dans le fichier des parcours l'emporte.
+3. Une carte qui reçoit un échec relit la spec avant de parler. Elle ne montre jamais une raison vide.
+4. Un « oui » répond en huit secondes au plus ; le démarrage continue derrière.
+5. Un outil refusé laisse dans le journal son nom et le code, jamais une valeur.
+
+## D-087 — D'abord : à quoi sert la version 1 (2026-12-27, spec 061)
+
+1. Trois niveaux : essai, lancement (conseillé par défaut), produit complet. Ils changent l'étendue du plan, jamais le soin.
+2. Les niveaux sont des données de la méthode. Une méthode qui n'en dit rien garde ses phases.
+3. Pono conseille et ne retient rien : une spec sans plan est acceptée, l'assistant propose une fois de cadrer.
+4. Un projet existant se cadre ou va plus loin avec `plan_project`. Les phases manquantes s'ajoutent à la fin ; un plan illisible n'est
+   jamais écrasé.
+5. La console garde le niveau dans le brief. Les phases s'écrivent avec l'assistant, dans la langue de la personne.
+
+## D-088 — Ce qui n'a pas de critère reçoit ceux de l'agent (2026-12-27, spec 062)
+
+1. Une demande sans critère prend, à la livraison, ceux que l'agent a écrits dans `spec.md`. Ceux de la personne ne sont jamais remplacés.
+2. La règle des parcours est toujours donnée à l'agent : un critère écrit en route se prouve aussi.
+3. L'aperçu de Pono démarre même si l'agent a laissé un serveur ouvert. Quand il échoue, l'agent lit pourquoi.
+4. Des contrôles que l'hébergeur de code refuse de lancer ne sont ni verts ni rouges : c'est dit là où la personne décide.

@@ -72,6 +72,26 @@ export async function runMigrations(db: Database, sources: MigrationSource[]): P
   }
 }
 
+/**
+ * Lets the server's role read and write what the owner's migrations created (spec 059). It owns
+ * nothing: it can neither change a table nor step around row level security.
+ */
+export async function grantToServer(owner: Database, role: string): Promise<void> {
+  const client = await owner.connect();
+  try {
+    const name = client.escapeIdentifier(role);
+    await client.query(`grant usage on schema public to ${name}`);
+    await client.query(
+      `grant select, insert, update, delete on all tables in schema public to ${name}`,
+    );
+    await client.query(`grant usage, select on all sequences in schema public to ${name}`);
+    await client.query(`grant execute on all functions in schema public to ${name}`);
+    await client.query(`revoke all on pono_migrations from ${name}`);
+  } finally {
+    client.release();
+  }
+}
+
 /** The platform's own migrations. */
 export const PLATFORM_MIGRATIONS: MigrationSource = {
   scope: 'platform',

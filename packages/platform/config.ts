@@ -4,6 +4,16 @@ import { z } from 'zod';
 /** An empty value (as in .env.example) means "not configured". */
 const optional = z.preprocess((v) => (v === '' ? undefined : v), z.string().min(1).optional());
 
+const logins = z
+  .string()
+  .default('')
+  .transform((value) =>
+    value
+      .split(',')
+      .map((login) => login.trim())
+      .filter(Boolean),
+  );
+
 const Env = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(8787),
@@ -49,15 +59,9 @@ const Env = z.object({
   PONO_IMAGES_ACCOUNT_ID: optional,
   PONO_IMAGES_TOKEN: optional,
   // Comma-separated logins that get the admin role at sign-in.
-  PONO_ADMIN_LOGINS: z
-    .string()
-    .default('')
-    .transform((value) =>
-      value
-        .split(',')
-        .map((login) => login.trim())
-        .filter(Boolean),
-    ),
+  PONO_ADMIN_LOGINS: logins,
+  // Comma-separated logins allowed to sign in, with the administrators; empty: everyone (spec 059).
+  PONO_SIGN_IN_LOGINS: logins,
   // "1" offers the local sign-in; the server ignores it in production.
   PONO_DEV_SIGN_IN: z.enum(['0', '1']).default('0'),
 });

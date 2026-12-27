@@ -22,7 +22,21 @@ describe('what a capture never shows (038c)', () => {
       server = createServer((request, response) => {
         const url = new URL(request.url!, 'http://localhost');
         if (url.pathname === '/missing') return void response.writeHead(404).end();
-        response.setHeader('content-type', 'text/html');
+        response.setHeader('content-type', 'text/html; charset=utf-8');
+        if (url.pathname === '/shop') {
+          const fr = request.headers['accept-language']?.startsWith('fr');
+          return void response.end(`<title>t</title><header><a href="/">Samira</a></header>
+            <style>.o input{position:absolute;width:1px;height:1px;clip-path:inset(50%)}</style>
+            <fieldset class="o">${['S', 'M', 'XL']
+              .map(
+                (s) =>
+                  `<label><input type="radio" name="size" value="${s}"><span>${s}</span></label>`,
+              )
+              .join('')}</fieldset>
+            <button onclick="this.remove()">${fr ? 'Ajouter au panier plus tard' : 'Add later'}</button>
+            <button onclick="o.textContent='panier:'+(document.querySelector('input:checked')||{}).value">${fr ? 'Ajouter au panier' : 'Add to cart'}</button>
+            <button onclick="o.textContent='whole word'">Voir le panier (2)</button><p id="o"></p>`);
+        }
         const echo = url.pathname === '/echo' ? `<p>${request.url}</p>` : '';
         response.end(`<title>t</title>${echo}<a href="/missing?token=${KEY}">Legal</a>`);
       });
@@ -30,6 +44,33 @@ describe('what a capture never shows (038c)', () => {
       base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     });
     afterAll(() => new Promise((done) => server.close(done)));
+
+    it('clicks the exact name first, never a letter inside a word, in the language asked (060: C1, C2, C3)', async () => {
+      const camera = browserCamera({ executablePath: path! });
+      const shop = { goto: `${base}/shop` };
+      const play = (steps: Parameters<typeof camera.journey>[0], language: 'fr' | 'en') =>
+        camera.journey([shop, ...steps], { max: 9, language });
+      try {
+        const bought = await play(
+          [{ click: 'M' }, { click: 'Ajouter au panier' }, { see: 'panier:M' }],
+          'fr',
+        );
+        expect(bought.failed).toBeNull();
+        expect(
+          (await play([{ click: 'XL' }, { click: 'Add to cart' }, { see: 'panier:XL' }], 'en'))
+            .failed,
+        ).toBeNull();
+        // The whole words of a longer name, whatever the case.
+        expect(
+          (await play([{ click: 'voir le panier' }, { see: 'whole word' }], 'fr')).failed,
+        ).toBeNull();
+        // A size the page does not have is said missing: the logo is not clicked for its « a ».
+        const none = await play([{ click: 'A' }], 'fr');
+        expect(none.failed).toEqual({ step: 1, reason: 'nothing to click reads « A »' });
+      } finally {
+        await camera.close();
+      }
+    }, 60_000);
 
     it('photographs neither the browser error page nor a key written by the page', async () => {
       const camera = browserCamera({ executablePath: path! });

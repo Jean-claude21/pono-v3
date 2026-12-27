@@ -280,19 +280,28 @@ function fakeWork() {
         endedAt: new Date(),
         resetsAt: until,
         delivery: pr
-          ? { state: 'pushed', prNumber: pr, prUrl: `https://code.test/pr/${pr}` }
+          ? {
+              state: 'pushed',
+              prNumber: pr,
+              prUrl: `https://code.test/pr/${pr}`,
+            }
           : { state: 'nothing' },
       });
       busy.delete(w.projectBusy);
       return { id, specId: w.specId };
     },
     /** The agent ends: optionally its commits became pull request `pr`. */
-    end(id: string, pr?: number) {
+    end(id: string, pr?: number, criteria?: string[]) {
       const w = works.get(id)!;
       w.state = 'done';
       w.endedAt = new Date();
       w.delivery = pr
-        ? { state: 'pushed', prNumber: pr, prUrl: `https://code.test/pr/${pr}` }
+        ? {
+            state: 'pushed',
+            prNumber: pr,
+            prUrl: `https://code.test/pr/${pr}`,
+            ...(criteria ? { criteria } : {}),
+          }
         : { state: 'nothing' };
       busy.delete(w.projectBusy);
       return { id, specId: w.specId };
@@ -566,6 +575,28 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
       (await json<{ works: { resetsAt: string | null }[] }>(call(eve.cookie, `/v1/specs/${s.id}`)))
         .works[0]!.resetsAt,
     ).toBe(until.toISOString());
+  });
+
+  it('judges the criteria the agent wrote when the person gave none (062: C2)', async () => {
+    const eva = await person('eva', 'notebook');
+    const ask = (body: object) =>
+      json<S>(call(eva.cookie, '/v1/projects/notebook/specs', { launch: true, ...body }));
+    const plain = await ask({ request: 'A notebook of ideas' });
+    await workEnded(deps, work.end(plain.lastWork!.id, 61, ['An idea shows on top']));
+    expect(work.verifies.at(-1)).toMatchObject({
+      specId: plain.id,
+      criteria: ['An idea shows on top'],
+    });
+    const read = await json<{ spec: { criteria: string[] } }>(
+      call(eva.cookie, `/v1/specs/${plain.id}`),
+    );
+    expect(read.spec.criteria).toEqual(['An idea shows on top']);
+    // The person's own criteria are never replaced.
+    const own = await ask({ request: 'Another page', criteria: ['Mine only'], independent: true });
+    if (own.lastWork) {
+      await workEnded(deps, work.end(own.lastWork.id, 62, ['Something else']));
+      expect(work.verifies.at(-1)).toMatchObject({ specId: own.id, criteria: ['Mine only'] });
+    }
   });
 
   it('verifies a delivered spec separately, keeps the verdict, and hides a stale one (018: C5 to C7)', async () => {
