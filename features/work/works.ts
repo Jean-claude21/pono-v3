@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { agentStatuses } from '@pono/keys';
+import { agentStatuses, recordQuota } from '@pono/keys';
 import {
   AGENT_NOTE,
   PLAN_FILES,
@@ -353,9 +353,18 @@ class Session {
         else waiting.resolve(msg.result);
       }
       if (Number(msg.id) === this.promptId && !this.pending.has(Number(msg.id))) {
+        // Signed in in the sandbox (063): no relay saw the provider's answer, the agent tells it.
+        if (msg.error) this.refusal ??= this.runtime.signIn?.readRefusal(msg.error) ?? null;
         await this.promptEnded(msg.error ? null : (msg.result as { stopReason?: string }));
       }
       return;
+    }
+    if (msg.method === 'session/update') {
+      const update = (msg.params as { update?: unknown } | undefined)?.update;
+      for (const quota of this.runtime.signIn?.readUsage(update) ?? [])
+        void recordQuota(this.deps.db, this.work.accountId, this.work.agent, quota).catch(
+          () => undefined,
+        );
     }
     if (msg.method && msg.id !== undefined) {
       // A request from the agent to Pono (the client side of ACP), answered once.

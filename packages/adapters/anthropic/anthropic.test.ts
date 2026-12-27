@@ -96,4 +96,29 @@ describe('Claude Code runtime (C2, C6)', () => {
     ).toEqual({ signedIn: false, endsAt: null });
     expect(signIn.readStatus('no-program')).toEqual({ signedIn: false, endsAt: null });
   });
+
+  it('reads a spent limit, a lost sign-in and the usage from the agent itself (063)', () => {
+    const { signIn } = claudeCodeRuntime();
+    const rateLimit = { status: 'rejected', rateLimitType: 'five_hour', resetsAt: 1797000000 };
+    expect(
+      signIn.readRefusal({
+        code: -32003,
+        message: 'Quota exceeded',
+        data: { errorKind: 'rate_limit', rateLimit, resetsAt: '2027-01-01T10:00:00.000Z' },
+      }),
+    ).toEqual({ kind: 'quota', resetsAt: new Date('2027-01-01T10:00:00.000Z') });
+    expect(
+      signIn.readRefusal({ code: -32003, data: { errorKind: 'rate_limit', rateLimit } }),
+    ).toEqual({ kind: 'quota', resetsAt: new Date(1797000000 * 1000) });
+    expect(signIn.readRefusal({ code: -32000, message: 'Authentication required' })).toEqual({
+      kind: 'token',
+    });
+    expect(signIn.readRefusal({ code: -32603, data: { errorKind: 'rate_limit' } })).toBeNull();
+    expect(signIn.readRefusal(null)).toBeNull();
+    const unifiedWindows = { seven_day: { utilization: 0.17, resetsAt: 1797588000 } };
+    expect(signIn.readUsage({ _meta: { '_claude/rateLimit': { unifiedWindows } } })).toEqual([
+      { window: 'seven_day', usedPercent: 17, resetsAt: new Date(1797588000 * 1000) },
+    ]);
+    expect(signIn.readUsage({ sessionUpdate: 'plan' })).toEqual([]);
+  });
 });

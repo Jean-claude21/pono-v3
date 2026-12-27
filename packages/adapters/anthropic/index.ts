@@ -25,6 +25,23 @@ const DROPPED_ANSWER = new Set([
   'connection',
 ]);
 
+/** What the agent's adapter passes on of the subscription's limits. */
+interface RateLimit {
+  status?: string;
+  resetsAt?: number;
+  unifiedWindows?: Record<string, { utilization?: number; resetsAt?: number } | undefined>;
+}
+/** A date the provider gave, in seconds or as text. */
+function dateOf(value: unknown): Date | null {
+  const date =
+    typeof value === 'number'
+      ? new Date(value * 1000)
+      : typeof value === 'string'
+        ? new Date(value)
+        : null;
+  return date && !Number.isNaN(date.getTime()) ? date : null;
+}
+
 /**
  * Claude Code in a Pono sandbox (implements work's AgentRuntime, proof E3): the agent gets a pass
  * as its OAuth token and Pono's relay as its API address; the relay swaps the pass for the
@@ -61,6 +78,36 @@ export function claudeCodeRuntime(options: { fetch?: Fetch } = {}) {
         } catch {
           return { signedIn: false, endsAt: null };
         }
+      },
+      /** The adapter's « quota exceeded » (its reset in the data), or the protocol's sign-in error. */
+      readRefusal(error: unknown) {
+        const said = error as {
+          code?: unknown;
+          data?: { errorKind?: unknown; resetsAt?: unknown; rateLimit?: RateLimit };
+        } | null;
+        if (said?.code === -32000) return { kind: 'token' as const };
+        if (said?.data?.errorKind !== 'rate_limit' || said.data.rateLimit?.status !== 'rejected')
+          return null;
+        return {
+          kind: 'quota' as const,
+          resetsAt: dateOf(said.data.resetsAt) ?? dateOf(said.data.rateLimit.resetsAt),
+        };
+      },
+      readUsage(update: unknown) {
+        const windows = (update as { _meta?: { '_claude/rateLimit'?: RateLimit } } | null)?._meta?.[
+          '_claude/rateLimit'
+        ]?.unifiedWindows;
+        return (['five_hour', 'seven_day'] as const).flatMap((window) => {
+          const seen = windows?.[window];
+          if (typeof seen?.utilization !== 'number') return [];
+          return [
+            {
+              window,
+              usedPercent: Math.min(100, Math.round(seen.utilization * 1000) / 10),
+              resetsAt: dateOf(seen.resetsAt),
+            },
+          ];
+        });
       },
       environment(): Record<string, string> {
         return { CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', DISABLE_AUTOUPDATER: '1' };

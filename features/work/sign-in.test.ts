@@ -26,6 +26,8 @@ const signIn: AgentSignIn = {
   linkHosts: ['agent.test'],
   network: ['api.agent.test'],
   readStatus: (stdout) => ({ signedIn: stdout.includes('"in":true'), endsAt: null }),
+  readRefusal: () => null,
+  readUsage: () => [],
   environment: () => ({}),
 };
 

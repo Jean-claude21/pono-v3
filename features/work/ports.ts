@@ -52,6 +52,12 @@ export interface AgentSignIn {
   readonly network: readonly string[];
   /** Reads the status command's answer; only these two facts leave the sandbox. */
   readStatus(stdout: string): { signedIn: boolean; endsAt: Date | null };
+  /** Without the relay, what the agent itself says of a spent limit or a refused sign-in. */
+  readRefusal(error: unknown): ModelRefusal | null;
+  /** The subscription's windows an update carries, when it does. */
+  readUsage(
+    update: unknown,
+  ): { window: string; usedPercent: number | null; resetsAt: Date | null }[];
   /** The agent's variables once signed in: no pass, no relay. */
   environment(): Record<string, string>;
 }

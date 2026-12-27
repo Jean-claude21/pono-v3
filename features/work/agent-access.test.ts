@@ -55,6 +55,8 @@ const runtime: AgentRuntime = {
         endsAt: said.loginExpiresAt ? new Date(said.loginExpiresAt) : null,
       };
     },
+    readRefusal: () => null,
+    readUsage: () => [],
     environment: () => ({ AGENT_QUIET: '1' }),
   },
 };
