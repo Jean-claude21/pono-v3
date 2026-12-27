@@ -291,3 +291,6 @@ phases:
       - id: '061'
         name: 'framing-levels'
         state: done
+      - id: '062'
+        name: 'online-trial'
+        state: in_progress

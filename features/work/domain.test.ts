@@ -13,6 +13,7 @@ import {
   clearSkillsCommand,
   verifierPrompt,
   specFilesNote,
+  criteriaIn,
   taskCount,
   agentEnvironment,
   decidePermission,
@@ -233,6 +234,21 @@ describe('passes, names, states', () => {
         { kind: 'message', text: 'All good.' },
       ]),
     ).toBe('Done. All good.');
+  });
+});
+
+describe('the criteria the agent wrote (062: C2)', () => {
+  it('reads the list under its heading, in either language, and nothing else', () => {
+    expect(
+      criteriaIn(
+        "# Spec 001\n\n- a note\n\n## Critères d'acceptation\n- La page montre le **champ**.\n- Ajouter une idée la garde\n  en haut de la liste.\n\n## Hors sujet\n- les comptes\n",
+      ),
+    ).toEqual(['La page montre le champ.', 'Ajouter une idée la garde en haut de la liste.']);
+    expect(
+      criteriaIn('## Acceptance criteria\n1. [ ] It shows\n   - a detail\n2) It adds'),
+    ).toEqual(['It shows - a detail', 'It adds']);
+    expect(criteriaIn('# Spec\nNo list here.')).toEqual([]);
+    expect(criteriaIn(`## Criteria\n${'- same thing\n'.repeat(30)}`)).toHaveLength(20);
   });
 });
 

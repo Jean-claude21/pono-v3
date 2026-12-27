@@ -1133,13 +1133,15 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
         max,
         first.id,
         // A photo of 1.2 MB: the bundle comes back in pieces under the host's output limit (018b).
-        'echo contact > contact.html && head -c 1200000 /dev/urandom > photo.jpg && git add . && git commit -qm contact',
+        // The criteria the agent wrote come back with the delivery (062: C2).
+        `echo contact > contact.html && head -c 1200000 /dev/urandom > photo.jpg && mkdir -p specs/001-add-contact-page && printf '# Spec\\n\\n## Criteria\\n- The page shows\\n- It sends\\n' > specs/001-add-contact-page/spec.md && git add . && git commit -qm contact`,
       );
       expect(done.delivery).toMatchObject({
         state: 'pushed',
         prNumber: 1,
         prUrl: 'https://code.test/pr/1',
         commits: 1,
+        criteria: ['The page shows', 'It sends'],
       });
       expect(
         (await sh(`git -C "${git.remote}" rev-parse 001-add-contact-page`)).stdout.trim(),
@@ -1942,6 +1944,8 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
         // passed to the application (021: an orphan on the port hid npm start).
         expect(PREVIEW_SH).toContain('flock -w 60 9');
         expect(PREVIEW_SH).toContain('preview.pids');
+        // A server the agent left running must not keep this one from starting (062: C3).
+        expect(PREVIEW_SH).toMatch(/rm -rf node_modules\/\.vite\/lock\n {2}PORT=/);
         expect(PREVIEW_SH).toMatch(/npm start > ~\/pono\/preview\.log 2>&1 9>&- &/);
         expect(PREVIEW_SH).toMatch(
           /\. ~\/pono\/branch\.env[\s\S]*\. ~\/pono\/app\.env[\s\S]*npm start/,

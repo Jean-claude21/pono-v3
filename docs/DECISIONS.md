@@ -1597,3 +1597,10 @@ demande. La maquette validée les dessine sur un seul écran.
 4. Un projet existant se cadre ou va plus loin avec `plan_project`. Les phases manquantes s'ajoutent à la fin ; un plan illisible n'est
    jamais écrasé.
 5. La console garde le niveau dans le brief. Les phases s'écrivent avec l'assistant, dans la langue de la personne.
+
+## D-088 — Ce qui n'a pas de critère reçoit ceux de l'agent (2026-12-27, spec 062)
+
+1. Une demande sans critère prend, à la livraison, ceux que l'agent a écrits dans `spec.md`. Ceux de la personne ne sont jamais remplacés.
+2. La règle des parcours est toujours donnée à l'agent : un critère écrit en route se prouve aussi.
+3. L'aperçu de Pono démarre même si l'agent a laissé un serveur ouvert. Quand il échoue, l'agent lit pourquoi.
+4. Des contrôles que l'hébergeur de code refuse de lancer ne sont ni verts ni rouges : c'est dit là où la personne décide.

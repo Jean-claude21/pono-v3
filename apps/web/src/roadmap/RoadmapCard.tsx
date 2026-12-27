@@ -1,4 +1,5 @@
 import * as m from '@/paraglide/messages.js';
+import { FrameFirst } from './FrameFirst.tsx';
 import type { RoadmapRead } from './useRoadmap.ts';
 import { PhaseStrip, StatusLine } from './Views.tsx';
 
@@ -22,7 +23,7 @@ export function RoadmapCard({ slug, read }: Readonly<{ slug: string; read: Roadm
         ) : map ? (
           <>
             <StatusLine map={map} />
-            {map.phases.length ? <PhaseStrip map={map} /> : null}
+            {map.phases.length ? <PhaseStrip map={map} /> : <FrameFirst slug={slug} />}
           </>
         ) : (
           <p className="rm-note">{read.text === null ? m.roadmap_no_plan() : m.roadmap_broken()}</p>

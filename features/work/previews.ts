@@ -59,6 +59,8 @@ for i in 1 2 3 4 5 6 7 8 9 10; do [ -z "$(holders)" ] && break; sleep 0.3; done
 cd "$DIR" || exit 1
 if [ -f package.json ] && node -e "process.exit(require('./package.json').scripts && require('./package.json').scripts.start ? 0 : 1)"; then
   [ -d node_modules ] || npm install --no-audit --no-fund > ~/pono/preview-install.log 2>&1
+  # A server the agent left running locks the folder for a second one (Vite): this one goes on.
+  rm -rf node_modules/.vite/lock
   PORT=${PREVIEW_PORT} setsid npm start > ~/pono/preview.log 2>&1 9>&- &
 else
   setsid node ~/pono/static.cjs "$DIR" ${PREVIEW_PORT} > ~/pono/preview.log 2>&1 9>&- &
@@ -203,4 +205,15 @@ export async function startPreview(
   if (!(status >= 200 && status < 500)) return null;
   const link = await deps.host.previewLink(input.externalId, PREVIEW_PORT, 600);
   return { url: link.url, status };
+}
+
+/** What the application said when it did not start: its last lines, for the agent (spec 062). */
+export async function previewLog(
+  deps: { host: SandboxHost },
+  externalId: string,
+): Promise<string | null> {
+  const read = await deps.host
+    .run(externalId, 'tail -n 15 ~/pono/preview.log 2>/dev/null | cut -c1-300 || true', 20_000)
+    .catch(() => null);
+  return read?.stdout.trim() || null;
 }

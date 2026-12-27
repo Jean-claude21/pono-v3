@@ -1552,6 +1552,14 @@ export async function workEnded(
       ...(delivery.prUrl ? { prUrl: delivery.prUrl } : {}),
     });
     await journal(deps.db, row, 'pono', 'spec.to_review', { pr: delivery.prNumber });
+    // Asked without criteria (the console's box): the ones the agent wrote are judged (spec 062).
+    if (!row.criteria.length && delivery.criteria?.length)
+      await withSystem(deps.db, (c) =>
+        c.query("update specs set criteria = $2 where id = $1 and criteria = '[]'::jsonb", [
+          row.id,
+          JSON.stringify(delivery.criteria),
+        ]),
+      );
     // The e-mail waits for the end of the checks, to say what they found (specs 027, 050).
     await startChecks(deps, row);
   } else if (
