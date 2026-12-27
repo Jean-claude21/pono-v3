@@ -91,6 +91,8 @@ export function SandboxCard({
   }
 
   const state: State = busy === 'open' ? 'preparing' : sandbox.state;
+  // The person can sign in here: the agent then reaches its provider without Pono's relay.
+  const own = Object.values(sandbox.roles).includes('agent');
   const canOpen =
     state === 'none' || state === 'stopped' || state === 'failed' || state === 'paused';
 
@@ -197,17 +199,21 @@ export function SandboxCard({
                         ? m.sandbox_host_registry()
                         : sandbox.roles[host] === 'database'
                           ? m.sandbox_host_database()
-                          : m.sandbox_host_relay()}
+                          : sandbox.roles[host] === 'agent'
+                            ? m.sandbox_host_agent()
+                            : m.sandbox_host_relay()}
                     </span>
                   </li>
                 ))}
               </ul>
-              <p className="st-note">{m.sandbox_network_note()}</p>
+              <p className="st-note">
+                {own ? m.sandbox_network_note_own() : m.sandbox_network_note()}
+              </p>
             </dd>
           </div>
           <div>
             <dt>{m.sandbox_token()}</dt>
-            <dd>{m.sandbox_token_value()}</dd>
+            <dd>{own ? m.sandbox_token_own() : m.sandbox_token_value()}</dd>
           </div>
         </dl>
       </div>

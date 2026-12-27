@@ -330,6 +330,10 @@ export async function stopSandbox(deps: WorkDeps, person: Person, slug: string):
       [project.id],
     ),
   );
+  // The sign-ins lived in the sandbox: they went with it.
+  await withAccount(deps.db, person.id, (c) =>
+    c.query('delete from agent_sign_ins where project_id = $1', [project.id]),
+  );
   await withAccount(deps.db, person.id, (c) =>
     c.query('update sandboxes set bridge_url = null, bridge_sealed = null where project_id = $1', [
       project.id,
