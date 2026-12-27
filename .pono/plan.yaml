@@ -285,3 +285,6 @@ phases:
       - id: '059'
         name: 'online-staging'
         state: in_progress
+      - id: '060'
+        name: 'true-checks'
+        state: done

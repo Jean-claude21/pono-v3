@@ -453,6 +453,19 @@ export const JOURNEYS_MAX = 8;
 /** Captures of journeys given to the verifier: twenty-four at most (024e). */
 export const JOURNEY_SHOTS_MAX = 24;
 
+const FRENCH =
+  /\b(le|la|les|des|une?|du|et|est|pour|avec|dans|sur|que|qui|je|mon|ma|mes)\b|[àâçéèêëîïôûùœ]/giu;
+const ENGLISH = /\b(the|a|an|of|and|is|for|with|in|on|to|that|my|it|should|when)\b/giu;
+
+/**
+ * The language a request is written in (spec 060): the person's application is opened in it, so that
+ * the captures and the journeys show what they asked for. French when nothing tells.
+ */
+export function languageOf(text: string): 'fr' | 'en' {
+  const count = (words: RegExp) => text.match(words)?.length ?? 0;
+  return count(ENGLISH) > count(FRENCH) ? 'en' : 'fr';
+}
+
 /** The journeys file of a spec, beside its spec.md. */
 export const journeysPath = (branch: string) => `specs/${branch}/journeys.yaml`;
 
@@ -482,12 +495,20 @@ export function mendJourneys(text: string): string {
 /** The journeys file read (its parsed YAML): the journeys, or the problems in one line each. */
 export function checkJourneys(
   parsed: { ok: true; value: unknown } | { ok: false; message: string },
-): { journeys: Journey[]; problems: string[] } {
+): { journeys: Journey[]; problems: string[]; lang?: 'fr' | 'en' } {
   if (!parsed.ok) return { journeys: [], problems: [parsed.message] };
   const checked = z
-    .object({ journeys: z.array(Journey).min(1).max(JOURNEYS_MAX) })
+    .object({
+      lang: z.enum(['fr', 'en']).optional().catch(undefined),
+      journeys: z.array(Journey).min(1).max(JOURNEYS_MAX),
+    })
     .safeParse(parsed.value);
-  if (checked.success) return { journeys: checked.data.journeys, problems: [] };
+  if (checked.success)
+    return {
+      journeys: checked.data.journeys,
+      problems: [],
+      ...(checked.data.lang ? { lang: checked.data.lang } : {}),
+    };
   return {
     journeys: [],
     problems: checked.error.issues.map(
@@ -510,9 +531,9 @@ export function stepText(step: JourneyStep): string {
 export function journeysNote(branch: string): string {
   return [
     `When a criterion needs a person's actions (a form sent, signing in, a refusal) or a page that only a signed-in person sees, write ${journeysPath(branch)}: Pono plays it in a browser on your preview for the separate verifier, who sees a capture after each click.`,
-    `Write one journey per criterion that needs actions, so each such criterion is shown on its own. Format: "journeys:" then up to ${JOURNEYS_MAX} items, each with "name", "criteria" (the numbers it shows) and "steps" (15 at most), one step per line starting with "- ": goto: /path · click: <button or link text> · check: <checkbox label> · see: <text that must appear> · shot: <capture name>; a field takes two lines, "- fill: <field label>" then "with: <value>" indented under it (for a list, the choice as it reads). Put every text in double quotes. Example:`,
-    '```yaml\njourneys:\n  - name: "Sign up"\n    criteria: [1]\n    steps:\n      - goto: /sign-up\n      - fill: "E-mail"\n        with: "ana@example.test"\n      - click: "Create my account"\n      - see: "Welcome"\n```',
-    'Find fields and buttons by the words a person reads on screen. Use made-up test data (a new e-mail each time, such as one with the date). Never put a secret in it.',
+    `Write one journey per criterion that needs actions, so each such criterion is shown on its own. Format: "lang: fr" or "lang: en" on the first line (the site is opened in that language: write every text as it reads in it), "journeys:" then up to ${JOURNEYS_MAX} items, each with "name", "criteria" (the numbers it shows) and "steps" (15 at most), one step per line starting with "- ": goto: /path · click: <button or link text> · check: <checkbox label> · see: <text that must appear> · shot: <capture name>; a field takes two lines, "- fill: <field label>" then "with: <value>" indented under it (for a list, the choice as it reads). Put every text in double quotes. Example:`,
+    '```yaml\nlang: en\njourneys:\n  - name: "Sign up"\n    criteria: [1]\n    steps:\n      - goto: /sign-up\n      - fill: "E-mail"\n        with: "ana@example.test"\n      - click: "Create my account"\n      - see: "Welcome"\n```',
+    'Find fields and buttons by the exact words a person reads on screen, complete: a size is "M", a button is "Add to cart". Use made-up test data (a new e-mail each time, such as one with the date). Never put a secret in it.',
   ].join('\n');
 }
 

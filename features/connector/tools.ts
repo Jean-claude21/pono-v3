@@ -127,6 +127,10 @@ export interface ConnectorDeps {
   load?: LoadDeps | undefined;
   /** The summary of what waits and moved (spec 036). */
   inbox?: Pick<InboxDeps, 'db' | 'wakeAt' | 'others' | 'board'> | undefined;
+  /** Hears each refusal: the tool and the code, never a value (spec 060). */
+  onRefused?: ((tool: string, code: string) => void) | undefined;
+  /** How long a « yes » may take to answer before the rest goes on behind it (spec 060). */
+  decideWithinMs?: number | undefined;
   /** The person's rights (spec 031), given by main.ts; absent, my_data and delete_account are refused. */
   privacy?: PrivacyTools | undefined;
 }
@@ -2032,14 +2036,40 @@ export async function callTool(
       case 'decide': {
         const project = await projectOf(deps, person, args.project);
         const spec = await specNamed(deps, person, project.slug, args.spec);
-        const decided = await decideSpec(
+        // The word is kept at once; what follows (opening the sandbox, merging) may take half a
+        // minute, longer than an assistant waits: past a few seconds it goes on behind the answer.
+        const carried = decideSpec(
           need(deps.specs, 'specs_unconfigured'),
           person,
           spec.id,
           { answer: args.answer, ...(args.comment ? { comment: args.comment } : {}) },
           'assistant',
         );
-        return text(`${specLine(decided)}.`);
+        const late = Symbol('late');
+        let timer: NodeJS.Timeout | undefined;
+        const first = await Promise.race([
+          carried,
+          new Promise<typeof late>((r) => {
+            timer = setTimeout(() => r(late), deps.decideWithinMs ?? 8_000);
+          }),
+        ]);
+        clearTimeout(timer);
+        if (first === late)
+          carried.catch((error: unknown) =>
+            deps.onRefused?.(name, error instanceof AppError ? error.code : 'unexpected'),
+          );
+        const decided =
+          first === late ? await specNamed(deps, person, project.slug, spec.number) : first;
+        return {
+          ...text(
+            first === late
+              ? `The person's word is kept; Pono is carrying it out. ${specLine(decided)}. Use wait_progress to follow it; never call decide again for it.`
+              : `${specLine(decided)}.`,
+          ),
+          structuredContent: {
+            decided: { number: decided.number, state: decided.state, gate: decided.gate },
+          },
+        };
       }
       case 'wait_progress': {
         const project = await projectOf(deps, person, args.project);
@@ -2167,6 +2197,7 @@ export async function callTool(
     }
   } catch (error) {
     const code = error instanceof AppError ? error.code : 'unexpected';
+    deps.onRefused?.(name, code);
     const why = code.startsWith('stack_') ? ` (${TOOL_REFUSED[code]})` : '';
     return { content: [{ type: 'text', text: `Pono refused: ${code}${why}.` }], isError: true };
   }

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   checkJourneys,
   journeysNote,
+  languageOf,
   mendJourneys,
   stepText,
   isPagePath,
@@ -305,6 +306,21 @@ describe('quality of a work (018)', () => {
     );
     expect(readVerdict('I cannot tell.', 2)).toBeNull();
     expect(readVerdict('[not json]', 2)).toBeNull();
+  });
+});
+
+describe('the language the application is opened in (060: C3)', () => {
+  it('follows the request, and the journeys file when it says so', () => {
+    expect(languageOf('Créer une vraie boutique en ligne de chemises pour Samira.')).toBe('fr');
+    expect(languageOf('Le visiteur choisit une taille et ajoute au panier.')).toBe('fr');
+    expect(languageOf('The visitor picks a size and adds it to the cart.')).toBe('en');
+    expect(languageOf('Contact')).toBe('fr');
+    const journeys = [{ name: 'x', steps: [{ click: 'M' }] }];
+    const read = (lang?: string) => checkJourneys({ ok: true, value: { lang, journeys } });
+    expect(read('en').lang).toBe('en');
+    expect(read().lang).toBeUndefined();
+    // A language Pono does not open is left out; the journeys are still played.
+    expect(read('de')).toMatchObject({ problems: [], journeys: [{ name: 'x' }] });
   });
 });
 

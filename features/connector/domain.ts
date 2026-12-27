@@ -650,6 +650,8 @@ export const TOOLS = [
       },
       required: ['project', 'request', 'yes'],
     },
+    // The person's click on a card calls it, as the assistant does.
+    _meta: { ui: { visibility: ['model', 'app'] } },
   },
   {
     name: 'project_map',
@@ -861,6 +863,8 @@ export const TOOLS = [
       },
       required: ['project', 'spec', 'answer'],
     },
+    // The person's click on a card calls it, as the assistant does.
+    _meta: { ui: { visibility: ['model', 'app'] } },
   },
   {
     name: 'wait_progress',
