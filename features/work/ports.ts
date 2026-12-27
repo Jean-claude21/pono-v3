@@ -202,7 +202,7 @@ export interface Camera {
   /** A capture of the page, at `width` pixels wide (desktop by default). */
   capture(
     url: string,
-    options?: { width?: number },
+    options?: { width?: number; language?: 'fr' | 'en' },
   ): Promise<{ bytes: Buffer; mime: string } | null>;
   /**
    * Plays the steps in one browser page (spec 024c): a capture after each click, each `shot` and
@@ -211,7 +211,7 @@ export interface Camera {
    */
   journey?(
     steps: readonly CameraStep[],
-    options: { max: number },
+    options: { max: number; language?: 'fr' | 'en' },
   ): Promise<{
     shots: { step: number; bytes: Buffer; mime: string }[];
     failed: { step: number; reason: string } | null;

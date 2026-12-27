@@ -63,6 +63,7 @@ import {
   checkJourneys,
   mendJourneys,
   journeysNote,
+  languageOf,
   journeysPath,
   JOURNEY_SHOTS_MAX,
 } from './domain.ts';
@@ -256,6 +257,8 @@ class Session {
       agent: 'claude' | 'codex';
       /** The sandbox at the host, for the previews (spec 010). */
       externalId?: string | null;
+      /** The language of the request: the application is photographed in it (spec 060). */
+      language?: 'fr' | 'en';
     } & Duty,
     readonly runtime: AgentRuntime,
     readonly bridge: { url: string; key: string },
@@ -391,6 +394,7 @@ class Session {
         const shot = await photograph(this.deps, {
           externalId,
           dir: workDir(this.deps.host.base.home, this.work.slug),
+          ...(this.work.language ? { language: this.work.language } : {}),
         });
         if (!shot) return;
         await withSystem(this.deps.db, (c) =>
@@ -1252,6 +1256,7 @@ async function launchWork(
       slug: project.slug,
       agent,
       externalId: sandbox.externalId,
+      language: languageOf(options.spec?.request ?? prompt),
     },
     runtime,
     bridge,
@@ -1512,6 +1517,7 @@ async function launchVerify(
   const quality = effectiveMethod(methodFile.stdout.trim() || null).quality;
   if (!quality.verify) return null;
   const captures: Capture[] = [];
+  const language = languageOf(input.criteria.join('\n'));
   // The method's pages, then those the agent looked at while building and those the delivery touched (six at most).
   const pages = [...new Set([...quality.pages, ...last.pages])].slice(0, 6);
   // Each page as it is on staging, given just before its new capture (spec 024e).
@@ -1523,6 +1529,7 @@ async function launchVerify(
         externalId,
         dir,
         path,
+        language,
         ...(device === 'phone' ? { width: PHONE_WIDTH } : {}),
       }).catch(() => null);
       if (!shot) continue;
@@ -1559,7 +1566,7 @@ async function launchVerify(
     .catch(() => ({ stdout: '' }));
   const journeys = journeysFile.stdout.trim()
     ? readJourneys(journeysFile.stdout)
-    : { journeys: [], problems: [] };
+    : { journeys: [], problems: [], lang: undefined };
   if (journeys.journeys.length) {
     captures.push(
       ...(await playJourneys(deps, {
@@ -1567,6 +1574,7 @@ async function launchVerify(
         dir,
         journeys: journeys.journeys,
         max: JOURNEY_SHOTS_MAX,
+        language: journeys.lang ?? language,
       }).catch(() => [])),
     );
   }
@@ -2310,13 +2318,14 @@ export async function resumeWorks(
       project_id: string;
       slug: string;
       agent: 'claude' | 'codex';
+      request: string;
       last_seq: number;
       prompt_rpc_id: number | null;
       bridge_url: string | null;
       bridge_sealed: string | null;
       duty: Duty | null;
     }>(
-      `select w.id, w.account_id, w.project_id, p.slug, w.agent, w.last_seq, w.prompt_rpc_id, w.duty,
+      `select w.id, w.account_id, w.project_id, p.slug, w.agent, w.request, w.last_seq, w.prompt_rpc_id, w.duty,
               s.bridge_url, s.bridge_sealed
        from works w join projects p on p.id = w.project_id
        left join sandboxes s on s.project_id = w.project_id
@@ -2342,6 +2351,7 @@ export async function resumeWorks(
       projectId: row.project_id,
       slug: row.slug,
       agent: row.agent,
+      language: languageOf(row.request),
       ...row.duty,
     };
     if (
@@ -2655,6 +2665,7 @@ export async function lookAt(
     externalId: session.work.externalId,
     dir: workDir(session.deps.host.base.home, session.work.slug),
     path,
+    ...(session.work.language ? { language: session.work.language } : {}),
     ...(phone ? { width: PHONE_WIDTH } : {}),
   }).catch(() => null);
   if (!shot)

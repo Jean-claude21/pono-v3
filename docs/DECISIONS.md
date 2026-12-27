@@ -1579,3 +1579,12 @@ demande. La maquette validée les dessine sur un seul écran.
 3. `PONO_SIGN_IN_LOGINS` nomme les comptes admis. Un compte refusé ne crée rien. Vide : tout le monde.
 4. La base de test est à part. Rien ne vient de la v2, et la production n'est pas touchée : la bascule reste la 034.
 5. La CI construit l'image et la démarre sur une base vide à chaque changement.
+
+## D-086 — Le vérificateur clique et lit comme la personne (2026-12-27, spec 060)
+
+1. Un clic cherche le nom exact, puis le mot entier, puis une partie du nom. Un texte de un ou deux caractères n'est jamais cherché dans un
+   autre mot.
+2. Le site est ouvert dans la langue de la demande ; `lang` dans le fichier des parcours l'emporte.
+3. Une carte qui reçoit un échec relit la spec avant de parler. Elle ne montre jamais une raison vide.
+4. Un « oui » répond en huit secondes au plus ; le démarrage continue derrière.
+5. Un outil refusé laisse dans le journal son nom et le code, jamais une valeur.

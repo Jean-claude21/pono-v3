@@ -79,6 +79,7 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
         busy: async () => false,
         start: async (_person, _slug, input, spec) => {
           n += 1;
+          if (opening) await opening;
           const id = `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
           works.set(id, {
             id,
@@ -194,6 +195,8 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
             pause: async () => undefined,
           },
           inbox: { db },
+          decideWithinMs: 300,
+          onRefused: (tool, code) => void refused.push(`${tool} ${code}`),
           // Stands for main.ts's privacy (spec 031), tested on its own in @pono/privacy.
           privacy: {
             link: async (who) => `${PUBLIC}/v1/data/link-of-${who.login}`,
@@ -278,6 +281,9 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
     ).json()) as { access_token: string; refresh_token: string };
     return { client, tokens };
   }
+  /** A sandbox slow to open, until the test lets it go; and the refusals main.ts would log (060). */
+  let opening: Promise<void> | null = null;
+  const refused: string[] = [];
   const privacyAsked: Record<string, unknown>[] = [];
   const mcp = (access: string | null, method: string, params?: unknown) =>
     app.request('/mcp', {
@@ -562,6 +568,35 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
     const denied = await call(other.tokens.access_token, 'project_status', { project: 'cafe' });
     expect(denied).toMatchObject({ isError: true });
     expect(denied.content[0]!.text).toContain('project_not_found');
+  });
+
+  it('answers a « yes » before a slow start, once, and tells each refusal (060: C5, C7, C8)', async () => {
+    const eve = await person('eve', 'slow');
+    const { tokens } = await connect(eve.cookie);
+    const spec = {
+      project: 'slow',
+      request: 'A contact page',
+      criteria: ['The page opens', 'It reads on a phone'],
+      tasks: ['Write the page'],
+    };
+    await call(tokens.access_token, 'propose_spec', spec);
+    let open = () => {};
+    opening = new Promise((r) => (open = r));
+    const before = works.size;
+    const yes = { project: 'slow', spec: '1', answer: 'yes' };
+    const kept = await call(tokens.access_token, 'decide', yes);
+    expect(kept.isError).toBeUndefined();
+    expect(kept.content[0]!.text).toContain("The person's word is kept");
+    expect(kept.structuredContent).toEqual({
+      decided: { number: '001', state: 'in_progress', gate: null },
+    });
+    refused.length = 0;
+    const again = await call(tokens.access_token, 'decide', yes);
+    expect(again.content[0]!.text).toBe('Pono refused: decision_not_allowed.');
+    expect(refused).toEqual(['decide decision_not_allowed']);
+    open();
+    opening = null;
+    await expect.poll(() => works.size).toBe(before + 1);
   });
 
   it('frames with methods: base and own ones, saved after a check (015: C4, C5)', async () => {
@@ -1077,7 +1112,9 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
       result: { tools: { name: string; _meta?: { ui?: { resourceUri: string } } }[] };
     };
     const screens = Object.fromEntries(
-      tools.result.tools.filter((x) => x._meta?.ui).map((x) => [x.name, x._meta!.ui!.resourceUri]),
+      tools.result.tools
+        .filter((x) => x._meta?.ui?.resourceUri)
+        .map((x) => [x.name, x._meta!.ui!.resourceUri]),
     );
     expect(screens).toEqual({
       board: 'ui://pono/board',

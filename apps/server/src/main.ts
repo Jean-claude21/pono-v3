@@ -1190,6 +1190,7 @@ const app = createApp(
               releases,
               signals,
               measures,
+              onRefused: (tool, code) => log.info('tool refused', { tool, code }),
               loops,
               goals,
               bells,
