@@ -14,6 +14,7 @@ export {
   namesProject,
   resources,
   resumeProject,
+  writeFrame,
   type Project,
   type ProjectResource,
   type ProjectsDeps,

@@ -19,6 +19,30 @@ phases:
   - title: Online
     exit: Legal pages, emails, payment if any, the application at its address.
     specs: [Legal pages, Emails, Payment, Address and launch]
+levels:
+  trial:
+    for: Show the main use, with made-up data and no account to create.
+    leaves_out: Nobody can sign up, and nothing is kept for a person.
+    phases:
+      - title: The main use to try
+        exit: A visitor goes through the main use with sample data, marked as a demo.
+        specs: [The main use with sample data]
+  launch:
+    for: Real people sign up, do the main things and find their data again.
+    leaves_out: Teams, an administration space and usage figures.
+  full:
+    for: The launch, then teams, administration and figures.
+    leaves_out: Nothing of what was said; each later phase is framed when it comes.
+    adds:
+      - title: Teams
+        exit: A person invites others, and each sees what their role allows.
+        specs: [Invitations, Roles in a team]
+      - title: Administration
+        exit: The owner finds an account and helps the person.
+        specs: [Administration space, Support requests]
+      - title: Grow
+        exit: The owner sees who comes back and what they use.
+        specs: [Usage figures, First steps for new people]
 requirements:
   - Each person only ever sees their own data; a test proves it.
   - Sign-up asks the password twice, shows a show/hide button and records the accepted terms.

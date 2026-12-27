@@ -198,6 +198,7 @@ outils rangés par rôle. Schéma : `pono-strategie/v3/usine-pono.html`. Les éc
 | 058 chat-cards        | dans le chat : tous les projets, la demande de l'agent, le but                   | ✅   |
 | 059 online-staging    | la version de test en ligne : une image, une base à part, porte fermée           | 🔨   |
 | 060 true-checks       | le vérificateur clique juste, la carte dit ce qui s’est passé                    | ✅   |
+| 061 framing-levels    | à quoi sert la version 1 : essai, lancement ou produit complet                   | ✅   |
 
 Fin de P5 : une usine partie d'un modèle, réglée par la personne, fait progresser une vraie application vers son but.
 

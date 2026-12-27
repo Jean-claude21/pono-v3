@@ -1,3 +1,4 @@
+import { PROJECT_LEVELS, type ProjectLevel } from '@pono/contracts';
 import { z } from 'zod';
 
 /** The steps of a creation, in order. A finished step is kept and never redone. */
@@ -63,6 +64,8 @@ export const NewProject = z.object({
   idea: z.string().trim().max(500).default(''),
   /** The id of a base method or of one of the person's own (spec 015). */
   method: z.string().trim().max(40).optional(),
+  /** What version 1 is for (spec 061). */
+  level: z.enum(PROJECT_LEVELS).optional(),
   brief: ProjectBrief.optional(),
   phases: z.array(PhaseInput).max(12).optional(),
   /** What the repository starts from (spec 023): Pono's application starter, or nothing. */
@@ -161,19 +164,38 @@ export function databaseContext(projectId: string, step: Step): string {
 
 /** The framing kept with the project until its files are written (spec 015, C7). */
 export interface ProjectFrame {
+  /** What version 1 is for (spec 061), with the method's words when there is one. */
+  level?: { id: ProjectLevel; for: string | null; leavesOut: string | null } | null;
   /** The method chosen, as it was when the project started: copied to `.pono/method.yaml`. */
   method: { id: string; label: string; text: string } | null;
   brief: ProjectBrief;
   phases: PhaseInput[];
 }
 
-/** `brief.md`: the idea, then each answer given; an answer left out writes no section. */
-export function briefText(idea: string, frame: ProjectFrame | null): string {
-  if (!frame)
-    return `# Brief\n\n## Idea\n\n${idea}\n\n## Scoping\n\nWritten with the person when the project is scoped.\n`;
+const LEVEL_NAME: Record<ProjectLevel, string> = {
+  trial: 'Trial: something to look at and try, with sample data marked as such.',
+  launch: 'Launch: real people use it.',
+  full: 'Full product: the launch, then what comes after it.',
+};
+
+/** What version 1 is for, for the agent: how far to go, never how careful to be. */
+function ambitionText(level: ProjectFrame['level']): string | undefined {
+  if (!level) return undefined;
+  return [
+    LEVEL_NAME[level.id],
+    ...(level.for ? [`- For: ${level.for}`] : []),
+    ...(level.leavesOut ? [`- Left out for now: ${level.leavesOut}`] : []),
+    '- Design, security and tests are the same at every level.',
+  ].join('\n');
+}
+
+const SCOPING = '## Scoping\n\nWritten with the person when the project is scoped.\n';
+
+/** The sections of the brief, in order; an answer left out has none. */
+function briefSections(frame: ProjectFrame): [string, string][] {
   const { brief } = frame;
-  const sections: [string, string | undefined][] = [
-    ['Idea', idea],
+  const all: [string, string | undefined][] = [
+    ['What version 1 is for', ambitionText(frame.level)],
     ['Method', frame.method?.label],
     ['For whom', brief.audience],
     ['Main uses', brief.uses?.length ? brief.uses.map((u) => `- ${u}`).join('\n') : undefined],
@@ -181,12 +203,38 @@ export function briefText(idea: string, frame: ProjectFrame | null): string {
     ['Tone and style', brief.tone],
     ['To avoid', brief.avoid],
   ];
+  return all.filter((s): s is [string, string] => Boolean(s[1]));
+}
+
+/**
+ * A brief already written, with the answers given since (spec 061): an answer takes the place of the
+ * section of its name, everything else stays as it is.
+ */
+export function mergeBrief(text: string, frame: ProjectFrame): string {
+  let next = text.replace(SCOPING, '').trimEnd();
+  for (const [title, body] of briefSections(frame)) {
+    const lines = next.split('\n');
+    const at = lines.findIndex((l) => l.trim().toLowerCase() === `## ${title.toLowerCase()}`);
+    if (at < 0) {
+      next = `${next}\n\n## ${title}\n\n${body}`;
+      continue;
+    }
+    const after = lines.findIndex((l, i) => i > at && /^#{1,2} /.test(l));
+    const rest = after < 0 ? [] : ['', ...lines.slice(after)];
+    next = [...lines.slice(0, at + 1), '', body, ...rest].join('\n');
+  }
+  return `${next.trimStart()}\n`;
+}
+
+/** `brief.md`: the idea, then each answer given; an answer left out writes no section. */
+export function briefText(idea: string, frame: ProjectFrame | null): string {
+  if (!frame) return `# Brief\n\n## Idea\n\n${idea}\n\n${SCOPING}`;
   return [
     '# Brief',
     '',
-    ...sections
+    ...[['Idea', idea] as const, ...briefSections(frame)]
       .filter(([, text]) => text)
-      .flatMap(([title, text]) => [`## ${title}`, '', text!, '']),
+      .flatMap(([title, text]) => [`## ${title}`, '', text, '']),
   ].join('\n');
 }
 

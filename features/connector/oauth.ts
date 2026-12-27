@@ -273,7 +273,8 @@ export async function connectedAssistants(
   db: Database,
   accountId: string,
 ): Promise<ConnectedAssistant[]> {
-  return withAccount(db, accountId, async (c) => {
+  // The clients' names are Pono's own table, closed to every account: the grant names its owner.
+  return withSystem(db, async (c) => {
     const found = await c.query<{
       id: string;
       name: string;

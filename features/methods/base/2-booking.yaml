@@ -19,6 +19,30 @@ phases:
   - title: Online
     exit: Legal pages, the site at its address, the first real bookings.
     specs: [Legal pages, Address and launch]
+levels:
+  trial:
+    for: Show how booking would feel, with made-up services and times.
+    leaves_out: Nobody receives the bookings yet, and nothing is sent.
+    phases:
+      - title: A booking to try
+        exit: A visitor picks a made-up service and a time, and sees a confirmation marked as a demo.
+        specs: [Services and a demo booking]
+  launch:
+    for: Real people book, and the owner follows the bookings.
+    leaves_out: Online payment, customer accounts and figures.
+  full:
+    for: The launch, then payment, customer accounts and figures.
+    leaves_out: Nothing of what was said; each later phase is framed when it comes.
+    adds:
+      - title: Payment
+        exit: A deposit or the full price is paid when booking, and paid back by the agreed rule.
+        specs: [Deposit or payment, Refund on cancellation]
+      - title: Regular customers
+        exit: A customer finds and changes their bookings.
+        specs: [Customer accounts, Booking history]
+      - title: Follow-up
+        exit: The owner sees how full the days are and what is cancelled.
+        specs: [Owner figures]
 requirements:
   - Two people can never book the same time.
 spec:

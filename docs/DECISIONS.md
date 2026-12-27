@@ -1588,3 +1588,12 @@ demande. La maquette validée les dessine sur un seul écran.
 3. Une carte qui reçoit un échec relit la spec avant de parler. Elle ne montre jamais une raison vide.
 4. Un « oui » répond en huit secondes au plus ; le démarrage continue derrière.
 5. Un outil refusé laisse dans le journal son nom et le code, jamais une valeur.
+
+## D-087 — D'abord : à quoi sert la version 1 (2026-12-27, spec 061)
+
+1. Trois niveaux : essai, lancement (conseillé par défaut), produit complet. Ils changent l'étendue du plan, jamais le soin.
+2. Les niveaux sont des données de la méthode. Une méthode qui n'en dit rien garde ses phases.
+3. Pono conseille et ne retient rien : une spec sans plan est acceptée, l'assistant propose une fois de cadrer.
+4. Un projet existant se cadre ou va plus loin avec `plan_project`. Les phases manquantes s'ajoutent à la fin ; un plan illisible n'est
+   jamais écrasé.
+5. La console garde le niveau dans le brief. Les phases s'écrivent avec l'assistant, dans la langue de la personne.

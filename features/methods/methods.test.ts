@@ -8,6 +8,7 @@ import {
   baseMethods,
   effectiveMethod,
   findMethod,
+  levelOf,
   listMethods,
   METHODS_MIGRATIONS,
   readMethod,
@@ -79,6 +80,46 @@ describe('methods as data (015)', () => {
       for (const q of method.questions) expect(all).not.toContain(q);
       for (const p of method.phases) expect(all).not.toContain(p.exit ?? '§');
     }
+  });
+});
+
+describe('what version 1 is for (061)', () => {
+  const titles = (method: Parameters<typeof levelOf>[0], level: 'trial' | 'launch' | 'full') =>
+    levelOf(method, level).phases.map((p) => p.title);
+
+  it('every base method has three levels, each with its use and what it leaves out (C1, C2)', () => {
+    for (const { method } of baseMethods()) {
+      for (const level of ['trial', 'launch', 'full'] as const) {
+        expect(levelOf(method, level).for, `${method.id} ${level}`).toBeTruthy();
+        expect(levelOf(method, level).leavesOut, `${method.id} ${level}`).toBeTruthy();
+      }
+      const launch = titles(method, 'launch');
+      expect(titles(method, 'trial')).toHaveLength(1);
+      expect(launch).toEqual(method.phases.map((p) => p.title));
+      expect(titles(method, 'full').slice(0, launch.length)).toEqual(launch);
+      expect(titles(method, 'full').length).toBeGreaterThan(launch.length);
+      // Going further adds the launch after the trial: no title is shared, no phase is lost.
+      expect(launch).not.toContain(titles(method, 'trial')[0]);
+    }
+  });
+
+  it('reads a method without levels, and says a wrong one in a sentence (C3)', () => {
+    const head = 'version: 1\nid: a\nlabel: A\nphases: [{ title: One }, { title: Two }]\n';
+    const { method, problems } = readMethod(head);
+    expect(problems).toEqual([]);
+    expect(titles(method!, 'trial')).toEqual(['One']);
+    expect(titles(method!, 'launch')).toEqual(['One', 'Two']);
+    expect(titles(method!, 'full')).toEqual(['One', 'Two']);
+    expect(readMethod(`${head}levels: { big: { for: x, leaves_out: y } }\n`).problems).toEqual([
+      'field levels: trial, launch or full',
+    ]);
+    expect(readMethod(`${head}levels: { trial: { for: x } }\n`).problems[0]).toContain(
+      'field levels, field trial, field leaves_out',
+    );
+    expect(
+      readMethod(`${head}levels: { full: { for: x, leaves_out: y, adds: [{ title: two }] } }\n`)
+        .problems,
+    ).toEqual(['The phase « two » is written twice in the level full.']);
   });
 });
 

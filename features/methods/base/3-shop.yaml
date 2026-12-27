@@ -11,14 +11,38 @@ questions:
   - How will you know it works (one or two signs)?
 phases:
   - title: The catalogue
-    exit: Products with photos, prices and options, found by category.
-    specs: [Product pages, Categories and search]
-  - title: Order and payment
-    exit: A customer orders and pays; the owner sees and follows the order.
-    specs: [Cart and order, Payment, Orders for the owner]
+    exit: Products with photos, prices and options, found by category; the owner updates them.
+    specs: [Product pages, Categories and search, Products managed by the owner]
+  - title: Orders
+    exit: A customer orders and knows how to pay; the owner sees and follows each order.
+    specs: [Cart and order, Orders for the owner, How the customer pays]
   - title: Online
     exit: Legal pages and sales terms, emails sent, the shop at its address.
     specs: [Legal pages and sales terms, Order emails, Address and launch]
+levels:
+  trial:
+    for: Show the idea, with made-up products.
+    leaves_out: The owner cannot sell yet; nobody receives the orders.
+    phases:
+      - title: A shop to try
+        exit: A visitor browses made-up products and goes through a demo order, marked as such.
+        specs: [Catalogue with sample products, Demo cart and order]
+  launch:
+    for: Real customers order, and the owner sees and follows each order.
+    leaves_out: Customer accounts, promotions and sales figures.
+  full:
+    for: The launch, then online payment, customer accounts and figures.
+    leaves_out: Nothing of what was said; each later phase is framed when it comes.
+    adds:
+      - title: Online payment
+        exit: The customer pays on the site, and the owner can pay back.
+        specs: [Online payment, Refunds]
+      - title: Regular customers
+        exit: A customer finds their orders and addresses again.
+        specs: [Customer accounts, Order history]
+      - title: Grow
+        exit: The owner sees what sells and can run a promotion.
+        specs: [Sales figures, Promotions]
 requirements:
   - Prices and totals are computed on the server, never trusted from the browser.
 spec:
