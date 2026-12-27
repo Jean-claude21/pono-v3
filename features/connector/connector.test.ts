@@ -420,7 +420,8 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
     // name of an assistant is kept in a table no account reads (061).
     const url = new URL(test.url);
     url.username = 'assistants_probe';
-    await db.query('create role assistants_probe login');
+    url.password = randomBytes(12).toString('hex');
+    await db.query(`create role assistants_probe login password '${url.password}'`);
     await db.query('grant select on all tables in schema public to assistants_probe');
     const online = createDatabase(url.toString());
     try {
