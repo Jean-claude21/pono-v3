@@ -3,6 +3,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { Icon } from '@pono/design';
 import type {
   ImportableResponse,
+  ProjectLevel,
   ProjectSheetResponse,
   StackResponse,
   ToolsResponse,
@@ -240,10 +241,18 @@ function ImportForm({ tools, stack }: Readonly<Means>) {
   );
 }
 
+/** What version 1 is for (spec 061): how far the plan goes. */
+const LEVELS: { id: ProjectLevel; name: () => string; detail: () => string }[] = [
+  { id: 'trial', name: m.level_trial, detail: m.level_trial_detail },
+  { id: 'launch', name: m.level_launch, detail: m.level_launch_detail },
+  { id: 'full', name: m.level_full, detail: m.level_full_detail },
+];
+
 function CreateForm({ tools, stack }: Readonly<Means>) {
   const [database, setDatabase] = useDatabase(stack);
   const [name, setName] = useState('');
   const [idea, setIdea] = useState('');
+  const [level, setLevel] = useState<ProjectLevel>('launch');
   const [starter, setStarter] = useState<'app' | 'none'>('app');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -263,6 +272,7 @@ function CreateForm({ tools, stack }: Readonly<Means>) {
     const response = await sendJson('POST', '/v1/projects', {
       name,
       idea,
+      level,
       starter,
       database,
     }).catch(() => null);
@@ -298,6 +308,28 @@ function CreateForm({ tools, stack }: Readonly<Means>) {
             maxLength={500}
           />
         </div>
+        <fieldset className="imp">
+          <legend>{m.level_choose()}</legend>
+          <div className="imp-list">
+            {LEVELS.map(({ id, name, detail }) => (
+              <label key={id} className={level === id ? 'imp-r on' : 'imp-r'}>
+                <input
+                  type="radio"
+                  name="level"
+                  value={id}
+                  checked={level === id}
+                  onChange={() => setLevel(id)}
+                />
+                <span className="imp-t">
+                  <b>{name()}</b>
+                  {id === 'launch' ? <small>{m.starter_recommended()}</small> : null}
+                </span>
+                <span className="imp-d">{detail()}</span>
+              </label>
+            ))}
+          </div>
+          <p className="st-note">{m.level_note()}</p>
+        </fieldset>
         <fieldset className="imp">
           <legend>{m.starter_choose()}</legend>
           <div className="imp-list">

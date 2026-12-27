@@ -161,6 +161,7 @@ function render(d){
     app.append(listSec(t('screen_criteria'),d.spec.criteria&&d.spec.criteria.length?d.spec.criteria:[t('screen_none')]));
     app.append(listSec(t('screen_tasks'),d.spec.tasks&&d.spec.tasks.length?d.spec.tasks:[t('screen_none')]));
     if(d.gaps&&d.gaps.length)app.append(listSec(t('screen_gaps'),d.gaps));
+    if(d.unframed)app.append(el('p','sec note',t('screen_unframed')));
   }
   if(d.plan)app.append(band(d.plan));
   const steps=el('div','sec');steps.append(el('h2',null,t('screen_steps')));

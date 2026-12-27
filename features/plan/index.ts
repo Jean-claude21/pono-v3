@@ -20,4 +20,4 @@ export {
   type CalendarWords,
   type SpecFact,
 } from './domain-roadmap.ts';
-export { planFiles, readPlan, readYaml, type PlanFiles } from './read.ts';
+export { addPhases, planFiles, readPlan, readYaml, type PlanFiles } from './read.ts';

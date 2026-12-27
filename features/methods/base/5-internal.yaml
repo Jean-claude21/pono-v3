@@ -19,6 +19,27 @@ phases:
   - title: Follow-up
     exit: The figures that matter, and exports.
     specs: [Dashboard, Exports]
+levels:
+  trial:
+    for: Show a day of work to the team, with made-up records.
+    leaves_out: No accounts, and the real data is not there.
+    phases:
+      - title: A day of work to try
+        exit: The main records are created, found and updated with sample data.
+        specs: [The main records with sample data]
+  launch:
+    for: The team works in it every day with its real data.
+    leaves_out: Approvals, alerts and links with other tools.
+  full:
+    for: The launch, then approvals, alerts and links with the other tools.
+    leaves_out: Nothing of what was said; each later phase is framed when it comes.
+    adds:
+      - title: The rules of the team
+        exit: What needs a second person waits for them, and every change is traced.
+        specs: [Approvals, History of changes]
+      - title: Connected
+        exit: People are told what waits for them, and the other tools receive the data.
+        specs: [Alerts, Links with other tools]
 requirements:
   - Every change to a record says who made it and when.
 spec:

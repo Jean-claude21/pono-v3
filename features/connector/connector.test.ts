@@ -25,6 +25,7 @@ import {
 } from '@pono/platform';
 import { createTestDatabase, type TestDatabase } from '@pono/testing';
 import { CONNECTOR_MIGRATIONS, connectorRoutes } from './index.ts';
+import { connectedAssistants } from './oauth.ts';
 
 const adminUrl = process.env.PONO_TEST_DATABASE_URL;
 const PUBLIC = 'https://console.test';
@@ -37,6 +38,8 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
   /** The test release the load is tried on, and a clock of its own. */
   let testAddress: string | null = null;
   let loadClock = 0;
+  /** The visitors of a load trial wait here: the trial cannot end before its first answer is read. */
+  let visitorsWait: Promise<void> = Promise.resolve();
   let app: Hono;
   let secrets: SecretsDeps;
   let tools: ToolsDeps;
@@ -192,7 +195,7 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
             level: async () => 'off',
             propose: async () => ({ id: '' }),
             now: () => (loadClock += 10),
-            pause: async () => undefined,
+            pause: () => visitorsWait,
           },
           inbox: { db },
           decideWithinMs: 300,
@@ -415,6 +418,23 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
     };
     expect(list.url).toBe(`${PUBLIC}/mcp`);
     expect(list.assistants.map((a) => a.name)).toEqual(['ChatGPT']);
+    // Online, the server's role obeys the isolation of accounts, unlike the one of these tests: the
+    // name of an assistant is kept in a table no account reads (061).
+    const url = new URL(test.url);
+    url.username = 'assistants_probe';
+    url.password = randomBytes(12).toString('hex');
+    await db.query(`create role assistants_probe login password '${url.password}'`);
+    await db.query('grant select on all tables in schema public to assistants_probe');
+    const online = createDatabase(url.toString());
+    try {
+      const mine = await connectedAssistants(online, ben.account.id);
+      expect(mine.map((a) => a.name)).toEqual(['ChatGPT']);
+      const other = await person('bob');
+      expect(await connectedAssistants(online, other.account.id)).toEqual([]);
+    } finally {
+      await online.end();
+      await db.query('drop owned by assistants_probe; drop role assistants_probe');
+    }
     await console_(ben.cookie, `/v1/assistants/${list.assistants[0]!.id}/revoke`, {});
     expect((await mcp(tokens.access_token, 'tools/list')).status).toBe(401);
   });
@@ -436,6 +456,7 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
       'frame_project',
       'save_method',
       'start_project',
+      'plan_project',
       'delete_project',
       'handover',
       'choose_tool',
@@ -608,9 +629,9 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
     const shop = (await call(tokens.access_token, 'frame_project', { method: 'shop' })).content[0]!
       .text!;
     expect(shop).toContain('Questions (only those the idea leaves open):');
-    expect(shop).toContain('1. The catalogue:');
+    expect(shop).toContain('  1. The catalogue:');
     expect(shop).toContain('Requirements the agent will follow:');
-    expect(shop).toContain('call start_project with name, idea, method, brief and phases');
+    expect(shop).toContain('call start_project with name, idea, method, level, brief and phases');
 
     const refused = (
       await call(tokens.access_token, 'save_method', {
@@ -802,8 +823,13 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
     expect(await say({ run: true })).toContain('Not done: there is no test release yet');
     expect(await say({ visitors: 7 })).toContain('10, 25, 50 or 100');
     testAddress = 'https://test.gym.test';
+    let arrive = () => {};
+    visitorsWait = new Promise((r) => (arrive = r));
     expect(await say({ visitors: 50, run: true })).toMatch(/50 visitors[^]*trial is going on/);
-    expect(await say({})).toMatch(/holds 100 or more visitors at once\. Pages: \/, \/menu/);
+    arrive();
+    await expect
+      .poll(() => say({}), { timeout: 5000 })
+      .toMatch(/holds 100 or more visitors at once\. Pages: \/, \/menu/);
     const other = await person('ned', 'club');
     const theirs = await connect(other.cookie);
     expect(

@@ -7,7 +7,7 @@ import {
   type Scoped,
   type Vault,
 } from '@pono/platform';
-import { findMethod } from '@pono/methods';
+import { findMethod, levelOf } from '@pono/methods';
 import { starterFiles } from '@pono/starters';
 import {
   BRANCHES,
@@ -289,22 +289,72 @@ async function frameOf(
   accountId: string,
   input: NewProject,
 ): Promise<ProjectFrame | null> {
-  if (!input.method && !input.brief && !input.phases) return null;
+  if (!input.method && !input.brief && !input.phases && !input.level) return null;
   const known = input.method ? await findMethod(db, accountId, input.method) : null;
   if (input.method && !known) throw new AppError('method_not_found', 404);
   const method = known?.method;
+  const plan = method ? levelOf(method, input.level ?? 'launch') : null;
   return {
+    ...(input.level
+      ? {
+          level: {
+            id: input.level,
+            for: plan?.for ?? null,
+            leavesOut: plan?.leavesOut ?? null,
+          },
+        }
+      : {}),
     method: method ? { id: method.id, label: method.label, text: known.text } : null,
     brief: input.brief ?? {},
     phases:
       input.phases ??
-      method?.phases.map((p) => ({
+      plan?.phases.map((p) => ({
         title: p.title,
         ...(p.exit ? { exit: p.exit } : {}),
         specs: [...p.specs],
       })) ??
       [],
   };
+}
+
+/**
+ * Writes the framing of a project that already exists (spec 061): its files on `staging` in one
+ * commit, and the framing Pono keeps. Files left as they were add no commit.
+ */
+export async function writeFrame(
+  deps: ProjectsDeps,
+  person: Person,
+  slug: string,
+  frame: ProjectFrame,
+  files: { path: string; content: string }[],
+): Promise<void> {
+  const project = await findProject(deps.db, person.id, slug);
+  if (project.state !== 'ready') throw new AppError('project_not_ready', 409);
+  const repository = (await resources(deps.db, person.id, project.id)).find(
+    (r) => r.step === 'repository',
+  )?.externalId;
+  if (!repository) throw new AppError('project_not_ready', 409);
+  if (files.length)
+    await deps.repositories.addFiles(
+      await deps.repositoryToken(person.id),
+      repository,
+      'staging',
+      files,
+      'Frame the project: brief and plan',
+    );
+  await withAccount(deps.db, person.id, async (c) => {
+    await c.query('update projects set frame = $2, updated_at = now() where id = $1', [
+      project.id,
+      JSON.stringify(frame),
+    ]);
+    await recordJournal(c, {
+      accountId: person.id,
+      actor: person.login,
+      kind: 'project.framed',
+      subject: slug,
+      data: { level: frame.level?.id ?? null, phases: frame.phases.length },
+    });
+  });
 }
 
 /** Runs the steps left after a failure; finished ones are not redone. */
