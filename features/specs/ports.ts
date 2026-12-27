@@ -200,6 +200,8 @@ export interface SpecWork {
     prUrl?: string;
     /** Why Pono refused to push the agent's work (a secret, a CI file, the size). */
     refusals?: { rule: string; path?: string; kind?: string; bytes?: number }[];
+    /** The criteria the agent wrote in its spec.md (spec 062). */
+    criteria?: string[];
   } | null;
   createdAt: Date;
   endedAt: Date | null;

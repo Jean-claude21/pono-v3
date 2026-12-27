@@ -417,7 +417,7 @@ export type ModelRefusal = { kind: 'quota'; resetsAt: Date | null } | { kind: 't
 
 /** What the agent writes down for a spec (spec 017): the spec and its tasks, ticked as it goes. */
 export function specFilesNote(branch: string): string {
-  return `Write the spec down in specs/${branch}/spec.md (the request, the acceptance criteria) and its tasks in specs/${branch}/tasks.md as a checklist ("- [ ] task"). Tick a task ("- [x] task") only when it is done and checked, in the same commit; leave it unticked when you could not do or check it, and say why in your summary. Keep both files short.`;
+  return `Write the spec down in specs/${branch}/spec.md (the request, then the acceptance criteria as a list under a heading "Criteria" or "Critères", 2 to 6 when none was given, each one checkable on screen) and its tasks in specs/${branch}/tasks.md as a checklist ("- [ ] task"). Tick a task ("- [x] task") only when it is done and checked, in the same commit; leave it unticked when you could not do or check it, and say why in your summary. Keep both files short.`;
 }
 
 /**
@@ -550,6 +550,35 @@ export function taskCount(text: string): { done: number; total: number } {
   return { done, total };
 }
 
+/**
+ * The acceptance criteria the agent wrote in its spec.md (spec 062), in either language: the list
+ * under the heading that names them. A line that goes on under its item belongs to it.
+ */
+export function criteriaIn(text: string): string[] {
+  const found: string[] = [];
+  let inside = false;
+  let open = false;
+  for (const line of text.split(/\r?\n/)) {
+    const heading = /^#{1,6}\s+(.*)$/.exec(line);
+    if (heading) {
+      inside = /crit(?:è|e\u0300|e)r/i.test(heading[1]!);
+      open = false;
+      continue;
+    }
+    if (!inside) continue;
+    const item = /^(\s*)(?:[-*]|\d+[.)])\s+(?:\[[ xX]\]\s+)?(\S.*)$/.exec(line);
+    if (item && item[1]!.length < 2) {
+      found.push(item[2]!.trim());
+      open = true;
+    } else if (open && line.trim()) found[found.length - 1] += ` ${line.trim()}`;
+    else open = false;
+  }
+  return found
+    .map((c) => c.replace(/\*\*/g, '').slice(0, 300).trim())
+    .filter((c) => c.length >= 3)
+    .slice(0, 20);
+}
+
 /** The width of a phone, for the captures (spec 018). */
 export const PHONE_WIDTH = 390;
 
@@ -623,7 +652,7 @@ export const clearSkillsCommand = (skillsDir: string | undefined): string =>
 
 /** What the agent is told when Pono gives it the look tool (spec 018). */
 export const LOOK_NOTE =
-  'Pono gives you a look tool: it photographs your application at a path (desktop or phone) and shows you the image. Look at each page you changed, on desktop and phone, fix what you see, and look again before you finish.';
+  'Pono gives you a look tool: it photographs your application at a path (desktop or phone) and shows you the image. Look at each page you changed, on desktop and phone, fix what you see, and look again before you finish. It starts the application itself: you do not need a server of your own.';
 
 /** The readings at the tools the person linked (spec 038f). */
 export const outsideNote = (names: readonly string[]): string =>

@@ -59,6 +59,7 @@ import {
   type VerdictReading,
   type WorkState,
   specFilesNote,
+  criteriaIn,
   taskCount,
   checkJourneys,
   mendJourneys,
@@ -87,6 +88,7 @@ import {
   BRANCH_ENV_FILE,
   photograph,
   playJourneys,
+  previewLog,
   startPreview,
   writeEnvFile,
 } from './previews.ts';
@@ -152,6 +154,8 @@ export type Delivered =
         preview: number | null;
         tasks?: { done: number; total: number };
       };
+      /** The criteria the agent wrote in its spec.md (spec 062). */
+      criteria?: string[];
     };
 
 export interface WorkItem {
@@ -704,6 +708,9 @@ export async function deliver(
       const tasksPath = `specs/${row.branch}/tasks.md`;
       const tasksText = (await filesAt(mirror, back.sha, [tasksPath]))[tasksPath];
       const tasks = tasksText ? taskCount(tasksText) : null;
+      const specPath = `specs/${row.branch}/spec.md`;
+      const specText = (await filesAt(mirror, back.sha, [specPath]))[specPath];
+      const criteria = specText ? criteriaIn(specText) : [];
       // Journeys that do not read are never played: said in the pull request, not only kept (038).
       const journeysFile = journeysPath(row.branch);
       const journeysText = (await filesAt(mirror, back.sha, [journeysFile]))[journeysFile];
@@ -777,6 +784,7 @@ export async function deliver(
         prUrl: pr.url,
         commits: back.commits,
         facts,
+        ...(criteria.length ? { criteria } : {}),
       };
     }
   } catch (error) {
@@ -1301,7 +1309,7 @@ async function launchWork(
               ? [`Its tasks: ${options.spec.tasks.map((t, i) => `(${i + 1}) ${t}`).join(' ')}`]
               : []),
             ...(branch ? [specFilesNote(branch)] : []),
-            ...(branch && options.spec.criteria.length ? [journeysNote(branch)] : []),
+            ...(branch ? [journeysNote(branch)] : []),
           ]
         : []),
       ...(branch
@@ -2668,10 +2676,12 @@ export async function lookAt(
     ...(session.work.language ? { language: session.work.language } : {}),
     ...(phone ? { width: PHONE_WIDTH } : {}),
   }).catch(() => null);
-  if (!shot)
+  if (!shot) {
+    const log = await previewLog(session.deps, session.work.externalId);
     return {
-      text: 'The application does not answer on its preview port: start it as the project does, then look again.',
+      text: `Pono started the application and it does not answer.${log ? ` Its last lines:\n${log}` : ''}\nFix the cause, then look again.`,
     };
+  }
   // Kept for the separate verifier: it will look at the pages the agent looked at.
   await withSystem(session.deps.db, (c) =>
     c.query(

@@ -20,14 +20,11 @@ import { isLive, workProblem } from '@/works/labels.ts';
 import { Shots } from '@/works/Shots.tsx';
 import { shotsOf, useWork } from '@/works/useWork.ts';
 import { CardState, cardTitle } from './Board.tsx';
+import { ChecksNote } from './ChecksNote.tsx';
 import { Code } from './Code.tsx';
 import { FROM_LABEL, moment, startText, stepText, type Card } from './labels.ts';
 import { Log } from './Log.tsx';
-
-const read = async <T,>(path: string): Promise<T | null> => {
-  const response = await fetch(path, { credentials: 'same-origin' }).catch(() => null);
-  return response?.ok ? ((await response.json().catch(() => null)) as T | null) : null;
-};
+import { read } from './read.ts';
 
 export const Row = ({ name, children }: Readonly<{ name: string; children: ReactNode }>) => (
   <div>
@@ -375,6 +372,7 @@ function SpecPanel({ card, onClose, onChanged }: Readonly<PanelProps>) {
           ) : null}
           {spec.failure ? <Problem text={specFailure(spec.failure)} /> : null}
           {said ? <p className="msg">{said}</p> : null}
+          {spec.state === 'to_review' ? <ChecksNote id={id} version={spec.updatedAt} /> : null}
           {live ? (
             <p className="st-note">
               {spec.askWaiting ? m.board_pause_asked() : m.board_pause_note()}

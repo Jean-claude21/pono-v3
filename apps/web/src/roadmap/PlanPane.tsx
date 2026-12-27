@@ -1,4 +1,5 @@
 import * as m from '@/paraglide/messages.js';
+import { FrameFirst } from './FrameFirst.tsx';
 import { asView, type View } from './labels.ts';
 import type { RoadmapRead } from './useRoadmap.ts';
 import {
@@ -45,6 +46,7 @@ export function PlanPane({
       </div>
       {map ? <DecisionBanner slug={slug} map={map} /> : null}
       {!map ? <p className="rm-empty">{m.roadmap_broken()}</p> : null}
+      {map && !map.phases.length ? <FrameFirst slug={slug} /> : null}
       <Problems problems={read.problems} />
       <div id="rm-view" role="tabpanel" aria-labelledby={`rm-tab-${view}`} className="rm-view">
         {!map || view === 'text' ? (
