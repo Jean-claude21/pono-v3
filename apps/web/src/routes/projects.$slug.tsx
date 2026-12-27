@@ -21,6 +21,7 @@ import { STATE_LABEL, stateClass } from '@/projects/labels.ts';
 import { Overview } from '@/projects/Overview.tsx';
 import { OwnsCard } from '@/projects/OwnsCard.tsx';
 import { PhotosCard } from '@/projects/PhotosCard.tsx';
+import { AgentSignIn } from '@/projects/AgentSignIn.tsx';
 import { SandboxCard } from '@/projects/SandboxCard.tsx';
 import { SecretsCard } from '@/projects/SecretsCard.tsx';
 import { StepsCard } from '@/projects/StepsCard.tsx';
@@ -308,6 +309,7 @@ function ProjectSheet() {
         </Pane>
         <Pane on={tool === 'owns'}>
           <div className="g-2">
+            <AgentSignIn slug={slug} on={tab === 'tools' && tool === 'owns'} />
             <OwnsCard project={project} steps={steps} />
             <SandboxCard slug={slug} initial={sandbox} />
           </div>

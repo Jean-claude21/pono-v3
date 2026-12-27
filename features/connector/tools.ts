@@ -189,7 +189,8 @@ const BELL_REFUSAL: Record<string, string> = {
   too_many_bells: 'the project has as many bells as it can (20)',
   not_found: 'no bell or arrival of that id here',
   arrival_settled: 'this one is settled already',
-  agent_not_connected: 'the person must connect an agent in the console first',
+  agent_not_connected:
+    'the person must sign in to an agent first: in the console, open the project, Tools and skills, view "Code, databases and sandbox"',
 };
 const loopRefusal = (error: unknown) =>
   error instanceof AppError ? LOOP_REFUSALS[error.code] : undefined;

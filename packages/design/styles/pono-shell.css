@@ -110,6 +110,9 @@
   padding-left: 26px;
   counter-increment: step;
 }
+.agent-steps li > .btn {
+  align-self: flex-start;
+}
 .agent-steps li::before {
   content: counter(step);
   position: absolute;
