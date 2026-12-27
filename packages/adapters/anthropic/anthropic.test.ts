@@ -82,4 +82,18 @@ describe('Claude Code runtime (C2, C6)', () => {
     expect(runtime.refusal(429, new Headers())).toBeNull(); // a short rate limit: the agent retries
     expect(runtime.refusal(200, spent)).toBeNull();
   });
+
+  it('reads two facts only from the sign-in status (063)', () => {
+    const { signIn } = claudeCodeRuntime();
+    expect(
+      signIn.readStatus(
+        '{"loggedIn":true,"email":"ada@example.org","loginExpiresAt":"2027-06-01T00:00:00.000Z"}',
+      ),
+    ).toEqual({ signedIn: true, endsAt: new Date('2027-06-01T00:00:00.000Z') });
+    // The answer seen in a real sandbox before any sign-in.
+    expect(
+      signIn.readStatus('{"loggedIn":false,"authMethod":"none","loginExpiresAt":null}'),
+    ).toEqual({ signedIn: false, endsAt: null });
+    expect(signIn.readStatus('no-program')).toEqual({ signedIn: false, endsAt: null });
+  });
 });

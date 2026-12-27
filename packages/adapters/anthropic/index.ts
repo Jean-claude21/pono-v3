@@ -38,6 +38,34 @@ export function claudeCodeRuntime(options: { fetch?: Fetch } = {}) {
     adapter: 'claude-agent-acp',
     modelPaths: ['/v1/messages', '/v1/messages/count_tokens'],
     mode: 'acceptEdits',
+    /**
+     * The person signs in to the unmodified program inside the sandbox (spec 063). Hosts: the
+     * model and the token exchange, as the provider's network page lists them; the sign-in page
+     * itself opens in the person's own browser.
+     */
+    signIn: {
+      program: '~/pono/node_modules/@anthropic-ai/claude-agent-sdk-linux-*/claude',
+      start: ['auth', 'login', '--claudeai'],
+      status: ['auth', 'status'],
+      end: ['auth', 'logout'],
+      linkHosts: ['claude.ai', 'claude.com', 'platform.claude.com'],
+      network: ['api.anthropic.com', 'platform.claude.com'],
+      readStatus(stdout: string) {
+        try {
+          const said = JSON.parse(stdout) as { loggedIn?: unknown; loginExpiresAt?: unknown };
+          const ends = said.loginExpiresAt ? new Date(said.loginExpiresAt as string) : null;
+          return {
+            signedIn: said.loggedIn === true,
+            endsAt: ends && !Number.isNaN(ends.getTime()) ? ends : null,
+          };
+        } catch {
+          return { signedIn: false, endsAt: null };
+        }
+      },
+      environment(): Record<string, string> {
+        return { CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', DISABLE_AUTOUPDATER: '1' };
+      },
+    },
     skillsDir: '.claude/skills',
     files(): { path: string; content: string }[] {
       return [];

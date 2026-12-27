@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { agentStatuses, openConnection } from '@pono/keys';
+import { agentStatuses } from '@pono/keys';
 import {
   AGENT_NOTE,
   PLAN_FILES,
@@ -36,7 +36,8 @@ import {
 } from '@pono/contracts';
 import { findProject, type Project } from '@pono/projects';
 import { AppError, recordJournal, withAccount, withSystem, type Database } from '@pono/platform';
-import { issuePass, openSandbox, previewSandbox, sandboxOf, type WorkDeps } from './application.ts';
+import { agentAccess, mayWork, signedInAgents, signInHosts } from './agent-access.ts';
+import { openSandbox, previewSandbox, sandboxOf, type WorkDeps } from './application.ts';
 import {
   afterRefusal,
   agentEnvironment,
@@ -1060,6 +1061,7 @@ async function prepareFolder(
     ...PACKAGE_REGISTRIES,
     ...(database ? [database.host] : []),
     ...app.hosts,
+    ...(await signInHosts(deps, person, project.slug)),
   ]);
   if (network.join(',') !== sandbox.network.join(',')) {
     await deps.host.setNetwork(sandbox.externalId, network);
@@ -1184,9 +1186,7 @@ export async function startWork(
   const runtime = deps.runtimes.find((r) => r.agent === agent);
   if (!runtime) throw new AppError('agent_unavailable', 409);
   const project = await findProject(deps.db, person.id, slug);
-  if (!(await openConnection(deps.db, deps.vault, person.id, agent).catch(() => null))) {
-    throw new AppError('agent_not_connected', 409);
-  }
+  if (!(await mayWork(deps, person, slug, agent))) throw new AppError('agent_not_connected', 409);
   return oneAtATime(project.id, () => launchWork(deps, person, project, runtime, prompt, options));
 }
 
@@ -1227,7 +1227,7 @@ async function launchWork(
     ? await deps.skills(person.id, project.id, quality.skills)
     : proposedSkills(quality.skills);
   await deps.host.run(sandbox.externalId, clearSkillsCommand(runtime.skillsDir), 30_000);
-  const { pass, environment } = await issuePass(deps, person, slug, agent);
+  const { pass, environment } = await agentAccess(deps, person, slug, agent, sandbox.externalId);
   const health = await deps.bridge.health(bridge.url);
   const since = health?.seq ?? 0;
   const id = await withAccount(deps.db, person.id, async (c) => {
@@ -1589,7 +1589,7 @@ async function launchVerify(
   const bridge = await ensureBridge(deps, project, externalId);
   const verifyDir = `${deps.host.base.home}/verify`;
   await deps.host.run(externalId, `rm -rf ${verifyDir} && mkdir -p ${verifyDir}`, 20_000);
-  const { environment } = await issuePass(deps, person, input.slug, last.agent);
+  const { environment } = await agentAccess(deps, person, input.slug, last.agent, externalId);
   const health = await deps.bridge.health(bridge.url);
   const since = health?.seq ?? 0;
   const id = await withAccount(deps.db, person.id, async (c) => {
@@ -1836,7 +1836,7 @@ export async function startJudge(
   const bridge = await ensureBridge(deps, project, externalId);
   const judgeDir = `${deps.host.base.home}/judge`;
   await deps.host.run(externalId, `rm -rf ${judgeDir} && mkdir -p ${judgeDir}`, 20_000);
-  const { environment } = await issuePass(deps, person, input.slug, last.agent);
+  const { environment } = await agentAccess(deps, person, input.slug, last.agent, externalId);
   const health = await deps.bridge.health(bridge.url);
   const since = health?.seq ?? 0;
   const id = await withAccount(deps.db, person.id, async (c) => {
@@ -1972,7 +1972,7 @@ async function launchReview(
   const bridge = await ensureBridge(deps, project, externalId);
   const reviewDir = `${deps.host.base.home}/review`;
   await deps.host.run(externalId, `rm -rf ${reviewDir} && mkdir -p ${reviewDir}`, 20_000);
-  const { environment } = await issuePass(deps, person, input.slug, last.agent);
+  const { environment } = await agentAccess(deps, person, input.slug, last.agent, externalId);
   const health = await deps.bridge.health(bridge.url);
   const since = health?.seq ?? 0;
   const id = await withAccount(deps.db, person.id, async (c) => {
@@ -2169,7 +2169,7 @@ async function launchStep(
   const bridge = await ensureBridge(deps, project, externalId);
   const stepDir = `${deps.host.base.home}/step`;
   await deps.host.run(externalId, `rm -rf ${stepDir} && mkdir -p ${stepDir}`, 20_000);
-  const { environment } = await issuePass(deps, person, input.slug, last.agent);
+  const { environment } = await agentAccess(deps, person, input.slug, last.agent, externalId);
   const health = await deps.bridge.health(bridge.url);
   const since = health?.seq ?? 0;
   const id = await withAccount(deps.db, person.id, async (c) => {
@@ -2540,8 +2540,10 @@ export async function agentLimits(
   accountId: string,
 ): Promise<{ agent: 'claude' | 'codex'; until: Date | null }[]> {
   const run = new Set(deps.runtimes.map((r) => r.agent));
+  // Linked for the whole account by a pasted secret, or signed in to in a project (spec 063).
+  const signedIn = await signedInAgents(deps.db, accountId);
   const agents = (await agentStatuses(deps.db, accountId))
-    .filter((s) => s.connectedAt !== null && run.has(s.agent))
+    .filter((s) => (s.connectedAt !== null || signedIn.includes(s.agent)) && run.has(s.agent))
     .map((s) => s.agent);
   const limited = await withAccount(deps.db, accountId, async (c) => {
     const found = await c.query<{

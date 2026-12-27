@@ -126,10 +126,23 @@ export const SandboxResponse = z.object({
   /** Host names the agent can reach; everything else is blocked. */
   network: z.array(z.string()),
   /** What each host of the list is for (spec 009 fix): the relay, a package registry, a branch database. */
-  roles: z.record(z.string(), z.enum(['relay', 'registry', 'database'])),
+  roles: z.record(z.string(), z.enum(['relay', 'registry', 'database', 'agent'])),
   idleMinutes: z.number().int(),
 });
 export type SandboxResponse = z.infer<typeof SandboxResponse>;
+
+/** The person's own sign-in to an agent, in this project's sandbox (spec 063); never a credential. */
+export const SandboxAgent = z.object({
+  agent: z.enum(['claude', 'codex']),
+  signedInAt: z.string().nullable(),
+  endsAt: z.string().nullable(),
+});
+export type SandboxAgent = z.infer<typeof SandboxAgent>;
+export const SandboxAgentsResponse = z.object({ agents: z.array(SandboxAgent) });
+export type SandboxAgentsResponse = z.infer<typeof SandboxAgentsResponse>;
+/** The provider's page the person opens to sign in. */
+export const SandboxSignInResponse = z.object({ url: z.string() });
+export type SandboxSignInResponse = z.infer<typeof SandboxSignInResponse>;
 
 /** A signed link to the application running in the sandbox. */
 export const PreviewResponse = z.object({ url: z.string(), expiresAt: z.string() });

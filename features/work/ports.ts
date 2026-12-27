@@ -39,6 +39,23 @@ export interface AgentFile {
   content: string;
 }
 
+/** How the person signs in to an agent inside the sandbox, with its own program (spec 063). */
+export interface AgentSignIn {
+  /** The program, relative to the sandbox user's home; a pattern may name its folder. */
+  readonly program: string;
+  readonly start: readonly string[];
+  readonly status: readonly string[];
+  readonly end: readonly string[];
+  /** Where the link the person opens may lead. */
+  readonly linkHosts: readonly string[];
+  /** Host names the sandbox must reach for the sign-in and the model. */
+  readonly network: readonly string[];
+  /** Reads the status command's answer; only these two facts leave the sandbox. */
+  readStatus(stdout: string): { signedIn: boolean; endsAt: Date | null };
+  /** The agent's variables once signed in: no pass, no relay. */
+  environment(): Record<string, string>;
+}
+
 /**
  * One agent as the sandbox runs it: what to install, how to start its ACP adapter, the variables
  * and files that point it at Pono's relay with a pass, and how the relay reaches the model
@@ -52,6 +69,8 @@ export interface AgentRuntime {
   readonly adapter: string;
   /** Paths under the relay that are model calls; anything else is refused. */
   readonly modelPaths: readonly string[];
+  /** Absent: this agent is still linked by a pasted secret. */
+  readonly signIn?: AgentSignIn;
   /** The ACP session mode that lets the agent edit without asking (`null`: keep the default). */
   readonly mode: string | null;
   /** The agent's own variables: the pass instead of a token, the relay instead of the provider. */
