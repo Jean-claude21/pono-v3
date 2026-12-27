@@ -404,6 +404,7 @@
   "roadmap_frame_say": "Frame my project {project}",
   "roadmap_frame_label": "the words for your assistant",
   "roadmap_where_empty": "No phase yet: your assistant proposes them with you",
+  "roadmap_where_done_one": "The phase is finished",
   "roadmap_where_done": "All {m} phases are finished",
   "roadmap_count": "Specs done: {done} of {total}",
   "roadmap_milestone_on": "milestone on {date}",

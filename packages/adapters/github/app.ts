@@ -64,6 +64,9 @@ interface CheckRun {
   conclusion: string | null;
   output?: { annotations_count?: number };
 }
+/** The line every pull request text of Pono carries. */
+const PR_MARK = 'Checked by Pono:';
+
 const isRed = (run: Pick<CheckRun, 'conclusion'>) =>
   !['success', 'neutral', 'skipped'].includes(run.conclusion ?? '');
 
@@ -214,12 +217,20 @@ export function githubApp(options: {
       input: { head: string; base: string; title: string; body: string },
     ): Promise<{ number: number; url: string; created: boolean }> {
       const [owner] = fullName.split('/');
-      const open = await call<{ number: number; html_url: string }[]>(
+      const open = await call<{ number: number; html_url: string; body: string | null }[]>(
         'GET',
         `/repos/${fullName}/pulls?state=open&head=${encodeURIComponent(`${owner}:${input.head}`)}&base=${encodeURIComponent(input.base)}`,
         `Bearer ${token}`,
       );
-      if (open[0]) return { number: open[0].number, url: open[0].html_url, created: false };
+      if (open[0]) {
+        // A new delivery on the same pull request: Pono's own text says what is true now (062). A
+        // text without its mark was written by someone else, and stays.
+        if (open[0].body?.includes(PR_MARK) && open[0].body !== input.body)
+          await call('PATCH', `/repos/${fullName}/pulls/${open[0].number}`, `Bearer ${token}`, {
+            body: input.body,
+          }).catch(() => undefined);
+        return { number: open[0].number, url: open[0].html_url, created: false };
+      }
       const made = await call<{ number: number; html_url: string }>(
         'POST',
         `/repos/${fullName}/pulls`,

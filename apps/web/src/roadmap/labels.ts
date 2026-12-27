@@ -75,7 +75,9 @@ export function statusParts(map: NonNullable<RoadmapResponse['roadmap']>): {
   if (!map.phases.length) return { head: m.roadmap_where_empty(), rest: [] };
   const head = phase
     ? m.roadmap_where({ n: phase.number, m: map.phases.length, title: phase.title })
-    : m.roadmap_where_done({ m: map.phases.length });
+    : map.phases.length === 1
+      ? m.roadmap_where_done_one()
+      : m.roadmap_where_done({ m: map.phases.length });
   const rest = [m.roadmap_count({ done: map.specs.done, total: map.specs.total })];
   if (map.milestone) rest.push(m.roadmap_milestone_on({ date: dayLabel(map.milestone.date) }));
   return { head, rest };

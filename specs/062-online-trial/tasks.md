@@ -5,5 +5,6 @@
 - [x] Toujours donner la règle des parcours à l'agent (C2)
 - [x] L'aperçu passe outre un serveur laissé ouvert, `look` rend le journal (C3)
 - [x] Les contrôles non lancés ou rouges dits dans le panneau (C4)
-- [ ] Rejouer en ligne avec un vrai agent : critères, verdict, mise en test
-- [ ] Remplir `trial.md` et le rapport
+- [x] Rejouer en ligne avec un vrai agent : critères, verdict, mise en test
+- [x] Remplir `trial.md` et le rapport
+- [x] Le texte de la PR suit chaque livraison (C5), une seule phase au singulier (C6)

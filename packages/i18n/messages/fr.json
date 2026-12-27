@@ -404,6 +404,7 @@
   "roadmap_frame_say": "Cadre mon projet {project}",
   "roadmap_frame_label": "la phrase à écrire à ton assistant",
   "roadmap_where_empty": "Aucune phase pour l’instant : ton assistant les propose avec toi",
+  "roadmap_where_done_one": "La phase est finie",
   "roadmap_where_done": "Les {m} phases sont finies",
   "roadmap_count": "Specs faites : {done} sur {total}",
   "roadmap_milestone_on": "jalon le {date}",
