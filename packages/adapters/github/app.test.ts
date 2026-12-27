@@ -245,6 +245,40 @@ describe('GitHub App code host (C3)', () => {
     ).toEqual({ number: 3, url: 'https://x/3', created: false });
   });
 
+  it('keeps its own pull request text true at each delivery, never someone else’s (062: C5)', async () => {
+    const sent: { method: string; url: string; body: unknown }[] = [];
+    let body = 'First.\nChecked by Pono:\n- 1 commit(s)';
+    const app = githubApp({
+      appId: '1',
+      privateKey: pem,
+      webhookSecret: 'w',
+      fetch: async (url, init) => {
+        if ((init?.method ?? 'GET') === 'GET')
+          return Response.json([{ number: 3, html_url: 'https://x/3', body }]);
+        sent.push({
+          method: init!.method!,
+          url: String(url),
+          body: JSON.parse(String(init!.body)),
+        });
+        return Response.json({});
+      },
+    });
+    const next = 'Second.\nChecked by Pono:\n- 2 commit(s)';
+    const deliver = () =>
+      app.pullRequest('t', 'me/shop', { head: '001-a', base: 'staging', title: 't', body: next });
+    expect(await deliver()).toMatchObject({ number: 3, created: false });
+    expect(sent).toEqual([
+      {
+        method: 'PATCH',
+        url: expect.stringContaining('/repos/me/shop/pulls/3'),
+        body: { body: next },
+      },
+    ]);
+    body = 'Written by a person';
+    await deliver();
+    expect(sent).toHaveLength(1);
+  });
+
   it('verifies webhook signatures', () => {
     const app = githubApp({ appId: '1', privateKey: pem, webhookSecret: 'secret' });
     const body = '{"action":"closed"}';
