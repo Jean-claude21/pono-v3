@@ -38,6 +38,8 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
   /** The test release the load is tried on, and a clock of its own. */
   let testAddress: string | null = null;
   let loadClock = 0;
+  /** The visitors of a load trial wait here: the trial cannot end before its first answer is read. */
+  let visitorsWait: Promise<void> = Promise.resolve();
   let app: Hono;
   let secrets: SecretsDeps;
   let tools: ToolsDeps;
@@ -193,7 +195,7 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
             level: async () => 'off',
             propose: async () => ({ id: '' }),
             now: () => (loadClock += 10),
-            pause: async () => undefined,
+            pause: () => visitorsWait,
           },
           inbox: { db },
           decideWithinMs: 300,
@@ -821,8 +823,13 @@ describe.skipIf(!adminUrl)('the connector on a real Postgres', () => {
     expect(await say({ run: true })).toContain('Not done: there is no test release yet');
     expect(await say({ visitors: 7 })).toContain('10, 25, 50 or 100');
     testAddress = 'https://test.gym.test';
+    let arrive = () => {};
+    visitorsWait = new Promise((r) => (arrive = r));
     expect(await say({ visitors: 50, run: true })).toMatch(/50 visitors[^]*trial is going on/);
-    expect(await say({})).toMatch(/holds 100 or more visitors at once\. Pages: \/, \/menu/);
+    arrive();
+    await expect
+      .poll(() => say({}), { timeout: 5000 })
+      .toMatch(/holds 100 or more visitors at once\. Pages: \/, \/menu/);
     const other = await person('ned', 'club');
     const theirs = await connect(other.cookie);
     expect(
