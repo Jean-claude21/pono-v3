@@ -45,7 +45,7 @@ import {
   startReview,
   startStep,
 } from './index.ts';
-import { ableAgent } from './works.ts';
+import { ableAgent, BRIDGE_VERSION } from './works.ts';
 
 const adminUrl = process.env.PONO_TEST_DATABASE_URL;
 const PUBLIC = 'https://console.test';
@@ -199,7 +199,14 @@ function fakeBridge() {
   let agent: string | null = null;
   let link: { onEntry: (e: BridgeEntry) => void; onClose: () => void } | null = null;
   let promptId: number | null = null;
-  const state = { hang: false, healthy: true, cancelOnReject: false, mcp: false };
+  const state = {
+    hang: false,
+    healthy: true,
+    cancelOnReject: false,
+    mcp: false,
+    version: BRIDGE_VERSION,
+    silent: false,
+  };
   let prompts = 0;
   const emit = (entry: Omit<BridgeEntry, 'seq' | 'at'>) => {
     seq += 1;
@@ -231,6 +238,7 @@ function fakeBridge() {
     }
     const msg = m.msg ?? {};
     emit({ type: 'in', msg });
+    if (state.silent) return;
     if (msg.method === 'initialize')
       out({
         jsonrpc: '2.0',
@@ -361,7 +369,7 @@ function fakeBridge() {
       };
     },
     async health() {
-      return state.healthy ? { seq, agent } : null;
+      return state.healthy ? { seq, agent, version: state.version } : null;
     },
   };
   return {
@@ -775,6 +783,38 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
     ).json()) as WorkAnswer;
     await reaches(ann.cookie, again.id, 'done');
     expect(hosts.calls.filter((c) => c.startsWith('bridge:')).length).toBe(bridges);
+  });
+
+  it('replaces the bridge of an older version, and stops an agent that never answers (064)', async () => {
+    const ona = await person('ona');
+    await connectAgent(db, vault, ona.account, 'claude', REAL);
+    const first = (await (
+      await launch(ona.cookie, { prompt: 'One page', agent: 'claude' })
+    ).json()) as WorkAnswer;
+    await reaches(ona.cookie, first.id, 'done');
+    const starts = () => hosts.calls.filter((c) => c.includes('pono-bridge')).length;
+    const before = starts();
+    // The sandbox outlived an update of Pono: its bridge says another version until it is replaced.
+    agents.state.version = 'older';
+    agents.state.silent = true;
+    const start = hosts.host.start;
+    hosts.host.start = async (...args) => {
+      agents.state.version = BRIDGE_VERSION;
+      return start(...args);
+    };
+    try {
+      const res = await launch(ona.cookie, { prompt: 'Two pages', agent: 'claude' });
+      expect(res.status).toBe(202);
+      expect(starts()).toBe(before + 1);
+      const second = (await res.json()) as WorkAnswer;
+      const stopped = await send(ona.cookie, `/v1/works/${second.id}/cancel`);
+      expect(stopped.status).toBe(200);
+      await reaches(ona.cookie, second.id, 'stopped');
+    } finally {
+      hosts.host.start = start;
+      agents.state.silent = false;
+      agents.state.version = BRIDGE_VERSION;
+    }
   });
 
   it('ignores replayed lines and never answers a request twice; one live work per project (C2)', async () => {

@@ -49,8 +49,16 @@ export function webSocketBridge(): BridgeConnector {
       try {
         const answer = await fetch(new URL('/health', url), { signal: AbortSignal.timeout(8000) });
         if (!answer.ok) return null;
-        const body = (await answer.json()) as { seq?: number; agent?: string | null };
-        return { seq: Number(body.seq ?? 0), agent: body.agent ?? null };
+        const body = (await answer.json()) as {
+          seq?: number;
+          agent?: string | null;
+          version?: string;
+        };
+        return {
+          seq: Number(body.seq ?? 0),
+          agent: body.agent ?? null,
+          version: body.version ?? null,
+        };
       } catch {
         return null;
       }

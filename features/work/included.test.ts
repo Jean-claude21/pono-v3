@@ -26,7 +26,7 @@ import {
 } from './index.ts';
 import { closeAllowance, openAllowance } from './included.ts';
 import type { BridgeEntry } from './ports.ts';
-import { ableAgent } from './works.ts';
+import { ableAgent, BRIDGE_VERSION } from './works.ts';
 
 const adminUrl = process.env.PONO_TEST_DATABASE_URL;
 const PASTED = `sk-ant-oat01-${'r'.repeat(48)}`;
@@ -103,7 +103,7 @@ describe.skipIf(!adminUrl)("the included agent's trial (064)", () => {
         setCap: async (id, micros) => void host.caps.set(id, micros),
       },
       bridge: {
-        health: async () => ({ seq: 0, agent: null }),
+        health: async () => ({ seq: 0, agent: null, version: BRIDGE_VERSION }),
         connect: async ({ onEntry }) => {
           let seq = 0;
           const out = (msg: unknown) =>

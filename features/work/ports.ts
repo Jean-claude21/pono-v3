@@ -144,7 +144,9 @@ export interface BridgeConnector {
     onClose: () => void;
   }): Promise<BridgeLink>;
   /** The bridge's state, or `null` when it does not answer. */
-  health(url: string): Promise<{ seq: number; agent: string | null } | null>;
+  health(
+    url: string,
+  ): Promise<{ seq: number; agent: string | null; version: string | null } | null>;
 }
 
 /** One numbered line the bridge kept. */
