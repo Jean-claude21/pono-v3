@@ -157,11 +157,11 @@ export function agent37Sandboxes(options: { apiKey: string; region?: 'eu' | 'us'
       });
     },
     async publishPort(externalId: string, port: number) {
-      const listed = await call<
-        { port: number; url: string }[] | { public_ports?: { port: number; url: string }[] }
-      >(`/instances/${externalId}/public-ports`);
-      const ports = Array.isArray(listed) ? listed : (listed.public_ports ?? []);
-      const known = ports.find((p) => p.port === port);
+      const listed = await call<{ data?: { port: number; url: string }[] }>(
+        `/instances/${externalId}/public-ports`,
+      );
+      // Opening an open port again is refused (409): the address it has is the one to use.
+      const known = listed.data?.find((p) => p.port === port);
       if (known) return { url: known.url };
       const opened = await call<{ url: string }>(`/instances/${externalId}/public-ports`, 'POST', {
         port,
