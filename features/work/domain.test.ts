@@ -391,6 +391,36 @@ describe('journeys the verifier sees played (024c: C1, C2)', () => {
     );
   });
 
+  it('keeps the journeys that read when another does not, and long texts (065: J1, J2, J3)', () => {
+    const good = { name: 'Kept', criteria: [2], steps: [{ goto: '/' }, { shot: 'home' }] };
+    const read = checkJourneys({
+      ok: true,
+      value: {
+        lang: 'fr',
+        journeys: [
+          {
+            name: 'Long',
+            steps: [{ fill: 'Idée', with: 'a'.repeat(281) }, { see: 'b'.repeat(280) }],
+          },
+          { name: 'Too long', steps: [{ fill: 'Idée', with: 'a'.repeat(2001) }] },
+          { name: 'Keys', steps: [{ press: 'Tab' }, { type: 'Une idée' }, { press: 'Enter' }] },
+          { name: 'Unknown key', steps: [{ press: 'F5' }] },
+          good,
+        ],
+      },
+    });
+    expect(read.journeys.map((journey) => journey.name)).toEqual(['Long', 'Keys', 'Kept']);
+    expect(read.problems.join('\n')).toMatch(/^journeys\.1\.steps\.0/m);
+    expect(read.problems.join('\n')).toMatch(/^journeys\.3\.steps\.0/m);
+    expect(read.problems.join('\n')).not.toMatch(/^journeys\.[024]/m);
+    expect(read.lang).toBe('fr');
+    expect(read.journeys[1]!.steps.map(stepText)).toEqual([
+      'press Tab',
+      'type « Une idée » at the keyboard',
+      'press Enter',
+    ]);
+  });
+
   it('reads the short forms agents write, which are not YAML (038)', () => {
     const file = [
       'journeys:',
@@ -428,6 +458,10 @@ describe('journeys the verifier sees played (024c: C1, C2)', () => {
     expect(note).toContain('specs/003-sign-up/journeys.yaml');
     expect(note).toContain('one journey per criterion');
     expect(note).toContain('up to 8 items');
+    // The limits and the keys are known before writing (065: J4).
+    expect(note).toContain('2000 characters at most');
+    expect(note).toContain('press: <Tab, Shift+Tab, Enter');
+    expect(note).toContain('keyboard alone');
     // The example it gives is read as it is (038: agents copy the format word for word).
     const example = /```yaml\n([\s\S]*?)```/.exec(note)![1]!;
     expect(checkJourneys(readYaml(example))).toMatchObject({

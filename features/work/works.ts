@@ -762,7 +762,7 @@ export async function deliver(
             : []),
           ...(journeyProblems.length
             ? [
-                `- ${journeysFile}: not played, ${journeyProblems.length} problem(s) to fix`,
+                `- ${journeysFile}: ${journeyProblems.length} problem(s) to fix, the journeys they are in are not played`,
                 ...journeyProblems.slice(0, 5).map((p) => `  - ${p}`),
               ]
             : []),

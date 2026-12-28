@@ -37,6 +37,9 @@ describe('what a capture never shows (038c)', () => {
             <button onclick="o.textContent='panier:'+(document.querySelector('input:checked')||{}).value">${fr ? 'Ajouter au panier' : 'Add to cart'}</button>
             <button onclick="o.textContent='whole word'">Voir le panier (2)</button><p id="o"></p>`);
         }
+        if (url.pathname === '/keys')
+          return void response.end(`<title>t</title><form onsubmit="o.textContent='sent:'+i.value;return false">
+            <label>Idea <input id="i"></label><button>Add</button></form><p id="o"></p>`);
         const echo = url.pathname === '/echo' ? `<p>${request.url}</p>` : '';
         response.end(`<title>t</title>${echo}<a href="/missing?token=${KEY}">Legal</a>`);
       });
@@ -67,6 +70,27 @@ describe('what a capture never shows (038c)', () => {
         // A size the page does not have is said missing: the logo is not clicked for its « a ».
         const none = await play([{ click: 'A' }], 'fr');
         expect(none.failed).toEqual({ step: 1, reason: 'nothing to click reads « A »' });
+      } finally {
+        await camera.close();
+      }
+    }, 60_000);
+
+    it('sends a form with the keyboard alone, one capture per key (065: J3)', async () => {
+      const camera = browserCamera({ executablePath: path! });
+      try {
+        const played = await camera.journey(
+          [
+            { goto: `${base}/keys` },
+            { press: 'Tab' },
+            { type: 'by hand' },
+            { press: 'Tab' },
+            { press: 'Enter' },
+            { see: 'sent:by hand' },
+          ],
+          { max: 9 },
+        );
+        expect(played.failed).toBeNull();
+        expect(played.shots.map((shot) => shot.step)).toEqual([1, 3, 4, 5]);
       } finally {
         await camera.close();
       }
