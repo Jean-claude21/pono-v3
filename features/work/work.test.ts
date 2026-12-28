@@ -736,12 +736,7 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
       stopReason: 'end_turn',
       summary: 'Added README.md. Nothing left.',
     });
-    expect(items.map((i) => i.item.kind)).toEqual([
-      'thought',
-      'tool',
-      'policy',
-      'message',
-    ]);
+    expect(items.map((i) => i.item.kind)).toEqual(['thought', 'tool', 'policy', 'message']);
     expect(items[2]!.item).toEqual({
       kind: 'policy',
       title: 'git push origin main',
