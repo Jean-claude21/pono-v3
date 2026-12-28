@@ -16,6 +16,7 @@ import { createTestDatabase, type TestDatabase } from '@pono/testing';
 import {
   agentLimits,
   launchableAgents,
+  relayRoutes,
   startWork,
   stopSandbox,
   trialLeft,
@@ -127,7 +128,14 @@ describe.skipIf(!adminUrl)("the included agent's trial (064)", () => {
                 out({ id: prompted, result: { stopReason: 'cancelled' } });
               }
               if (method === 'session/prompt') prompted = id;
-              if (method === 'initialize') out({ id, result: { protocolVersion: 1 } });
+              if (method === 'initialize')
+                out({
+                  id,
+                  result: {
+                    protocolVersion: 1,
+                    agentCapabilities: { mcpCapabilities: { http: true } },
+                  },
+                });
               if (method === 'session/new') out({ id, result: { sessionId: 's1' } });
               if (method === 'session/prompt') {
                 spend(current, ending.spends);
@@ -286,6 +294,30 @@ describe.skipIf(!adminUrl)("the included agent's trial (064)", () => {
     const work = await startWork({ ...deps, silenceMs: 200 }, sam, 'shop', build);
     expect(await ended(work.id)).toEqual({ state: 'failed', failure: 'agent_silent' });
     expect(host.caps.get(await boxOf(sam.id, 'shop'))).toBe(0);
+  });
+
+  it("has Pono's tools while it works, with no token at Pono, and never the relay", async () => {
+    const joe = await person('inc-joe');
+    ending = { spends: 0, hang: true };
+    const work = await startWork(deps, joe, 'shop', build);
+    const opened = () =>
+      JSON.stringify(sent.find((m) => JSON.stringify(m).includes('"session/new"')) ?? '');
+    await vi.waitFor(() => expect(opened()).toContain('Bearer '));
+    const authorization = /Bearer [^"]+/.exec(opened())![0];
+    const app = new Hono();
+    app.route('/', relayRoutes({ deps }));
+    const ask = async (path: string) =>
+      app.request(path, {
+        method: 'POST',
+        headers: { authorization, 'content-type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+      });
+    const listed = await ask('/relay/mcp');
+    expect(listed.status).toBe(200);
+    expect(await listed.text()).toContain('"look"');
+    expect((await ask('/relay/model/v1/messages')).status).toBe(401);
+    await db.query("update works set state = 'done' where id = $1", [work.id]);
+    expect((await ask('/relay/mcp')).status).toBe(401);
   });
 
   it('any other error of the agent stays an error', async () => {

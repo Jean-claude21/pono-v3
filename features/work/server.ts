@@ -16,6 +16,7 @@ import { AppError, type Database } from '@pono/platform';
 import { signInRoutes } from './sign-in-routes.ts';
 import {
   authorizePass,
+  authorizeTools,
   openSandbox,
   pauseSandbox,
   previewSandbox,
@@ -398,7 +399,7 @@ export function relayRoutes({ deps }: { deps: WorkDeps | undefined }): Hono {
   // Pono's tools for the agent (spec 010): a small MCP server, behind the same pass as the relay.
   app.post('/relay/mcp', async (c) => {
     const pass = (c.req.header('authorization') ?? '').replace(/^Bearer\s+/i, '');
-    const granted = deps ? await authorizePass(deps, pass) : null;
+    const granted = deps ? await authorizeTools(deps, pass) : null;
     if (!granted) return c.json(REFUSED, 401);
     const msg = (await c.req.json().catch(() => null)) as {
       id?: number | string;
