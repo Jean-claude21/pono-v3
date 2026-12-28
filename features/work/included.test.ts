@@ -74,6 +74,8 @@ describe.skipIf(!adminUrl)("the included agent's trial (064)", () => {
     error?: { code: number; message: string };
     spends: number;
     hang?: boolean;
+    /** What a turn that hangs does when it is interrupted: ends, or stays silent. */
+    cancelled?: 'ends' | 'stuck';
     words?: string[];
   };
 
@@ -111,6 +113,7 @@ describe.skipIf(!adminUrl)("the included agent's trial (064)", () => {
         health: async () => ({ seq: 0, agent: null, version: BRIDGE_VERSION }),
         connect: async ({ onEntry }) => {
           let seq = 0;
+          let prompted: number | undefined;
           const out = (msg: unknown) =>
             onEntry({ seq: (seq += 1), at: Date.now(), type: 'out', msg } as BridgeEntry);
           return {
@@ -119,6 +122,11 @@ describe.skipIf(!adminUrl)("the included agent's trial (064)", () => {
               const m = raw as (typeof sent)[number] & { msg?: { id?: number; method?: string } };
               sent.push(m);
               const { id, method } = m.msg ?? {};
+              if (method === 'session/cancel' && ending.cancelled === 'ends') {
+                ending = { spends: 0 };
+                out({ id: prompted, result: { stopReason: 'cancelled' } });
+              }
+              if (method === 'session/prompt') prompted = id;
               if (method === 'initialize') out({ id, result: { protocolVersion: 1 } });
               if (method === 'session/new') out({ id, result: { sessionId: 's1' } });
               if (method === 'session/prompt') {
@@ -260,6 +268,24 @@ describe.skipIf(!adminUrl)("the included agent's trial (064)", () => {
     ]);
     const read = await db.query('select summary from works where id = $1', [work.id]);
     expect(read.rows[0].summary).toBe('I read the page.');
+  });
+
+  it('interrupts an agent stuck on a command that never ends, and lets it finish', async () => {
+    const max = await person('inc-max');
+    ending = { spends: 0, hang: true, cancelled: 'ends' };
+    const work = await startWork({ ...deps, silenceMs: 200 }, max, 'shop', build);
+    expect(await ended(work.id)).toEqual({ state: 'done', failure: null });
+    const asked = JSON.stringify(sent);
+    expect(asked).toContain('session/cancel');
+    expect(asked).toContain('Pono interrupted your last command');
+  });
+
+  it('ends the work of an agent that stays silent once interrupted', async () => {
+    const sam = await person('inc-sam');
+    ending = { spends: 0, hang: true, cancelled: 'stuck' };
+    const work = await startWork({ ...deps, silenceMs: 200 }, sam, 'shop', build);
+    expect(await ended(work.id)).toEqual({ state: 'failed', failure: 'agent_silent' });
+    expect(host.caps.get(await boxOf(sam.id, 'shop'))).toBe(0);
   });
 
   it('any other error of the agent stays an error', async () => {

@@ -394,7 +394,7 @@ export function instructions(request: string, dir: string, notes: readonly strin
     'Rules:',
     '- Work only inside this folder. Commit your changes with clear messages, without any "Co-Authored-By" line. Never push: Pono does it.',
     '- Outside this machine, the network only reaches the npm registry. Local servers (localhost) are fine.',
-    `- Pono may already run the application on port ${PREVIEW_PORT} for the person's preview: leave it running and use another port for your own checks.`,
+    `- Pono may already run the application on port ${PREVIEW_PORT} for the person's preview: leave it running and use another port for your own checks. Start your own servers in the background, with their output in a file: a command that never ends blocks you.`,
     "- Some commands are checked by Pono's rule before they run. If one is refused, do not work around it: say so.",
     ...notes.map((note) => `- ${note}`),
     '- End with a short summary in the language of the request: what you did, what is left.',
@@ -410,6 +410,14 @@ export function afterRefusal(command: string, rule: string): string {
   return [
     `Pono's rule refused this command (${rule}): ${command}`,
     'Do not run it again and do not work around it. Finish the request without it, and say in your summary what was refused.',
+  ].join('\n');
+}
+
+/** What the agent is told when Pono interrupted a command that never ended. */
+export function afterSilence(): string {
+  return [
+    'Pono interrupted your last command: nothing had moved for ten minutes.',
+    'A server or a watcher never ends by itself: start it in the background, with its output in a file, and stop it when your check is done. Then finish the request.',
   ].join('\n');
 }
 

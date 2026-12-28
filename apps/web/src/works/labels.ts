@@ -28,6 +28,7 @@ export function workStateClass(state: WorkState): string {
 export const WORK_FAILURE: Record<string, () => string> = {
   agent_exited: m.work_failure_agent_exited,
   agent_lost: m.work_failure_agent_lost,
+  agent_silent: m.work_failure_agent_silent,
   sandbox_unreachable: m.work_failure_sandbox_unreachable,
   sandbox_stopped: m.work_failure_sandbox_stopped,
   agent_token_rejected: m.work_failure_agent_token_rejected,

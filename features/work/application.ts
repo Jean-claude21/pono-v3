@@ -134,6 +134,8 @@ export interface WorkDeps {
   }) => Promise<void>;
   /** Waits between two looks at a sandbox being created; tests pass a no-op. */
   pause?: (ms: number) => Promise<void>;
+  /** How long an agent may say nothing before its turn is interrupted; ten minutes without it. */
+  silenceMs?: number;
 }
 
 interface Person {

@@ -239,6 +239,7 @@
   "work_agent_exit": "L’agent s’est arrêté (code {code}).",
   "work_live": "En direct",
   "work_failure_agent_exited": "L’agent s’est arrêté avant la fin. Relance le travail : il repart de l’état du dossier.",
+  "work_failure_agent_silent": "L’agent ne répondait plus. Ses commits sont gardés : relance le travail pour continuer.",
   "work_failure_agent_lost": "L’agent n’était plus là quand Pono a repris (sandbox redémarré). Relance le travail.",
   "work_failure_sandbox_unreachable": "Le sandbox ne répond plus. Relance le travail : le sandbox sera rouvert.",
   "work_failure_sandbox_stopped": "Le sandbox a été arrêté pendant le travail.",

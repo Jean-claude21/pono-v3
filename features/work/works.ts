@@ -43,6 +43,7 @@ import { closeAllowance, includes, trialLeft } from './included.ts';
 import {
   INCLUDED_AGENT,
   afterRefusal,
+  afterSilence,
   agentEnvironment,
   BRIDGE_PACKAGES,
   BRIDGE_PORT,
@@ -256,6 +257,9 @@ class Session {
   /** The person asked to stop: a cancelled turn is not picked up again. */
   personStopped = false;
   continuations = 0;
+  /** Pono interrupted a turn that had gone silent. */
+  private wentSilent = false;
+  private silence: NodeJS.Timeout | undefined;
   ending = false;
   closed = false;
   /** Lines are handled one at a time, in order: the end never overtakes the last message. */
@@ -283,7 +287,10 @@ class Session {
 
   request(method: string, params: unknown): Promise<unknown> {
     const id = this.nextId++;
-    if (method === 'session/prompt') this.promptId = id;
+    if (method === 'session/prompt') {
+      this.promptId = id;
+      this.watch();
+    }
     const done = new Promise<unknown>((resolve, reject) =>
       this.pending.set(id, { resolve, reject }),
     );
@@ -291,6 +298,38 @@ class Session {
     done.catch(() => undefined);
     this.link?.send({ type: 'rpc', msg: { jsonrpc: '2.0', id, method, params } });
     return done;
+  }
+
+  /**
+   * Counts the silence again from now. A command that never ends (a server started in the
+   * foreground) leaves the agent waiting, then its sandbox falls asleep and the work never ends:
+   * its turn is interrupted, it is told why, and it goes on.
+   */
+  watch() {
+    clearTimeout(this.silence);
+    if (this.closed) return;
+    this.silence = setTimeout(() => void this.interrupt(), this.deps.silenceMs ?? SILENCE_MS);
+  }
+
+  private async interrupt() {
+    if (this.closed) return;
+    this.wentSilent = true;
+    const sessionId = await this.sessionId().catch(() => null);
+    if (sessionId) this.notify('session/cancel', { sessionId });
+    this.silence = setTimeout(
+      () => void this.finish('failed', { failure: 'agent_silent' }),
+      sessionId ? Math.min(CANCEL_MS, this.deps.silenceMs ?? CANCEL_MS) : 0,
+    );
+  }
+
+  private async sessionId(): Promise<string | null> {
+    return withSystem(this.deps.db, async (c) => {
+      const found = await c.query<{ session_id: string | null }>(
+        'select session_id from works where id = $1',
+        [this.work.id],
+      );
+      return found.rows[0]?.session_id ?? null;
+    });
   }
 
   notify(method: string, params: unknown) {
@@ -361,6 +400,7 @@ class Session {
 
   async onEntry(entry: BridgeEntry) {
     if (!this.guard.accept(entry.seq)) return; // replay ignored
+    if (!this.wentSilent) this.watch();
     const item = feedItem(entry);
     if (item?.kind === 'message' || item?.kind === 'thought') {
       if (this.words && (this.words.kind !== item.kind || this.words.text.length >= WORDS_MAX))
@@ -491,27 +531,28 @@ class Session {
     const stopReason = result?.stopReason ?? null;
     const refused = this.ruleRefused;
     this.ruleRefused = null;
+    const silent = this.wentSilent;
+    this.wentSilent = false;
     // Some agents end their turn when a command is refused (Codex offers only « no, and tell me
     // what to do differently »): Pono tells it and the work goes on, at most three times.
     if (
       stopReason === 'cancelled' &&
-      refused &&
+      (refused || silent) &&
       !this.personStopped &&
       !this.refusal &&
       this.continuations < MAX_CONTINUATIONS
     ) {
       this.continuations += 1;
-      const sessionId = await withSystem(this.deps.db, async (c) => {
-        const found = await c.query<{ session_id: string | null }>(
-          'select session_id from works where id = $1',
-          [this.work.id],
-        );
-        return found.rows[0]?.session_id ?? null;
-      });
+      const sessionId = await this.sessionId();
       if (sessionId) {
         void this.request('session/prompt', {
           sessionId,
-          prompt: [{ type: 'text', text: afterRefusal(refused.title, refused.rule) }],
+          prompt: [
+            {
+              type: 'text',
+              text: refused ? afterRefusal(refused.title, refused.rule) : afterSilence(),
+            },
+          ],
         }).catch(() => undefined);
         await withSystem(this.deps.db, (c) =>
           c.query('update works set prompt_rpc_id = $2 where id = $1', [
@@ -530,6 +571,8 @@ class Session {
       await this.finish('failed', { stopReason, failure: 'trial_spent' });
     } else if (!result) {
       await this.finish('failed', { failure: 'agent_error' });
+    } else if (silent && !this.personStopped && stopReason === 'cancelled') {
+      await this.finish('failed', { stopReason, failure: 'agent_silent' });
     } else if (stopReason === 'cancelled') {
       await this.finish('stopped', { stopReason });
     } else {
@@ -544,6 +587,7 @@ class Session {
     if (this.closed) return;
     this.closed = true;
     this.ending = true;
+    clearTimeout(this.silence);
     await this.keepWords().catch((error) => this.deps.onFailure?.('work_event', error));
     const summary = summaryOf(this.items) || null;
     // The agent's commits go back to the repository before the work is said to be over.
@@ -552,6 +596,7 @@ class Session {
       !(this.work.verify || this.work.review || this.work.step || this.work.judge) &&
       (DELIVERED_STATES.includes(state) ||
         detail.failure === 'agent_exited' ||
+        detail.failure === 'agent_silent' ||
         detail.failure === 'trial_spent')
     ) {
       await deliver(
@@ -978,6 +1023,10 @@ export async function releaseBranch(
   return branchClosed(deps, { fullName, branch });
 }
 const MAX_CONTINUATIONS = 3;
+/** An agent that says nothing for this long is stuck: less than what puts its sandbox to sleep. */
+const SILENCE_MS = 10 * 60_000;
+/** What a stuck agent has to end its turn once asked to. */
+const CANCEL_MS = 60_000;
 
 /**
  * One start at a time in a project (038): a work, a verifier, a review and a preview all use the
@@ -2488,6 +2537,7 @@ export async function resumeWorks(
     active.set(row.id, session);
     try {
       await session.connect();
+      session.watch();
       reattached += 1;
     } catch {
       await session.finish('interrupted', { failure: 'sandbox_unreachable' });
