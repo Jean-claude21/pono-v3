@@ -741,7 +741,6 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
       'tool',
       'policy',
       'message',
-      'message',
     ]);
     expect(items[2]!.item).toEqual({
       kind: 'policy',

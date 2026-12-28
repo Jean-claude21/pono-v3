@@ -70,7 +70,12 @@ describe.skipIf(!adminUrl)("the included agent's trial (064)", () => {
   };
   const totals = new Map<string, number>();
   let boxes = 0;
-  let ending: { error?: { code: number; message: string }; spends: number; hang?: boolean };
+  let ending: {
+    error?: { code: number; message: string };
+    spends: number;
+    hang?: boolean;
+    words?: string[];
+  };
 
   const spend = (id: string, micros: number) => {
     const next = Math.min(host.caps.get(id) ?? 0, (host.used.get(id) ?? 0) + micros);
@@ -119,6 +124,12 @@ describe.skipIf(!adminUrl)("the included agent's trial (064)", () => {
               if (method === 'session/prompt') {
                 spend(current, ending.spends);
                 if (ending.hang) return;
+                for (const sessionUpdate of ['agent_thought_chunk', 'agent_message_chunk'])
+                  for (const text of ending.words ?? [])
+                    out({
+                      method: 'session/update',
+                      params: { update: { sessionUpdate, content: { type: 'text', text } } },
+                    });
                 out(
                   ending.error
                     ? { id, error: ending.error }
@@ -233,6 +244,22 @@ describe.skipIf(!adminUrl)("the included agent's trial (064)", () => {
     await expect(startWork(deps, bob, 'notes', build)).rejects.toMatchObject({
       code: 'trial_spent',
     });
+  });
+
+  it("writes the agent's words together, none lost, before what follows them", async () => {
+    const amy = await person('inc-amy');
+    ending = { spends: 0, words: ['I ', 'read ', 'the ', 'page.'] };
+    const work = await startWork(deps, amy, 'shop', build);
+    await ended(work.id);
+    const kept = await db.query('select item from work_events where work_id = $1 order by seq', [
+      work.id,
+    ]);
+    expect(kept.rows.map((r) => r.item)).toEqual([
+      { kind: 'thought', text: 'I read the page.' },
+      { kind: 'message', text: 'I read the page.' },
+    ]);
+    const read = await db.query('select summary from works where id = $1', [work.id]);
+    expect(read.rows[0].summary).toBe('I read the page.');
   });
 
   it('any other error of the agent stays an error', async () => {
