@@ -735,13 +735,19 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
         { id: 'safety', dependencies: true, project: false },
         { id: 'second', dependencies: false, project: true },
       ],
-      prompt: (step, spec) => `${step} of ${spec.title}`,
+      prompt: (step, spec) =>
+        `${step} of ${spec.title}${spec.words.length ? ` knowing ${spec.words.join()}` : ''}`,
       known: ({ dependencies }) => (dependencies === null ? null : parse(dependencies)),
       read: parse,
       together: (known, said) => [...known, ...said],
       redGoesBack: async (_p, failed) => levels.tests === 'block' || !failed.includes('tests'),
-      correction: ({ checks, criteria, findings }) =>
-        JSON.stringify({ checks, criteria, findings: findings.map((f) => f.title) }),
+      correction: ({ checks, criteria, findings, words }) =>
+        JSON.stringify({
+          checks,
+          criteria,
+          findings: findings.map((f) => f.title),
+          ...(words.length ? { words } : {}),
+        }),
     };
     const grave = { severity: 'high', title: 'Leak', file: 'a.ts', why: 'Anyone reads.' } as const;
     const minor = { severity: 'low', title: 'Header', file: null, why: 'Minor.' } as const;
@@ -850,6 +856,20 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
       await s.answer(JSON.stringify([{ ...grave, title: 'Total counted twice' }, minor]), 'second');
       expect(work.started.length).toBe(before + 1);
       expect(last()).toMatchObject({ findings: ['Leak', 'Total counted twice'] });
+    });
+
+    it('the checks and the correction know what the person said on the spec (064)', async () => {
+      const s = await delivered();
+      await db.query(
+        `insert into decisions (spec_id, account_id, gate, answer, comment, actor, source)
+         values ($1, $2, 'review', 'change', 'Public, without accounts', 'me', 'console')`,
+        [s.id, s.account.id],
+      );
+      await s.verdict('pass');
+      const said = 'change: Public, without accounts';
+      expect(work.sessions.at(-1)!.prompt).toBe(`safety of Orders page knowing ${said}`);
+      await s.answer(JSON.stringify([grave]));
+      expect(last()).toMatchObject({ findings: ['Leak'], words: [said] });
     });
 
     it('a step that warns tells and stops nothing; an unclear criterion is no failure (C4)', async () => {

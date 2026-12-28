@@ -399,6 +399,18 @@ const briefOf = (row: SpecRow): SpecBrief => ({
   tasks: row.tasks,
 });
 
+/** What the person said when deciding on a spec, oldest first: it settles what the checks find. */
+async function wordsOf(db: Database, id: string): Promise<string[]> {
+  return withSystem(db, async (c) => {
+    const found = await c.query<{ answer: string; comment: string }>(
+      `select answer, comment from decisions where spec_id = $1 and comment is not null
+       order by at desc limit 6`,
+      [id],
+    );
+    return found.rows.reverse().map((d) => `${d.answer}: ${d.comment.slice(0, 1000)}`);
+  });
+}
+
 async function setAgent(db: Database, id: string, agent: CodingAgent) {
   await withSystem(db, (c) => c.query('update specs set agent = $2 where id = $1', [id, agent]));
 }
@@ -1631,6 +1643,7 @@ async function runStep(
 ): Promise<Started> {
   const { steps, work } = deps;
   if (!steps || !work.step || !row.pr_number) return 'cannot';
+  const words = await wordsOf(deps.db, row.id);
   const started = await work
     .step(
       { id: row.account_id, login },
@@ -1642,7 +1655,7 @@ async function runStep(
         dependencies: step.dependencies,
         project: step.project,
         fallback: (await rulesOf(deps, row.project_id)).fallback,
-        prompt: (reads) => steps.prompt(step.id, briefOf(row), reads),
+        prompt: (reads) => steps.prompt(step.id, { ...briefOf(row), words }, reads),
       },
     )
     .catch((error: unknown) => {
@@ -1762,6 +1775,7 @@ async function settleChecks(deps: SpecsDeps, row: SpecRow): Promise<void> {
         checks: row.ci_red?.failed ?? null,
         criteria,
         findings,
+        words: await wordsOf(deps.db, row.id),
       });
       return correct(deps, row, { prompt, retries, red: row.ci_red, steps: failed });
     }
@@ -2077,14 +2091,7 @@ async function reviewSpec(deps: SpecsDeps, row: SpecRow): Promise<void> {
   });
   // The person's words settle the verdict: without them, a review once proposed to undo a change
   // the person had asked for and accepted (037).
-  const words = await withSystem(deps.db, async (c) => {
-    const found = await c.query<{ answer: string; comment: string }>(
-      `select answer, comment from decisions where spec_id = $1 and comment is not null
-       order by at desc limit 6`,
-      [row.id],
-    );
-    return found.rows.reverse().map((d) => `${d.answer}: ${d.comment.slice(0, 1000)}`);
-  });
+  const words = await wordsOf(deps.db, row.id);
   const rules = await rulesOf(deps, row.project_id);
   const started = await deps.work
     .review(
