@@ -7,5 +7,5 @@
 - [x] Écran du projet (C1, C10)
 - [x] Le chat dit où se connecter (C6)
 - [x] Dire une limite d'usage atteinte sans le relais, qui la lisait
-- [ ] Preuves : aucun jeton hors du sandbox (C3), pause et réveil (C5), vrai agent (C4)
-- [ ] Textes légaux, D-089, feuille de route, rapport
+- [x] Preuves : aucun jeton hors du sandbox (C3), pause et réveil (C5), vrai agent (C4)
+- [x] Textes légaux, D-089, feuille de route, rapport
