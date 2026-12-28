@@ -413,43 +413,66 @@ export interface PassGrant {
   agent: CodingAgent;
 }
 
-/**
- * What the relay needs for a pass: the runtime and the person's real token. `null` (refused) when
- * the pass is unknown or revoked, the sandbox is not open, or the person disconnected the agent.
- */
-export async function authorizePass(
+/** Who holds a pass; `null` when it is unknown or revoked, or the sandbox is not open. */
+async function holderOf(
   deps: Pick<WorkDeps, 'db' | 'vault' | 'runtimes'>,
   pass: string,
-): Promise<PassGrant | null> {
+): Promise<{
+  grant: Omit<PassGrant, 'connection'>;
+  connection: string | null;
+  working: boolean;
+} | null> {
   if (!PassShape.safeParse(pass).success) return null;
   const row = await withSystem(deps.db, async (c) => {
     const result = await c.query<{
       account_id: string;
       project_id: string;
       agent: CodingAgent;
+      working: boolean;
     }>(
-      `select p.account_id, p.project_id, p.agent from model_passes p
-       join sandboxes s on s.project_id = p.project_id
+      `select p.account_id, p.project_id, p.agent,
+         exists (select 1 from works w where w.project_id = p.project_id and w.agent = p.agent
+                 and w.state in ('starting', 'running')) as working
+       from model_passes p join sandboxes s on s.project_id = p.project_id
        where p.pass_hash = $1 and p.revoked_at is null and s.state in ('running', 'paused')`,
       [passHash(pass)],
     );
     return result.rows[0] ?? null;
   });
-  if (!row) return null;
-  const runtime = deps.runtimes.find((r) => r.agent === row.agent);
+  const runtime = row && deps.runtimes.find((r) => r.agent === row.agent);
   if (!runtime) return null;
   const connection = await openConnection(deps.db, deps.vault, row.account_id, row.agent).catch(
     () => null,
   );
-  return connection
-    ? {
-        runtime,
-        connection,
-        accountId: row.account_id,
-        projectId: row.project_id,
-        agent: row.agent,
-      }
-    : null;
+  return {
+    grant: { runtime, accountId: row.account_id, projectId: row.project_id, agent: row.agent },
+    connection,
+    working: row.working,
+  };
+}
+
+/**
+ * What the model relay needs for a pass: the runtime and the person's real token. `null` (refused)
+ * when nobody holds the pass, or the person disconnected the agent.
+ */
+export async function authorizePass(
+  deps: Pick<WorkDeps, 'db' | 'vault' | 'runtimes'>,
+  pass: string,
+): Promise<PassGrant | null> {
+  const holder = await holderOf(deps, pass);
+  return holder?.connection ? { ...holder.grant, connection: holder.connection } : null;
+}
+
+/**
+ * Who may use Pono's tools with a pass. An agent signed in in its sandbox (063) or included (064)
+ * leaves no token at Pono: it has the tools while it works.
+ */
+export async function authorizeTools(
+  deps: Pick<WorkDeps, 'db' | 'vault' | 'runtimes'>,
+  pass: string,
+): Promise<Omit<PassGrant, 'connection'> | null> {
+  const holder = await holderOf(deps, pass);
+  return holder && (holder.connection || holder.working) ? holder.grant : null;
 }
 
 /**
