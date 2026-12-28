@@ -216,6 +216,10 @@ const sleep = (deps: WorkDeps) =>
 
 type Listener = (event: { item?: WorkItem; work?: Work; capture?: string }) => void;
 
+/** How long, and how many letters, the agent's words are held before they are written. */
+const WORDS_MS = 500;
+const WORDS_MAX = 2000;
+
 /** One work being driven: its link to the bridge, its pending requests and its listeners. */
 /** A page photographed for a separate session: its label (path and device) and the image. */
 export interface Capture {
@@ -329,9 +333,43 @@ class Session {
     if (!this.closed) await this.finish('interrupted', { failure: 'sandbox_unreachable' });
   }
 
+  /** The agent's words not yet written: it sends them a few letters at a time. */
+  private words: { seq: number; at: Date; kind: 'message' | 'thought'; text: string } | null = null;
+  private wordsTimer: NodeJS.Timeout | undefined;
+
+  /**
+   * Holds the agent's words for a moment: one line for many, so that writing them never delays the
+   * answer to a command it asks for. What Pono loses by stopping here is replayed by the bridge.
+   */
+  private hold(seq: number, item: { kind: 'message' | 'thought'; text: string }) {
+    if (this.words) this.words = { ...this.words, seq, text: this.words.text + item.text };
+    else this.words = { seq, at: new Date(), kind: item.kind, text: item.text };
+    this.wordsTimer ??= setTimeout(() => {
+      this.chain = this.chain
+        .then(() => this.keepWords())
+        .catch((error) => this.deps.onFailure?.('work_event', error));
+    }, WORDS_MS);
+  }
+
+  private async keepWords() {
+    clearTimeout(this.wordsTimer);
+    this.wordsTimer = undefined;
+    const words = this.words;
+    this.words = null;
+    if (words) await this.keep(words.seq, { kind: words.kind, text: words.text }, words.at);
+  }
+
   async onEntry(entry: BridgeEntry) {
     if (!this.guard.accept(entry.seq)) return; // replay ignored
     const item = feedItem(entry);
+    if (item?.kind === 'message' || item?.kind === 'thought') {
+      if (this.words && (this.words.kind !== item.kind || this.words.text.length >= WORDS_MAX))
+        await this.keepWords();
+      this.items.push(item);
+      this.hold(entry.seq, item);
+      return;
+    }
+    await this.keepWords();
     // Protocol noise is not written: after a resume it is replayed from the last line kept, which
     // is what brings back the final answer if it came while Pono was away.
     if (item) {
@@ -434,8 +472,7 @@ class Session {
     return this.shots;
   }
 
-  async keep(seq: number, item: FeedItem) {
-    const at = new Date();
+  async keep(seq: number, item: FeedItem, at = new Date()) {
     await withSystem(this.deps.db, async (c) => {
       await c.query(
         `insert into work_events (work_id, account_id, seq, at, item) values ($1, $2, $3, $4, $5)
@@ -507,6 +544,7 @@ class Session {
     if (this.closed) return;
     this.closed = true;
     this.ending = true;
+    await this.keepWords().catch((error) => this.deps.onFailure?.('work_event', error));
     const summary = summaryOf(this.items) || null;
     // The agent's commits go back to the repository before the work is said to be over.
     // An agent that died leaves its sandbox, and its commits, in place: they are taken back too.
