@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CodingAgent } from '@pono/contracts';
 
 /** The sandbox as the person sees it. `none`: not created yet (it comes with the first work). */
 export const SANDBOX_STATES = [
@@ -110,7 +111,7 @@ export const LIVE_STATES: readonly WorkState[] = ['starting', 'running'];
 
 export const NewWork = z.object({
   prompt: z.string().trim().min(3).max(8000),
-  agent: z.enum(['claude', 'codex']),
+  agent: CodingAgent,
 });
 export type NewWork = z.infer<typeof NewWork>;
 
@@ -412,8 +413,15 @@ export function afterRefusal(command: string, rule: string): string {
   ].join('\n');
 }
 
+/** The agent included with Pono, for a limited trial (spec 064). */
+export const INCLUDED_AGENT = 'opencode' satisfies CodingAgent;
+
 /** Why a work stopped early, as the person can act on it. */
-export type ModelRefusal = { kind: 'quota'; resetsAt: Date | null } | { kind: 'token' };
+export type ModelRefusal =
+  | { kind: 'quota'; resetsAt: Date | null }
+  | { kind: 'token' }
+  /** The trial of the included agent is used up (spec 064). */
+  | { kind: 'trial' };
 
 /** What the agent writes down for a spec (spec 017): the spec and its tasks, ticked as it goes. */
 export function specFilesNote(branch: string): string {

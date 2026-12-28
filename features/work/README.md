@@ -16,3 +16,6 @@ Where the person's agent works (spec 006, D-016). 007 adds driving the agent ove
 - Hosts are ports (`SandboxHost`, `AgentRuntime`); providers live in `packages/adapters/`.
 
 Rules: every query is scoped (RLS forced); no pass, token, header or body in logs or journal.
+
+- **The included agent** (spec 064, `included.ts`): one trial per person, over all projects. The host's
+  budget of a sandbox is zero, opened for a work and closed after it; one sandbox holds it at a time.

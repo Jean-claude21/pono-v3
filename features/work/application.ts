@@ -1,7 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { rm } from 'node:fs/promises';
-import type { CriterionVerdict } from '@pono/contracts';
+import type { CodingAgent, CriterionVerdict } from '@pono/contracts';
 import { mirrorDir } from './changes.ts';
+import { closeAllowance } from './included.ts';
 import { openConnection } from '@pono/keys';
 import type { ImagesDeps } from '@pono/images';
 import type { SecretsDeps } from '@pono/secrets';
@@ -36,6 +37,7 @@ import type {
   CodeHost,
   DatabaseBranches,
   SandboxHost,
+  IncludedAllowance,
 } from './ports.ts';
 import { interruptProjectWorks } from './works.ts';
 
@@ -76,6 +78,8 @@ export interface WorkDeps {
     databases?: DatabaseBranches;
   };
   runtimes: readonly AgentRuntime[];
+  /** Absent: no agent is included, each person brings their own (spec 064). */
+  included?: IncludedAllowance;
   /** The relay's public address, as the sandbox reaches it (`…/relay/model`). */
   relayUrl: string;
   /** Told why a sandbox failed (host status and path only, never a secret), for Pono's own logs. */
@@ -268,7 +272,8 @@ async function create(deps: WorkDeps, person: Person, project: Project): Promise
     );
     await untilRunning(deps, externalId, created.status);
     await deps.host.setNetwork(externalId, network);
-    const packages = deps.runtimes.flatMap((runtime) => runtime.packages);
+    // The included agent is heavy: it is installed at its first work only.
+    const packages = deps.runtimes.flatMap((runtime) => (runtime.included ? [] : runtime.packages));
     const built = await deps.host.run(externalId, prepareCommand(packages), 300_000);
     if (built.exitCode !== 0 || !built.stdout.includes('pono-ready')) {
       throw new AppError('environment_failed', 502);
@@ -322,7 +327,10 @@ export async function stopSandbox(deps: WorkDeps, person: Person, slug: string):
   const current = await withAccount(deps.db, person.id, (c) => readRow(c, project.id));
   if (current.state === 'none' || current.state === 'stopped') return current;
   if (current.state === 'preparing') throw new AppError('sandbox_busy', 409);
-  if (current.externalId) await deps.host.destroy(current.externalId);
+  if (current.externalId) {
+    await closeAllowance(deps, current.externalId);
+    await deps.host.destroy(current.externalId);
+  }
   await interruptProjectWorks(deps.db, project.id, 'sandbox_stopped');
   await withAccount(deps.db, person.id, (c) =>
     c.query(
@@ -400,7 +408,7 @@ export interface PassGrant {
   connection: string;
   accountId: string;
   projectId: string;
-  agent: 'claude' | 'codex';
+  agent: CodingAgent;
 }
 
 /**
@@ -416,7 +424,7 @@ export async function authorizePass(
     const result = await c.query<{
       account_id: string;
       project_id: string;
-      agent: 'claude' | 'codex';
+      agent: CodingAgent;
     }>(
       `select p.account_id, p.project_id, p.agent from model_passes p
        join sandboxes s on s.project_id = p.project_id
@@ -466,7 +474,10 @@ export async function forgetProjectWork(
     ).rows.map((r) => r.external_id),
   }));
   if (live) throw new AppError('work_running', 409);
-  for (const id of instances) await deps.host.destroy(id);
+  for (const id of instances) {
+    await closeAllowance(deps, id);
+    await deps.host.destroy(id);
+  }
   if (deps.changes && input.repository) {
     // A git that is still reading it holds it for a moment.
     await rm(mirrorDir(deps.changes, input.repository), {

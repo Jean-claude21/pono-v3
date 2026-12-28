@@ -35,6 +35,8 @@ const Env = z.object({
   PONO_SANDBOX_HOST_TOKEN: optional,
   PONO_SANDBOX_HOST_REGION: z.enum(['eu', 'us']).default('eu'),
   PONO_SANDBOX_MONTHLY_CAP_USD: z.coerce.number().positive().default(10),
+  /** What each person may spend once with the included agent (spec 064); empty or 0: no such agent. */
+  PONO_INCLUDED_USD_PER_PERSON: z.coerce.number().min(0).max(20).default(0),
   // The model relay's address as a sandbox reaches it; defaults to PONO_PUBLIC_URL + /relay/model.
   PONO_RELAY_URL: z.preprocess((v) => (v === '' ? undefined : v), z.url().optional()),
   // The code host's app (spec 008, E4): one-hour tokens for one repository, signed webhooks.

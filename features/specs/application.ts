@@ -1,4 +1,4 @@
-import type { CriterionVerdict, SpecStep, StepFinding } from '@pono/contracts';
+import type { CodingAgent, CriterionVerdict, SpecStep, StepFinding } from '@pono/contracts';
 import { findProject } from '@pono/projects';
 import { AppError, recordJournal, withAccount, withSystem, type Database } from '@pono/platform';
 import {
@@ -97,7 +97,7 @@ export interface Spec {
   request: string;
   criteria: string[];
   tasks: string[];
-  agent: 'claude' | 'codex';
+  agent: CodingAgent;
   state: SpecState;
   position: number;
   prNumber: number | null;
@@ -175,7 +175,7 @@ interface SpecRow {
   request: string;
   criteria: string[];
   tasks: string[];
-  agent: 'claude' | 'codex';
+  agent: CodingAgent;
   state: SpecState;
   position: number;
   pr_number: number | null;
@@ -399,15 +399,15 @@ const briefOf = (row: SpecRow): SpecBrief => ({
   tasks: row.tasks,
 });
 
-async function setAgent(db: Database, id: string, agent: 'claude' | 'codex') {
+async function setAgent(db: Database, id: string, agent: CodingAgent) {
   await withSystem(db, (c) => c.query('update specs set agent = $2 where id = $1', [id, agent]));
 }
 
 /** The spec's agent, or another linked one when the person no longer has it (spec 025). */
 async function linkedAgent(
   deps: SpecsDeps,
-  row: { id: string; account_id: string; agent: 'claude' | 'codex' },
-): Promise<'claude' | 'codex'> {
+  row: { id: string; account_id: string; agent: CodingAgent },
+): Promise<CodingAgent> {
   const agents = await deps.work.agents(row.account_id);
   const agent = agents.includes(row.agent) ? row.agent : (agents[0] ?? row.agent);
   if (agent !== row.agent) await setAgent(deps.db, row.id, agent);
@@ -1236,7 +1236,9 @@ const allowedAgents = (
   limits: readonly AgentLimit[],
   rules: Rules,
   agent: AgentLimit['agent'],
-): AgentLimit[] => limits.filter((l) => rules.fallback || l.agent === agent);
+): AgentLimit[] =>
+  // The included agent's trial never takes over from the person's own agent (spec 064).
+  limits.filter((l) => l.agent === agent || (rules.fallback && l.agent !== 'opencode'));
 
 /**
  * When a stopped spec may go on, from `at`: at once for one the person launched or decided on; in a
@@ -1422,7 +1424,7 @@ async function relaunch(
   deps: SpecsDeps,
   row: SpecRow,
   last: SpecWork,
-  agent: 'claude' | 'codex',
+  agent: CodingAgent,
 ): Promise<void> {
   const claimed = await withSystem(deps.db, async (c) => {
     const updated = await c.query(

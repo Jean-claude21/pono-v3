@@ -45,6 +45,17 @@ export const AdminAccountsResponse = z.object({
 });
 export type AdminAccountsResponse = z.infer<typeof AdminAccountsResponse>;
 
+/** Every agent a work may run with; the last one is included with Pono, for a limited trial (064). */
+export const CodingAgent = z.enum(['claude', 'codex', 'opencode']);
+export type CodingAgent = z.infer<typeof CodingAgent>;
+
+/** `GET /v1/me/included`: what is left of the included agent's trial, in percent; never an amount. */
+export const IncludedResponse = z.object({
+  available: z.boolean(),
+  leftPercent: z.number().int().min(0).max(100),
+});
+export type IncludedResponse = z.infer<typeof IncludedResponse>;
+
 /** `GET /v1/agents`: each agent the person can connect, its state and last quotas; never a token. */
 export const AgentsResponse = z.object({
   agents: z.array(
@@ -133,7 +144,7 @@ export type SandboxResponse = z.infer<typeof SandboxResponse>;
 
 /** The person's own sign-in to an agent, in this project's sandbox (spec 063); never a credential. */
 export const SandboxAgent = z.object({
-  agent: z.enum(['claude', 'codex']),
+  agent: CodingAgent,
   signedInAt: z.string().nullable(),
   endsAt: z.string().nullable(),
 });
@@ -152,7 +163,7 @@ export type PreviewResponse = z.infer<typeof PreviewResponse>;
 export const WorkResponse = z.object({
   id: z.string(),
   projectSlug: z.string(),
-  agent: z.enum(['claude', 'codex']),
+  agent: CodingAgent,
   request: z.string(),
   state: z.enum([
     'starting',
@@ -215,7 +226,7 @@ export type WorkResponse = z.infer<typeof WorkResponse>;
 export const WorkListResponse = z.object({
   works: z.array(WorkResponse),
   /** Agents this person can launch: connected, and run by this server. */
-  agents: z.array(z.enum(['claude', 'codex'])),
+  agents: z.array(CodingAgent),
 });
 export type WorkListResponse = z.infer<typeof WorkListResponse>;
 
@@ -445,7 +456,7 @@ export const AutonomySettings = z.object({
   /** What may start or propose work by itself (spec 056): the dates of the plan, a goal or a loop. */
   listens: z.object({ plan: z.boolean(), figure: z.boolean() }),
   /** The connected agent that starts; null: the first connected (056). */
-  first: z.enum(['claude', 'codex']).nullable(),
+  first: CodingAgent.nullable(),
 });
 export type AutonomySettings = z.infer<typeof AutonomySettings>;
 
@@ -482,7 +493,7 @@ export const SpecResponse = z.object({
   criteria: z.array(z.string()),
   /** The steps the spec is built in (spec 017). */
   tasks: z.array(z.string()).default([]),
-  agent: z.enum(['claude', 'codex']),
+  agent: CodingAgent,
   state: z.enum(['proposed', 'validated', 'in_progress', 'to_review', 'on_staging', 'abandoned']),
   /** Where the person's word is awaited. */
   gate: z.enum(['validate', 'review', 'stuck', 'queued']).nullable(),
@@ -535,7 +546,7 @@ export type SpecResponse = z.infer<typeof SpecResponse>;
 
 export const SpecListResponse = z.object({
   specs: z.array(SpecResponse),
-  agents: z.array(z.enum(['claude', 'codex'])),
+  agents: z.array(CodingAgent),
 });
 export type SpecListResponse = z.infer<typeof SpecListResponse>;
 
@@ -1958,7 +1969,7 @@ export const BoardCard = z.object({
   path: z.string(),
   at: z.string().nullable(),
   by: SpecResponse.shape.proposedBy.nullable(),
-  agent: z.enum(['claude', 'codex']).nullable(),
+  agent: CodingAgent.nullable(),
   /** To come: at a moment, behind another spec, or as soon as the agent is free. */
   start: z
     .object({

@@ -1,5 +1,5 @@
 import { BRANDS, CODE_BRAND, type IconName } from '@pono/design';
-import type { AutonomySettings, StepLevel } from '@pono/contracts';
+import type { AutonomySettings, CodingAgent, StepLevel } from '@pono/contracts';
 import * as m from '@/paraglide/messages.js';
 import type { FactoryRead } from './useFactory.ts';
 import { SOURCES, type Source } from './layout.ts';
@@ -113,7 +113,7 @@ export function listening({
   };
 }
 
-export type Agent = 'claude' | 'codex';
+export type Agent = CodingAgent;
 /** The linked agents, the one that starts first. */
 export const inOrder = (agents: readonly Agent[], first: AutonomySettings['first']): Agent[] =>
   first && agents.includes(first) ? [first, ...agents.filter((a) => a !== first)] : [...agents];

@@ -13,7 +13,6 @@ describe('sandbox host adapter', () => {
     const bodies: unknown[] = [];
     const host = agent37Sandboxes({
       apiKey: 'k',
-      monthlyCapMicros: 10_000_000,
       fetch: async (url, init) => {
         if (url.endsWith('/instances') && init?.method === 'POST') {
           bodies.push(JSON.parse(String(init.body)));
@@ -35,7 +34,7 @@ describe('sandbox host adapter', () => {
       region: 'eu',
       auto_sleep: true,
       idle_timeout_seconds: 900,
-      budget: { monthly_cap_micros: 10_000_000 },
+      budget: { monthly_cap_micros: 0 },
     });
     await expect(host.wake('i1')).rejects.toThrow(
       /^sandbox host POST \/instances\/i1\/start: 500$/,
@@ -45,7 +44,6 @@ describe('sandbox host adapter', () => {
   it('reads an unknown sandbox as gone', async () => {
     const host = agent37Sandboxes({
       apiKey: 'k',
-      monthlyCapMicros: 1,
       fetch: async () => new Response('{}', { status: 404 }),
     });
     expect(await host.status('nope')).toBeNull();

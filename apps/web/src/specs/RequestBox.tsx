@@ -3,6 +3,7 @@ import { useRouter } from '@tanstack/react-router';
 import { BRANDS, Icon } from '@pono/design';
 import type { SpecListResponse, SpecResponse } from '@pono/contracts';
 import { sendJson } from '@/account/viewer.ts';
+import { INCLUDED, useIncluded } from '@/included/IncludedAgent.tsx';
 import * as m from '@/paraglide/messages.js';
 import { workProblem } from '@/works/labels.ts';
 
@@ -33,6 +34,8 @@ export function RequestBox({
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const agent = draft.agent && agents.includes(draft.agent) ? draft.agent : (agents[0] ?? null);
+
+  const trial = useIncluded(agent === null || agents.includes(INCLUDED));
 
   async function launch(event: FormEvent) {
     event.preventDefault();
@@ -70,7 +73,7 @@ export function RequestBox({
       <div className="box-b">
         {agents.length === 0 ? (
           <p className="msg">
-            {m.works_no_agent()}{' '}
+            {trial ? m.included_over_ask() : m.works_no_agent()}{' '}
             <a className="lnk" href="/connections?tab=agents">
               {m.works_no_agent_link()}
             </a>
@@ -129,6 +132,9 @@ export function RequestBox({
             ))}
             <p id={`${id}-hint`} className="st-note">
               {m.request_hint()}
+              {agent === INCLUDED && trial
+                ? ` ${m.included_hint({ percent: trial.leftPercent })}`
+                : null}
             </p>
           </form>
         )}

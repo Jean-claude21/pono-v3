@@ -3,12 +3,14 @@ import { findProject } from '@pono/projects';
 import { AppError, recordJournal, withAccount, type Database } from '@pono/platform';
 import { issuePass, openSandbox, sandboxOf, type WorkDeps } from './application.ts';
 import { networkAllowList } from './domain.ts';
-import type { AgentRuntime, AgentSignIn } from './ports.ts';
+import { includedHosts, openAllowance, trialLeft } from './included.ts';
+import type { AgentRuntime, AgentSignIn, IncludedAgent } from './ports.ts';
 import { beginSignIn, finishSignIn, signInState, signOut, type SignInState } from './sign-in.ts';
 
 /**
  * How an agent reaches its model in a project (spec 063): with the person's own sign-in made in
  * the sandbox, or, until they made one, with the secret they pasted earlier, through the relay.
+ * The included agent needs neither: it draws on the person's trial (spec 064).
  */
 
 interface Person {
@@ -86,15 +88,20 @@ async function remember(
 }
 
 /** The project's sandbox, open, reaching the provider of this agent and nothing more than before. */
-async function openFor(deps: WorkDeps, person: Person, slug: string, signIn: AgentSignIn) {
+async function openFor(
+  deps: WorkDeps,
+  person: Person,
+  slug: string,
+  reach: Pick<AgentSignIn | IncludedAgent, 'network'>,
+) {
   const project = await findProject(deps.db, person.id, slug);
   let sandbox = await sandboxOf(deps, person, slug);
   if (sandbox.state !== 'running') sandbox = await openSandbox(deps, person, slug);
   if (sandbox.state !== 'running' || !sandbox.externalId)
     throw new AppError(sandbox.failure ?? 'sandbox_not_running', 409);
-  if (signIn.network.some((host) => !sandbox.network.includes(host))) {
+  if (reach.network.some((host) => !sandbox.network.includes(host))) {
     const base = sandbox.network.length ? sandbox.network : networkAllowList(deps.relayUrl);
-    const network = [...new Set([...base, ...signIn.network])];
+    const network = [...new Set([...base, ...reach.network])];
     await deps.host.setNetwork(sandbox.externalId, network);
     await withAccount(deps.db, person.id, (c) =>
       c.query('update sandboxes set network = $2, updated_at = now() where project_id = $1', [
@@ -154,12 +161,16 @@ export async function endAgentSignIn(
  * so that a project on the relay keeps its closed list.
  */
 export async function signInHosts(
-  deps: Pick<WorkDeps, 'db' | 'runtimes'>,
+  deps: Pick<WorkDeps, 'db' | 'runtimes' | 'included'>,
   person: Person,
   slug: string,
 ): Promise<string[]> {
   const signed = (await projectSignIns(deps, person, slug)).filter((s) => s.signedInAt);
-  return signed.flatMap((s) => [...signInOf(deps, s.agent).network]);
+  const project = await findProject(deps.db, person.id, slug);
+  return [
+    ...signed.flatMap((s) => [...signInOf(deps, s.agent).network]),
+    ...(await includedHosts(deps, project.id)),
+  ];
 }
 
 /**
@@ -174,6 +185,15 @@ export async function agentAccess(
   externalId: string,
 ): Promise<{ pass: string; environment: Record<string, string> }> {
   const project = await findProject(deps.db, person.id, slug);
+  const included = deps.runtimes.find((r) => r.agent === agent)?.included;
+  if (included) {
+    const { pass } = await issuePass(deps, person, slug, agent);
+    await openFor(deps, person, slug, included);
+    const ready = await deps.host.run(externalId, included.prepare, 20_000);
+    if (!ready.stdout.includes('included-ready')) throw new AppError('environment_failed', 502);
+    await openAllowance(deps, person.id, externalId);
+    return { pass, environment: included.environment() };
+  }
   const signIn = deps.runtimes.find((r) => r.agent === agent)?.signIn;
   const known = signIn
     ? (await projectSignIns(deps, person, slug)).find((s) => s.agent === agent)?.signedInAt
@@ -210,6 +230,11 @@ export async function mayWork(
   slug: string,
   agent: Agent,
 ): Promise<boolean> {
+  if (deps.runtimes.find((r) => r.agent === agent)?.included) {
+    if (!deps.included) return false;
+    if ((await trialLeft(deps, person.id)) === 0) throw new AppError('trial_spent', 409);
+    return true;
+  }
   if ((await projectSignIns(deps, person, slug)).some((s) => s.agent === agent && s.signedInAt))
     return true;
   return Boolean(await openConnection(deps.db, deps.vault, person.id, agent).catch(() => null));

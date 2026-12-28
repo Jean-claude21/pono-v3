@@ -1,0 +1,12 @@
+{
+  "name": "@pono/adapter-opencode",
+  "private": true,
+  "type": "module",
+  "description": "OpenCode for Pono: how the agent runs in the sandbox with the model its host includes.",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}

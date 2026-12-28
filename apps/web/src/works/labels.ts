@@ -32,6 +32,7 @@ export const WORK_FAILURE: Record<string, () => string> = {
   sandbox_stopped: m.work_failure_sandbox_stopped,
   agent_token_rejected: m.work_failure_agent_token_rejected,
   agent_error: m.work_failure_agent_error,
+  trial_spent: m.included_spent,
   bridge_unreachable: m.work_failure_bridge_unreachable,
 };
 
@@ -39,6 +40,8 @@ export const WORK_FAILURE: Record<string, () => string> = {
 export const WORK_PROBLEM: Record<string, () => string> = {
   work_busy: m.works_error_busy,
   agent_not_connected: m.works_error_not_connected,
+  trial_spent: m.included_spent,
+  trial_busy: m.included_busy,
   agent_unavailable: m.works_error_not_connected,
   invalid_work: m.works_error_invalid,
   work_not_running: m.works_error_not_running,

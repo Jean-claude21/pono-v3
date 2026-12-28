@@ -8,7 +8,7 @@ export interface SpecBrief {
   tasks: readonly string[];
 }
 
-import type { StepFinding, StepLevel } from '@pono/contracts';
+import type { CodingAgent, StepFinding, StepLevel } from '@pono/contracts';
 import type { AgentLimit } from './domain.ts';
 
 /** What the person allows Pono to do by itself on a project (spec 035). */
@@ -29,7 +29,7 @@ export interface SpecsAutonomy {
     /** Whether a date of the plan starts its spec (056); absent: it does. */
     listens?: { plan: boolean };
     /** The agent that starts, when it is connected (056). */
-    first?: 'claude' | 'codex' | null;
+    first?: CodingAgent | null;
   }>;
 }
 
@@ -74,7 +74,7 @@ export interface SpecsWork {
   /** The branch of a new spec: `NNN-slug`, the next number after the repository's and Pono's. */
   nextBranch(projectId: string, request: string, taken: readonly string[]): Promise<string>;
   /** Agents this person can launch (connected and run by the server). */
-  agents(accountId: string): Promise<('claude' | 'codex')[]>;
+  agents(accountId: string): Promise<CodingAgent[]>;
   /** The same agents, each with the date its usage limit lifts when it is at it (spec 037). */
   limits(accountId: string): Promise<AgentLimit[]>;
   /** Whether an agent is working on the project right now. */
@@ -82,7 +82,7 @@ export interface SpecsWork {
   start(
     person: { id: string; login: string },
     slug: string,
-    input: { prompt: string; agent: 'claude' | 'codex' },
+    input: { prompt: string; agent: CodingAgent },
     spec: SpecBrief & { branch: string },
   ): Promise<{ id: string }>;
   /** A new work on the branch of an ended one (same pull request); the agent is told the spec again. */
@@ -92,7 +92,7 @@ export interface SpecsWork {
     prompt: string,
     spec: SpecBrief,
     /** Another agent than the ended work's (spec 037). */
-    agent?: 'claude' | 'codex',
+    agent?: CodingAgent,
   ): Promise<{ id: string }>;
   merge(
     projectId: string,
@@ -189,7 +189,7 @@ export interface SpecWork {
   id: string;
   /** What the agent was asked: the spec's request, a « change », a red CI or a relaunch (037). */
   prompt: string;
-  agent: 'claude' | 'codex';
+  agent: CodingAgent;
   state: string;
   /** When the agent's usage limit lifts, for a work it stopped (spec 017). */
   resetsAt?: Date | null;
