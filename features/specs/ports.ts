@@ -193,6 +193,8 @@ export interface SpecWork {
   prompt: string;
   agent: CodingAgent;
   state: string;
+  /** Why it did not end well. */
+  failure?: string | null;
   /** When the agent's usage limit lifts, for a work it stopped (spec 017). */
   resetsAt?: Date | null;
   summary: string | null;

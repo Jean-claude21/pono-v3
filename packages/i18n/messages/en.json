@@ -293,6 +293,7 @@
   "spec_state_abandoned": "Abandoned",
   "spec_gate_validate": "Your assistant proposes this spec: validate it so it starts.",
   "spec_gate_review": "It is built: look at it, then keep it or say what to change.",
+  "spec_gate_cut": "It is started, not finished: tell the agent to go on, or keep it as it is.",
   "spec_gate_stuck": "The last work pushed nothing: tell the agent what to do, or abandon.",
   "spec_gate_queued": "It starts when the specs before it are kept or abandoned. If it needs nothing they change, it can start without waiting.",
   "spec_request": "Request",

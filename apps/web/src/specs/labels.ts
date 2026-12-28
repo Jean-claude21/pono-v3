@@ -40,11 +40,19 @@ export function specStateClass(state: SpecState): string {
   return 'state wait';
 }
 
+/** Why a work stopped before its end, what it did being kept (064). */
+const CUT: Record<string, () => string> = {
+  trial_spent: m.included_spent,
+  agent_silent: m.work_failure_agent_silent,
+  agent_exited: m.work_failure_agent_exited,
+};
+
 /** Why a step did not go through, in the person's words. */
 export const SPEC_FAILURE: Record<string, () => string> = {
   not_mergeable: m.spec_failure_not_mergeable,
   conflict: m.spec_failure_conflict,
   ci_red: m.spec_failure_ci_red,
+  ...CUT,
 };
 export const specFailure = (code: string) => (SPEC_FAILURE[code] ?? m.spec_failure_start)();
 
@@ -99,6 +107,7 @@ export function gateNote(
         | 'notBefore'
         | 'accepting'
         | 'dateOff'
+        | 'failure'
       >
     >,
 ): string | null {
@@ -106,6 +115,7 @@ export function gateNote(
   if (spec.accepting) return m.spec_gate_accepting();
   if (spec.askWaiting) return m.spec_gate_asked();
   if (spec.quota) return quotaNote(spec.quota);
+  if (spec.gate === 'review' && spec.failure && CUT[spec.failure]) return m.spec_gate_cut();
   if (spec.gate === 'queued' && spec.notBefore && spec.dateOff) return m.spec_gate_date_off();
   if (spec.gate === 'queued' && spec.notBefore) return m.spec_gate_dated(dated(spec.notBefore));
   if (spec.gate === 'queued' && spec.independent) return m.spec_gate_queued_independent();
