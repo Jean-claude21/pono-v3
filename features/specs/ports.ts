@@ -53,7 +53,7 @@ export interface SpecsSteps {
   levels(projectId: string): Promise<Record<string, StepLevel>>;
   /** Those that run in a session of their own, in order, after the captures. */
   sessions: readonly { id: string; dependencies: boolean; project: boolean }[];
-  prompt(step: string, spec: SpecBrief, reads: StepReads): string;
+  prompt(step: string, spec: SpecBrief & { words: readonly string[] }, reads: StepReads): string;
   /** The findings Pono reads by itself, before the session answers; null when it could not. */
   known(reads: Pick<StepReads, 'dependencies'>): StepFinding[] | null;
   /** The session's answer; null when it cannot be read. */
@@ -66,6 +66,8 @@ export interface SpecsSteps {
     checks: readonly string[] | null;
     criteria: readonly { text: string; reason: string }[];
     findings: readonly StepFinding[];
+    /** What the person said on this spec, oldest first. */
+    words: readonly string[];
   }): string;
 }
 
