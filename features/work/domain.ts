@@ -420,6 +420,19 @@ export function specFilesNote(branch: string): string {
   return `Write the spec down in specs/${branch}/spec.md (the request, then the acceptance criteria as a list under a heading "Criteria" or "Critères", 2 to 6 when none was given, each one checkable on screen) and its tasks in specs/${branch}/tasks.md as a checklist ("- [ ] task"). Tick a task ("- [x] task") only when it is done and checked, in the same commit; leave it unticked when you could not do or check it, and say why in your summary. Keep both files short.`;
 }
 
+/** The keys a journey may press (065): what a person needs without a mouse. */
+export const JOURNEY_KEYS = [
+  'Tab',
+  'Shift+Tab',
+  'Enter',
+  'Space',
+  'Escape',
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+] as const;
+
 /**
  * A journey the verifier sees played (spec 024c): the steps a person takes, found by what they read
  * (a field's label, a button's text), never by code selectors.
@@ -433,10 +446,12 @@ export const JourneyStep = z.union([
         .max(200),
     })
     .strict(),
-  z.object({ fill: z.string().trim().min(1).max(80), with: z.string().max(200) }).strict(),
+  z.object({ fill: z.string().trim().min(1).max(80), with: z.string().max(2000) }).strict(),
   z.object({ click: z.string().trim().min(1).max(80) }).strict(),
   z.object({ check: z.string().trim().min(1).max(160) }).strict(),
-  z.object({ see: z.string().trim().min(1).max(160) }).strict(),
+  z.object({ see: z.string().trim().min(1).max(500) }).strict(),
+  z.object({ press: z.enum(JOURNEY_KEYS) }).strict(),
+  z.object({ type: z.string().min(1).max(2000) }).strict(),
   z.object({ shot: z.string().trim().min(1).max(80) }).strict(),
 ]);
 export type JourneyStep = z.infer<typeof JourneyStep>;
@@ -481,7 +496,10 @@ export function mendJourneys(text: string): string {
   return text
     .split(/\r?\n/)
     .map((line) => {
-      const m = /^(\s*)((?:-\s+)?)(goto|fill|with|click|check|see|shot|name):\s+(\S.*)$/.exec(line);
+      const m =
+        /^(\s*)((?:-\s+)?)(goto|fill|with|click|check|see|press|type|shot|name):\s+(\S.*)$/.exec(
+          line,
+        );
       if (!m) return line;
       const [, indent, dash, key, value] = m as unknown as [string, string, string, string, string];
       const pair = key === 'fill' ? /^(.*?),?\s+with:\s+(\S.*)$/.exec(value) : null;
@@ -500,20 +518,20 @@ export function checkJourneys(
   const checked = z
     .object({
       lang: z.enum(['fr', 'en']).optional().catch(undefined),
-      journeys: z.array(Journey).min(1).max(JOURNEYS_MAX),
+      journeys: z.array(z.unknown()).min(1).max(JOURNEYS_MAX),
     })
     .safeParse(parsed.value);
-  if (checked.success)
-    return {
-      journeys: checked.data.journeys,
-      problems: [],
-      ...(checked.data.lang ? { lang: checked.data.lang } : {}),
-    };
+  const said = (issues: readonly z.core.$ZodIssue[], under: PropertyKey[] = []) =>
+    issues.map((issue) => `${[...under, ...issue.path].join('.') || 'journeys'}: ${issue.message}`);
+  if (!checked.success) return { journeys: [], problems: said(checked.error.issues) };
+  // Each journey is read on its own (065): one that does not read never takes the others away.
+  const read = checked.data.journeys.map((journey) => Journey.safeParse(journey));
   return {
-    journeys: [],
-    problems: checked.error.issues.map(
-      (issue) => `${issue.path.join('.') || 'journeys'}: ${issue.message}`,
+    journeys: read.flatMap((journey) => (journey.success ? [journey.data] : [])),
+    problems: read.flatMap((journey, i) =>
+      journey.success ? [] : said(journey.error.issues, ['journeys', i]),
     ),
+    ...(checked.data.lang ? { lang: checked.data.lang } : {}),
   };
 }
 
@@ -524,6 +542,8 @@ export function stepText(step: JourneyStep): string {
   if ('click' in step) return `click « ${step.click} »`;
   if ('check' in step) return `tick « ${step.check} »`;
   if ('see' in step) return `see « ${step.see} »`;
+  if ('press' in step) return `press ${step.press}`;
+  if ('type' in step) return `type « ${step.type} » at the keyboard`;
   return step.shot;
 }
 
@@ -531,8 +551,9 @@ export function stepText(step: JourneyStep): string {
 export function journeysNote(branch: string): string {
   return [
     `When a criterion needs a person's actions (a form sent, signing in, a refusal) or a page that only a signed-in person sees, write ${journeysPath(branch)}: Pono plays it in a browser on your preview for the separate verifier, who sees a capture after each click.`,
-    `Write one journey per criterion that needs actions, so each such criterion is shown on its own. Format: "lang: fr" or "lang: en" on the first line (the site is opened in that language: write every text as it reads in it), "journeys:" then up to ${JOURNEYS_MAX} items, each with "name", "criteria" (the numbers it shows) and "steps" (15 at most), one step per line starting with "- ": goto: /path · click: <button or link text> · check: <checkbox label> · see: <text that must appear> · shot: <capture name>; a field takes two lines, "- fill: <field label>" then "with: <value>" indented under it (for a list, the choice as it reads). Put every text in double quotes. Example:`,
+    `Write one journey per criterion that needs actions, so each such criterion is shown on its own. Format: "lang: fr" or "lang: en" on the first line (the site is opened in that language: write every text as it reads in it), "journeys:" then up to ${JOURNEYS_MAX} items, each with "name", "criteria" (the numbers it shows) and "steps" (15 at most), one step per line starting with "- ": goto: /path · click: <button or link text> · check: <checkbox label> · see: <text that must appear, 500 characters at most> · press: <${JOURNEY_KEYS.join(', ')}> · type: <text typed where the focus is> · shot: <capture name>; a field takes two lines, "- fill: <field label>" then "with: <value, 2000 characters at most>" indented under it (for a list, the choice as it reads). Put every text in double quotes. Example:`,
     '```yaml\nlang: en\njourneys:\n  - name: "Sign up"\n    criteria: [1]\n    steps:\n      - goto: /sign-up\n      - fill: "E-mail"\n        with: "ana@example.test"\n      - click: "Create my account"\n      - see: "Welcome"\n```',
+    'To show that something works at the keyboard alone, use press and type only, never click or fill.',
     'Find fields and buttons by the exact words a person reads on screen, complete: a size is "M", a button is "Add to cart". Use made-up test data (a new e-mail each time, such as one with the date). Never put a secret in it.',
   ].join('\n');
 }

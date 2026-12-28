@@ -221,6 +221,8 @@ export type CameraStep =
   | { click: string }
   | { check: string }
   | { see: string }
+  | { press: string }
+  | { type: string }
   | { shot: string };
 
 export interface Camera {

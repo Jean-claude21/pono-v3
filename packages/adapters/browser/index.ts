@@ -10,6 +10,8 @@ type Step =
   | { click: string }
   | { check: string }
   | { see: string }
+  | { press: string }
+  | { type: string }
   | { shot: string };
 
 const STEP_MS = 10_000;
@@ -130,6 +132,12 @@ async function play(page: Page, step: Step): Promise<void> {
     await page.waitForLoadState('networkidle', { timeout: STEP_MS }).catch(() => undefined);
   } else if ('check' in step) {
     await page.getByLabel(step.check, { exact: false }).first().check({ timeout: STEP_MS });
+  } else if ('press' in step) {
+    await page.keyboard.press(step.press);
+    // Enter may send a form; Tab only moves the focus.
+    await page.waitForLoadState('networkidle', { timeout: STEP_MS }).catch(() => undefined);
+  } else if ('type' in step) {
+    await page.keyboard.type(step.type);
   } else if ('see' in step) {
     // Text on screen, or the choice a closed list shows (its options are not visible elements).
     const chosen = page
@@ -241,7 +249,7 @@ export function browserCamera(options: {
             const reason = error instanceof Error ? plainReason(error.message) : 'failed';
             return { shots, failed: { step: index, reason } };
           }
-          if ('click' in step || 'shot' in step) await take(index);
+          if ('click' in step || 'press' in step || 'shot' in step) await take(index);
         }
         const last = steps.length - 1;
         if (!shots.some((shot) => shot.step === last)) await take(last);

@@ -1614,3 +1614,9 @@ demande. La maquette validée les dessine sur un seul écran.
 4. Contrepartie acceptée : l'agent peut lire la connexion. Le réseau reste fermé, sauf deux adresses du fournisseur.
 5. Le jeton collé (D-014) disparaît quand un vrai agent aura travaillé avec la nouvelle connexion.
 6. Avant l'ouverture au public : demander au fournisseur si le pilotage par un adaptateur ACP et la saisie du code dans Pono sont permis.
+
+## D-090 — Un parcours illisible est écarté seul (2026-12-28, spec 065)
+
+1. Chaque parcours est lu à part : une erreur dans l'un n'empêche plus de jouer les autres. La raison est dite dans la PR et le journal.
+2. Un texte saisi va jusqu'à 2 000 caractères, un texte cherché jusqu'à 500. Ces limites sont données à l'agent avant qu'il écrive.
+3. `press` et `type` montrent un usage au clavier seul, avec une capture après chaque touche.
