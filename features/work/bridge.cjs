@@ -7,6 +7,7 @@
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
+const { createHash } = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { WebSocketServer } = require('ws');
 
@@ -15,6 +16,9 @@ const PORT = Number(process.env.BRIDGE_PORT || 8790);
 const HOME = process.env.HOME;
 const LOG = path.join(HOME, 'pono', 'bridge.jsonl');
 const BIN = path.join(HOME, 'pono', 'node_modules', '.bin');
+
+// Which bridge this is: Pono replaces one that is not its own version.
+const VERSION = createHash('sha256').update(fs.readFileSync(process.argv[1])).digest('hex');
 
 let agent = null; // { proc, adapter }
 let seq = fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8').split('\n').filter(Boolean).length : 0;
@@ -89,7 +93,10 @@ function startAgent(message) {
   watchCommits(message.cwd);
   // An adapter written as a plain script runs with this Node (tests, and hosts without shebangs).
   const file = path.join(BIN, message.adapter);
-  const [command, args] = file.endsWith('.cjs') ? [process.execPath, [file]] : [file, []];
+  const extra = message.args || [];
+  const [command, args] = file.endsWith('.cjs')
+    ? [process.execPath, [file, ...extra]]
+    : [file, extra];
   const proc = spawn(command, args, {
     cwd: message.cwd,
     env, // only what Pono built: the bridge's own variables (its key) never reach the agent
@@ -124,7 +131,9 @@ function startAgent(message) {
 const server = http.createServer((req, res) => {
   if (req.url === '/health') {
     res.setHeader('content-type', 'application/json');
-    return res.end(JSON.stringify({ ok: true, seq, agent: agent ? agent.adapter : null }));
+    return res.end(
+      JSON.stringify({ ok: true, seq, agent: agent ? agent.adapter : null, version: VERSION }),
+    );
   }
   res.statusCode = 404;
   res.end();

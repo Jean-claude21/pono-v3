@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { agentStatuses, recordQuota } from '@pono/keys';
@@ -31,6 +31,7 @@ import {
 import {
   IMAGE_SOURCES,
   type CaptureSource,
+  type CodingAgent,
   type CriterionVerdict,
   type ImageSource,
 } from '@pono/contracts';
@@ -38,8 +39,11 @@ import { findProject, type Project } from '@pono/projects';
 import { AppError, recordJournal, withAccount, withSystem, type Database } from '@pono/platform';
 import { agentAccess, mayWork, signedInAgents, signInHosts } from './agent-access.ts';
 import { openSandbox, previewSandbox, sandboxOf, type WorkDeps } from './application.ts';
+import { closeAllowance, includes, trialLeft } from './included.ts';
 import {
+  INCLUDED_AGENT,
   afterRefusal,
+  afterSilence,
   agentEnvironment,
   BRIDGE_PACKAGES,
   BRIDGE_PORT,
@@ -121,7 +125,7 @@ interface Person {
 export interface Work {
   id: string;
   projectSlug: string;
-  agent: 'claude' | 'codex';
+  agent: CodingAgent;
   request: string;
   state: WorkState;
   failure: string | null;
@@ -168,7 +172,7 @@ export interface WorkItem {
 interface WorkRow {
   id: string;
   slug: string;
-  agent: 'claude' | 'codex';
+  agent: CodingAgent;
   request: string;
   state: WorkState;
   failure: string | null;
@@ -203,6 +207,8 @@ const toWork = (row: WorkRow): Work => ({
 });
 
 const BRIDGE_SOURCE = readFileSync(join(import.meta.dirname, 'bridge.cjs'));
+/** The bridge this server drives; a sandbox opened before an update still runs an older one. */
+export const BRIDGE_VERSION = createHash('sha256').update(BRIDGE_SOURCE).digest('hex');
 const bridgeContext = (projectId: string) => `bridge:${projectId}`;
 const sleep = (deps: WorkDeps) =>
   deps.pause ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
@@ -210,6 +216,10 @@ const sleep = (deps: WorkDeps) =>
 // ── Live sessions, in this process only ────────────────────────────────────────────────────────
 
 type Listener = (event: { item?: WorkItem; work?: Work; capture?: string }) => void;
+
+/** How long, and how many letters, the agent's words are held before they are written. */
+const WORDS_MS = 500;
+const WORDS_MAX = 2000;
 
 /** One work being driven: its link to the bridge, its pending requests and its listeners. */
 /** A page photographed for a separate session: its label (path and device) and the image. */
@@ -247,6 +257,9 @@ class Session {
   /** The person asked to stop: a cancelled turn is not picked up again. */
   personStopped = false;
   continuations = 0;
+  /** Pono interrupted a turn that had gone silent. */
+  private wentSilent = false;
+  private silence: NodeJS.Timeout | undefined;
   ending = false;
   closed = false;
   /** Lines are handled one at a time, in order: the end never overtakes the last message. */
@@ -259,7 +272,7 @@ class Session {
       accountId: string;
       projectId: string;
       slug: string;
-      agent: 'claude' | 'codex';
+      agent: CodingAgent;
       /** The sandbox at the host, for the previews (spec 010). */
       externalId?: string | null;
       /** The language of the request: the application is photographed in it (spec 060). */
@@ -274,12 +287,49 @@ class Session {
 
   request(method: string, params: unknown): Promise<unknown> {
     const id = this.nextId++;
-    if (method === 'session/prompt') this.promptId = id;
+    if (method === 'session/prompt') {
+      this.promptId = id;
+      this.watch();
+    }
     const done = new Promise<unknown>((resolve, reject) =>
       this.pending.set(id, { resolve, reject }),
     );
+    // An answer may come before the caller waits for it: a refusal is never left unhandled.
+    done.catch(() => undefined);
     this.link?.send({ type: 'rpc', msg: { jsonrpc: '2.0', id, method, params } });
     return done;
+  }
+
+  /**
+   * Counts the silence again from now. A command that never ends (a server started in the
+   * foreground) leaves the agent waiting, then its sandbox falls asleep and the work never ends:
+   * its turn is interrupted, it is told why, and it goes on.
+   */
+  watch() {
+    clearTimeout(this.silence);
+    if (this.closed) return;
+    this.silence = setTimeout(() => void this.interrupt(), this.deps.silenceMs ?? SILENCE_MS);
+  }
+
+  private async interrupt() {
+    if (this.closed) return;
+    this.wentSilent = true;
+    const sessionId = await this.sessionId().catch(() => null);
+    if (sessionId) this.notify('session/cancel', { sessionId });
+    this.silence = setTimeout(
+      () => void this.finish('failed', { failure: 'agent_silent' }),
+      sessionId ? Math.min(CANCEL_MS, this.deps.silenceMs ?? CANCEL_MS) : 0,
+    );
+  }
+
+  private async sessionId(): Promise<string | null> {
+    return withSystem(this.deps.db, async (c) => {
+      const found = await c.query<{ session_id: string | null }>(
+        'select session_id from works where id = $1',
+        [this.work.id],
+      );
+      return found.rows[0]?.session_id ?? null;
+    });
   }
 
   notify(method: string, params: unknown) {
@@ -322,9 +372,44 @@ class Session {
     if (!this.closed) await this.finish('interrupted', { failure: 'sandbox_unreachable' });
   }
 
+  /** The agent's words not yet written: it sends them a few letters at a time. */
+  private words: { seq: number; at: Date; kind: 'message' | 'thought'; text: string } | null = null;
+  private wordsTimer: NodeJS.Timeout | undefined;
+
+  /**
+   * Holds the agent's words for a moment: one line for many, so that writing them never delays the
+   * answer to a command it asks for. What Pono loses by stopping here is replayed by the bridge.
+   */
+  private hold(seq: number, item: { kind: 'message' | 'thought'; text: string }) {
+    if (this.words) this.words = { ...this.words, seq, text: this.words.text + item.text };
+    else this.words = { seq, at: new Date(), kind: item.kind, text: item.text };
+    this.wordsTimer ??= setTimeout(() => {
+      this.chain = this.chain
+        .then(() => this.keepWords())
+        .catch((error) => this.deps.onFailure?.('work_event', error));
+    }, WORDS_MS);
+  }
+
+  private async keepWords() {
+    clearTimeout(this.wordsTimer);
+    this.wordsTimer = undefined;
+    const words = this.words;
+    this.words = null;
+    if (words) await this.keep(words.seq, { kind: words.kind, text: words.text }, words.at);
+  }
+
   async onEntry(entry: BridgeEntry) {
     if (!this.guard.accept(entry.seq)) return; // replay ignored
+    if (!this.wentSilent) this.watch();
     const item = feedItem(entry);
+    if (item?.kind === 'message' || item?.kind === 'thought') {
+      if (this.words && (this.words.kind !== item.kind || this.words.text.length >= WORDS_MAX))
+        await this.keepWords();
+      this.items.push(item);
+      this.hold(entry.seq, item);
+      return;
+    }
+    await this.keepWords();
     // Protocol noise is not written: after a resume it is replayed from the last line kept, which
     // is what brings back the final answer if it came while Pono was away.
     if (item) {
@@ -354,7 +439,10 @@ class Session {
       }
       if (Number(msg.id) === this.promptId && !this.pending.has(Number(msg.id))) {
         // Signed in in the sandbox (063): no relay saw the provider's answer, the agent tells it.
-        if (msg.error) this.refusal ??= this.runtime.signIn?.readRefusal(msg.error) ?? null;
+        if (msg.error)
+          this.refusal ??= this.runtime.included?.isSpent(msg.error)
+            ? { kind: 'trial' }
+            : (this.runtime.signIn?.readRefusal(msg.error) ?? null);
         await this.promptEnded(msg.error ? null : (msg.result as { stopReason?: string }));
       }
       return;
@@ -424,8 +512,7 @@ class Session {
     return this.shots;
   }
 
-  async keep(seq: number, item: FeedItem) {
-    const at = new Date();
+  async keep(seq: number, item: FeedItem, at = new Date()) {
     await withSystem(this.deps.db, async (c) => {
       await c.query(
         `insert into work_events (work_id, account_id, seq, at, item) values ($1, $2, $3, $4, $5)
@@ -444,27 +531,28 @@ class Session {
     const stopReason = result?.stopReason ?? null;
     const refused = this.ruleRefused;
     this.ruleRefused = null;
+    const silent = this.wentSilent;
+    this.wentSilent = false;
     // Some agents end their turn when a command is refused (Codex offers only « no, and tell me
     // what to do differently »): Pono tells it and the work goes on, at most three times.
     if (
       stopReason === 'cancelled' &&
-      refused &&
+      (refused || silent) &&
       !this.personStopped &&
       !this.refusal &&
       this.continuations < MAX_CONTINUATIONS
     ) {
       this.continuations += 1;
-      const sessionId = await withSystem(this.deps.db, async (c) => {
-        const found = await c.query<{ session_id: string | null }>(
-          'select session_id from works where id = $1',
-          [this.work.id],
-        );
-        return found.rows[0]?.session_id ?? null;
-      });
+      const sessionId = await this.sessionId();
       if (sessionId) {
         void this.request('session/prompt', {
           sessionId,
-          prompt: [{ type: 'text', text: afterRefusal(refused.title, refused.rule) }],
+          prompt: [
+            {
+              type: 'text',
+              text: refused ? afterRefusal(refused.title, refused.rule) : afterSilence(),
+            },
+          ],
         }).catch(() => undefined);
         await withSystem(this.deps.db, (c) =>
           c.query('update works set prompt_rpc_id = $2 where id = $1', [
@@ -479,8 +567,12 @@ class Session {
       await this.finish('waiting_quota', { stopReason, resetsAt: this.refusal.resetsAt });
     } else if (this.refusal?.kind === 'token') {
       await this.finish('failed', { stopReason, failure: 'agent_token_rejected' });
+    } else if (this.refusal?.kind === 'trial') {
+      await this.finish('failed', { stopReason, failure: 'trial_spent' });
     } else if (!result) {
       await this.finish('failed', { failure: 'agent_error' });
+    } else if (silent && !this.personStopped && stopReason === 'cancelled') {
+      await this.finish('failed', { stopReason, failure: 'agent_silent' });
     } else if (stopReason === 'cancelled') {
       await this.finish('stopped', { stopReason });
     } else {
@@ -495,12 +587,17 @@ class Session {
     if (this.closed) return;
     this.closed = true;
     this.ending = true;
+    clearTimeout(this.silence);
+    await this.keepWords().catch((error) => this.deps.onFailure?.('work_event', error));
     const summary = summaryOf(this.items) || null;
     // The agent's commits go back to the repository before the work is said to be over.
     // An agent that died leaves its sandbox, and its commits, in place: they are taken back too.
     if (
       !(this.work.verify || this.work.review || this.work.step || this.work.judge) &&
-      (DELIVERED_STATES.includes(state) || detail.failure === 'agent_exited')
+      (DELIVERED_STATES.includes(state) ||
+        detail.failure === 'agent_exited' ||
+        detail.failure === 'agent_silent' ||
+        detail.failure === 'trial_spent')
     ) {
       await deliver(
         this.deps,
@@ -510,6 +607,8 @@ class Session {
         state === 'waiting_quota',
       ).catch((error) => this.deps.onFailure?.('delivery_failed', error));
     }
+    // Before the next session of the spec opens it again (spec 064).
+    if (this.runtime.included) await this.closeTrial();
     const row = await withSystem(this.deps.db, async (c) => {
       const updated = await c.query<{ request: string }>(
         `update works set state = $2, stop_reason = $3, failure = $4, resets_at = $5, summary = $6,
@@ -594,6 +693,17 @@ class Session {
         .onWorkEnded?.({ id: ended.id, specId: ended.specId })
         .catch((error) => this.deps.onFailure?.('work_ended_hook', error));
     }
+  }
+
+  private async closeTrial() {
+    const externalId = await withSystem(this.deps.db, async (c) => {
+      const found = await c.query<{ external_id: string | null }>(
+        'select external_id from sandboxes where project_id = $1',
+        [this.work.projectId],
+      );
+      return found.rows[0]?.external_id;
+    });
+    if (externalId) await closeAllowance(this.deps, externalId);
   }
 
   emit(event: { item?: WorkItem; work?: Work; capture?: string }) {
@@ -913,6 +1023,10 @@ export async function releaseBranch(
   return branchClosed(deps, { fullName, branch });
 }
 const MAX_CONTINUATIONS = 3;
+/** An agent that says nothing for this long is stuck: less than what puts its sandbox to sleep. */
+const SILENCE_MS = 10 * 60_000;
+/** What a stuck agent has to end its turn once asked to. */
+const CANCEL_MS = 60_000;
 
 /**
  * One start at a time in a project (038): a work, a verifier, a review and a preview all use the
@@ -944,7 +1058,10 @@ async function readWork(db: Database, id: string): Promise<Work> {
   return toWork(row);
 }
 
-/** The bridge of the project's sandbox: started (with its key) and published when missing. */
+/**
+ * The bridge of the project's sandbox: started (with its key) and published when missing or older
+ * than this server. Called only when a work starts, so no other work of the project uses it.
+ */
 async function ensureBridge(
   deps: WorkDeps,
   project: Project,
@@ -960,8 +1077,9 @@ async function ensureBridge(
   const key = saved?.bridge_sealed
     ? deps.vault.open(saved.bridge_sealed, bridgeContext(project.id))
     : randomBytes(32).toString('base64url');
-  if (saved?.bridge_url && (await deps.bridge.health(saved.bridge_url)))
-    return { url: saved.bridge_url, key };
+  const current = async (url: string) =>
+    (await deps.bridge.health(url))?.version === BRIDGE_VERSION;
+  if (saved?.bridge_url && (await current(saved.bridge_url))) return { url: saved.bridge_url, key };
   const source = BRIDGE_SOURCE.toString('base64');
   const installed = await deps.host.run(
     externalId,
@@ -970,6 +1088,9 @@ async function ensureBridge(
       '[ -f package.json ] || npm init -y >/dev/null',
       `[ -d node_modules/ws ] || npm install --no-audit --no-fund --silent --save-exact ${BRIDGE_PACKAGES.join(' ')}`,
       `echo ${source} | base64 -d > bridge.cjs`,
+      // An older bridge and its agent leave first; the brackets keep this very command out of the match.
+      "(pkill -f 'pono/node_modules/[.]bin/' || true)",
+      "(pkill -xf 'node bridge[.]cjs' || true)",
       'echo bridge-ready',
     ].join(' && '),
     180_000,
@@ -982,8 +1103,8 @@ async function ensureBridge(
     'pono-bridge',
   );
   const { url } = await deps.host.publishPort(externalId, BRIDGE_PORT);
-  for (let i = 0; i < 20 && !(await deps.bridge.health(url)); i += 1) await sleep(deps)(1000);
-  if (!(await deps.bridge.health(url))) throw new AppError('bridge_unreachable', 502);
+  for (let i = 0; i < 20 && !(await current(url)); i += 1) await sleep(deps)(1000);
+  if (!(await current(url))) throw new AppError('bridge_unreachable', 502);
   await withSystem(deps.db, (c) =>
     c.query(
       'update sandboxes set bridge_url = $2, bridge_sealed = $3, updated_at = now() where project_id = $1',
@@ -1359,6 +1480,18 @@ const proposedSkills = (names: readonly string[]): AgentSkill[] =>
       : [];
   });
 
+/** How long an agent may take to answer its first messages. */
+const AGENT_START_MS = 120_000;
+
+/** An agent that never answers fails its work instead of holding it open. */
+async function answered<T>(asked: Promise<T>): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('the agent did not start')), AGENT_START_MS);
+  });
+  return Promise.race([asked, late]).finally(() => clearTimeout(timer));
+}
+
 async function drive(
   session: Session,
   input: {
@@ -1379,14 +1512,17 @@ async function drive(
   session.link!.send({
     type: 'start',
     adapter: session.runtime.adapter,
+    ...(session.runtime.adapterArgs ? { args: session.runtime.adapterArgs } : {}),
     env: input.env,
     files: input.files,
     cwd: input.dir,
   });
-  const ready = (await session.request('initialize', {
-    protocolVersion: 1,
-    clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
-  })) as
+  const ready = (await answered(
+    session.request('initialize', {
+      protocolVersion: 1,
+      clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
+    }),
+  )) as
     | {
         agentCapabilities?: {
           mcpCapabilities?: { http?: boolean };
@@ -1410,7 +1546,9 @@ async function drive(
   const notes = withTools
     ? [...input.notes, SHARE_PROGRESS_NOTE, LOOK_NOTE, ...(input.toolNotes ?? [])]
     : input.notes;
-  const created = (await session.request('session/new', { cwd: input.dir, mcpServers })) as {
+  const created = (await answered(
+    session.request('session/new', { cwd: input.dir, mcpServers }),
+  )) as {
     sessionId: string;
   };
   if (session.runtime.mode) {
@@ -1420,7 +1558,7 @@ async function drive(
   }
   await withSystem(session.deps.db, (c) =>
     c.query(
-      "update works set state = 'running', session_id = $2, started_at = now() where id = $1",
+      "update works set state = 'running', session_id = $2, started_at = now() where id = $1 and state = 'starting'",
       [session.work.id, created.sessionId],
     ),
   );
@@ -1455,7 +1593,7 @@ export async function continueWork(
     tasks?: readonly string[];
   },
   /** Another agent takes over (spec 037); the ended work's by default. */
-  agent?: 'claude' | 'codex',
+  agent?: CodingAgent,
 ): Promise<Work> {
   const work = await workOf(deps, person, id);
   if (LIVE_STATES.includes(work.state)) throw new AppError('work_busy', 409);
@@ -1497,7 +1635,7 @@ async function launchVerify(
 ): Promise<{ workId: string } | null> {
   const last = await withAccount(deps.db, person.id, async (c) => {
     const found = await c.query<{
-      agent: 'claude' | 'codex';
+      agent: CodingAgent;
       busy: boolean;
       pages: string[];
       branch: string | null;
@@ -1824,7 +1962,7 @@ export async function startJudge(
 ): Promise<{ workId: string } | null> {
   const project = await findProject(deps.db, person.id, input.slug);
   const last = await withAccount(deps.db, person.id, async (c) => {
-    const found = await c.query<{ agent: 'claude' | 'codex'; busy: boolean }>(
+    const found = await c.query<{ agent: CodingAgent; busy: boolean }>(
       `select w.agent,
          exists (select 1 from works b where b.project_id = $1 and b.state in ('starting', 'running')) as busy
        from works w where w.spec_id = $2 and w.kind = 'build' order by w.created_at desc limit 1`,
@@ -1945,7 +2083,7 @@ async function launchReview(
   input: ReviewInput,
 ): Promise<{ workId: string } | null> {
   const last = await withAccount(deps.db, person.id, async (c) => {
-    const found = await c.query<{ agent: 'claude' | 'codex'; busy: boolean }>(
+    const found = await c.query<{ agent: CodingAgent; busy: boolean }>(
       `select w.agent,
          exists (select 1 from works b where b.project_id = $1 and b.state in ('starting', 'running')) as busy
        from works w where w.spec_id = $2 and w.kind = 'build' order by w.created_at desc limit 1`,
@@ -2136,7 +2274,7 @@ async function launchStep(
 ): Promise<{ workId: string; dependencies: string | null } | null> {
   const last = await withAccount(deps.db, person.id, async (c) => {
     const found = await c.query<{
-      agent: 'claude' | 'codex';
+      agent: CodingAgent;
       busy: boolean;
       branch: string | null;
     }>(
@@ -2284,7 +2422,7 @@ export async function checksFailed(
   await deps.onChecksFailed({ fullName: event.fullName, branch: event.branch, failed, retries });
 }
 
-/** Stops the agent of a running work; the work ends « stopped » when the agent confirms. */
+/** Stops the agent of a running work; the work ends « stopped » when the agent confirms, or at once while it starts. */
 export async function cancelWork(deps: WorkDeps, person: Person, id: string): Promise<Work> {
   const work = await workOf(deps, person, id);
   const session = active.get(id);
@@ -2298,6 +2436,7 @@ export async function cancelWork(deps: WorkDeps, person: Person, id: string): Pr
     return result.rows[0]?.session_id ?? null;
   });
   if (sessionId) session.notify('session/cancel', { sessionId });
+  // Nothing to cancel yet: the agent has not answered, the work ends here.
   else await session.finish('stopped', {});
   return work;
 }
@@ -2305,7 +2444,7 @@ export async function cancelWork(deps: WorkDeps, person: Person, id: string): Pr
 /** Called by the relay when the provider says the quota is spent or the connection refused. */
 export async function refuseWorks(
   deps: WorkDeps,
-  target: { accountId: string; projectId: string; agent: 'claude' | 'codex' },
+  target: { accountId: string; projectId: string; agent: CodingAgent },
   refusal: ModelRefusal,
 ) {
   for (const session of active.values()) {
@@ -2334,7 +2473,7 @@ export async function resumeWorks(
       account_id: string;
       project_id: string;
       slug: string;
-      agent: 'claude' | 'codex';
+      agent: CodingAgent;
       request: string;
       last_seq: number;
       prompt_rpc_id: number | null;
@@ -2398,6 +2537,7 @@ export async function resumeWorks(
     active.set(row.id, session);
     try {
       await session.connect();
+      session.watch();
       reattached += 1;
     } catch {
       await session.finish('interrupted', { failure: 'sandbox_unreachable' });
@@ -2545,18 +2685,20 @@ export async function nextSpecBranch(
  * limit lifts when its last work waits for one not lifted yet (specs 024e and 037).
  */
 export async function agentLimits(
-  deps: Pick<WorkDeps, 'db' | 'runtimes'>,
+  deps: Pick<WorkDeps, 'db' | 'runtimes' | 'included'>,
   accountId: string,
-): Promise<{ agent: 'claude' | 'codex'; until: Date | null }[]> {
+): Promise<{ agent: CodingAgent; until: Date | null }[]> {
   const run = new Set(deps.runtimes.map((r) => r.agent));
   // Linked for the whole account by a pasted secret, or signed in to in a project (spec 063).
   const signedIn = await signedInAgents(deps.db, accountId);
-  const agents = (await agentStatuses(deps.db, accountId))
+  const agents: CodingAgent[] = (await agentStatuses(deps.db, accountId))
     .filter((s) => (s.connectedAt !== null || signedIn.includes(s.agent)) && run.has(s.agent))
     .map((s) => s.agent);
+  // Always last: the person's own agents come first (spec 064).
+  if (includes(deps) && (await trialLeft(deps, accountId)) > 0) agents.push(INCLUDED_AGENT);
   const limited = await withAccount(deps.db, accountId, async (c) => {
     const found = await c.query<{
-      agent: 'claude' | 'codex';
+      agent: CodingAgent;
       state: string;
       resets_at: Date | null;
     }>(
@@ -2575,12 +2717,15 @@ export async function agentLimits(
 
 /** That agent, or another connected one when it is at its limit and the other is not (spec 037). */
 export async function ableAgent(
-  deps: Pick<WorkDeps, 'db' | 'runtimes'>,
+  deps: Pick<WorkDeps, 'db' | 'runtimes' | 'included'>,
   accountId: string,
-  agent: 'claude' | 'codex',
-): Promise<'claude' | 'codex'> {
-  const limits = await agentLimits(deps, accountId);
-  const own = limits.find((l) => l.agent === agent);
+  agent: CodingAgent,
+): Promise<CodingAgent> {
+  const linked = await agentLimits(deps, accountId);
+  const own = linked.find((l) => l.agent === agent);
+  // The trial never takes over from the person's own agent (spec 064).
+  const others = linked.filter((l) => l.agent !== INCLUDED_AGENT);
+  const limits = own && own.agent !== INCLUDED_AGENT ? others : linked;
   // No longer linked (a subscription that ended): one that is (spec 025).
   if (own ? !own.until : !limits.length) return agent;
   return limits.find((l) => l.until === null)?.agent ?? own?.agent ?? limits[0]!.agent;
@@ -2591,11 +2736,16 @@ export async function ableAgent(
  * to one that can work now; named, a limited one is still allowed.
  */
 export async function launchableAgents(
-  deps: Pick<WorkDeps, 'db' | 'runtimes'>,
+  deps: Pick<WorkDeps, 'db' | 'runtimes' | 'included'>,
   accountId: string,
-): Promise<('claude' | 'codex')[]> {
+): Promise<CodingAgent[]> {
   const agents = await agentLimits(deps, accountId);
-  return [...agents.filter((a) => !a.until), ...agents.filter((a) => a.until)].map((a) => a.agent);
+  const own = agents.filter((a) => a.agent !== INCLUDED_AGENT);
+  return [
+    ...own.filter((a) => !a.until),
+    ...own.filter((a) => a.until),
+    ...agents.filter((a) => a.agent === INCLUDED_AGENT),
+  ].map((a) => a.agent);
 }
 
 /** Whether an agent works on the project right now. */

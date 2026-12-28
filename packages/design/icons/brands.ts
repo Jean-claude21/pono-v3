@@ -5,6 +5,7 @@ export const BRANDS: Record<string, { name: string; icon: IconName }> = {
   github: { name: 'GitHub', icon: 'l-github' },
   claude: { name: 'Claude Code', icon: 'l-claude' },
   codex: { name: 'Codex', icon: 'l-openai' },
+  opencode: { name: 'OpenCode', icon: 'l-opencode' },
   netlify: { name: 'Netlify', icon: 'l-netlify' },
   coolify: { name: 'Coolify', icon: 'l-coolify' },
   neon: { name: 'Neon', icon: 'l-neon' },

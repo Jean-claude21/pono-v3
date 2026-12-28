@@ -366,6 +366,12 @@ export const COPIED: readonly CopiedTable[] = [
     columns: ['project_id', 'agent', 'signed_in_at', 'ends_at'],
   },
   {
+    table: 'included_usage',
+    key: 'included_agent_trial',
+    order: 'updated_at',
+    columns: ['external_id', 'updated_at'],
+  },
+  {
     table: 'agent_quotas',
     key: 'agent_quotas',
     order: 'observed_at',

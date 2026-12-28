@@ -1,4 +1,4 @@
-import type { BoardCard, BoardResponse } from '@pono/contracts';
+import type { BoardCard, BoardResponse, CodingAgent } from '@pono/contracts';
 import { withAccount, type Database } from '@pono/platform';
 import { waitingFor, type InboxDeps } from './application.ts';
 import { laneOf, startOf, stepOf, waitsOf, type SpecFacts } from './domain-board.ts';
@@ -30,7 +30,7 @@ interface Row {
   independent: boolean;
   failure: string | null;
   proposed_by: NonNullable<BoardCard['by']>;
-  agent: 'claude' | 'codex';
+  agent: CodingAgent;
   asked: boolean;
   starts_at: Date | null;
   not_before: Date | null;
@@ -41,7 +41,7 @@ interface Row {
   work_id: string | null;
   work_kind: string | null;
   work_state: string | null;
-  work_agent: 'claude' | 'codex' | null;
+  work_agent: CodingAgent | null;
   step: string | null;
   step_at: Date | null;
 }
@@ -109,7 +109,7 @@ export async function boardOf(
     works: (
       await c.query<{
         id: string;
-        agent: 'claude' | 'codex';
+        agent: CodingAgent;
         request: string;
         created_at: Date;
         slug: string;

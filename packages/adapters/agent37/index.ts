@@ -2,6 +2,12 @@ export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 
 const API = 'https://api.agent37.com/v1';
 
+/** The model the host includes in its sandboxes, and their variable that holds its key (064). */
+export const HOST_MODEL = {
+  baseUrl: 'https://api.agent37.com/llm/v1',
+  keyVariable: 'AGENT37_MANAGED_TOKEN',
+};
+
 type HostStatus = 'provisioning' | 'running' | 'waking' | 'sleeping' | 'stopped' | 'failed';
 
 /** Agent37's statuses in Pono's words (docs checked 2026-11-12, kept from Pono v2). */
@@ -39,14 +45,9 @@ class HostCallError extends Error {
 /**
  * Agent37 sandboxes for the projects (implements work's SandboxHost): the plain base template
  * (Node, Python, git; user `node`, no root, even on a virtual machine), Europe, 2 vCPU and 4 GB,
- * auto sleep, a monthly cap.
+ * auto sleep, and no budget for the host's paid services: it is opened for a trial only (064).
  */
-export function agent37Sandboxes(options: {
-  apiKey: string;
-  region?: 'eu' | 'us';
-  monthlyCapMicros: number;
-  fetch?: Fetch;
-}) {
+export function agent37Sandboxes(options: { apiKey: string; region?: 'eu' | 'us'; fetch?: Fetch }) {
   const http = options.fetch ?? ((input, init) => fetch(input, init));
   const region = options.region ?? 'eu';
   async function call<T>(
@@ -89,7 +90,7 @@ export function agent37Sandboxes(options: {
           region,
           name: input.name.slice(0, 64),
           metadata: input.metadata,
-          budget: { monthly_cap_micros: options.monthlyCapMicros },
+          budget: { monthly_cap_micros: 0 },
           auto_sleep: true,
           idle_timeout_seconds: Math.max(300, input.idleMinutes * 60),
         },
@@ -156,11 +157,11 @@ export function agent37Sandboxes(options: {
       });
     },
     async publishPort(externalId: string, port: number) {
-      const listed = await call<
-        { port: number; url: string }[] | { public_ports?: { port: number; url: string }[] }
-      >(`/instances/${externalId}/public-ports`);
-      const ports = Array.isArray(listed) ? listed : (listed.public_ports ?? []);
-      const known = ports.find((p) => p.port === port);
+      const listed = await call<{ data?: { port: number; url: string }[] }>(
+        `/instances/${externalId}/public-ports`,
+      );
+      // Opening an open port again is refused (409): the address it has is the one to use.
+      const known = listed.data?.find((p) => p.port === port);
       if (known) return { url: known.url };
       const opened = await call<{ url: string }>(`/instances/${externalId}/public-ports`, 'POST', {
         port,
@@ -175,6 +176,30 @@ export function agent37Sandboxes(options: {
         `/usage?from=${from}`,
       );
       return new Map((usage.instances ?? []).map((i) => [i.id, i.total_micros]));
+    },
+    /** The host's meter of one instance's paid services this month; `null` when it is gone (064). */
+    async meter(externalId: string): Promise<{ period: string; consumed: number } | null> {
+      try {
+        const budget = await call<{ monthly_period: string; monthly_consumed_micros: number }>(
+          `/instances/${externalId}/budget`,
+        );
+        return { period: budget.monthly_period, consumed: budget.monthly_consumed_micros };
+      } catch (error) {
+        if (error instanceof HostCallError && error.status === 404) return null;
+        throw error;
+      }
+    },
+    /** What the instance's paid services cost over one month (`YYYY-MM`). */
+    async monthTotal(externalId: string, period: string): Promise<number> {
+      return (
+        await call<{ total_micros: number }>(`/instances/${externalId}/usage?month=${period}`)
+      ).total_micros;
+    },
+    /** The most those services may cost this month. */
+    async setCap(externalId: string, micros: number) {
+      await call(`/instances/${externalId}/budget`, 'PATCH', {
+        monthly_cap_micros: Math.max(0, Math.round(micros)),
+      });
     },
     async previewLink(externalId: string, port: number, ttlSeconds: number) {
       const answer = await call<{ url: string; expires_at: number }>(

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CodingAgent } from '@pono/contracts';
 
 /** The path of a spec (architecture §3). « Verified » (018) and production (026) come later. */
 export const SPEC_STATES = [
@@ -49,7 +50,7 @@ export const NewSpec = z.object({
   criteria: z.array(z.string().trim().min(3).max(300)).max(20).default([]),
   /** The steps it is built in (spec 017). */
   tasks: z.array(z.string().trim().min(3).max(300)).max(20).default([]),
-  agent: z.enum(['claude', 'codex']).optional(),
+  agent: CodingAgent.optional(),
   /** It needs nothing from the specs still open: it does not wait for them (spec 038). */
   independent: z.boolean().default(false),
   /** The person launches it now (her word validates it); else it waits for her « yes ». */
@@ -98,7 +99,7 @@ export const MAX_RESUMES = 5;
 
 /** An agent the person can launch, and when its usage limit lifts (null: it can work now). */
 export interface AgentLimit {
-  agent: 'claude' | 'codex';
+  agent: CodingAgent;
   until: Date | null;
 }
 

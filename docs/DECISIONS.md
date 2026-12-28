@@ -1620,3 +1620,21 @@ demande. La maquette validée les dessine sur un seul écran.
 1. Chaque parcours est lu à part : une erreur dans l'un n'empêche plus de jouer les autres. La raison est dite dans la PR et le journal.
 2. Un texte saisi va jusqu'à 2 000 caractères, un texte cherché jusqu'à 500. Ces limites sont données à l'agent avant qu'il écrive.
 3. `press` et `type` montrent un usage au clavier seul, avec une capture après chaque touche.
+
+## D-091 — Un agent inclus, dans la limite d'un essai par personne (2026-12-28, spec 064)
+
+1. OpenCode avec le modèle inclus du sandbox permet de commencer sans abonnement. Il ne passe jamais devant l'agent de la personne, ni en
+   relève quand celui-ci atteint sa limite.
+2. La limite est donnée une fois par personne, tous projets confondus. Le serveur la règle ; sans réglage, l'agent inclus n'existe pas.
+3. L'hôte du sandbox l'applique : budget à zéro, ouvert pour un travail, refermé après. Un seul sandbox à la fois tient l'essai.
+4. La clé du modèle reste dans le sandbox. L'agent peut la lire ; hors d'un travail, elle n'ouvre rien.
+5. La personne voit un pourcentage, jamais un montant, et lit que son code part au modèle inclus.
+6. Avant l'ouverture au public : une limite pour tout le serveur, et une protection contre les comptes créés pour recommencer l'essai.
+
+## D-092 — La parole de la personne passe avant ce que trouvent les contrôles (2026-12-28, spec 064)
+
+1. Les contrôles faits dans une session à part et la correction automatique lisent ce que la personne a dit sur la spec.
+2. Ce qu'elle a accepté, refusé ou demandé n'est jamais un problème grave et ne renvoie pas la spec à l'agent. S'il reste un risque, il
+   est dit une fois, en remarque.
+3. Un agent muet pendant dix minutes est interrompu et reprend, pour tous les agents. Un travail arrêté avant la fin garde ses commits,
+   n'est ni contrôlé ni accepté tout seul, et la spec dit qu'elle n'est pas finie.

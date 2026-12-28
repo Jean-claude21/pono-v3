@@ -49,6 +49,8 @@ export const isRepairable = (code: string | null) =>
 
 const PROBLEM: Record<string, () => string> = {
   agent_not_connected: m.release_problem_agent,
+  trial_spent: m.included_spent,
+  trial_busy: m.included_busy,
   release_not_removed: m.release_problem_not_removed,
   release_busy: m.release_problem_busy,
   release_not_ready: m.release_problem_not_ready,
@@ -88,6 +90,8 @@ export function recordText(state: string, seen: readonly string[]): string {
 
 const SIGNAL_PROBLEM: Record<string, () => string> = {
   agent_not_connected: m.release_problem_agent,
+  trial_spent: m.included_spent,
+  trial_busy: m.included_busy,
   signal_closed: m.signals_problem_closed,
   measures_ready: m.measures_problem_ready,
   measures_no_tool: m.measures_problem_no_tool,

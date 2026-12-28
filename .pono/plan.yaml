@@ -297,6 +297,9 @@ phases:
       - id: '063'
         name: 'claude-sign-in'
         state: done
+      - id: '064'
+        name: 'opencode'
+        state: done
       - id: '065'
         name: 'journeys-kept'
         state: done

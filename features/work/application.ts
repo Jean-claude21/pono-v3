@@ -1,7 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { rm } from 'node:fs/promises';
-import type { CriterionVerdict } from '@pono/contracts';
+import type { CodingAgent, CriterionVerdict } from '@pono/contracts';
 import { mirrorDir } from './changes.ts';
+import { closeAllowance } from './included.ts';
 import { openConnection } from '@pono/keys';
 import type { ImagesDeps } from '@pono/images';
 import type { SecretsDeps } from '@pono/secrets';
@@ -36,6 +37,7 @@ import type {
   CodeHost,
   DatabaseBranches,
   SandboxHost,
+  IncludedAllowance,
 } from './ports.ts';
 import { interruptProjectWorks } from './works.ts';
 
@@ -76,6 +78,8 @@ export interface WorkDeps {
     databases?: DatabaseBranches;
   };
   runtimes: readonly AgentRuntime[];
+  /** Absent: no agent is included, each person brings their own (spec 064). */
+  included?: IncludedAllowance;
   /** The relay's public address, as the sandbox reaches it (`…/relay/model`). */
   relayUrl: string;
   /** Told why a sandbox failed (host status and path only, never a secret), for Pono's own logs. */
@@ -130,6 +134,8 @@ export interface WorkDeps {
   }) => Promise<void>;
   /** Waits between two looks at a sandbox being created; tests pass a no-op. */
   pause?: (ms: number) => Promise<void>;
+  /** How long an agent may say nothing before its turn is interrupted; ten minutes without it. */
+  silenceMs?: number;
 }
 
 interface Person {
@@ -268,7 +274,8 @@ async function create(deps: WorkDeps, person: Person, project: Project): Promise
     );
     await untilRunning(deps, externalId, created.status);
     await deps.host.setNetwork(externalId, network);
-    const packages = deps.runtimes.flatMap((runtime) => runtime.packages);
+    // The included agent is heavy: it is installed at its first work only.
+    const packages = deps.runtimes.flatMap((runtime) => (runtime.included ? [] : runtime.packages));
     const built = await deps.host.run(externalId, prepareCommand(packages), 300_000);
     if (built.exitCode !== 0 || !built.stdout.includes('pono-ready')) {
       throw new AppError('environment_failed', 502);
@@ -322,7 +329,10 @@ export async function stopSandbox(deps: WorkDeps, person: Person, slug: string):
   const current = await withAccount(deps.db, person.id, (c) => readRow(c, project.id));
   if (current.state === 'none' || current.state === 'stopped') return current;
   if (current.state === 'preparing') throw new AppError('sandbox_busy', 409);
-  if (current.externalId) await deps.host.destroy(current.externalId);
+  if (current.externalId) {
+    await closeAllowance(deps, current.externalId);
+    await deps.host.destroy(current.externalId);
+  }
   await interruptProjectWorks(deps.db, project.id, 'sandbox_stopped');
   await withAccount(deps.db, person.id, (c) =>
     c.query(
@@ -400,46 +410,69 @@ export interface PassGrant {
   connection: string;
   accountId: string;
   projectId: string;
-  agent: 'claude' | 'codex';
+  agent: CodingAgent;
 }
 
-/**
- * What the relay needs for a pass: the runtime and the person's real token. `null` (refused) when
- * the pass is unknown or revoked, the sandbox is not open, or the person disconnected the agent.
- */
-export async function authorizePass(
+/** Who holds a pass; `null` when it is unknown or revoked, or the sandbox is not open. */
+async function holderOf(
   deps: Pick<WorkDeps, 'db' | 'vault' | 'runtimes'>,
   pass: string,
-): Promise<PassGrant | null> {
+): Promise<{
+  grant: Omit<PassGrant, 'connection'>;
+  connection: string | null;
+  working: boolean;
+} | null> {
   if (!PassShape.safeParse(pass).success) return null;
   const row = await withSystem(deps.db, async (c) => {
     const result = await c.query<{
       account_id: string;
       project_id: string;
-      agent: 'claude' | 'codex';
+      agent: CodingAgent;
+      working: boolean;
     }>(
-      `select p.account_id, p.project_id, p.agent from model_passes p
-       join sandboxes s on s.project_id = p.project_id
+      `select p.account_id, p.project_id, p.agent,
+         exists (select 1 from works w where w.project_id = p.project_id and w.agent = p.agent
+                 and w.state in ('starting', 'running')) as working
+       from model_passes p join sandboxes s on s.project_id = p.project_id
        where p.pass_hash = $1 and p.revoked_at is null and s.state in ('running', 'paused')`,
       [passHash(pass)],
     );
     return result.rows[0] ?? null;
   });
-  if (!row) return null;
-  const runtime = deps.runtimes.find((r) => r.agent === row.agent);
+  const runtime = row && deps.runtimes.find((r) => r.agent === row.agent);
   if (!runtime) return null;
   const connection = await openConnection(deps.db, deps.vault, row.account_id, row.agent).catch(
     () => null,
   );
-  return connection
-    ? {
-        runtime,
-        connection,
-        accountId: row.account_id,
-        projectId: row.project_id,
-        agent: row.agent,
-      }
-    : null;
+  return {
+    grant: { runtime, accountId: row.account_id, projectId: row.project_id, agent: row.agent },
+    connection,
+    working: row.working,
+  };
+}
+
+/**
+ * What the model relay needs for a pass: the runtime and the person's real token. `null` (refused)
+ * when nobody holds the pass, or the person disconnected the agent.
+ */
+export async function authorizePass(
+  deps: Pick<WorkDeps, 'db' | 'vault' | 'runtimes'>,
+  pass: string,
+): Promise<PassGrant | null> {
+  const holder = await holderOf(deps, pass);
+  return holder?.connection ? { ...holder.grant, connection: holder.connection } : null;
+}
+
+/**
+ * Who may use Pono's tools with a pass. An agent signed in in its sandbox (063) or included (064)
+ * leaves no token at Pono: it has the tools while it works.
+ */
+export async function authorizeTools(
+  deps: Pick<WorkDeps, 'db' | 'vault' | 'runtimes'>,
+  pass: string,
+): Promise<Omit<PassGrant, 'connection'> | null> {
+  const holder = await holderOf(deps, pass);
+  return holder && (holder.connection || holder.working) ? holder.grant : null;
 }
 
 /**
@@ -466,7 +499,10 @@ export async function forgetProjectWork(
     ).rows.map((r) => r.external_id),
   }));
   if (live) throw new AppError('work_running', 409);
-  for (const id of instances) await deps.host.destroy(id);
+  for (const id of instances) {
+    await closeAllowance(deps, id);
+    await deps.host.destroy(id);
+  }
   if (deps.changes && input.repository) {
     // A git that is still reading it holds it for a moment.
     await rm(mirrorDir(deps.changes, input.repository), {

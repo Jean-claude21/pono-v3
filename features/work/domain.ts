@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CodingAgent } from '@pono/contracts';
 
 /** The sandbox as the person sees it. `none`: not created yet (it comes with the first work). */
 export const SANDBOX_STATES = [
@@ -110,7 +111,7 @@ export const LIVE_STATES: readonly WorkState[] = ['starting', 'running'];
 
 export const NewWork = z.object({
   prompt: z.string().trim().min(3).max(8000),
-  agent: z.enum(['claude', 'codex']),
+  agent: CodingAgent,
 });
 export type NewWork = z.infer<typeof NewWork>;
 
@@ -393,7 +394,7 @@ export function instructions(request: string, dir: string, notes: readonly strin
     'Rules:',
     '- Work only inside this folder. Commit your changes with clear messages, without any "Co-Authored-By" line. Never push: Pono does it.',
     '- Outside this machine, the network only reaches the npm registry. Local servers (localhost) are fine.',
-    `- Pono may already run the application on port ${PREVIEW_PORT} for the person's preview: leave it running and use another port for your own checks.`,
+    `- Pono may already run the application on port ${PREVIEW_PORT} for the person's preview: leave it running and use another port for your own checks. Start your own servers in the background, with their output in a file: a command that never ends blocks you.`,
     "- Some commands are checked by Pono's rule before they run. If one is refused, do not work around it: say so.",
     ...notes.map((note) => `- ${note}`),
     '- End with a short summary in the language of the request: what you did, what is left.',
@@ -412,8 +413,23 @@ export function afterRefusal(command: string, rule: string): string {
   ].join('\n');
 }
 
+/** What the agent is told when Pono interrupted a command that never ended. */
+export function afterSilence(): string {
+  return [
+    'Pono interrupted your last command: nothing had moved for ten minutes.',
+    'A server or a watcher never ends by itself: start it in the background, with its output in a file, and stop it when your check is done. Then finish the request.',
+  ].join('\n');
+}
+
+/** The agent included with Pono, for a limited trial (spec 064). */
+export const INCLUDED_AGENT = 'opencode' satisfies CodingAgent;
+
 /** Why a work stopped early, as the person can act on it. */
-export type ModelRefusal = { kind: 'quota'; resetsAt: Date | null } | { kind: 'token' };
+export type ModelRefusal =
+  | { kind: 'quota'; resetsAt: Date | null }
+  | { kind: 'token' }
+  /** The trial of the included agent is used up (spec 064). */
+  | { kind: 'trial' };
 
 /** What the agent writes down for a spec (spec 017): the spec and its tasks, ticked as it goes. */
 export function specFilesNote(branch: string): string {

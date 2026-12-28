@@ -61,9 +61,10 @@ import {
   resumeProject,
   type ProjectsDeps,
 } from '@pono/projects';
-import { agent37Sandboxes } from '@pono/adapter-agent37';
+import { agent37Sandboxes, HOST_MODEL } from '@pono/adapter-agent37';
 import { claudeCodeRuntime } from '@pono/adapter-anthropic';
 import { codexRuntime } from '@pono/adapter-openai';
+import { openCodeRuntime } from '@pono/adapter-opencode';
 import { browserCamera } from '@pono/adapter-browser';
 import {
   openverseLibrary,
@@ -305,7 +306,6 @@ const sandboxHost = config.PONO_SANDBOX_HOST_TOKEN
   ? agent37Sandboxes({
       apiKey: config.PONO_SANDBOX_HOST_TOKEN,
       region: config.PONO_SANDBOX_HOST_REGION,
-      monthlyCapMicros: Math.round(config.PONO_SANDBOX_MONTHLY_CAP_USD * 1_000_000),
     })
   : undefined;
 const codeHost =
@@ -482,7 +482,22 @@ const work: WorkDeps | undefined =
               },
             }
           : {}),
-        runtimes: [claudeCodeRuntime(), codexRuntime()],
+        runtimes: [
+          claudeCodeRuntime(),
+          codexRuntime(),
+          ...(config.PONO_INCLUDED_USD_PER_PERSON ? [openCodeRuntime(HOST_MODEL)] : []),
+        ],
+        // The included agent's trial (spec 064): the sandbox host meters it and stops it.
+        ...(config.PONO_INCLUDED_USD_PER_PERSON
+          ? {
+              included: {
+                perPersonMicros: Math.round(config.PONO_INCLUDED_USD_PER_PERSON * 1_000_000),
+                meter: sandboxHost.meter,
+                monthTotal: sandboxHost.monthTotal,
+                setCap: sandboxHost.setCap,
+              },
+            }
+          : {}),
         skills: (accountId, projectId, proposed) =>
           projectSkillSet({ db }, accountId, projectId, proposed),
         onFailure: (code, error) => incident('work', code, error),
@@ -876,7 +891,7 @@ const map: MapDeps | undefined = handover && {
   publicUrl: config.PONO_PUBLIC_URL,
   handover,
   code: 'github',
-  agents: { claude: 'Claude Code', codex: 'Codex' },
+  agents: { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode' },
 };
 
 // Specs drive works (spec 009); works tell specs when they end and when a pull request closes.
@@ -936,6 +951,7 @@ const specs: SpecsDeps | undefined =
               agent: w.agent,
               prompt: w.request,
               state: w.state,
+              failure: w.failure,
               resetsAt: w.resetsAt,
               summary: w.summary,
               delivery: w.delivery,

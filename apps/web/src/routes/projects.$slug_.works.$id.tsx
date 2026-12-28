@@ -343,12 +343,7 @@ function WorkPage() {
             ) : null}
             <div className="acts">
               {live ? (
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={stop}
-                  disabled={busy !== null || work.state === 'starting'}
-                >
+                <button type="button" className="btn" onClick={stop} disabled={busy !== null}>
                   {busy === 'stop' ? m.work_stopping() : m.work_stop()}
                 </button>
               ) : work.specId ? null : (

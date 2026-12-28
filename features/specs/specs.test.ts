@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { SpecStep, StepFinding, StepLevel } from '@pono/contracts';
+import type { CodingAgent, SpecStep, StepFinding, StepLevel } from '@pono/contracts';
 import { ACCOUNTS_MIGRATIONS, signIn } from '@pono/accounts';
 import { PROJECTS_MIGRATIONS } from '@pono/projects';
 import {
@@ -114,7 +114,7 @@ function fakeWork() {
     projectId: string,
     branch: string,
     prompt: string,
-    agent: 'claude' | 'codex' = 'claude',
+    agent: CodingAgent = 'claude',
   ) => {
     n += 1;
     const id = `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -197,7 +197,7 @@ function fakeWork() {
         workId: string,
         prompt: string,
         spec: { number: string; request: string; criteria: readonly string[] },
-        agent?: 'claude' | 'codex',
+        agent?: CodingAgent,
       ) => {
         briefs.push(spec);
         if (failStarts.length) throw failStarts.shift();
@@ -289,6 +289,9 @@ function fakeWork() {
       });
       busy.delete(w.projectBusy);
       return { id, specId: w.specId };
+    },
+    cut(id: string, failure: string) {
+      Object.assign(works.get(id)!, { state: 'failed', failure });
     },
     /** The agent ends: optionally its commits became pull request `pr`. */
     end(id: string, pr?: number, criteria?: string[]) {
@@ -735,13 +738,19 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
         { id: 'safety', dependencies: true, project: false },
         { id: 'second', dependencies: false, project: true },
       ],
-      prompt: (step, spec) => `${step} of ${spec.title}`,
+      prompt: (step, spec) =>
+        `${step} of ${spec.title}${spec.words.length ? ` knowing ${spec.words.join()}` : ''}`,
       known: ({ dependencies }) => (dependencies === null ? null : parse(dependencies)),
       read: parse,
       together: (known, said) => [...known, ...said],
       redGoesBack: async (_p, failed) => levels.tests === 'block' || !failed.includes('tests'),
-      correction: ({ checks, criteria, findings }) =>
-        JSON.stringify({ checks, criteria, findings: findings.map((f) => f.title) }),
+      correction: ({ checks, criteria, findings, words }) =>
+        JSON.stringify({
+          checks,
+          criteria,
+          findings: findings.map((f) => f.title),
+          ...(words.length ? { words } : {}),
+        }),
     };
     const grave = { severity: 'high', title: 'Leak', file: 'a.ts', why: 'Anyone reads.' } as const;
     const minor = { severity: 'low', title: 'Header', file: null, why: 'Minor.' } as const;
@@ -850,6 +859,41 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
       await s.answer(JSON.stringify([{ ...grave, title: 'Total counted twice' }, minor]), 'second');
       expect(work.started.length).toBe(before + 1);
       expect(last()).toMatchObject({ findings: ['Leak', 'Total counted twice'] });
+    });
+
+    it('the checks and the correction know what the person said on the spec (064)', async () => {
+      const s = await delivered();
+      await db.query(
+        `insert into decisions (spec_id, account_id, gate, answer, comment, actor, source)
+         values ($1, $2, 'review', 'change', 'Public, without accounts', 'me', 'console')`,
+        [s.id, s.account.id],
+      );
+      await s.verdict('pass');
+      const said = 'change: Public, without accounts';
+      expect(work.sessions.at(-1)!.prompt).toBe(`safety of Orders page knowing ${said}`);
+      await s.answer(JSON.stringify([grave]));
+      expect(last()).toMatchObject({ findings: ['Leak'], words: [said] });
+    });
+
+    it('a work cut before its end keeps what it pushed, and is not said finished (064)', async () => {
+      const s = await delivered();
+      await s.verdict('pass');
+      await s.answer('[]');
+      const cookie = s.cookie;
+      await json(call(cookie, `/v1/specs/${s.id}/decide`, { answer: 'change', comment: 'More' }));
+      const ran = work.verifies.length;
+      const again = work.end((await s.read()).lastWork!.id, 50);
+      work.cut(again.id, 'trial_spent');
+      await workEnded(deps, again);
+      expect(await s.read()).toMatchObject({
+        state: 'to_review',
+        gate: 'review',
+        failure: 'trial_spent',
+      });
+      expect(work.verifies.length).toBe(ran);
+      // Asked to go on, it starts again and the reason is gone.
+      await json(call(cookie, `/v1/specs/${s.id}/decide`, { answer: 'change', comment: 'Go on' }));
+      expect(await s.read()).toMatchObject({ state: 'in_progress', failure: null });
     });
 
     it('a step that warns tells and stops nothing; an unclear criterion is no failure (C4)', async () => {

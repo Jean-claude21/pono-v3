@@ -1,4 +1,4 @@
-import type { CriterionVerdict, SpecStep, StepFinding } from '@pono/contracts';
+import type { CodingAgent, CriterionVerdict, SpecStep, StepFinding } from '@pono/contracts';
 import { findProject } from '@pono/projects';
 import { AppError, recordJournal, withAccount, withSystem, type Database } from '@pono/platform';
 import {
@@ -97,7 +97,7 @@ export interface Spec {
   request: string;
   criteria: string[];
   tasks: string[];
-  agent: 'claude' | 'codex';
+  agent: CodingAgent;
   state: SpecState;
   position: number;
   prNumber: number | null;
@@ -175,7 +175,7 @@ interface SpecRow {
   request: string;
   criteria: string[];
   tasks: string[];
-  agent: 'claude' | 'codex';
+  agent: CodingAgent;
   state: SpecState;
   position: number;
   pr_number: number | null;
@@ -399,15 +399,27 @@ const briefOf = (row: SpecRow): SpecBrief => ({
   tasks: row.tasks,
 });
 
-async function setAgent(db: Database, id: string, agent: 'claude' | 'codex') {
+/** What the person said when deciding on a spec, oldest first: it settles what the checks find. */
+async function wordsOf(db: Database, id: string): Promise<string[]> {
+  return withSystem(db, async (c) => {
+    const found = await c.query<{ answer: string; comment: string }>(
+      `select answer, comment from decisions where spec_id = $1 and comment is not null
+       order by at desc limit 6`,
+      [id],
+    );
+    return found.rows.reverse().map((d) => `${d.answer}: ${d.comment.slice(0, 1000)}`);
+  });
+}
+
+async function setAgent(db: Database, id: string, agent: CodingAgent) {
   await withSystem(db, (c) => c.query('update specs set agent = $2 where id = $1', [id, agent]));
 }
 
 /** The spec's agent, or another linked one when the person no longer has it (spec 025). */
 async function linkedAgent(
   deps: SpecsDeps,
-  row: { id: string; account_id: string; agent: 'claude' | 'codex' },
-): Promise<'claude' | 'codex'> {
+  row: { id: string; account_id: string; agent: CodingAgent },
+): Promise<CodingAgent> {
   const agents = await deps.work.agents(row.account_id);
   const agent = agents.includes(row.agent) ? row.agent : (agents[0] ?? row.agent);
   if (agent !== row.agent) await setAgent(deps.db, row.id, agent);
@@ -1236,7 +1248,9 @@ const allowedAgents = (
   limits: readonly AgentLimit[],
   rules: Rules,
   agent: AgentLimit['agent'],
-): AgentLimit[] => limits.filter((l) => rules.fallback || l.agent === agent);
+): AgentLimit[] =>
+  // The included agent's trial never takes over from the person's own agent (spec 064).
+  limits.filter((l) => l.agent === agent || (rules.fallback && l.agent !== 'opencode'));
 
 /**
  * When a stopped spec may go on, from `at`: at once for one the person launched or decided on; in a
@@ -1422,7 +1436,7 @@ async function relaunch(
   deps: SpecsDeps,
   row: SpecRow,
   last: SpecWork,
-  agent: 'claude' | 'codex',
+  agent: CodingAgent,
 ): Promise<void> {
   const claimed = await withSystem(deps.db, async (c) => {
     const updated = await c.query(
@@ -1514,6 +1528,9 @@ export async function resumeLimited(deps: SpecsDeps, now = new Date()): Promise<
   });
 }
 
+/** A work that stopped before its end: what it pushed is kept, and is not a finished spec (064). */
+const CUT = ['trial_spent', 'agent_silent', 'agent_exited'];
+
 /** A work ended: its spec goes to review when its commits became a pull request. */
 export async function workEnded(
   deps: SpecsDeps,
@@ -1524,6 +1541,7 @@ export async function workEnded(
   if (!row) return;
   const ended = (await deps.work.works(row.id)).find((w) => w.id === work.id);
   const delivery = ended?.delivery;
+  const cut = ended?.failure && CUT.includes(ended.failure) ? ended.failure : null;
   if (row.state === 'in_progress' && ended?.state === 'waiting_quota') {
     // Cut by the usage limit: what it had done is kept, never shown as finished (spec 037).
     if (delivery?.state === 'pushed' && delivery.prNumber) {
@@ -1548,10 +1566,14 @@ export async function workEnded(
     );
     await setState(deps.db, row.id, {
       state: 'to_review',
+      failure: cut,
       prNumber: delivery.prNumber,
       ...(delivery.prUrl ? { prUrl: delivery.prUrl } : {}),
     });
-    await journal(deps.db, row, 'pono', 'spec.to_review', { pr: delivery.prNumber });
+    await journal(deps.db, row, 'pono', 'spec.to_review', {
+      pr: delivery.prNumber,
+      ...(cut ? { cut } : {}),
+    });
     // Asked without criteria (the console's box): the ones the agent wrote are judged (spec 062).
     if (!row.criteria.length && delivery.criteria?.length)
       await withSystem(deps.db, (c) =>
@@ -1561,7 +1583,9 @@ export async function workEnded(
         ]),
       );
     // The e-mail waits for the end of the checks, to say what they found (specs 027, 050).
-    await startChecks(deps, row);
+    // Unfinished, it is not checked nor kept by itself: the person says what comes next.
+    if (cut) await waiting(deps, row);
+    else await startChecks(deps, row);
   } else if (
     row.state === 'in_progress' &&
     ended?.state === 'done' &&
@@ -1629,6 +1653,7 @@ async function runStep(
 ): Promise<Started> {
   const { steps, work } = deps;
   if (!steps || !work.step || !row.pr_number) return 'cannot';
+  const words = await wordsOf(deps.db, row.id);
   const started = await work
     .step(
       { id: row.account_id, login },
@@ -1640,7 +1665,7 @@ async function runStep(
         dependencies: step.dependencies,
         project: step.project,
         fallback: (await rulesOf(deps, row.project_id)).fallback,
-        prompt: (reads) => steps.prompt(step.id, briefOf(row), reads),
+        prompt: (reads) => steps.prompt(step.id, { ...briefOf(row), words }, reads),
       },
     )
     .catch((error: unknown) => {
@@ -1760,6 +1785,7 @@ async function settleChecks(deps: SpecsDeps, row: SpecRow): Promise<void> {
         checks: row.ci_red?.failed ?? null,
         criteria,
         findings,
+        words: await wordsOf(deps.db, row.id),
       });
       return correct(deps, row, { prompt, retries, red: row.ci_red, steps: failed });
     }
@@ -2075,14 +2101,7 @@ async function reviewSpec(deps: SpecsDeps, row: SpecRow): Promise<void> {
   });
   // The person's words settle the verdict: without them, a review once proposed to undo a change
   // the person had asked for and accepted (037).
-  const words = await withSystem(deps.db, async (c) => {
-    const found = await c.query<{ answer: string; comment: string }>(
-      `select answer, comment from decisions where spec_id = $1 and comment is not null
-       order by at desc limit 6`,
-      [row.id],
-    );
-    return found.rows.reverse().map((d) => `${d.answer}: ${d.comment.slice(0, 1000)}`);
-  });
+  const words = await wordsOf(deps.db, row.id);
   const rules = await rulesOf(deps, row.project_id);
   const started = await deps.work
     .review(

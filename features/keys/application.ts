@@ -6,7 +6,14 @@ import {
   type Database,
   type Vault,
 } from '@pono/platform';
-import { AGENTS, checkConnection, QuotaReport, sealContext, type Agent } from './domain.ts';
+import {
+  AGENTS,
+  checkConnection,
+  isAgent,
+  QuotaReport,
+  sealContext,
+  type Agent,
+} from './domain.ts';
 
 export interface AgentStatus {
   agent: Agent;
@@ -106,14 +113,15 @@ export async function agentStatuses(db: Database, accountId: string): Promise<Ag
 
 /**
  * The connection in clear, for the work runner only (spec 007): Pono itself, never an API answer.
- * Null when the person has not connected this agent.
+ * Null when the person has not connected this agent, or when nothing connects it (spec 064).
  */
 export async function openConnection(
   db: Database,
   vault: Vault,
   accountId: string,
-  agent: Agent,
+  agent: string,
 ): Promise<string | null> {
+  if (!isAgent(agent)) return null;
   const sealed = await withSystem(db, async (c) => {
     const result = await c.query<{ sealed: string }>(
       'select sealed from agent_connections where account_id = $1 and agent = $2',
@@ -128,9 +136,10 @@ export async function openConnection(
 export async function recordQuota(
   db: Database,
   accountId: string,
-  agent: Agent,
+  agent: string,
   report: QuotaReport,
 ): Promise<void> {
+  if (!isAgent(agent)) return;
   const quota = QuotaReport.parse(report);
   await withSystem(db, (c) =>
     c.query(

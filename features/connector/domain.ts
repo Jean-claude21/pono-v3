@@ -137,9 +137,9 @@ const SPEC_FIELDS = {
   },
   agent: {
     type: 'string',
-    enum: ['claude', 'codex'],
+    enum: ['claude', 'codex', 'opencode'],
     description:
-      'The coding agent that builds it, only when the person names one; otherwise the first agent they connected.',
+      'The coding agent that builds it, only when the person names one; otherwise the first agent they connected, or opencode, included with Pono for a limited trial, when they connected none.',
   },
   independent: {
     type: 'boolean',
@@ -275,9 +275,11 @@ export const specLine = (spec: SpecView) =>
     spec.review ? reviewText(spec.review) : null,
     spec.failure === 'ci_red'
       ? 'the CI is still red after the agent retried: the person looks at the checks and says what to change'
-      : spec.failure
-        ? `last step refused: ${spec.failure}`
-        : null,
+      : ['trial_spent', 'agent_silent', 'agent_exited'].includes(spec.failure ?? '')
+        ? `the work stopped before its end (${spec.failure}): what is done is kept, the person asks for the rest`
+        : spec.failure
+          ? `last step refused: ${spec.failure}`
+          : null,
   ]
     .filter(Boolean)
     .join(' — ');
@@ -380,11 +382,11 @@ export function autonomyText(name: string, read: AutonomyResponse): string {
       ? 'At a usage limit, the other connected agent may go on.'
       : 'At a usage limit, Pono waits for the same agent.',
     `The dates of the plan ${listens.plan ? 'start their specs' : 'start nothing: the person cut them'}. Goals and loops ${listens.figure ? 'may propose a spec when a figure asks for it' : 'read their figures and propose nothing: the person cut them'}.`,
-    ...(first
-      ? [`${first === 'claude' ? 'Claude Code' : 'Codex'} starts, when it is connected.`]
-      : []),
+    ...(first ? [`${AGENT_NAME[first]} starts, when it can.`] : []),
   ].join('\n');
 }
+
+const AGENT_NAME = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode' } as const;
 
 /** The tools, as listed to the assistant. */
 export const TOOLS = [
@@ -1271,7 +1273,7 @@ export const TOOLS = [
         },
         first_agent: {
           type: 'string',
-          enum: ['claude', 'codex'],
+          enum: ['claude', 'codex', 'opencode'],
           description: 'The connected agent that starts the next specs of this project.',
         },
       },

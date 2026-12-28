@@ -6,6 +6,7 @@ import { getRequestHeader } from '@tanstack/react-start/server';
 import type {
   AgentsResponse,
   BoardResponse,
+  IncludedResponse,
   MinutesResponse,
   ProjectsResponse,
   ShotsResponse,
@@ -51,12 +52,13 @@ const loadHome = createServerFn({ method: 'GET' }).handler(async () => {
     read<BoardResponse>('/v1/me/board'),
   ]);
   const first = projects?.projects.length === 0;
-  const [assistants, agents] = first
+  const [assistants, agents, included] = first
     ? await Promise.all([
         read<AssistantsList>('/v1/assistants'),
         read<AgentsResponse>('/v1/agents'),
+        read<IncludedResponse>('/v1/me/included'),
       ])
-    : [null, null];
+    : [null, null, null];
   return {
     minutes,
     waiting,
@@ -66,6 +68,7 @@ const loadHome = createServerFn({ method: 'GET' }).handler(async () => {
       ? {
           assistant: Boolean(assistants?.assistants.length),
           agent: Boolean(agents?.agents.some((a) => a.connectedAt)),
+          trial: Boolean(included?.available && included.leftPercent > 0),
         }
       : null,
   };
@@ -240,7 +243,13 @@ function Waiting({
 }
 
 /** The first visit: three steps, each with where it really stands. */
-function FirstSteps({ assistant, agent }: Readonly<{ assistant: boolean; agent: boolean }>) {
+function FirstSteps({
+  assistant,
+  agent,
+  trial,
+}: Readonly<{ assistant: boolean; agent: boolean; trial: boolean }>) {
+  // With the trial, linking an agent can wait: the idea comes first (spec 064).
+  const ready = agent || trial;
   const step = (
     n: number,
     title: string,
@@ -249,6 +258,7 @@ function FirstSteps({ assistant, agent }: Readonly<{ assistant: boolean; agent: 
     href: string,
     label: string,
     main: boolean,
+    state?: string,
   ): ReactNode => (
     <section className="box" aria-labelledby={`first-${n}`}>
       <header className="box-h">
@@ -259,7 +269,7 @@ function FirstSteps({ assistant, agent }: Readonly<{ assistant: boolean; agent: 
         {done === null ? null : (
           <span className={done ? 'state ok' : 'state wait'}>
             <i aria-hidden="true" />
-            {done ? m.first_done() : m.first_todo()}
+            {state ?? (done ? m.first_done() : m.first_todo())}
           </span>
         )}
       </header>
@@ -287,11 +297,12 @@ function FirstSteps({ assistant, agent }: Readonly<{ assistant: boolean; agent: 
       {step(
         2,
         m.first_agent(),
-        m.first_agent_text(),
-        agent,
+        trial && !agent ? m.included_first() : m.first_agent_text(),
+        ready,
         '/connections?tab=agents',
         m.first_agent_go(),
-        assistant && !agent,
+        assistant && !ready,
+        trial && !agent ? m.included_on() : undefined,
       )}
       {step(
         3,
@@ -300,7 +311,7 @@ function FirstSteps({ assistant, agent }: Readonly<{ assistant: boolean; agent: 
         null,
         '/projects/new',
         m.projects_new(),
-        assistant && agent,
+        assistant && ready,
       )}
     </div>
   );
