@@ -25,6 +25,7 @@
     "@pono/adapter-neon": "workspace:*",
     "@pono/adapter-netlify": "workspace:*",
     "@pono/adapter-openai": "workspace:*",
+    "@pono/adapter-opencode": "workspace:*",
     "@pono/adapter-payments": "workspace:*",
     "@pono/adapter-resend": "workspace:*",
     "@pono/adapter-skills-directory": "workspace:*",

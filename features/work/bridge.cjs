@@ -89,7 +89,10 @@ function startAgent(message) {
   watchCommits(message.cwd);
   // An adapter written as a plain script runs with this Node (tests, and hosts without shebangs).
   const file = path.join(BIN, message.adapter);
-  const [command, args] = file.endsWith('.cjs') ? [process.execPath, [file]] : [file, []];
+  const extra = message.args || [];
+  const [command, args] = file.endsWith('.cjs')
+    ? [process.execPath, [file, ...extra]]
+    : [file, extra];
   const proc = spawn(command, args, {
     cwd: message.cwd,
     env, // only what Pono built: the bridge's own variables (its key) never reach the agent

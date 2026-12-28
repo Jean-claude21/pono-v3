@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { SpecStep, StepFinding, StepLevel } from '@pono/contracts';
+import type { CodingAgent, SpecStep, StepFinding, StepLevel } from '@pono/contracts';
 import { ACCOUNTS_MIGRATIONS, signIn } from '@pono/accounts';
 import { PROJECTS_MIGRATIONS } from '@pono/projects';
 import {
@@ -114,7 +114,7 @@ function fakeWork() {
     projectId: string,
     branch: string,
     prompt: string,
-    agent: 'claude' | 'codex' = 'claude',
+    agent: CodingAgent = 'claude',
   ) => {
     n += 1;
     const id = `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -197,7 +197,7 @@ function fakeWork() {
         workId: string,
         prompt: string,
         spec: { number: string; request: string; criteria: readonly string[] },
-        agent?: 'claude' | 'codex',
+        agent?: CodingAgent,
       ) => {
         briefs.push(spec);
         if (failStarts.length) throw failStarts.shift();

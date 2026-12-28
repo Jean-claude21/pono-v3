@@ -35,7 +35,7 @@ import {
   takeDatabases,
   type ToolsDeps,
 } from '@pono/tools';
-import { GESTURE_KINDS, TOOL_CATEGORIES } from '@pono/contracts';
+import { CodingAgent, GESTURE_KINDS, TOOL_CATEGORIES } from '@pono/contracts';
 import type { MembersDeps } from '@pono/members';
 import {
   copyLink,
@@ -191,6 +191,10 @@ const BELL_REFUSAL: Record<string, string> = {
   arrival_settled: 'this one is settled already',
   agent_not_connected:
     'the person must sign in to an agent first: in the console, open the project, Tools and skills, view "Code, databases and sandbox"',
+  trial_spent:
+    'The free trial of the included agent is used up. What was built is kept. The person signs in to their own agent, in the project on Pono: “Tools and skills”, view “Code, databases and sandbox”.',
+  trial_busy:
+    'The free trial already works on another project of this person: wait for it to finish, then launch again.',
 };
 const loopRefusal = (error: unknown) =>
   error instanceof AppError ? LOOP_REFUSALS[error.code] : undefined;
@@ -1419,6 +1423,8 @@ export async function callTool(
             release_prepared: 'nothing is missing',
             release_not_failed: 'the last release did not fail',
             agent_not_connected: 'no coding agent is connected',
+            trial_spent: 'the free trial is used up: the person signs in to their own agent',
+            trial_busy: 'the free trial is already working on another project',
           };
           if (!why[code]) throw error;
           return { ...(await said(`Not done: ${why[code]}.`)), isError: true };
@@ -1487,6 +1493,8 @@ export async function callTool(
             release_no_earlier: 'there is no version before to go back to',
             release_not_failed: 'the last release did not fail',
             agent_not_connected: 'no coding agent is connected',
+            trial_spent: 'the free trial is used up: the person signs in to their own agent',
+            trial_busy: 'the free trial is already working on another project',
             domain_invalid: 'this is not a domain the person can own, such as example.com',
             domain_unknown:
               'this domain does not exist: check the spelling, or it must be bought first',
@@ -1546,6 +1554,8 @@ export async function callTool(
             signal_closed: 'this signal no longer waits for that',
             signals_ready: 'the application reports its errors already',
             agent_not_connected: 'no coding agent is connected',
+            trial_spent: 'the free trial is used up: the person signs in to their own agent',
+            trial_busy: 'the free trial is already working on another project',
           };
           if (!why[code]) throw error;
           return { ...(await said(`Not done: ${why[code]}.`)), isError: true };
@@ -1574,6 +1584,8 @@ export async function callTool(
               figure_what: 'say what to count in 3 to 200 characters',
               figure_asked: 'this figure is being asked already',
               agent_not_connected: 'no coding agent is connected',
+              trial_spent: 'the free trial is used up: the person signs in to their own agent',
+              trial_busy: 'the free trial is already working on another project',
             };
             if (!why[code]) throw error;
             first = `Not done: ${why[code]}.`;
@@ -1934,7 +1946,9 @@ export async function callTool(
             ...(typeof args.title === 'string' && args.title.trim() ? { title: args.title } : {}),
             ...(Array.isArray(args.criteria) ? { criteria: args.criteria } : {}),
             ...(Array.isArray(args.tasks) ? { tasks: args.tasks } : {}),
-            ...(args.agent === 'claude' || args.agent === 'codex' ? { agent: args.agent } : {}),
+            ...(CodingAgent.safeParse(args.agent).success
+              ? { agent: args.agent as CodingAgent }
+              : {}),
             ...(args.independent === true ? { independent: true } : {}),
             launch: name === 'request_change',
           },

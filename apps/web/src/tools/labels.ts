@@ -77,6 +77,8 @@ const BELL_PROBLEM: Record<string, () => string> = {
   not_found: m.bells_problem_gone,
   arrival_settled: m.bells_problem_settled,
   agent_not_connected: m.bells_problem_agent,
+  trial_spent: m.included_spent,
+  trial_busy: m.included_busy,
 };
 /** Why a bell or an arrival was left as it was (spec 049). */
 export const bellProblem = (code: string): string =>

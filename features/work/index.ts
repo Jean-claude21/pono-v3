@@ -8,11 +8,14 @@ export type {
   AgentFile,
   AgentRuntime,
   AgentSignIn,
+  IncludedAgent,
+  IncludedAllowance,
   BridgeConnector,
   BridgeEntry,
   BridgeLink,
   SandboxHost,
 } from './ports.ts';
+export { includes, trialLeft } from './included.ts';
 export {
   authorizePass,
   forgetProjectWork,

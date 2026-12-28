@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import type {
+  IncludedResponse,
   PreviewResponse,
   SandboxResponse,
   ShotsResponse,
@@ -23,6 +24,7 @@ import {
   type Sandbox,
   type WorkDeps,
 } from './application.ts';
+import { includes, trialLeft } from './included.ts';
 import {
   IDLE_MINUTES,
   isModelPath,
@@ -68,7 +70,9 @@ const view = (sandbox: Sandbox, deps: WorkDeps): SandboxResponse => {
   const network = sandbox.network.length ? sandbox.network : networkAllowList(deps.relayUrl);
   const relay = new URL(deps.relayUrl).hostname.toLowerCase();
   const registries = new Set<string>(PACKAGE_REGISTRIES);
-  const providers = new Set(deps.runtimes.flatMap((r) => [...(r.signIn?.network ?? [])]));
+  const providers = new Set(
+    deps.runtimes.flatMap((r) => [...(r.signIn?.network ?? []), ...(r.included?.network ?? [])]),
+  );
   return {
     state: sandbox.state,
     failure: sandbox.failure,
@@ -101,6 +105,7 @@ export function workRoutes({ db, deps, publicUrl }: WorkRoutesOptions): Hono<Acc
   app.use('/v1/projects/:slug/works', sameOrigin(publicUrl), requireSession(db, { terms: true }));
   app.use('/v1/works/*', sameOrigin(publicUrl), requireSession(db, { terms: true }));
   app.use('/v1/me/shots', sameOrigin(publicUrl), requireSession(db, { terms: true }));
+  app.use('/v1/me/included', sameOrigin(publicUrl), requireSession(db, { terms: true }));
   const ready = (): WorkDeps => {
     if (!deps) throw new AppError('sandbox_unconfigured', 503);
     return deps;
@@ -161,6 +166,14 @@ export function workRoutes({ db, deps, publicUrl }: WorkRoutesOptions): Hono<Acc
       captures: await captureKeys(db, work.id),
     });
   });
+  // What is left of the included agent's trial, never as an amount (spec 064).
+  app.get('/v1/me/included', async (c) =>
+    c.json<IncludedResponse>(
+      deps && includes(deps)
+        ? { available: true, leftPercent: await trialLeft(deps, c.get('account').id) }
+        : { available: false, leftPercent: 0 },
+    ),
+  );
   app.get('/v1/me/shots', async (c) => {
     const shots = await latestShots(db, c.get('account'));
     return c.json<ShotsResponse>({

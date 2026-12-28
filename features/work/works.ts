@@ -31,6 +31,7 @@ import {
 import {
   IMAGE_SOURCES,
   type CaptureSource,
+  type CodingAgent,
   type CriterionVerdict,
   type ImageSource,
 } from '@pono/contracts';
@@ -38,7 +39,9 @@ import { findProject, type Project } from '@pono/projects';
 import { AppError, recordJournal, withAccount, withSystem, type Database } from '@pono/platform';
 import { agentAccess, mayWork, signedInAgents, signInHosts } from './agent-access.ts';
 import { openSandbox, previewSandbox, sandboxOf, type WorkDeps } from './application.ts';
+import { closeAllowance, includes, trialLeft } from './included.ts';
 import {
+  INCLUDED_AGENT,
   afterRefusal,
   agentEnvironment,
   BRIDGE_PACKAGES,
@@ -121,7 +124,7 @@ interface Person {
 export interface Work {
   id: string;
   projectSlug: string;
-  agent: 'claude' | 'codex';
+  agent: CodingAgent;
   request: string;
   state: WorkState;
   failure: string | null;
@@ -168,7 +171,7 @@ export interface WorkItem {
 interface WorkRow {
   id: string;
   slug: string;
-  agent: 'claude' | 'codex';
+  agent: CodingAgent;
   request: string;
   state: WorkState;
   failure: string | null;
@@ -259,7 +262,7 @@ class Session {
       accountId: string;
       projectId: string;
       slug: string;
-      agent: 'claude' | 'codex';
+      agent: CodingAgent;
       /** The sandbox at the host, for the previews (spec 010). */
       externalId?: string | null;
       /** The language of the request: the application is photographed in it (spec 060). */
@@ -278,6 +281,8 @@ class Session {
     const done = new Promise<unknown>((resolve, reject) =>
       this.pending.set(id, { resolve, reject }),
     );
+    // An answer may come before the caller waits for it: a refusal is never left unhandled.
+    done.catch(() => undefined);
     this.link?.send({ type: 'rpc', msg: { jsonrpc: '2.0', id, method, params } });
     return done;
   }
@@ -354,7 +359,10 @@ class Session {
       }
       if (Number(msg.id) === this.promptId && !this.pending.has(Number(msg.id))) {
         // Signed in in the sandbox (063): no relay saw the provider's answer, the agent tells it.
-        if (msg.error) this.refusal ??= this.runtime.signIn?.readRefusal(msg.error) ?? null;
+        if (msg.error)
+          this.refusal ??= this.runtime.included?.isSpent(msg.error)
+            ? { kind: 'trial' }
+            : (this.runtime.signIn?.readRefusal(msg.error) ?? null);
         await this.promptEnded(msg.error ? null : (msg.result as { stopReason?: string }));
       }
       return;
@@ -479,6 +487,8 @@ class Session {
       await this.finish('waiting_quota', { stopReason, resetsAt: this.refusal.resetsAt });
     } else if (this.refusal?.kind === 'token') {
       await this.finish('failed', { stopReason, failure: 'agent_token_rejected' });
+    } else if (this.refusal?.kind === 'trial') {
+      await this.finish('failed', { stopReason, failure: 'trial_spent' });
     } else if (!result) {
       await this.finish('failed', { failure: 'agent_error' });
     } else if (stopReason === 'cancelled') {
@@ -500,7 +510,9 @@ class Session {
     // An agent that died leaves its sandbox, and its commits, in place: they are taken back too.
     if (
       !(this.work.verify || this.work.review || this.work.step || this.work.judge) &&
-      (DELIVERED_STATES.includes(state) || detail.failure === 'agent_exited')
+      (DELIVERED_STATES.includes(state) ||
+        detail.failure === 'agent_exited' ||
+        detail.failure === 'trial_spent')
     ) {
       await deliver(
         this.deps,
@@ -510,6 +522,8 @@ class Session {
         state === 'waiting_quota',
       ).catch((error) => this.deps.onFailure?.('delivery_failed', error));
     }
+    // Before the next session of the spec opens it again (spec 064).
+    if (this.runtime.included) await this.closeTrial();
     const row = await withSystem(this.deps.db, async (c) => {
       const updated = await c.query<{ request: string }>(
         `update works set state = $2, stop_reason = $3, failure = $4, resets_at = $5, summary = $6,
@@ -594,6 +608,17 @@ class Session {
         .onWorkEnded?.({ id: ended.id, specId: ended.specId })
         .catch((error) => this.deps.onFailure?.('work_ended_hook', error));
     }
+  }
+
+  private async closeTrial() {
+    const externalId = await withSystem(this.deps.db, async (c) => {
+      const found = await c.query<{ external_id: string | null }>(
+        'select external_id from sandboxes where project_id = $1',
+        [this.work.projectId],
+      );
+      return found.rows[0]?.external_id;
+    });
+    if (externalId) await closeAllowance(this.deps, externalId);
   }
 
   emit(event: { item?: WorkItem; work?: Work; capture?: string }) {
@@ -1379,6 +1404,7 @@ async function drive(
   session.link!.send({
     type: 'start',
     adapter: session.runtime.adapter,
+    ...(session.runtime.adapterArgs ? { args: session.runtime.adapterArgs } : {}),
     env: input.env,
     files: input.files,
     cwd: input.dir,
@@ -1455,7 +1481,7 @@ export async function continueWork(
     tasks?: readonly string[];
   },
   /** Another agent takes over (spec 037); the ended work's by default. */
-  agent?: 'claude' | 'codex',
+  agent?: CodingAgent,
 ): Promise<Work> {
   const work = await workOf(deps, person, id);
   if (LIVE_STATES.includes(work.state)) throw new AppError('work_busy', 409);
@@ -1497,7 +1523,7 @@ async function launchVerify(
 ): Promise<{ workId: string } | null> {
   const last = await withAccount(deps.db, person.id, async (c) => {
     const found = await c.query<{
-      agent: 'claude' | 'codex';
+      agent: CodingAgent;
       busy: boolean;
       pages: string[];
       branch: string | null;
@@ -1824,7 +1850,7 @@ export async function startJudge(
 ): Promise<{ workId: string } | null> {
   const project = await findProject(deps.db, person.id, input.slug);
   const last = await withAccount(deps.db, person.id, async (c) => {
-    const found = await c.query<{ agent: 'claude' | 'codex'; busy: boolean }>(
+    const found = await c.query<{ agent: CodingAgent; busy: boolean }>(
       `select w.agent,
          exists (select 1 from works b where b.project_id = $1 and b.state in ('starting', 'running')) as busy
        from works w where w.spec_id = $2 and w.kind = 'build' order by w.created_at desc limit 1`,
@@ -1945,7 +1971,7 @@ async function launchReview(
   input: ReviewInput,
 ): Promise<{ workId: string } | null> {
   const last = await withAccount(deps.db, person.id, async (c) => {
-    const found = await c.query<{ agent: 'claude' | 'codex'; busy: boolean }>(
+    const found = await c.query<{ agent: CodingAgent; busy: boolean }>(
       `select w.agent,
          exists (select 1 from works b where b.project_id = $1 and b.state in ('starting', 'running')) as busy
        from works w where w.spec_id = $2 and w.kind = 'build' order by w.created_at desc limit 1`,
@@ -2136,7 +2162,7 @@ async function launchStep(
 ): Promise<{ workId: string; dependencies: string | null } | null> {
   const last = await withAccount(deps.db, person.id, async (c) => {
     const found = await c.query<{
-      agent: 'claude' | 'codex';
+      agent: CodingAgent;
       busy: boolean;
       branch: string | null;
     }>(
@@ -2305,7 +2331,7 @@ export async function cancelWork(deps: WorkDeps, person: Person, id: string): Pr
 /** Called by the relay when the provider says the quota is spent or the connection refused. */
 export async function refuseWorks(
   deps: WorkDeps,
-  target: { accountId: string; projectId: string; agent: 'claude' | 'codex' },
+  target: { accountId: string; projectId: string; agent: CodingAgent },
   refusal: ModelRefusal,
 ) {
   for (const session of active.values()) {
@@ -2334,7 +2360,7 @@ export async function resumeWorks(
       account_id: string;
       project_id: string;
       slug: string;
-      agent: 'claude' | 'codex';
+      agent: CodingAgent;
       request: string;
       last_seq: number;
       prompt_rpc_id: number | null;
@@ -2545,18 +2571,20 @@ export async function nextSpecBranch(
  * limit lifts when its last work waits for one not lifted yet (specs 024e and 037).
  */
 export async function agentLimits(
-  deps: Pick<WorkDeps, 'db' | 'runtimes'>,
+  deps: Pick<WorkDeps, 'db' | 'runtimes' | 'included'>,
   accountId: string,
-): Promise<{ agent: 'claude' | 'codex'; until: Date | null }[]> {
+): Promise<{ agent: CodingAgent; until: Date | null }[]> {
   const run = new Set(deps.runtimes.map((r) => r.agent));
   // Linked for the whole account by a pasted secret, or signed in to in a project (spec 063).
   const signedIn = await signedInAgents(deps.db, accountId);
-  const agents = (await agentStatuses(deps.db, accountId))
+  const agents: CodingAgent[] = (await agentStatuses(deps.db, accountId))
     .filter((s) => (s.connectedAt !== null || signedIn.includes(s.agent)) && run.has(s.agent))
     .map((s) => s.agent);
+  // Always last: the person's own agents come first (spec 064).
+  if (includes(deps) && (await trialLeft(deps, accountId)) > 0) agents.push(INCLUDED_AGENT);
   const limited = await withAccount(deps.db, accountId, async (c) => {
     const found = await c.query<{
-      agent: 'claude' | 'codex';
+      agent: CodingAgent;
       state: string;
       resets_at: Date | null;
     }>(
@@ -2575,12 +2603,15 @@ export async function agentLimits(
 
 /** That agent, or another connected one when it is at its limit and the other is not (spec 037). */
 export async function ableAgent(
-  deps: Pick<WorkDeps, 'db' | 'runtimes'>,
+  deps: Pick<WorkDeps, 'db' | 'runtimes' | 'included'>,
   accountId: string,
-  agent: 'claude' | 'codex',
-): Promise<'claude' | 'codex'> {
-  const limits = await agentLimits(deps, accountId);
-  const own = limits.find((l) => l.agent === agent);
+  agent: CodingAgent,
+): Promise<CodingAgent> {
+  const linked = await agentLimits(deps, accountId);
+  const own = linked.find((l) => l.agent === agent);
+  // The trial never takes over from the person's own agent (spec 064).
+  const others = linked.filter((l) => l.agent !== INCLUDED_AGENT);
+  const limits = own && own.agent !== INCLUDED_AGENT ? others : linked;
   // No longer linked (a subscription that ended): one that is (spec 025).
   if (own ? !own.until : !limits.length) return agent;
   return limits.find((l) => l.until === null)?.agent ?? own?.agent ?? limits[0]!.agent;
@@ -2591,11 +2622,16 @@ export async function ableAgent(
  * to one that can work now; named, a limited one is still allowed.
  */
 export async function launchableAgents(
-  deps: Pick<WorkDeps, 'db' | 'runtimes'>,
+  deps: Pick<WorkDeps, 'db' | 'runtimes' | 'included'>,
   accountId: string,
-): Promise<('claude' | 'codex')[]> {
+): Promise<CodingAgent[]> {
   const agents = await agentLimits(deps, accountId);
-  return [...agents.filter((a) => !a.until), ...agents.filter((a) => a.until)].map((a) => a.agent);
+  const own = agents.filter((a) => a.agent !== INCLUDED_AGENT);
+  return [
+    ...own.filter((a) => !a.until),
+    ...own.filter((a) => a.until),
+    ...agents.filter((a) => a.agent === INCLUDED_AGENT),
+  ].map((a) => a.agent);
 }
 
 /** Whether an agent works on the project right now. */

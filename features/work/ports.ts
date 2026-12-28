@@ -1,3 +1,4 @@
+import type { CodingAgent } from '@pono/contracts';
 import type { HostStatus, ModelRefusal } from './domain.ts';
 
 /** Where a project's sandbox runs: Pono's own account at the host. */
@@ -62,21 +63,46 @@ export interface AgentSignIn {
   environment(): Record<string, string>;
 }
 
+/** An agent that needs nothing from the person: the sandbox's host includes its model (spec 064). */
+export interface IncludedAgent {
+  /** Host names the sandbox must reach for the model. */
+  readonly network: readonly string[];
+  /** Run in the sandbox before each session; says `included-ready`, and never a secret. */
+  readonly prepare: string;
+  /** Whether the end of a turn means the allowance is used up. */
+  isSpent(error: unknown): boolean;
+  environment(): Record<string, string>;
+}
+
+/** What each person may spend with the included agent, and the host's meter that enforces it. */
+export interface IncludedAllowance {
+  /** For one person, once, over all their projects. */
+  readonly perPersonMicros: number;
+  /** `null` when the sandbox is gone. */
+  meter(externalId: string): Promise<{ period: string; consumed: number } | null>;
+  monthTotal(externalId: string, period: string): Promise<number>;
+  setCap(externalId: string, micros: number): Promise<void>;
+}
+
 /**
  * One agent as the sandbox runs it: what to install, how to start its ACP adapter, the variables
  * and files that point it at Pono's relay with a pass, and how the relay reaches the model
  * provider with the person's real token.
  */
 export interface AgentRuntime {
-  readonly agent: 'claude' | 'codex';
+  readonly agent: CodingAgent;
   /** Pinned npm packages installed when the environment is built. */
   readonly packages: readonly string[];
   /** The ACP adapter's command, in `~/pono/node_modules/.bin`. */
   readonly adapter: string;
+  /** What the command is started with, when it is not only an adapter. */
+  readonly adapterArgs?: readonly string[];
   /** Paths under the relay that are model calls; anything else is refused. */
   readonly modelPaths: readonly string[];
   /** Absent: this agent is still linked by a pasted secret. */
   readonly signIn?: AgentSignIn;
+  /** Present: works without any account, within a limited trial. */
+  readonly included?: IncludedAgent;
   /** The ACP session mode that lets the agent edit without asking (`null`: keep the default). */
   readonly mode: string | null;
   /** The agent's own variables: the pass instead of a token, the relay instead of the provider. */

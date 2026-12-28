@@ -7,6 +7,7 @@ import { BRANDS, Icon } from '@pono/design';
 import type { AgentsResponse } from '@pono/contracts';
 import { requireMember } from '@/account/guards.ts';
 import { sendJson } from '@/account/viewer.ts';
+import { IncludedCard } from '@/included/IncludedAgent.tsx';
 import * as m from '@/paraglide/messages.js';
 import { CopyLine } from '@/shell/CopyLine.tsx';
 import { getLocale } from '@/paraglide/runtime.js';
@@ -141,6 +142,7 @@ function Connections() {
           {agents.map((status) => (
             <AgentCard key={status.agent} status={status} />
           ))}
+          <IncludedCard on={tab === 'agents'} />
         </div>
         <p className="st-note">{m.agents_safety()}</p>
         {agents.some((a) => a.connectedAt) ? <p className="st-note">{m.agents_limit()}</p> : null}
