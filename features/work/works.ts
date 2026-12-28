@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { agentStatuses, recordQuota } from '@pono/keys';
@@ -206,6 +206,8 @@ const toWork = (row: WorkRow): Work => ({
 });
 
 const BRIDGE_SOURCE = readFileSync(join(import.meta.dirname, 'bridge.cjs'));
+/** The bridge this server drives; a sandbox opened before an update still runs an older one. */
+export const BRIDGE_VERSION = createHash('sha256').update(BRIDGE_SOURCE).digest('hex');
 const bridgeContext = (projectId: string) => `bridge:${projectId}`;
 const sleep = (deps: WorkDeps) =>
   deps.pause ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
@@ -969,7 +971,10 @@ async function readWork(db: Database, id: string): Promise<Work> {
   return toWork(row);
 }
 
-/** The bridge of the project's sandbox: started (with its key) and published when missing. */
+/**
+ * The bridge of the project's sandbox: started (with its key) and published when missing or older
+ * than this server. Called only when a work starts, so no other work of the project uses it.
+ */
 async function ensureBridge(
   deps: WorkDeps,
   project: Project,
@@ -985,8 +990,9 @@ async function ensureBridge(
   const key = saved?.bridge_sealed
     ? deps.vault.open(saved.bridge_sealed, bridgeContext(project.id))
     : randomBytes(32).toString('base64url');
-  if (saved?.bridge_url && (await deps.bridge.health(saved.bridge_url)))
-    return { url: saved.bridge_url, key };
+  const current = async (url: string) =>
+    (await deps.bridge.health(url))?.version === BRIDGE_VERSION;
+  if (saved?.bridge_url && (await current(saved.bridge_url))) return { url: saved.bridge_url, key };
   const source = BRIDGE_SOURCE.toString('base64');
   const installed = await deps.host.run(
     externalId,
@@ -995,6 +1001,9 @@ async function ensureBridge(
       '[ -f package.json ] || npm init -y >/dev/null',
       `[ -d node_modules/ws ] || npm install --no-audit --no-fund --silent --save-exact ${BRIDGE_PACKAGES.join(' ')}`,
       `echo ${source} | base64 -d > bridge.cjs`,
+      // An older bridge and its agent leave first; the brackets keep this very command out of the match.
+      "(pkill -f 'pono/node_modules/[.]bin/' || true)",
+      "(pkill -xf 'node bridge[.]cjs' || true)",
       'echo bridge-ready',
     ].join(' && '),
     180_000,
@@ -1007,8 +1016,8 @@ async function ensureBridge(
     'pono-bridge',
   );
   const { url } = await deps.host.publishPort(externalId, BRIDGE_PORT);
-  for (let i = 0; i < 20 && !(await deps.bridge.health(url)); i += 1) await sleep(deps)(1000);
-  if (!(await deps.bridge.health(url))) throw new AppError('bridge_unreachable', 502);
+  for (let i = 0; i < 20 && !(await current(url)); i += 1) await sleep(deps)(1000);
+  if (!(await current(url))) throw new AppError('bridge_unreachable', 502);
   await withSystem(deps.db, (c) =>
     c.query(
       'update sandboxes set bridge_url = $2, bridge_sealed = $3, updated_at = now() where project_id = $1',
@@ -1384,6 +1393,18 @@ const proposedSkills = (names: readonly string[]): AgentSkill[] =>
       : [];
   });
 
+/** How long an agent may take to answer its first messages. */
+const AGENT_START_MS = 120_000;
+
+/** An agent that never answers fails its work instead of holding it open. */
+async function answered<T>(asked: Promise<T>): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('the agent did not start')), AGENT_START_MS);
+  });
+  return Promise.race([asked, late]).finally(() => clearTimeout(timer));
+}
+
 async function drive(
   session: Session,
   input: {
@@ -1409,10 +1430,12 @@ async function drive(
     files: input.files,
     cwd: input.dir,
   });
-  const ready = (await session.request('initialize', {
-    protocolVersion: 1,
-    clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
-  })) as
+  const ready = (await answered(
+    session.request('initialize', {
+      protocolVersion: 1,
+      clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
+    }),
+  )) as
     | {
         agentCapabilities?: {
           mcpCapabilities?: { http?: boolean };
@@ -1436,7 +1459,9 @@ async function drive(
   const notes = withTools
     ? [...input.notes, SHARE_PROGRESS_NOTE, LOOK_NOTE, ...(input.toolNotes ?? [])]
     : input.notes;
-  const created = (await session.request('session/new', { cwd: input.dir, mcpServers })) as {
+  const created = (await answered(
+    session.request('session/new', { cwd: input.dir, mcpServers }),
+  )) as {
     sessionId: string;
   };
   if (session.runtime.mode) {
@@ -1446,7 +1471,7 @@ async function drive(
   }
   await withSystem(session.deps.db, (c) =>
     c.query(
-      "update works set state = 'running', session_id = $2, started_at = now() where id = $1",
+      "update works set state = 'running', session_id = $2, started_at = now() where id = $1 and state = 'starting'",
       [session.work.id, created.sessionId],
     ),
   );
@@ -2310,7 +2335,7 @@ export async function checksFailed(
   await deps.onChecksFailed({ fullName: event.fullName, branch: event.branch, failed, retries });
 }
 
-/** Stops the agent of a running work; the work ends « stopped » when the agent confirms. */
+/** Stops the agent of a running work; the work ends « stopped » when the agent confirms, or at once while it starts. */
 export async function cancelWork(deps: WorkDeps, person: Person, id: string): Promise<Work> {
   const work = await workOf(deps, person, id);
   const session = active.get(id);
@@ -2324,6 +2349,7 @@ export async function cancelWork(deps: WorkDeps, person: Person, id: string): Pr
     return result.rows[0]?.session_id ?? null;
   });
   if (sessionId) session.notify('session/cancel', { sessionId });
+  // Nothing to cancel yet: the agent has not answered, the work ends here.
   else await session.finish('stopped', {});
   return work;
 }

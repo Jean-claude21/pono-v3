@@ -4,6 +4,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { BRIDGE_VERSION } from './works.ts';
 
 const sh = (cmd: string, cwd: string) =>
   new Promise<void>((resolve, reject) =>
@@ -86,6 +87,9 @@ describe('the bridge sees commits and keeps no secret in its log', () => {
       }),
     );
     await until(() => entries.some((e) => e.type === 'started'));
+    // The bridge says which one it is: Pono replaces another version (064).
+    const health = await fetch(`http://127.0.0.1:${port}/health`);
+    expect(await health.json()).toMatchObject({ version: BRIDGE_VERSION });
     // The files of a skill, its pictures byte for byte (055 C5).
     expect(readFileSync(`${home}/skills/a/SKILL.md`, 'utf8')).toBe('Été');
     expect(readFileSync(`${home}/skills/a/look/b.png`).toString('base64')).toBe('iVBORw0KGgoA/w==');
