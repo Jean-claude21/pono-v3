@@ -12,6 +12,7 @@ import type {
 import { agentStatuses, recordQuota } from '@pono/keys';
 import { requireSession, sameOrigin, type AccountEnv } from '@pono/accounts';
 import { AppError, type Database } from '@pono/platform';
+import { signInRoutes } from './sign-in-routes.ts';
 import {
   authorizePass,
   openSandbox,
@@ -67,6 +68,7 @@ const view = (sandbox: Sandbox, deps: WorkDeps): SandboxResponse => {
   const network = sandbox.network.length ? sandbox.network : networkAllowList(deps.relayUrl);
   const relay = new URL(deps.relayUrl).hostname.toLowerCase();
   const registries = new Set<string>(PACKAGE_REGISTRIES);
+  const providers = new Set(deps.runtimes.flatMap((r) => [...(r.signIn?.network ?? [])]));
   return {
     state: sandbox.state,
     failure: sandbox.failure,
@@ -74,7 +76,13 @@ const view = (sandbox: Sandbox, deps: WorkDeps): SandboxResponse => {
     roles: Object.fromEntries(
       network.map((host) => [
         host,
-        host === relay ? 'relay' : registries.has(host) ? 'registry' : 'database',
+        host === relay
+          ? 'relay'
+          : registries.has(host)
+            ? 'registry'
+            : providers.has(host)
+              ? 'agent'
+              : 'database',
       ]),
     ),
     idleMinutes: IDLE_MINUTES,
@@ -118,6 +126,7 @@ export function workRoutes({ db, deps, publicUrl }: WorkRoutesOptions): Hono<Acc
       view(await stopSandbox(ready(), c.get('account'), c.req.param('slug')), ready()),
     ),
   );
+  signInRoutes(app, ready);
   app.post('/v1/projects/:slug/sandbox/preview', async (c) => {
     const input = (await c.req.json().catch(() => null)) as { spec?: unknown } | null;
     const [person, slug] = [c.get('account'), c.req.param('slug')];

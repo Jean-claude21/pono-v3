@@ -1604,3 +1604,19 @@ demande. La maquette validée les dessine sur un seul écran.
 2. La règle des parcours est toujours donnée à l'agent : un critère écrit en route se prouve aussi.
 3. L'aperçu de Pono démarre même si l'agent a laissé un serveur ouvert. Quand il échoue, l'agent lit pourquoi.
 4. Des contrôles que l'hébergeur de code refuse de lancer ne sont ni verts ni rouges : c'est dit là où la personne décide.
+
+## D-089 — La personne se connecte à son agent dans le sandbox (2026-12-27, spec 063)
+
+1. Un projet, un sandbox, une connexion. La personne la fait sur la page du fournisseur, avec le programme officiel non modifié ; rien à
+   installer.
+2. La connexion naît et reste dans le sandbox. Pono transmet le code à usage unique et ne garde que deux dates.
+3. Avec cette connexion, l'agent joint son fournisseur directement ; le relais du modèle (D-016) ne sert plus qu'aux jetons collés avant.
+4. Contrepartie acceptée : l'agent peut lire la connexion. Le réseau reste fermé, sauf deux adresses du fournisseur.
+5. Le jeton collé (D-014) disparaît quand un vrai agent aura travaillé avec la nouvelle connexion.
+6. Avant l'ouverture au public : demander au fournisseur si le pilotage par un adaptateur ACP et la saisie du code dans Pono sont permis.
+
+## D-090 — Un parcours illisible est écarté seul (2026-12-28, spec 065)
+
+1. Chaque parcours est lu à part : une erreur dans l'un n'empêche plus de jouer les autres. La raison est dite dans la PR et le journal.
+2. Un texte saisi va jusqu'à 2 000 caractères, un texte cherché jusqu'à 500. Ces limites sont données à l'agent avant qu'il écrive.
+3. `press` et `type` montrent un usage au clavier seul, avec une capture après chaque touche.

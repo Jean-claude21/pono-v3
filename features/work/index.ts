@@ -7,6 +7,7 @@ export type {
   DatabaseBranches,
   AgentFile,
   AgentRuntime,
+  AgentSignIn,
   BridgeConnector,
   BridgeEntry,
   BridgeLink,
@@ -68,6 +69,13 @@ export {
   type Work,
   type WorkItem,
 } from './works.ts';
+export {
+  endAgentSignIn,
+  finishAgentSignIn,
+  projectSignIns,
+  startAgentSignIn,
+  type ProjectSignIn,
+} from './agent-access.ts';
 export * from './git.ts';
 export { webSocketBridge } from './bridge-client.ts';
 export { codeHostRoutes, relayRoutes, workRoutes, type WorkRoutesOptions } from './server.ts';

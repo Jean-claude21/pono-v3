@@ -200,6 +200,8 @@ outils rangés par rôle. Schéma : `pono-strategie/v3/usine-pono.html`. Les éc
 | 060 true-checks       | le vérificateur clique juste, la carte dit ce qui s’est passé                    | ✅   |
 | 061 framing-levels    | à quoi sert la version 1 : essai, lancement ou produit complet                   | ✅   |
 | 062 online-trial      | le parcours complet en ligne avec un vrai agent, et ce qu'il a fait corriger     | ✅   |
+| 063 claude-sign-in    | se connecter avec Claude dans le projet, sans jeton à copier                     | ✅   |
+| 065 journeys-kept     | un parcours illisible n'efface plus les autres ; usage au clavier montré         | ✅   |
 
 Fin de P5 : une usine partie d'un modèle, réglée par la personne, fait progresser une vraie application vers son but.
 

@@ -294,3 +294,9 @@ phases:
       - id: '062'
         name: 'online-trial'
         state: done
+      - id: '063'
+        name: 'claude-sign-in'
+        state: done
+      - id: '065'
+        name: 'journeys-kept'
+        state: done
