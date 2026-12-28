@@ -299,7 +299,7 @@ phases:
         state: done
       - id: '064'
         name: 'opencode'
-        state: in_progress
+        state: done
       - id: '065'
         name: 'journeys-kept'
         state: done
