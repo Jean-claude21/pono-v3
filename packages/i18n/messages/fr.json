@@ -293,6 +293,7 @@
   "spec_state_abandoned": "Abandonnée",
   "spec_gate_validate": "Ton assistant propose cette spec : valide-la pour qu’elle parte.",
   "spec_gate_review": "Elle est construite : regarde-la, puis garde-la ou dis ce qu’il faut changer.",
+  "spec_gate_cut": "Elle est commencée, pas finie : dis à l’agent de continuer, ou garde-la telle quelle.",
   "spec_gate_stuck": "Le dernier travail n’a rien poussé : dis à l’agent quoi faire, ou abandonne.",
   "spec_gate_queued": "Elle partira quand les specs avant elle seront gardées ou abandonnées. Si elle n’a besoin de rien de ce qu’elles changent, elle peut partir sans attendre.",
   "spec_request": "Demande",

@@ -1528,6 +1528,9 @@ export async function resumeLimited(deps: SpecsDeps, now = new Date()): Promise<
   });
 }
 
+/** A work that stopped before its end: what it pushed is kept, and is not a finished spec (064). */
+const CUT = ['trial_spent', 'agent_silent', 'agent_exited'];
+
 /** A work ended: its spec goes to review when its commits became a pull request. */
 export async function workEnded(
   deps: SpecsDeps,
@@ -1538,6 +1541,7 @@ export async function workEnded(
   if (!row) return;
   const ended = (await deps.work.works(row.id)).find((w) => w.id === work.id);
   const delivery = ended?.delivery;
+  const cut = ended?.failure && CUT.includes(ended.failure) ? ended.failure : null;
   if (row.state === 'in_progress' && ended?.state === 'waiting_quota') {
     // Cut by the usage limit: what it had done is kept, never shown as finished (spec 037).
     if (delivery?.state === 'pushed' && delivery.prNumber) {
@@ -1562,10 +1566,14 @@ export async function workEnded(
     );
     await setState(deps.db, row.id, {
       state: 'to_review',
+      failure: cut,
       prNumber: delivery.prNumber,
       ...(delivery.prUrl ? { prUrl: delivery.prUrl } : {}),
     });
-    await journal(deps.db, row, 'pono', 'spec.to_review', { pr: delivery.prNumber });
+    await journal(deps.db, row, 'pono', 'spec.to_review', {
+      pr: delivery.prNumber,
+      ...(cut ? { cut } : {}),
+    });
     // Asked without criteria (the console's box): the ones the agent wrote are judged (spec 062).
     if (!row.criteria.length && delivery.criteria?.length)
       await withSystem(deps.db, (c) =>
@@ -1575,7 +1583,9 @@ export async function workEnded(
         ]),
       );
     // The e-mail waits for the end of the checks, to say what they found (specs 027, 050).
-    await startChecks(deps, row);
+    // Unfinished, it is not checked nor kept by itself: the person says what comes next.
+    if (cut) await waiting(deps, row);
+    else await startChecks(deps, row);
   } else if (
     row.state === 'in_progress' &&
     ended?.state === 'done' &&

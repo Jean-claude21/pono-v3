@@ -275,9 +275,11 @@ export const specLine = (spec: SpecView) =>
     spec.review ? reviewText(spec.review) : null,
     spec.failure === 'ci_red'
       ? 'the CI is still red after the agent retried: the person looks at the checks and says what to change'
-      : spec.failure
-        ? `last step refused: ${spec.failure}`
-        : null,
+      : ['trial_spent', 'agent_silent', 'agent_exited'].includes(spec.failure ?? '')
+        ? `the work stopped before its end (${spec.failure}): what is done is kept, the person asks for the rest`
+        : spec.failure
+          ? `last step refused: ${spec.failure}`
+          : null,
   ]
     .filter(Boolean)
     .join(' — ');

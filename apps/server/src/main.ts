@@ -951,6 +951,7 @@ const specs: SpecsDeps | undefined =
               agent: w.agent,
               prompt: w.request,
               state: w.state,
+              failure: w.failure,
               resetsAt: w.resetsAt,
               summary: w.summary,
               delivery: w.delivery,

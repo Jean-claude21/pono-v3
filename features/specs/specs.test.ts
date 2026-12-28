@@ -290,6 +290,9 @@ function fakeWork() {
       busy.delete(w.projectBusy);
       return { id, specId: w.specId };
     },
+    cut(id: string, failure: string) {
+      Object.assign(works.get(id)!, { state: 'failed', failure });
+    },
     /** The agent ends: optionally its commits became pull request `pr`. */
     end(id: string, pr?: number, criteria?: string[]) {
       const w = works.get(id)!;
@@ -870,6 +873,27 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
       expect(work.sessions.at(-1)!.prompt).toBe(`safety of Orders page knowing ${said}`);
       await s.answer(JSON.stringify([grave]));
       expect(last()).toMatchObject({ findings: ['Leak'], words: [said] });
+    });
+
+    it('a work cut before its end keeps what it pushed, and is not said finished (064)', async () => {
+      const s = await delivered();
+      await s.verdict('pass');
+      await s.answer('[]');
+      const cookie = s.cookie;
+      await json(call(cookie, `/v1/specs/${s.id}/decide`, { answer: 'change', comment: 'More' }));
+      const ran = work.verifies.length;
+      const again = work.end((await s.read()).lastWork!.id, 50);
+      work.cut(again.id, 'trial_spent');
+      await workEnded(deps, again);
+      expect(await s.read()).toMatchObject({
+        state: 'to_review',
+        gate: 'review',
+        failure: 'trial_spent',
+      });
+      expect(work.verifies.length).toBe(ran);
+      // Asked to go on, it starts again and the reason is gone.
+      await json(call(cookie, `/v1/specs/${s.id}/decide`, { answer: 'change', comment: 'Go on' }));
+      expect(await s.read()).toMatchObject({ state: 'in_progress', failure: null });
     });
 
     it('a step that warns tells and stops nothing; an unclear criterion is no failure (C4)', async () => {
