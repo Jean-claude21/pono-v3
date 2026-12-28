@@ -239,6 +239,7 @@
   "work_agent_exit": "The agent stopped (code {code}).",
   "work_live": "Live",
   "work_failure_agent_exited": "The agent stopped before the end. Launch the work again: it starts from the folder as it is.",
+  "work_failure_agent_silent": "The agent stopped answering. Its commits are kept: launch the work again to go on.",
   "work_failure_agent_lost": "The agent was gone when Pono came back (sandbox restarted). Launch the work again.",
   "work_failure_sandbox_unreachable": "The sandbox no longer answers. Launch the work again: the sandbox will be reopened.",
   "work_failure_sandbox_stopped": "The sandbox was stopped during the work.",
