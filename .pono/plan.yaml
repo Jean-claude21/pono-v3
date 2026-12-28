@@ -296,7 +296,7 @@ phases:
         state: done
       - id: '063'
         name: 'claude-sign-in'
-        state: in_progress
+        state: done
       - id: '065'
         name: 'journeys-kept'
-        state: in_progress
+        state: done
