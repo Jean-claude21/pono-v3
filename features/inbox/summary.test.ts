@@ -97,7 +97,7 @@ describe.skipIf(!adminUrl)('the summary on a real Postgres', () => {
       { provider: 'fake', subject: login, login, name: null, email: `${login}@example.test` },
       { adminLogins: [] },
     );
-    await db.query("update accounts set terms_version = '2026-12-17' where id = $1", [account.id]);
+    await db.query("update accounts set terms_version = '2026-12-29' where id = $1", [account.id]);
     const project = await db.query<{ id: string }>(
       "insert into projects (account_id, slug, name, state) values ($1, $2, $3, 'ready') returning id",
       [account.id, `${login}-shop`, `Shop of ${login}`],

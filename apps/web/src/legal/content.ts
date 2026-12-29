@@ -28,7 +28,7 @@ export const LEGAL_PATHS: Record<LegalKey, string> = {
  */
 export const LEGAL_DATES: Record<LegalKey, string> = {
   notice: '2026-12-17',
-  terms: '2026-12-17',
+  terms: '2026-12-29',
   privacy: '2026-12-25',
   processing: '2026-12-25',
 };

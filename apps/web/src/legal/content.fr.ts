@@ -50,7 +50,7 @@ export const legalFr: LegalPages = {
         id: 'acces',
         title: 'Accès au service',
         html: `<p>On entre dans Pono avec un compte GitHub. Tu dois avoir l’âge requis par GitHub et par la loi de ton pays pour accepter ces conditions.</p>
-<p>Pono est en construction : la console ne propose aujourd’hui que la connexion et ton compte. Aucun paiement n’est demandé.</p>`,
+<p>Pono peut être réservé à une liste de comptes : la page de connexion le dit alors, et rien n’est créé pour un compte qui n’y est pas. Aucun paiement n’est demandé aujourd’hui.</p>`,
       },
       {
         id: 'compte',

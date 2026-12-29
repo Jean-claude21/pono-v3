@@ -303,3 +303,6 @@ phases:
       - id: '065'
         name: 'journeys-kept'
         state: done
+      - id: '066'
+        name: 'landing'
+        state: done

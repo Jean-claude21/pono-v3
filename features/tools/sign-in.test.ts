@@ -213,7 +213,7 @@ describe.skipIf(!adminUrl)('signing in at a server (048b)', () => {
         { provider: 'fake', subject: login, login, name: null, email: null },
         { adminLogins: [] },
       );
-      await db.query("update accounts set terms_version = '2026-12-17' where id = $1", [
+      await db.query("update accounts set terms_version = '2026-12-29' where id = $1", [
         account.id,
       ]);
       return { id: account.id, cookie: `pono_session=${token}` };

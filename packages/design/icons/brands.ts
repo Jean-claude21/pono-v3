@@ -19,5 +19,18 @@ export const BRANDS: Record<string, { name: string; icon: IconName }> = {
   posthog: { name: 'PostHog', icon: 'l-posthog' },
 };
 
+/** The tools the public page names, by what they do for the person (spec 066). */
+export const PUBLIC_BRANDS = {
+  talk: [
+    { name: 'Claude', icon: 'l-claude' },
+    { name: 'ChatGPT', icon: 'l-openai' },
+  ],
+  build: [BRANDS.claude!, BRANDS.codex!, BRANDS.opencode!],
+  code: [BRANDS.github!],
+  host: [BRANDS.netlify!, BRANDS.coolify!, BRANDS.neon!],
+  watch: [BRANDS.umami!, BRANDS.posthog!, BRANDS.sentry!, BRANDS.glitchtip!],
+  pay: [BRANDS.stripe!, BRANDS.moneroo!],
+} satisfies Record<string, { name: string; icon: IconName }[]>;
+
 /** The brand of the host where the projects' code lives. */
 export const CODE_BRAND = 'github';
