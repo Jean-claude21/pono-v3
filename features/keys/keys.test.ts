@@ -48,7 +48,7 @@ describe.skipIf(!adminUrl)('keys on a real Postgres', () => {
       { adminLogins: [] },
     );
     if (accept) {
-      await db.query("update accounts set terms_version = '2026-12-17' where id = $1", [
+      await db.query("update accounts set terms_version = '2026-12-29' where id = $1", [
         account.id,
       ]);
     }

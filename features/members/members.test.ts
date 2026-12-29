@@ -97,7 +97,7 @@ describe.skipIf(!serverUrl)('several people on one project (039)', () => {
       { provider: 'fake', subject: login, login, name: null, email: `${login}@example.test` },
       { adminLogins: [] },
     );
-    await db.query("update accounts set terms_version = '2026-12-17' where id = $1", [account.id]);
+    await db.query("update accounts set terms_version = '2026-12-29' where id = $1", [account.id]);
     return { id: account.id, login, cookie: `pono_session=${token}` };
   }
   async function project(who: Who, slug: string): Promise<string> {

@@ -17,11 +17,21 @@ export const getViewer = createServerFn({ method: 'GET' }).handler(
 );
 
 /** The identity providers this server offers, for the sign-in screen. */
-export const getProviders = createServerFn({ method: 'GET' }).handler(async () => {
+export const getProviders = createServerFn({ method: 'GET' }).handler(
+  async () => (await readDoor()).providers,
+);
+
+/** Whether anyone may sign in here, for the public page: closed when the server does not say. */
+export const getDoorOpen = createServerFn({ method: 'GET' }).handler(
+  async () => (await readDoor()).open,
+);
+
+async function readDoor(): Promise<ProvidersResponse> {
   const response = await fetch(`${API()}/auth/providers`);
-  if (!response.ok) return [] as string[];
-  return ((await response.json()) as ProvidersResponse).providers;
-});
+  return response.ok
+    ? ((await response.json()) as ProvidersResponse)
+    : { providers: [], open: false };
+}
 
 /** A JSON call to the API from the browser, through the console's relay. */
 export async function postJson(path: string, body: unknown = {}): Promise<Response> {

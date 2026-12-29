@@ -7,15 +7,17 @@ import type {
   AgentsResponse,
   BoardResponse,
   IncludedResponse,
+  MeResponse,
   MinutesResponse,
   ProjectsResponse,
   ShotsResponse,
   WaitingResponse,
 } from '@pono/contracts';
+import ponoLandingCss from '@pono/design/pono-landing.css?url';
 import { requireMember } from '@/account/guards.ts';
 import type { AssistantsList } from '@/account/AssistantsCard.tsx';
 import { SummaryMoment } from '@/account/SummaryMoment.tsx';
-import { sendJson } from '@/account/viewer.ts';
+import { getDoorOpen, sendJson } from '@/account/viewer.ts';
 import { Board } from '@/board/Board.tsx';
 import { useBoard } from '@/board/useBoard.ts';
 import { ProjectShot, type LatestShot } from '@/inbox/ProjectShot.tsx';
@@ -26,6 +28,7 @@ import {
   readWaiting,
   type Decision,
 } from '@/inbox/waiting.ts';
+import { Landing } from '@/landing/Landing.tsx';
 import * as m from '@/paraglide/messages.js';
 import { getLocale } from '@/paraglide/runtime.js';
 import { Shell } from '@/shell/Shell.tsx';
@@ -76,10 +79,34 @@ const loadHome = createServerFn({ method: 'GET' }).handler(async () => {
 
 export const Route = createFileRoute('/')({
   validateSearch: pageSearch,
-  beforeLoad: ({ context }) => ({ viewer: requireMember(context.viewer) }),
-  loader: () => loadHome(),
-  component: Home,
+  // A visitor reads what Pono is; a person who signed in finds their console.
+  beforeLoad: ({ context }) => {
+    if (context.viewer) requireMember(context.viewer);
+  },
+  loader: async ({ context }) =>
+    context.viewer
+      ? { viewer: context.viewer, home: await loadHome(), open: false }
+      : { viewer: null, home: null, open: await getDoorOpen() },
+  head: ({ loaderData }) =>
+    loaderData?.home
+      ? {}
+      : {
+          meta: [
+            { title: `${m.meta_title()} · ${m.land_title()}` },
+            { name: 'description', content: m.land_lede() },
+            { property: 'og:title', content: `${m.meta_title()} · ${m.land_title()}` },
+            { property: 'og:description', content: m.land_lede() },
+            { property: 'og:type', content: 'website' },
+          ],
+          links: [{ rel: 'stylesheet', href: ponoLandingCss }],
+        },
+  component: Index,
 });
+
+function Index() {
+  const { viewer, home, open } = Route.useLoaderData();
+  return viewer && home ? <Home viewer={viewer} home={home} /> : <Landing open={open} />;
+}
 
 const KIND: Record<Decision['kind'], { label: () => string; tone: string }> = {
   validate: { label: m.inbox_kind_validate, tone: 'state wait' },
@@ -95,9 +122,11 @@ const KIND: Record<Decision['kind'], { label: () => string; tone: string }> = {
   ring: { label: m.inbox_kind_ring, tone: 'state wait' },
 };
 
-function Home() {
-  const { viewer } = Route.useRouteContext();
-  const { minutes, waiting: loaded, shots, start, board } = Route.useLoaderData();
+function Home({
+  viewer,
+  home,
+}: Readonly<{ viewer: MeResponse; home: Awaited<ReturnType<typeof loadHome>> }>) {
+  const { minutes, waiting: loaded, shots, start, board } = home;
   const at = usePageSearch(Route.useSearch());
   const read = useBoard(null, true, board);
   // An answer given on the board leaves « À décider » too.
@@ -164,7 +193,6 @@ function Home() {
               {m.home_minutes({ minutes: String(minutes.minutes), works: String(minutes.works) })}
             </p>
           ) : null}
-          <p className="st-note">{m.home_status()}</p>
         </footer>
       </Pane>
       {waiting?.mail.available ? (

@@ -141,7 +141,7 @@ describe.skipIf(!serverUrl)('the accounts of a person at outside tools (038d)', 
       { provider: 'fake', subject: login, login, name: null, email: null },
       { adminLogins: [] },
     );
-    await db.query("update accounts set terms_version = '2026-12-17' where id = $1", [account.id]);
+    await db.query("update accounts set terms_version = '2026-12-29' where id = $1", [account.id]);
     return { who: { id: account.id, login }, cookie: `pono_session=${token}` };
   }
 

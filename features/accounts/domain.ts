@@ -7,7 +7,7 @@ export type Role = (typeof ROLES)[number];
  * The version of the terms and privacy pages a person accepts: the date of the pages. Change it
  * with their content; every account is then asked to accept the new version.
  */
-export const TERMS_VERSION = '2026-12-17';
+export const TERMS_VERSION = '2026-12-29';
 
 /** A session lasts 30 days; the person signs in again after. */
 export const SESSION_DAYS = 30;

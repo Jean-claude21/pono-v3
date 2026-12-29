@@ -204,7 +204,7 @@ describe.skipIf(!adminUrl)('what breaks online, on Postgres (028)', () => {
       { adminLogins: [] },
     );
     const project = await withSystem(db, async (c) => {
-      await c.query(`update accounts set terms_version = '2026-12-17' where id = $1`, [account.id]);
+      await c.query(`update accounts set terms_version = '2026-12-29' where id = $1`, [account.id]);
       const { rows } = await c.query<{ id: string }>(
         `insert into projects (account_id, slug, name, idea, state)
          values ($1, 'shop', 'Shop', 'Une boutique pour la rue', 'ready') returning id`,

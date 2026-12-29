@@ -25,8 +25,11 @@ export const MeResponse = z.object({
 });
 export type MeResponse = z.infer<typeof MeResponse>;
 
-/** `GET /auth/providers`: where a person can sign in, for the sign-in screen. */
-export const ProvidersResponse = z.object({ providers: z.array(z.string()) });
+/**
+ * `GET /auth/providers`: where a person can sign in, and whether anyone may (`open`) or only the
+ * accounts this server names.
+ */
+export const ProvidersResponse = z.object({ providers: z.array(z.string()), open: z.boolean() });
 export type ProvidersResponse = z.infer<typeof ProvidersResponse>;
 
 /** `GET /v1/admin/accounts`: every account, for administration. */

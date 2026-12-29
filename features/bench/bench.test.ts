@@ -134,7 +134,7 @@ describe.skipIf(!adminUrl)('a bench pass on a real database (C3–C7)', () => {
       { provider: 'fake', subject: login, login, name: null, email: null },
       { adminLogins: admin ? [login] : [] },
     );
-    await db.query("update accounts set terms_version = '2026-12-17' where id = $1", [account.id]);
+    await db.query("update accounts set terms_version = '2026-12-29' where id = $1", [account.id]);
     return { cookie: `pono_session=${token}`, id: account.id, login };
   }
 
