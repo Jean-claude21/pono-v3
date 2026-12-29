@@ -188,7 +188,7 @@ describe.skipIf(!adminUrl)('the library on Postgres (038e)', () => {
     );
     const slug = `p-${randomBytes(4).toString('hex')}`;
     const project = await withSystem(db, async (c) => {
-      await c.query(`update accounts set terms_version = '2026-12-17' where id = $1`, [account.id]);
+      await c.query(`update accounts set terms_version = '2026-12-29' where id = $1`, [account.id]);
       const made = await c.query<{ id: string }>(
         `insert into projects (account_id, slug, name, state) values ($1, $2, $2, 'ready') returning id`,
         [account.id, slug],

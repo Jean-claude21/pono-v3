@@ -97,7 +97,10 @@ export function accountsRoutes(options: AccountsRoutesOptions): Hono<Env> {
   app.use('/v1/*', sameOrigin(publicUrl));
 
   app.get('/auth/providers', (c) =>
-    c.json<ProvidersResponse>({ providers: providers.map((p) => p.id) }),
+    c.json<ProvidersResponse>({
+      providers: providers.map((p) => p.id),
+      open: !options.signInLogins?.length,
+    }),
   );
 
   app.get('/auth/sign-in/:provider', (c) => {

@@ -6,7 +6,8 @@
   "exports": {
     ".": "./index.ts",
     "./pono.css": "./styles/pono.css",
-    "./pono-shell.css": "./styles/pono-shell.css"
+    "./pono-shell.css": "./styles/pono-shell.css",
+    "./pono-landing.css": "./styles/pono-landing.css"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

@@ -1638,3 +1638,11 @@ demande. La maquette validée les dessine sur un seul écran.
    est dit une fois, en remarque.
 3. Un agent muet pendant dix minutes est interrompu et reprend, pour tous les agents. Un travail arrêté avant la fin garde ses commits,
    n'est ni contrôlé ni accepté tout seul, et la spec dit qu'elle n'est pas finie.
+
+## D-093 — La page publique et l'entrée limitée (2026-12-29, spec 066)
+
+1. `/` montre la page publique à un visiteur et la console à une personne connectée. Sa preuve est un contrôle réel d'un projet d'essai
+   de l'équipe, et elle le dit. Ni témoignage, ni chiffre de clients, ni tarif tant que le paiement n'existe pas.
+2. Le bouton de la page suit la porte du serveur (`PONO_SIGN_IN_LOGINS`) : fermée, on demande un accès ; ouverte, on commence.
+3. La production commence avec la porte fermée : les protections demandées par D-091 §6 viennent avant l'ouverture au public.
+4. Les conditions disent cet accès limité ; leur version change et chacun les accepte de nouveau.

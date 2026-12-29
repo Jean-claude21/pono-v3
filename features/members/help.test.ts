@@ -82,7 +82,7 @@ describe.skipIf(!serverUrl)('help from who runs Pono (040)', () => {
       { provider: 'fake', subject: login, login, name: null, email: `${login}@example.test` },
       { adminLogins: ['ops'] },
     );
-    await db.query("update accounts set terms_version = '2026-12-17' where id = $1", [account.id]);
+    await db.query("update accounts set terms_version = '2026-12-29' where id = $1", [account.id]);
     return { id: account.id, cookie: `pono_session=${token}` };
   };
   const project = async (slug: string) => {

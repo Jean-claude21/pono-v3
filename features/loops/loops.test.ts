@@ -101,7 +101,7 @@ describe.skipIf(!adminUrl)('the loops of a project, on Postgres (042)', () => {
       { provider: 'fake', subject: login, login, name: null, email: null },
       { adminLogins: [] },
     );
-    await db.query("update accounts set terms_version = '2026-12-17' where id = $1", [account.id]);
+    await db.query("update accounts set terms_version = '2026-12-29' where id = $1", [account.id]);
     return { id: account.id, login, cookie: `pono_session=${token}` };
   }
 

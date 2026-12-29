@@ -203,6 +203,7 @@ outils rangés par rôle. Schéma : `pono-strategie/v3/usine-pono.html`. Les éc
 | 063 claude-sign-in    | se connecter avec Claude dans le projet, sans jeton à copier                     | ✅   |
 | 064 opencode          | commencer sans abonnement : un agent inclus, dans la limite d’un essai           | ✅   |
 | 065 journeys-kept     | un parcours illisible n'efface plus les autres ; usage au clavier montré         | ✅   |
+| 066 landing           | la page publique, dans les deux langues, avec un contrôle réel comme preuve      | ✅   |
 
 Fin de P5 : une usine partie d'un modèle, réglée par la personne, fait progresser une vraie application vers son but.
 
