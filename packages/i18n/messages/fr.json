@@ -162,7 +162,7 @@
   "sandbox_host_relay": "Pono, relais du modèle",
   "sandbox_host_registry": "Registre npm, pour les paquets",
   "sandbox_token": "Ton abonnement",
-  "sandbox_token_value": "Ton jeton reste chez Pono. Le sandbox n’a qu’un laissez-passer, coupé dès que tu arrêtes le sandbox ou déconnectes ton agent.",
+  "sandbox_token_value": "Quand tu te connectes à ton agent dans ce projet, la connexion reste dans ce sandbox. Pono ne la garde pas.",
   "signin_on": "Connecté",
   "signin_off": "Pas connecté",
   "signin_note": "Connecte-toi à {agent} avec ton abonnement pour ce projet. Rien à installer, et ça marche aussi depuis un téléphone.",
