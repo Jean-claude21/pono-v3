@@ -1646,3 +1646,10 @@ demande. La maquette validée les dessine sur un seul écran.
 2. Le bouton de la page suit la porte du serveur (`PONO_SIGN_IN_LOGINS`) : fermée, on demande un accès ; ouverte, on commence.
 3. La production commence avec la porte fermée : les protections demandées par D-091 §6 viennent avant l'ouverture au public.
 4. Les conditions disent cet accès limité ; leur version change et chacun les accepte de nouveau.
+
+## D-094 — La v3 en production (2026-12-30, spec 034)
+
+1. `pono.kete.digital` sert la v3, depuis `main`, avec sa base, sa clé de chiffrement et son application GitHub. La version de test garde
+   les siennes.
+2. La v2 est arrêtée, pas supprimée. `specs/034-switchover/rollback.md` dit comment y revenir.
+3. Rien n'a été copié : ni les projets de la v2, ni ceux de la version de test. Un projet n'est suivi que par un seul Pono.
