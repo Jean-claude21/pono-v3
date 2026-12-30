@@ -306,3 +306,6 @@ phases:
       - id: '066'
         name: 'landing'
         state: done
+      - id: '067'
+        name: 'production-trial'
+        state: in_progress
