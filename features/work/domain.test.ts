@@ -462,6 +462,9 @@ describe('journeys the verifier sees played (024c: C1, C2)', () => {
     expect(note).toContain('2000 characters at most');
     expect(note).toContain('press: <Tab, Shift+Tab, Enter');
     expect(note).toContain('keyboard alone');
+    // The first project in production: journeys began by undoing what was never there (067: C4).
+    expect(note).toContain('a new browser that has kept nothing');
+    expect(note).toContain('switched off cannot be clicked');
     // The example it gives is read as it is (038: agents copy the format word for word).
     const example = /```yaml\n([\s\S]*?)```/.exec(note)![1]!;
     expect(checkJourneys(readYaml(example))).toMatchObject({

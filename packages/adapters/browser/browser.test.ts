@@ -40,6 +40,9 @@ describe('what a capture never shows (038c)', () => {
         if (url.pathname === '/keys')
           return void response.end(`<title>t</title><form onsubmit="o.textContent='sent:'+i.value;return false">
             <label>Idea <input id="i"></label><button>Add</button></form><p id="o"></p>`);
+        if (url.pathname === '/kept')
+          return void response.end(`<title>t</title><button onclick="localStorage.n=1;o.textContent='kept'">Keep</button>
+            <p id="o"></p><script>o.textContent=localStorage.n?'kept':'nothing kept'</script>`);
         const echo = url.pathname === '/echo' ? `<p>${request.url}</p>` : '';
         response.end(`<title>t</title>${echo}<a href="/missing?token=${KEY}">Legal</a>`);
       });
@@ -91,6 +94,21 @@ describe('what a capture never shows (038c)', () => {
         );
         expect(played.failed).toBeNull();
         expect(played.shots.map((shot) => shot.step)).toEqual([1, 3, 4, 5]);
+      } finally {
+        await camera.close();
+      }
+    }, 60_000);
+
+    it('starts each journey in a browser that has kept nothing (067: C4)', async () => {
+      const camera = browserCamera({ executablePath: path! });
+      try {
+        const open = { goto: `${base}/kept` };
+        const first = await camera.journey([open, { click: 'Keep' }, open, { see: 'kept' }], {
+          max: 9,
+        });
+        expect(first.failed).toBeNull();
+        const second = await camera.journey([open, { see: 'nothing kept' }], { max: 9 });
+        expect(second.failed).toBeNull();
       } finally {
         await camera.close();
       }

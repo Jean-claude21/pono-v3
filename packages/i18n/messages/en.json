@@ -162,7 +162,7 @@
   "sandbox_host_relay": "Pono, model relay",
   "sandbox_host_registry": "npm registry, for packages",
   "sandbox_token": "Your subscription",
-  "sandbox_token_value": "Your token stays with Pono. The sandbox only holds a pass, cut as soon as you stop the sandbox or disconnect your agent.",
+  "sandbox_token_value": "When you sign in to your agent in this project, the connection stays in this sandbox. Pono does not keep it.",
   "signin_on": "Signed in",
   "signin_off": "Not signed in",
   "signin_note": "Sign in to {agent} with your subscription for this project. Nothing to install, and it works from a phone too.",
