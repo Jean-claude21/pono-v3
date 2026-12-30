@@ -2993,6 +2993,13 @@ a.rm-ev:hover {
   color: var(--text-2);
   font-size: 12.5px;
 }
+/* One column on a phone: the captures come under the criterion, never beside it. */
+@media (max-width: 760px) {
+  .chk .prf,
+  .chk .prf-none {
+    grid-column: 1;
+  }
+}
 .prf-l {
   display: flex;
   flex-wrap: wrap;
