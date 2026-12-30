@@ -2,7 +2,7 @@
 
 Validée le 17 décembre 2026. Chaque spec : branche `NNN-slug` tirée de `staging`, PR, CI verte,
 décision D-xxx, preuves. À la fin de chaque phase : bilan, leçons, feuille de route réajustée.
-La v2 reste en production, gelée, jusqu'à la bascule (034). Version lisible par les machines :
+La v3 est en production depuis le 30 décembre 2026 (034) ; la v2 est arrêtée et gardée pour un retour. Version lisible par les machines :
 `.pono/plan.yaml`.
 
 Légende : ✅ livrée · 🔨 en cours · ⏳ à faire · ⏸ attend l'auteur
@@ -125,7 +125,7 @@ critères réussis).
 | 031 data-protection    | sauvegardes, conservation du journal, export et suppression d'un compte        | ✅   |
 | 032 billing            | offres, paiement, accès à Pono                                                 | ⏸    |
 | 033 migrate-v2         | script unique de migration des données de la v2, essayé à blanc                | ✅   |
-| 034 switchover         | bascule de pono.kete.digital sur l'OK de l'auteur, puis arrêt de la v2         | ⏸    |
+| 034 switchover         | bascule de pono.kete.digital sur l'OK de l'auteur, puis arrêt de la v2         | 🔨   |
 
 Fin de P2 (J3) : la v3 en production, la v2 arrêtée.
 
@@ -211,7 +211,7 @@ Fin de P5 : une usine partie d'un modèle, réglée par la personne, fait progre
 
 | Jalon                                         | État      | Pourquoi                                                                                  |
 | --------------------------------------------- | --------- | ----------------------------------------------------------------------------------------- |
-| J3 : la v3 en production, la v2 arrêtée       | pas tenu  | le code est prêt ; la bascule (034) attend l'accord de l'auteur                           |
+| J3 : la v3 en production, la v2 arrêtée       | en partie | en ligne le 30 décembre 2026, v2 arrêtée ; reste un premier projet en production          |
 | J4 : une plage livre des specs qui attendent  | tenu      | essai réel de la 035 : la spec est partie seule à 03:00 et a attendu le « oui »           |
 | J5 : une boucle écrite produit une spec utile | en partie | boucle et objectif réels ont proposé leurs specs ; aucune n'a été construite par un agent |
 
@@ -219,7 +219,7 @@ Fin de P5 : une usine partie d'un modèle, réglée par la personne, fait progre
   Le tunnel de développement a atteint sa limite mensuelle ; la bascule (034) lève aussi ce blocage.
 - **Reste à prouver avec d'autres comptes** : deux personnes sur un projet (039), un transfert de base (030), PostHog (041).
 - **Mis de côté par l'auteur** : le paiement (032), qui revient avant l'ouverture au public.
-- **Attend l'auteur** : l'accord pour la 034, la suite du J2 dans ChatGPT (J2-9), le choix du modèle par projet (019b, proposé).
+- **Attend l'auteur** : la première connexion en production (034), la suite du J2 dans ChatGPT (J2-9), le choix du modèle par projet (019b, proposé).
 
 ## Essais à chaque fin de phase
 
