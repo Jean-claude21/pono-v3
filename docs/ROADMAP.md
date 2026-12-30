@@ -220,7 +220,7 @@ Fin de P5 : une usine partie d'un modèle, réglée par la personne, fait progre
   Le tunnel de développement a atteint sa limite mensuelle ; la bascule (034) lève aussi ce blocage.
 - **Reste à prouver avec d'autres comptes** : deux personnes sur un projet (039), un transfert de base (030), PostHog (041).
 - **Mis de côté par l'auteur** : le paiement (032), qui revient avant l'ouverture au public.
-- **Attend l'auteur** : le paiement GitHub, pour que la CI du projet d'essai tourne (034), la suite du J2 dans ChatGPT (J2-9), le choix du modèle par projet (019b, proposé).
+- **Attend l'auteur** : le paiement GitHub, pour que la CI des projets privés tourne, la suite du J2 dans ChatGPT (J2-9), le choix du modèle par projet (019b, proposé).
 
 ## Essais à chaque fin de phase
 
