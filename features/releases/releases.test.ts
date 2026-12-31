@@ -1114,8 +1114,10 @@ describe.skipIf(!adminUrl)('the test release on Postgres (025)', () => {
     refusesDomain = null;
     certificate = () => false;
     await lookAtDomains(deps);
-    for (let i = 0; i < 5; i += 1) await settle();
-    expect(await domainNow(ana)).toMatchObject({ state: 'waiting', problem: 'domain_certificate' });
+    // The host is asked in the background: its answer is waited for, not counted in turns.
+    await expect
+      .poll(() => domainNow(ana), { timeout: 10_000 })
+      .toMatchObject({ state: 'waiting', problem: 'domain_certificate' });
     expect((await ana.call('GET', '/live')).body.address).toBe('https://live.example');
     // The record is gone meanwhile: that is what is left to do.
     dns = {};
