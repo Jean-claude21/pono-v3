@@ -30,7 +30,14 @@ export {
   resumeDomains,
 } from './domains.ts';
 export { projectSites, releasesSettled, servedSites, type OnlineSite } from './sites.ts';
-export { goBack, goLive, liveChecks, liveReleases, restoreDatabase } from './production.ts';
+export {
+  goBack,
+  goBackOn,
+  goLive,
+  liveChecks,
+  liveReleases,
+  restoreDatabase,
+} from './production.ts';
 export { callReleaseTool, releaseTool } from './agent.ts';
 export type { AskSpec, Hostings, ReleasesCode, ReleasesDatabases } from './ports.ts';
 export { hostingNoticeRoutes, releasesRoutes, type ReleasesRoutesOptions } from './server.ts';

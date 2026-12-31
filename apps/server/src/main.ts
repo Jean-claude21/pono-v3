@@ -15,6 +15,7 @@ import {
   readMeasuring,
   runGoals,
   type GoalsDeps,
+  startGoal,
 } from '@pono/goals';
 import {
   bellRoutes,
@@ -138,6 +139,7 @@ import {
   signalMeasures,
   signalNoticeRoutes,
   signalsRoutes,
+  faultyNow,
   signalsSettled,
   signalVariables,
   siteGone,
@@ -146,6 +148,7 @@ import {
   type SignalsDeps,
 } from '@pono/signals';
 import {
+  goBackOn,
   callReleaseTool,
   failedReleases,
   forgetReleases,
@@ -251,6 +254,7 @@ import {
 } from '@pono/platform';
 import { alarm } from './alarm.ts';
 import { createApp } from './app.ts';
+import { toldGoals } from './goals.ts';
 import { instructionsOf } from './instructions.ts';
 
 const config = loadConfig(process.env);
@@ -636,6 +640,10 @@ const releases: ReleasesDeps | undefined =
             await testReleased(load, { accountId, projectId }).catch((error) =>
               incident('load', 'load_not_started', error),
             );
+          if (goals && stage === 'production')
+            await startGoal(goals, { accountId, projectId }).catch((error) =>
+              incident('goals', 'goal_not_started', error),
+            );
           await setBells(tools, accountId, projectId);
         },
         load: async (projectId) => (load ? loadFinding(load, projectId) : null),
@@ -764,6 +772,13 @@ const goals: GoalsDeps | undefined =
           return proposeSpec(specs, person, slug, input, 'goal', undefined, level);
         },
         onlineSince: (projectId, specIds) => onlineSince(releases, projectId, specIds),
+        ...toldGoals(loops.db),
+        faulty: (projectId) => faultyNow(loops, projectId),
+        withdraw: async (person, slug, input, source) => {
+          if (!specs) throw new AppError('sandbox_unconfigured', 503);
+          return proposeSpec(specs, person, slug, { ...input, launch: true }, source);
+        },
+        back: (person, slug, specId, source) => goBackOn(releases, person, slug, specId, source),
         onWaiting: async (event) => (inbox ? notifyWaiting(inbox, event) : undefined),
         onMoved: releaseMoved,
         wakeAt: (at) => goalsClock.wakeAt(at),

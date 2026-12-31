@@ -233,6 +233,31 @@ export async function goBack(
 }
 
 /**
+ * Serves the version before again when one spec alone separates it from what people see (spec 074).
+ * False when something else would leave with it, or when the version before may not read the database.
+ */
+export async function goBackOn(
+  deps: ReleasesDeps,
+  person: Person,
+  slug: string,
+  specId: string,
+  source: Source,
+): Promise<boolean> {
+  const project = await findProject(deps.db, person.id, slug);
+  const { shown, previous } = await liveRows(deps, person.id, project.id);
+  if (!shown || !previous || shown.breaking) return false;
+  const added = shown.spec_ids.filter((id) => !previous.spec_ids.includes(id));
+  if (added.length !== 1 || added[0] !== specId) return false;
+  try {
+    await goBack(deps, person, slug, source);
+    return true;
+  } catch (error) {
+    if (!(error instanceof AppError)) deps.onFailure?.('release_back', error);
+    return false;
+  }
+}
+
+/**
  * Puts the database back as it was before the release that was undone, on the project's written
  * name (C8). What was written since leaves the site; it is kept aside until the next release.
  */

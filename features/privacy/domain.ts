@@ -499,6 +499,8 @@ export const COPIED: readonly CopiedTable[] = [
       'outcome',
       'ended_at',
       'created_at',
+      'guards',
+      'least',
     ],
   },
   {
@@ -514,6 +516,12 @@ export const COPIED: readonly CopiedTable[] = [
       'after_value',
       'after_at',
       'created_at',
+      'long',
+      'verdict',
+      'guard',
+      'choice',
+      'undo_spec_id',
+      'went_back',
     ],
   },
   {
@@ -605,6 +613,7 @@ export const COPIED: readonly CopiedTable[] = [
 
 /** Tables with an `account_id` that the copy leaves out, and why. */
 export const SKIPPED: Readonly<Record<string, string>> = {
+  goal_starts: 'only that a goal began once, on the day its goal says',
   account_grants: 'only the sealed code host authorisation',
   model_passes: 'only the hash of the pass given to the agent',
   tool_sign_ins: 'a sign-in under way at a server, for ten minutes at most',

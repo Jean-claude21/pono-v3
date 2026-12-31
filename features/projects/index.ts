@@ -7,6 +7,7 @@ export {
   databaseAddress,
   deleteProject,
   findProject,
+  frameOfProject,
   forgetProject,
   importableRepositories,
   importProject,

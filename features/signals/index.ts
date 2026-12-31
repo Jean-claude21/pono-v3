@@ -4,6 +4,7 @@ import type { MigrationSource } from '@pono/platform';
 export {
   askSetup,
   checksEnded,
+  faultyNow,
   ignoreSignal,
   look,
   openSignals,
