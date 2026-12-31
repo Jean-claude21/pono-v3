@@ -70,6 +70,7 @@ import {
   taskCount,
   checkJourneys,
   mendJourneys,
+  brokenNote,
   journeysNote,
   languageOf,
   journeysPath,
@@ -1346,6 +1347,8 @@ interface StartOptions {
     criteria: readonly string[];
     /** The spec's tasks (spec 017): the agent writes them down and ticks them. */
     tasks?: readonly string[];
+    /** Where its journeys last broke (spec 076). */
+    broken?: readonly string[];
   };
   /** A follow-up work keeps the spec of the work it continues. */
   specId?: string;
@@ -1494,6 +1497,7 @@ async function launchWork(
             ...(options.spec.tasks?.length
               ? [`Its tasks: ${options.spec.tasks.map((t, i) => `(${i + 1}) ${t}`).join(' ')}`]
               : []),
+            ...(options.spec.broken?.length ? [brokenNote(options.spec.broken)] : []),
             ...(branch ? [specFilesNote(branch)] : []),
             ...(branch ? [journeysNote(branch)] : []),
           ]
@@ -1648,6 +1652,7 @@ export async function continueWork(
     request: string;
     criteria: readonly string[];
     tasks?: readonly string[];
+    broken?: readonly string[];
   },
   /** Another agent takes over (spec 037); the ended work's by default. */
   agent?: CodingAgent,

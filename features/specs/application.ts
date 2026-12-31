@@ -1041,8 +1041,10 @@ async function runAsk(deps: SpecsDeps, id: string): Promise<Error | null> {
   });
   if (!claimed) return null;
   try {
-    const last = (await deps.work.works(id))[0];
+    const works = await deps.work.works(id);
+    const last = works[0];
     if (!last) throw new AppError('start_failed', 409);
+    const broken = (await verdictOf(deps.db, id, works))?.broken ?? [];
     // An agent still at its limit is not started again for nothing: a free one takes over (037).
     const agent =
       last.state === 'waiting_quota'
@@ -1060,7 +1062,7 @@ async function runAsk(deps: SpecsDeps, id: string): Promise<Error | null> {
       { id: row.account_id, login },
       last.id,
       ask,
-      briefOf(row),
+      { ...briefOf(row), ...(broken.length ? { broken } : {}) },
       agent ?? undefined,
     );
     if (agent && agent !== row.agent) await setAgent(deps.db, id, agent);

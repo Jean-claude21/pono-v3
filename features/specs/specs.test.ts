@@ -900,6 +900,19 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
       expect(JSON.stringify(await s.read())).not.toContain('x is not defined');
     });
 
+    it('gives it too when the person asks for a change, their words untouched (076)', async () => {
+      work.checks.corrections = 0;
+      const s = await delivered();
+      const broken =
+        'journey « Order », failed at step 2: the browser reported « x is not defined »';
+      await s.verdict('fail', [broken]);
+      await s.answer('[]');
+      expect((await s.read()).state).toBe('to_review');
+      await json(call(s.cookie, `/v1/specs/${s.id}/decide`, { answer: 'change', comment: 'Fix' }));
+      expect(work.briefs.at(-1)).toMatchObject({ broken: [broken] });
+      expect(work.started.at(-1)!.prompt).toBe('Fix');
+    });
+
     it('a work cut before its end keeps what it pushed, and is not said finished (064)', async () => {
       const s = await delivered();
       await s.verdict('pass');

@@ -6,6 +6,8 @@ export interface SpecBrief {
   request: string;
   criteria: readonly string[];
   tasks: readonly string[];
+  /** Where its journeys last broke, with what the browser said (spec 076). */
+  broken?: readonly string[];
 }
 
 import type { CodingAgent, StepFinding, StepLevel } from '@pono/contracts';
