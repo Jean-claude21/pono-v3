@@ -41,6 +41,7 @@
     "@pono/keys": "workspace:*",
     "@pono/library": "workspace:*",
     "@pono/load": "workspace:*",
+    "@pono/instructions": "workspace:*",
     "@pono/loops": "workspace:*",
     "@pono/map": "workspace:*",
     "@pono/measures": "workspace:*",

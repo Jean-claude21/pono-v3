@@ -27,6 +27,15 @@ import {
   wakeUpRoutes,
   type BellsDeps,
 } from '@pono/bells';
+import {
+  goOnReading,
+  instructionAnswered,
+  instructionsNote,
+  instructionsRoutes,
+  openInstructions,
+  runInstructions,
+  type InstructionsDeps,
+} from '@pono/instructions';
 import { loopsRoutes, openLoops, runLoops, type LoopsDeps } from '@pono/loops';
 import { figuresVariables, measuresRoutes, readMeasures, type MeasuresDeps } from '@pono/measures';
 import { effectiveMethod } from '@pono/methods';
@@ -88,6 +97,7 @@ import {
   notifyWaiting,
   releaseKey,
   sendSummaries,
+  instructionKey,
   loopKey,
   askKey,
   goalKey,
@@ -241,6 +251,7 @@ import {
 } from '@pono/platform';
 import { alarm } from './alarm.ts';
 import { createApp } from './app.ts';
+import { instructionsOf } from './instructions.ts';
 
 const config = loadConfig(process.env);
 const log = createLogger(config.LOG_LEVEL);
@@ -385,6 +396,17 @@ const inbox: InboxDeps | undefined = db
           held: null,
           path: `/projects/${l.slug}?tab=goal#loops`,
           key: loopKey(l.id, l.since),
+        })),
+        ...(await openInstructions({ db }, accountId)).map((i) => ({
+          kind: 'instruction' as const,
+          project: { slug: i.slug, name: i.name },
+          subject: i.subject,
+          verdict: null,
+          since: i.since,
+          resumesAt: null,
+          held: null,
+          path: `/projects/${i.slug}?tab=goal#instructions`,
+          key: instructionKey(i.id, i.since),
         })),
         ...(await openGoals({ db }, accountId)).map((g) => ({
           kind: 'goal' as const,
@@ -827,14 +849,16 @@ if (tools && releases) tools.siteExists = (projectId) => siteExists(releases, pr
 // own test release (025).
 if (work && tools)
   work.outside = {
-    list: async (projectId) => [
-      ...(await agentTools(tools, projectId)),
-      ...((await projectHosting(tools, projectId))?.agentReads && releases ? [releaseTool] : []),
+    list: async (projectId, reads) => [
+      ...(await agentTools(tools, projectId, reads)),
+      ...(!reads && releases && (await projectHosting(tools, projectId))?.agentReads
+        ? [releaseTool]
+        : []),
     ],
-    call: (projectId, name, args) =>
-      releases && name === releaseTool.name
+    call: (projectId, name, args, reads) =>
+      !reads && releases && name === releaseTool.name
         ? callReleaseTool(releases, projectId)
-        : callAgentTool(tools, projectId, name, args),
+        : callAgentTool(tools, projectId, name, args, reads),
   };
 if (projects)
   projects.testsOf = ({ starter, frame }) =>
@@ -1091,6 +1115,33 @@ if (work && specs) {
   };
 }
 
+// The sentences of a person (spec 073): what to follow, to use, to always do.
+const instructions: InstructionsDeps | undefined =
+  loops && measures && tools && work && specs
+    ? instructionsOf({
+        db: loops.db,
+        loops,
+        measures,
+        tools,
+        work,
+        specs,
+        onWaiting: async (event) => (inbox ? notifyWaiting(inbox, event) : undefined),
+        onMoved: releaseMoved,
+        wakeAt: (at) => instructionsClock.wakeAt(at),
+        onFailure: (code, error) => incident('instructions', code, error),
+      })
+    : undefined;
+const instructionsClock = alarm(
+  async () => (instructions ? runInstructions(instructions) : null),
+  (error) => incident('instructions', 'instructions_failed', error),
+);
+if (work && instructions) {
+  const { db: own } = instructions;
+  work.instructions = (projectId) => instructionsNote(own, projectId);
+  work.onAsked = (answer) => instructionAnswered(instructions, answer);
+  work.onFree = (projectId) => goOnReading(instructions, projectId);
+}
+
 // Monitoring: health checked when the administrator looks, never on a timer (D-023).
 const monitoring: MonitoringDeps | undefined = db
   ? {
@@ -1194,6 +1245,9 @@ const app = createApp(
           ...(bells ? [wakeUpRoutes({ deps: bells }), bellRoutes({ deps: bells })] : []),
           ...(goals ? [goalsRoutes({ deps: goals, publicUrl: config.PONO_PUBLIC_URL })] : []),
           ...(loops ? [loopsRoutes({ deps: loops, publicUrl: config.PONO_PUBLIC_URL })] : []),
+          ...(instructions
+            ? [instructionsRoutes({ deps: instructions, publicUrl: config.PONO_PUBLIC_URL })]
+            : []),
           ...(measures
             ? [measuresRoutes({ deps: measures, publicUrl: config.PONO_PUBLIC_URL })]
             : []),
@@ -1230,6 +1284,7 @@ const app = createApp(
               measures,
               onRefused: (tool, code) => log.info('tool refused', { tool, code }),
               loops,
+              instructions,
               goals,
               bells,
               handover,
@@ -1298,6 +1353,7 @@ serve({ fetch: app.fetch, port: config.PORT, hostname: '0.0.0.0' }, ({ port }) =
   // The loops written by people: a daily reading missed meanwhile is done now, the next one planned (042).
   if (loops) void loopsClock.ring();
   if (goals) void goalsClock.ring();
+  if (instructions) void instructionsClock.ring();
   // New skills start a bench pass once, when PONO_BENCH=auto (spec 024); never on a timer.
   if (bench) {
     autoBench(bench).then(

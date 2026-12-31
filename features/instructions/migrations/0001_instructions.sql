@@ -13,10 +13,13 @@ create table instructions (
   answer integer,
   level text not null default 'propose' check (level in ('signal', 'propose', 'build')),
   paused boolean not null default false,
-  -- The loop a figure became.
-  loop_id uuid references loops (id) on delete set null,
+  -- The loop a figure became: they are one thing, removed together.
+  loop_id uuid references loops (id) on delete cascade,
   -- The last daily reading of what it follows, and what was already told, never told twice.
   read_at timestamptz,
+  asked_at timestamptz,
+  -- A session that died is started again once, not more.
+  tries integer not null default 0,
   last_text text,
   told jsonb not null default '[]',
   waiting_since timestamptz,

@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import type { MigrationSource } from '@pono/platform';
 
 export {
+  goOnReading,
   instructionAnswered,
   instructionSeen,
   instructionsNote,
@@ -9,7 +10,6 @@ export {
   openInstructions,
   pauseInstruction,
   readInstructions,
-  readWaiting,
   removeInstruction,
   runInstructions,
   sayInstruction,

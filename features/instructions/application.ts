@@ -18,7 +18,9 @@ import {
   readFollowed,
   readingPrompt,
   requestFrom,
+  sameTool,
   sound,
+  withWhich,
   stateOf,
   summaryDue,
   toolIn,
@@ -43,9 +45,12 @@ interface Row {
   level: 'signal' | 'propose' | 'build';
   paused: boolean;
   loop_id: string | null;
+  loop_paused?: boolean | null;
   read_at: Date | null;
+  asked_at: Date | null;
   last_text: string | null;
   told: string[];
+  tries: number;
   waiting_since: Date | null;
   seen_at: Date | null;
   spec_id: string | null;
@@ -63,18 +68,15 @@ function placed(reading: InstructionReading | null, now: ProjectNow) {
   const known = toolIn(now.tools, reading.tool);
   const kind = known?.kind ?? null;
   const name = known?.name ?? reading.tool;
-  const account = kind
-    ? now.linked.find((l) => l.kind === kind)
-    : toolIn(
-        now.linked.filter((l) => !l.kind),
-        reading.tool,
-      );
+  const account = now.linked.find((l) =>
+    kind ? l.kind === kind : !l.kind && sameTool(l.name, reading.tool!),
+  );
   const place: Placed = {
     kind,
     linked: Boolean(account),
     chosen: kind !== null && now.chosen.includes(kind),
   };
-  return { name, account: account as { id: string } | undefined, ...place };
+  return { name, account, ...place };
 }
 
 function view(row: Row, now: ProjectNow): InstructionView {
@@ -82,10 +84,15 @@ function view(row: Row, now: ProjectNow): InstructionView {
   return {
     id: row.id,
     said: row.said,
-    state: stateOf({ ...row, loop: row.loop_id !== null }, row.reading, tool, {
-      live: now.live,
-      measured: !row.reading?.figure || now.read.includes(row.reading.figure.measure),
-    }),
+    state: stateOf(
+      { ...row, paused: row.paused || row.loop_paused === true, loop: row.loop_id !== null },
+      row.reading,
+      tool,
+      {
+        live: now.live,
+        measured: !row.reading?.figure || now.read.includes(row.reading.figure.measure),
+      },
+    ),
     reading: row.reading,
     why: row.why,
     answer: answerOf(row),
@@ -105,7 +112,8 @@ function view(row: Row, now: ProjectNow): InstructionView {
 async function rowsOf(deps: Pick<InstructionsDeps, 'db'>, accountId: string, projectId: string) {
   return withAccount(deps.db, accountId, async (c) => {
     const found = await c.query<Row>(
-      'select * from instructions where project_id = $1 order by created_at desc, id',
+      `select i.*, l.paused as loop_paused from instructions i left join loops l on l.id = i.loop_id
+       where i.project_id = $1 order by i.created_at desc, i.id`,
       [projectId],
     );
     return found.rows;
@@ -203,6 +211,9 @@ async function askAgent(
   }
 }
 
+const understood = (reading: InstructionReading | null, now: ProjectNow, lang: Lang) =>
+  reading && withWhich(reading, placed(reading, now)?.kind, lang);
+
 /** A sentence is written: read at once when it leaves no doubt, else by the agent. */
 export async function sayInstruction(
   deps: InstructionsDeps,
@@ -216,17 +227,18 @@ export async function sayInstruction(
   const { said, locale: lang } = parsed.data;
   const project = await findProject(deps.db, person.id, slug);
   const now = await deps.around(person, slug);
-  const read = given === undefined ? readAtOnce(said, now, lang) : sound(given, now);
+  const read =
+    given === undefined ? readAtOnce(said, now, lang) : understood(sound(given, now), now, lang);
   if (given !== undefined && !read) throw new AppError('instruction_unsound', 422);
   const before = id ? await ownRow(deps, person, slug, id) : null;
-  if (before?.loop_id) await deps.loops.remove(person, slug, before.loop_id).catch(notThere);
+  if (before) await leaveLoop(deps, person, slug, before);
   const state = read ? 'asked' : 'reading';
   const row = await withAccount(deps.db, person.id, async (c) => {
     await c.query('select 1 from projects where id = $1 for update', [project.id]);
     if (before) {
       const changed = await c.query<Row>(
         `update instructions set said = $2, lang = $3, state = $4, reading = $5, why = null,
-           answer = null, paused = false, loop_id = null, read_at = null, last_text = null, told = '[]',
+           answer = null, paused = false, loop_id = null, read_at = null, asked_at = null, last_text = null, told = '[]',
            waiting_since = null, seen_at = null, spec_id = null where id = $1 returning *`,
         [before.id, said, lang, state, read && JSON.stringify(read)],
       );
@@ -261,9 +273,14 @@ export async function sayInstruction(
   deps.onMoved?.(project.id);
   return view(await ownRow(deps, person, slug, row.id), now);
 }
-const notThere = (error: unknown) => {
-  if (!(error instanceof AppError && error.status === 404)) throw error;
-};
+/** Its loop goes, not the sentence with it. */
+async function leaveLoop(deps: InstructionsDeps, person: Person, slug: string, row: Row) {
+  if (!row.loop_id) return;
+  await update(deps.db, row.id, 'loop_id = null');
+  await deps.loops.remove(person, slug, row.loop_id).catch((error: unknown) => {
+    if (!(error instanceof AppError && error.status === 404)) throw error;
+  });
+}
 
 /** The person says it is right: from now on Pono holds to it. */
 export async function keepInstruction(
@@ -316,7 +333,7 @@ export async function removeInstruction(
   id: string,
 ): Promise<void> {
   const row = await ownRow(deps, person, slug, id);
-  if (row.loop_id) await deps.loops.remove(person, slug, row.loop_id).catch(notThere);
+  await leaveLoop(deps, person, slug, row);
   await withAccount(deps.db, person.id, (c) =>
     c.query('delete from instructions where id = $1', [id]),
   );
@@ -372,21 +389,23 @@ export async function instructionAnswered(
   if (!row) return;
   const person = { id: row.account_id, login: row.login };
   if (row.state === 'reading') {
-    if (answer.text === null)
-      await update(deps.db, row.id, 'why = $2', [answer.failure ?? 'agent_error']);
+    if (answer.text === null) await sessionLost(deps, row, answer.failure);
     else {
-      const read = readAnswer(answer.text, await deps.around(person, row.slug));
+      const now = await deps.around(person, row.slug);
+      const read = readAnswer(answer.text, now);
+      const reading = read && 'reading' in read ? understood(read.reading, now, row.lang) : null;
       await withSystem(deps.db, (c) =>
         // The person rewrote it meanwhile: the answer is about other words.
         c.query(
-          `update instructions set state = $2, reading = $3, why = $4
+          `update instructions set state = $2, reading = $3, why = $4, tries = 0, level = $6
            where id = $1 and state = 'reading' and said = $5`,
           [
             row.id,
-            read && 'reading' in read ? 'asked' : 'unread',
-            read && 'reading' in read ? JSON.stringify(read.reading) : null,
+            reading ? 'asked' : 'unread',
+            reading && JSON.stringify(reading),
             read && 'cannot' in read ? read.cannot : null,
             row.said,
+            reading?.level ?? row.level,
           ],
         ),
       );
@@ -397,6 +416,18 @@ export async function instructionAnswered(
   deps.onMoved?.(row.project_id);
 }
 
+/** Deaths of a session that say nothing of the sentence, nor of the person's subscription. */
+const DIED = new Set(['agent_exited', 'agent_silent', 'agent_lost', 'bridge_unreachable']);
+
+/** Without an answer: started again once when the session only died, else kept with the reason. */
+const sessionLost = async (deps: InstructionsDeps, row: Row, failure: string | null) => {
+  const again = failure !== null && DIED.has(failure) && row.tries === 0;
+  await update(deps.db, row.id, 'why = $2, tries = $3', [
+    again ? 'busy' : (failure ?? 'agent_error'),
+    again ? 1 : 0,
+  ]);
+};
+
 async function followed(
   deps: InstructionsDeps,
   person: Person,
@@ -405,13 +436,18 @@ async function followed(
   { text, failure }: { text: string | null; failure: string | null },
 ): Promise<void> {
   const read = text === null ? null : readFollowed(text, row.told);
-  if (!read) return void (await update(deps.db, row.id, 'why = $2', [failure ?? 'agent_error']));
+  if (!read) return sessionLost(deps, row, failure);
   if ('cannot' in read) return void (await update(deps.db, row.id, 'why = $2', [read.cannot]));
   const said = read.found.map((f) => f.text).join(' ');
-  await update(deps.db, row.id, 'why = null, last_text = $2, told = $3', [
-    said || (row.lang === 'fr' ? 'Rien de nouveau' : 'Nothing new'),
-    JSON.stringify([...row.told, ...read.found.map((f) => f.key)].slice(-MAX_TOLD)),
-  ]);
+  await update(
+    deps.db,
+    row.id,
+    'why = null, tries = 0, read_at = asked_at, last_text = $2, told = $3',
+    [
+      said || (row.lang === 'fr' ? 'Rien de nouveau' : 'Nothing new'),
+      JSON.stringify([...row.told, ...read.found.map((f) => f.key)].slice(-MAX_TOLD)),
+    ],
+  );
   if (!read.found.length) return;
   if (read.change && row.level !== 'signal')
     try {
@@ -440,12 +476,15 @@ async function tell(deps: InstructionsDeps, row: Pick<Row, 'id' | 'account_id'>)
     .catch((error: unknown) => deps.onFailure?.('instruction_notice', error));
 }
 
-/** The sentences that wait for the agent, when it is free again in that project. */
-export async function readWaiting(deps: InstructionsDeps, projectId: string): Promise<void> {
-  const [row] = await ownedBy(deps.db, "i.project_id = $1 and i.state = 'reading'", [projectId]);
-  if (!row) return;
-  const person = { id: row.account_id, login: row.login };
-  await askAgent(deps, person, row.slug, row, await deps.around(person, row.slug));
+/** The agent is free again in that project: the oldest sentence that only waited for it goes on. */
+export async function goOnReading(deps: InstructionsDeps, projectId: string): Promise<void> {
+  const [row] = await ownedBy(
+    deps.db,
+    `i.project_id = $1 and i.why = 'busy' and not i.paused and i.state in ('reading', 'kept')`,
+    [projectId],
+  );
+  const now = nowOf(deps);
+  if (row) await daysReading(deps, row, now, lastReading(now));
 }
 
 /**
@@ -483,7 +522,7 @@ async function daysReading(deps: InstructionsDeps, row: Owned, now: Date, tick: 
   const { reading } = row;
   if (!reading || reading.figure) return;
   if (reading.weekday !== null) {
-    if (!around.live || !summaryDue(reading.weekday, row.read_at, now)) return;
+    if (!around.live || !summaryDue(reading.weekday, row.read_at, tick)) return;
     const lines = await deps.summary(person, row.slug, row.lang);
     if (!lines.length) return;
     await update(deps.db, row.id, 'read_at = $2, last_text = $3', [now, lines.join(' · ')]);
@@ -491,7 +530,7 @@ async function daysReading(deps: InstructionsDeps, row: Owned, now: Date, tick: 
   }
   const tool = placed(reading, around);
   if (!follows(reading, tool?.kind) || !tool?.account) return;
-  if (row.read_at ? +row.read_at >= +tick : false) return;
+  if (row.read_at && +row.read_at >= +tick) return;
   try {
     await deps.ask(person, row.slug, {
       ref: row.id,
@@ -501,7 +540,8 @@ async function daysReading(deps: InstructionsDeps, row: Owned, now: Date, tick: 
         row.read_at,
       ),
     });
-    await update(deps.db, row.id, 'read_at = $2, why = null', [now]);
+    // Read once it answered: a session that fails loses nothing of what arrived meanwhile.
+    await update(deps.db, row.id, 'asked_at = $2, why = null', [now]);
   } catch (error) {
     if (!(error instanceof AppError)) throw error;
     // Not read today: what is new is read the next time, since the last reading.

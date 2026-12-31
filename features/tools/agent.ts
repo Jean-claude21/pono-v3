@@ -43,7 +43,8 @@ async function openTools(deps: AgentDeps, projectId: string): Promise<OpenTool[]
 }
 
 /** What the agent is offered (C1): Pono's words, never the tool's own. */
-export async function agentTools(deps: AgentDeps, projectId: string) {
+export async function agentTools(deps: AgentDeps, projectId: string, reads?: string) {
+  if (reads) return serverTools(deps, projectId, reads);
   const open = await openTools(deps, projectId);
   const offered = open.flatMap((row) =>
     usable(
@@ -68,9 +69,12 @@ export async function callAgentTool(
   projectId: string,
   name: string,
   args: Record<string, unknown>,
+  /** Only this linked server, and only what it lets read (spec 073). */
+  reads?: string,
 ): Promise<{ text: string; failed: boolean }> {
-  const atServer = await callServerTool(deps, projectId, name, args);
+  const atServer = await callServerTool(deps, projectId, name, args, reads);
   if (atServer) return atServer;
+  if (reads) return { text: `${name} is not open to you here.`, failed: true };
   // Read at each call: turned off, it stops now (C5).
   for (const row of await openTools(deps, projectId)) {
     const host = deps.hosts.find((h) => h.id === row.kind);

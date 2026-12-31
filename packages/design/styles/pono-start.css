@@ -154,13 +154,13 @@
 .brief details .agent-form {
   margin-top: 14px;
 }
-.start .opt {
+:is(.start, .got) .opt {
   display: grid;
   overflow: hidden;
   border: 1px solid var(--b1);
   border-radius: 10px;
 }
-.start .opt label {
+:is(.start, .got) .opt label {
   display: grid;
   grid-template-columns: 18px 1fr;
   gap: 2px 10px;
@@ -168,18 +168,18 @@
   font-size: 13.5px;
   cursor: pointer;
 }
-.start .opt label + label {
+:is(.start, .got) .opt label + label {
   border-top: 1px solid var(--b1);
 }
-.start .opt label:has(:checked),
-.start .opt label:hover {
+:is(.start, .got) .opt label:has(:checked),
+:is(.start, .got) .opt label:hover {
   background: var(--section);
 }
-.start .opt input {
+:is(.start, .got) .opt input {
   margin-top: 3px;
   accent-color: var(--acc-fill);
 }
-.start .opt small {
+:is(.start, .got) .opt small {
   grid-column: 2;
   font-size: 12.5px;
   line-height: 1.5;
@@ -231,7 +231,7 @@
   .start .btn,
   .start .sel,
   .stps button,
-  .start .opt label {
+  :is(.start, .got) .opt label {
     min-height: 44px;
   }
   .sayf .in-t {
@@ -241,6 +241,112 @@
   .tints button,
   .tints input {
     width: 44px;
+    height: 44px;
+  }
+}
+/* The line one writes at any time, and what Pono understood of it (073). */
+.saybar {
+  position: sticky;
+  z-index: 5;
+  /* Flush with the page: its own padding is taken back. */
+  bottom: -28px;
+  display: grid;
+  gap: 10px;
+  max-height: 72dvh;
+  overflow: auto;
+  margin: 16px -24px -28px;
+  padding: 12px 24px;
+  border-top: 1px solid var(--b1);
+  background: var(--panel);
+}
+.saybar .sayf .in-t,
+.saybar .sayf .btn {
+  height: 40px;
+}
+.got {
+  display: grid;
+  gap: 12px;
+}
+.got h2 {
+  font-size: 15px;
+  font-weight: 600;
+}
+.got h2:focus,
+.got h2:focus-visible {
+  outline: none;
+}
+.got-l > div {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 4px 16px;
+  padding: 9px 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.got-l > div + div {
+  border-top: 1px solid var(--b1);
+}
+.got-l dt {
+  color: var(--text-2);
+}
+.with {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.got .opt {
+  max-width: 520px;
+}
+.got .opt legend {
+  float: left;
+  width: 100%;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--b1);
+  font-weight: 600;
+}
+.exs {
+  list-style: none;
+}
+.exs button {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 8px;
+  border-top: 1px solid var(--b1);
+  font-size: 13.5px;
+  line-height: 1.5;
+  text-align: left;
+}
+.exs button:hover {
+  background: var(--section);
+}
+@media (max-width: 760px) {
+  .sayl summary {
+    flex-wrap: wrap;
+  }
+  .sayl summary b {
+    flex: 1 0 calc(100% - 60px);
+    max-width: calc(100% - 44px);
+  }
+  .sayl summary .state {
+    margin-left: 40px;
+  }
+  .got-l > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .saybar {
+    bottom: -24px;
+    margin: 14px -14px -24px;
+    padding: 10px 14px;
+  }
+  .saybar .sayx {
+    display: none;
+  }
+  .saybar .sayf .in-t {
+    height: 44px;
+    font-size: 16px;
+  }
+  .saybar .sayf .btn {
     height: 44px;
   }
 }

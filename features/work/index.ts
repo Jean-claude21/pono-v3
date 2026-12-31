@@ -60,6 +60,7 @@ export {
   resumeWorks,
   checksFailed,
   correctionsAllowed,
+  startAsk,
   startStep,
   startVerify,
   startJudge,

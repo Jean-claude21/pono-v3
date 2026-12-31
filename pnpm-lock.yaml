@@ -116,6 +116,9 @@ importers:
       '@pono/inbox':
         specifier: workspace:*
         version: link:../../features/inbox
+      '@pono/instructions':
+        specifier: workspace:*
+        version: link:../../features/instructions
       '@pono/keys':
         specifier: workspace:*
         version: link:../../features/keys
@@ -377,6 +380,9 @@ importers:
       '@pono/inbox':
         specifier: workspace:*
         version: link:../inbox
+      '@pono/instructions':
+        specifier: workspace:*
+        version: link:../instructions
       '@pono/library':
         specifier: workspace:*
         version: link:../library
@@ -976,6 +982,9 @@ importers:
       '@pono/inbox':
         specifier: workspace:*
         version: link:../inbox
+      '@pono/instructions':
+        specifier: workspace:*
+        version: link:../instructions
       '@pono/keys':
         specifier: workspace:*
         version: link:../keys

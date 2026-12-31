@@ -4,7 +4,6 @@ import {
   type InstructionReading as Reading,
   type InstructionState,
 } from '@pono/contracts';
-import { lastReading } from '@pono/loops';
 
 export type Lang = 'fr' | 'en';
 
@@ -19,7 +18,13 @@ export interface Around {
 const spaced = (text: string) =>
   ` ${flat(text)
     .replace(/[^a-z0-9%.,]+/g, ' ')
+    .replace(/[.,](?!\d)/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim()} `;
+
+/** « Gmail » said, « Gmail of the course » linked, or the other way round. */
+export const sameTool = (a: string, b: string): boolean =>
+  spaced(a).includes(spaced(b)) || spaced(b).includes(spaced(a));
 
 /** The tool of that name, or the only one a sentence names; two are for the agent to tell apart. */
 export function toolIn(tools: Around['tools'], said: string): Around['tools'][number] | null {
@@ -37,7 +42,7 @@ const toolsIn = (tools: Around['tools'], said: string) =>
 const WORDS = {
   use: /\b(utilise|utiliser|sers toi de|passe par|prefere|use|go through)\b/,
   // « For X, use Y » and « Y for X ».
-  need: /^(?:pour|for|to)\s+(.+?)\s*,/i,
+  need: /^(pour|for|to)\s+(.+?)\s*,/i,
   always:
     /\b(toujours|jamais|seulement|uniquement|ne \w+ (?:pas|que|rien)|always|never|only|do not|don t)\b/,
   falls:
@@ -76,7 +81,8 @@ export function readAtOnce(said: string, around: Around, lang: Lang): Reading | 
     const rises = WORDS.rises.exec(text);
     const below = WORDS.below.exec(text);
     const above = WORDS.above.exec(text);
-    const found = [falls, rises, below, above].filter(Boolean);
+    // « falls by more than 20 % » also says « more than 20 »: the change is what is meant.
+    const found = falls || rises ? [falls, rises].filter(Boolean) : [below, above].filter(Boolean);
     if (found.length === 1) {
       const [test, value] = falls
         ? (['falls', number(falls[2])] as const)
@@ -104,12 +110,14 @@ export function readAtOnce(said: string, around: Around, lang: Lang): Reading | 
   }
   const tool = toolIn(around.tools, said);
   if (tool?.kind && WORDS.use.test(text)) {
-    const need = WORDS.need.exec(said.trim())?.[1];
+    const [, word, need] = WORDS.need.exec(said.trim()) ?? [];
     if (!need) return null;
     return made({
       kind: 'use',
       when: fr ? 'Dès le prochain travail' : 'From the next work on',
-      does: fr ? `Utiliser ${tool.name} pour ${need}` : `Use ${tool.name} to ${need}`,
+      does: fr
+        ? `Utiliser ${tool.name} pour ${need}`
+        : `Use ${tool.name} ${word!.toLowerCase()} ${need}`,
       tool: tool.name,
     });
   }
@@ -139,23 +147,25 @@ What Pono can do with a sentence, and nothing else:
 - "watch" with a summary of the figures sent on one day of the week (weekday, Monday is 1, Sunday is 0);
 - "use" a tool for a need of the application (tool);
 - "always": a rule the coding agent follows in every work.
+Whatever it watches, Pono can then tell the person, or propose a correction of their application, or build it and wait for their yes. So « follow my mail, and if someone reports a problem, propose a correction » is a "watch" of the mail tool, and "does" says the correction is proposed.
 
 Figures of this project:
 ${list(around.measures.map((m) => `${m.id}: ${m.name[lang]}`))}
 Tools known here:
 ${list(around.tools.map((t) => t.name))}
-A tool that is not listed may be named too: the person will link it.
+A tool that is not listed may be named too: the person will link it. When the sentence names none but needs one, write the ordinary name of that kind of tool, such as « E-mail ».
 
 Answer with one JSON object and nothing around it, texts in ${lang === 'fr' ? 'French, speaking to the person as « tu »' : 'English'}:
 {"kind": "watch" | "use" | "always",
  "when": "when it happens, in a few words",
- "does": "what Pono will do then, one short sentence starting with a verb",
+ "does": "what Pono will do then: a short infinitive sentence said to the person, such as ${lang === 'fr' ? '« Te prévenir » or « Lire les nouveaux mails et te proposer une correction »' : '“Tell you” or “Read the new messages and propose a correction”'}",
+ "level": "signal" when they only want to be told, "propose" when they want a correction proposed, "build" when they want it built before their yes, or null,
  "tool": "the tool's name" or null,
  "figure": {"measure": "an id of the list", "test": "below" | "above" | "falls" | "rises", "value": number, "days": 7 | 30} or null,
  "weekday": 0 to 6 or null,
  "question": {"text": "one question", "options": ["two to four answers"]} or null}
 Ask a question only when its answer changes what Pono does; following messages always asks which ones to read.
-Never invent a figure, a value or a tool. If the sentence does not say enough, or asks for something not in the list above, answer {"cannot": "why, in one short sentence"}.`;
+Never invent a figure, a value or a tool. Only when you cannot tell what the person wants, or when nothing above comes near it, answer {"cannot": "why, in one short sentence"}.`;
 
 /** The first JSON object of an answer, whatever surrounds it. */
 export function objectIn(text: string): unknown {
@@ -178,7 +188,35 @@ export function sound(input: unknown, around: Around): Reading | null {
   const { kind, figure, tool, weekday } = reading;
   if (kind === 'watch' && !figure && !tool && weekday === null) return null;
   if (kind === 'use' && !tool) return null;
-  return kind === 'watch' ? reading : { ...reading, figure: null, weekday: null };
+  return kind === 'watch' ? reading : { ...reading, figure: null, weekday: null, level: null };
+}
+
+/**
+ * Which messages Pono may read is always the person's choice (C6): asked here when the agent forgot.
+ */
+export function withWhich(reading: Reading, kind: string | null | undefined, lang: Lang): Reading {
+  if (!follows(reading, kind) || reading.question) return reading;
+  return {
+    ...reading,
+    question:
+      lang === 'fr'
+        ? {
+            text: 'Qu’est-ce que Pono peut lire dans cet outil ?',
+            options: [
+              'Seulement ce qui parle de cette application',
+              'Seulement ce que je range dans un dossier « Pono »',
+              'Tout',
+            ],
+          }
+        : {
+            text: 'What may Pono read in this tool?',
+            options: [
+              'Only what speaks of this application',
+              'Only what I put in a “Pono” folder',
+              'Everything',
+            ],
+          },
+  };
 }
 
 export function readAnswer(
@@ -312,7 +350,5 @@ export function noteOf(rows: readonly { said: string; reading: Reading; answer: 
 }
 
 /** Whether the weekly summary is due: that day of the week, not sent since this reading hour. */
-export function summaryDue(weekday: number, readAt: Date | null, now: Date): boolean {
-  const tick = lastReading(now);
-  return tick.getUTCDay() === weekday && (!readAt || +readAt < +tick);
-}
+export const summaryDue = (weekday: number, readAt: Date | null, tick: Date): boolean =>
+  tick.getUTCDay() === weekday && (!readAt || +readAt < +tick);

@@ -23,6 +23,8 @@ export const InstructionReading = z.object({
     })
     .nullable()
     .default(null),
+  /** How far the sentence itself says to go; null when it does not. */
+  level: z.enum(INSTRUCTION_LEVELS).nullable().default(null),
   /** A summary of the figures on that day of the week, Monday is 1. */
   weekday: z.number().int().min(0).max(6).nullable().default(null),
   /** Only when its answer changes what Pono does. */
