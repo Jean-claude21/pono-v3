@@ -272,10 +272,14 @@ export function readWeak(text: string): WeakPackage[] | null {
 /** What goes back to the agent, all the failures at once. */
 export function correctionPrompt(input: {
   checks: readonly string[] | null;
-  criteria: readonly { text: string; reason: string }[];
+  criteria: readonly { text: string; reason: string; unclear?: boolean }[];
   findings: readonly StepFinding[];
   words?: readonly string[];
 }): string {
+  const failed = input.criteria.filter((c) => !c.unclear);
+  const unclear = input.criteria.filter((c) => c.unclear);
+  const line = (c: { text: string; reason: string }) =>
+    `- ${c.text}${c.reason ? ` (${c.reason})` : ''}`;
   return [
     'The checks of this spec found what follows. Correct all of it on the same branch, then check it yourself before you finish. Do not touch the rest, and never the CI workflow files.',
     ...(input.checks
@@ -284,12 +288,18 @@ export function correctionPrompt(input: {
           `The checks of the pull request ended red${input.checks.length ? ` (${input.checks.join(', ')})` : ''}. Run the project's checks yourself (install, lint, typecheck, build, test, as the project defines them) and find why they fail.`,
         ]
       : []),
-    ...(input.criteria.length
+    ...(failed.length
+      ? ['', 'Criteria a separate verifier saw fail on the pages:', ...failed.map(line)]
+      : []),
+    ...(unclear.length
       ? [
           '',
-          'Criteria a separate verifier saw fail on the pages:',
-          ...input.criteria.map((c) => `- ${c.text}${c.reason ? ` (${c.reason})` : ''}`),
+          'Criteria the verifier could not see on the pages or the journeys. Check each one yourself: correct it when it is not met; when it is met, add or repair the journey that shows it on screen. When no screen can ever show it, change nothing for it and say in your summary how you checked it:',
+          ...unclear.map(line),
         ]
+      : []),
+    ...(input.criteria.length
+      ? ['', 'The criteria belong to the person: never remove, reword or weaken one.']
       : []),
     ...(input.findings.length
       ? [

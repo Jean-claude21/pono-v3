@@ -52,7 +52,7 @@ quality:
   skills: [impeccable, honest-copy, legal-pages, contact-form, seo]
   pages: ['/']
   verify: true
-  ci_retries: 2
+  passes: 5
   images: [photos, library, generate]
 review:
   points:

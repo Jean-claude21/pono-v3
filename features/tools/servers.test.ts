@@ -283,6 +283,32 @@ describe.skipIf(!adminUrl)('any server, opened to the agent of a project (048)',
     expect(calls.map((c) => c.name)).toEqual(['search']);
   });
 
+  it('gives one server to read, never to write, to a session that reads a sentence (073 C6)', async () => {
+    const tool = (JSON.parse((await link()).text) as { id: string }).id;
+    const other = (JSON.parse((await link({ label: 'Two' })).text) as { id: string }).id;
+    const id = await project();
+    const act = (gesture: string, server = 'Tickets') =>
+      callAgentTool(deps, id, 'use_connected_tool', { server, gesture, why: 'x' }, tool);
+    // Linked, not opened to the agent at work: the person's sentence is what opens it, to read.
+    expect(await agentTools(deps, id)).toEqual([]);
+    expect(await agentTools(deps, id, tool)).toHaveLength(2);
+    const seen = (await callAgentTool(deps, id, 'connected_tools', {}, tool)).text;
+    expect(seen).toContain('search (open)');
+    expect(seen).not.toMatch(/create|delete|Two/);
+    expect((await act('search')).failed).toBe(false);
+    expect((await act('create')).text).toMatch(/not open to you/);
+    expect((await act('search', 'Two')).failed).toBe(true);
+    expect((await callAgentTool(deps, id, 'docs', {}, tool)).failed).toBe(true);
+    // What the person closed stays closed, and another account's server does not exist.
+    const path = `/v1/projects/shop/servers/${other}`;
+    await request(ana, 'PUT', path, { rules: { read: 'closed', write: 'ask', delete: 'closed' } });
+    expect((await callAgentTool(deps, id, 'connected_tools', {}, other)).text).not.toContain(
+      'search (open)',
+    );
+    expect(calls.map((c) => c.name)).toEqual(['search']);
+    expect((await read()).asks).toEqual([]);
+  });
+
   it('asks once before writing, and does exactly what was shown, once (C5, C6, C7)', async () => {
     const { act, see, answer } = await opened();
     expect((await act('create', { t: 'A', n: 1 })).text).toMatch(/^Asked/);

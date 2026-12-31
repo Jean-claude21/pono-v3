@@ -202,7 +202,8 @@ function fakeBridge() {
   const state = {
     hang: false,
     healthy: true,
-    cancelOnReject: false,
+    /** How the agent ends its turn on a refused command, when it does. */
+    cancelOnReject: null as 'cancelled' | 'end_turn' | null,
     mcp: false,
     version: BRIDGE_VERSION,
     silent: false,
@@ -342,7 +343,7 @@ function fakeBridge() {
       });
     } else if (msg.id === 900 && !msg.method) {
       const rejected = JSON.stringify(msg.result).includes('"no"');
-      if (state.cancelOnReject && rejected) return finishPrompt('cancelled');
+      if (state.cancelOnReject && rejected) return finishPrompt(state.cancelOnReject);
       if (state.hang) return;
       update({
         sessionUpdate: 'agent_message_chunk',
@@ -845,20 +846,27 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
     await reaches(ben.cookie, ben.work.id, 'stopped');
   });
 
-  it('goes on when an agent ends its turn on a refused command, never after the person stops it (C9)', async () => {
-    agents.state.cancelOnReject = true;
-    agents.resetPrompts();
-    const lou = await started('lou', false);
-    await reaches(lou.cookie, lou.work.id, 'done');
-    const { work, items } = await workState(lou.cookie, lou.work.id);
-    expect(work.summary).toBe('Done without pushing.');
-    const told = agents.received.filter((m) => m.msg?.method === 'session/prompt').at(-1)!;
-    expect(JSON.stringify(told.msg!.params)).toContain(
-      "Pono's rule refused this command (git_push): git push origin main",
-    );
-    expect(items.filter((i) => i.item.kind === 'policy')).toHaveLength(1);
-    agents.state.cancelOnReject = false;
-  });
+  // Codex cancels its turn; OpenCode says that it is done, with nothing finished (076).
+  it.each([
+    ['cancelled', 'lou'],
+    ['end_turn', 'mia'],
+  ] as const)(
+    'goes on when an agent ends its turn on a refused command (%s, C9)',
+    async (how, who) => {
+      agents.state.cancelOnReject = how;
+      agents.resetPrompts();
+      const lou = await started(who, false);
+      await reaches(lou.cookie, lou.work.id, 'done');
+      const { work, items } = await workState(lou.cookie, lou.work.id);
+      expect(work.summary).toBe('Done without pushing.');
+      const told = agents.received.filter((m) => m.msg?.method === 'session/prompt').at(-1)!;
+      expect(JSON.stringify(told.msg!.params)).toContain(
+        "Pono's rule refused this command (git_push): git push origin main",
+      );
+      expect(items.filter((i) => i.item.kind === 'policy')).toHaveLength(1);
+      agents.state.cancelOnReject = null;
+    },
+  );
 
   it('resumes after Pono restarts, and says why a work was cut (C4)', async () => {
     // Pono restarts while the agent finishes: reattached from the last kept line.
@@ -1008,6 +1016,8 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
       remote: '',
       home: '',
       prs: [] as { head: string; base: string; title: string; body: string }[],
+      /** The title asked for at each delivery. */
+      titles: [] as string[],
       revoked: 0,
     };
     const dbs = { created: [] as string[], removed: [] as string[] };
@@ -1057,6 +1067,7 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
           gitUrl: () => git.remote,
           gitAuthHeader: () => 'X-Test: 1',
           pullRequest: async (_t, _f, input) => {
+            git.titles.push(input.title);
             const known = git.prs.findIndex((p) => p.head === input.head);
             if (known < 0) git.prs.push(input);
             return {
@@ -1109,6 +1120,14 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
       );
       return { ...who, projectId: p.rows[0].id as string };
     }
+    /** The agent works on after the refused push, as a real one says it (076). */
+    const goesOn = () =>
+      agents.update({
+        sessionUpdate: 'tool_call',
+        toolCallId: 't2',
+        title: 'Check the work',
+        status: 'pending',
+      });
     const lastStart = () => [...agents.received].reverse().find((m) => m.type === 'start')!;
     /** The start reaches the agent a moment after the launch answers. */
     const startAfter = async (before: number) => {
@@ -1122,6 +1141,7 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
         'agent',
       );
       if (cmd) await inBox(cmd);
+      goesOn();
       agents.finishPrompt('end_turn');
       await until(async () => (await workState(who.cookie, id)).work.state === 'done', 'done');
       return (await workState(who.cookie, id)).work as WorkAnswer & {
@@ -1202,6 +1222,7 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
       );
       expect(next.delivery).toMatchObject({ state: 'pushed', prNumber: 1, commits: 1 });
       expect(git.prs).toHaveLength(1);
+      expect(git.titles.at(-1)).toBe('Add a contact page');
 
       // Nothing new: nothing pushed.
       const idle = (await (
@@ -1274,9 +1295,13 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
 
     it('shows each commit and shared step with a capture, never holding the agent (010: C3, C4, C5, C7)', async () => {
       const shots: string[] = [];
+      let missed = false;
+      deps.retakeMs = 1;
       deps.camera = {
         capture: async (url, options) => {
           await new Promise((resolve) => setTimeout(resolve, 300));
+          // The first one does not come, as right after a commit: Pono asks once more (076).
+          if (!missed) return ((missed = true), null);
           shots.push(options?.width ? `${url} @${options.width}` : url);
           return { bytes: Buffer.from('jpeg-bytes'), mime: 'image/jpeg' };
         },
@@ -1521,6 +1546,7 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
       expect((await latest('')).status).toBe(401);
 
       // Delivered with the facts Pono counted itself (C5).
+      goesOn();
       agents.finishPrompt('end_turn');
       await until(async () => (await workState(pia.cookie, work.id)).work.state === 'done', 'done');
       const done = (await workState(pia.cookie, work.id)).work as WorkAnswer & {

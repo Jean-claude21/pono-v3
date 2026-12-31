@@ -1,0 +1,105 @@
+/* The result loop (spec 074): the drawing, its rules, and what must not get worse. */
+.turn {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.turn.tall {
+  display: none;
+}
+.turn text {
+  fill: var(--text-2);
+  font: 15px var(--sans);
+}
+.turn .t {
+  fill: var(--text);
+  font-size: 17px;
+  font-weight: 550;
+}
+.turn.tall text {
+  font-size: 12px;
+}
+.turn.tall .t {
+  font-size: 13.5px;
+}
+.turn .inner {
+  fill: var(--section);
+  stroke: var(--b2);
+  stroke-dasharray: 4 4;
+}
+.turn .bx {
+  fill: var(--card);
+  stroke: var(--b2);
+}
+.turn .now .bx {
+  fill: color-mix(in oklab, var(--you) 12%, var(--card));
+  stroke: var(--you);
+}
+.turn .ar {
+  fill: none;
+  stroke: var(--text-3);
+  stroke-width: 1.4;
+}
+.turn .hd {
+  fill: var(--text-3);
+}
+.turn-b {
+  container: turn / inline-size;
+}
+.choice:not(:last-child) {
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--b1);
+}
+.box-h > .state {
+  flex: none;
+}
+.turn-r {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 24px;
+  margin: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--b1);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.turn-r dt {
+  font-weight: 600;
+}
+.turn-r dd {
+  margin: 2px 0 0;
+  color: var(--text-2);
+}
+.guards .state {
+  flex: none;
+}
+.try li > .try-r {
+  display: grid;
+  justify-items: end;
+  align-content: start;
+  gap: 4px;
+}
+.try-r .num {
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 600;
+}
+@container turn (max-width: 700px) {
+  .turn.wide {
+    display: none;
+  }
+  .turn.tall {
+    display: block;
+    max-width: 340px;
+    margin: auto;
+  }
+}
+@media (max-width: 760px) {
+  .turn-r {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .try li > .try-r {
+    grid-column: 2 / -1;
+    justify-items: start;
+  }
+}

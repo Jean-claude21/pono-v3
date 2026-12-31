@@ -1,59 +1,55 @@
 import { z } from 'zod';
+import { cardOf, LinkedAgent, type AgentSecret } from '@pono/contracts';
 
-export const AGENTS = ['claude', 'codex'] as const;
-export type Agent = (typeof AGENTS)[number];
+export const AGENTS = LinkedAgent.options;
+export type Agent = LinkedAgent;
 
 export function isAgent(value: string): value is Agent {
-  return (AGENTS as readonly string[]).includes(value);
+  return LinkedAgent.safeParse(value).success;
 }
 
-/** The token `claude setup-token` prints: an OAuth token of the subscription, never an API key. */
-const CLAUDE_TOKEN = /^sk-ant-oat\d{2}-[A-Za-z0-9_-]{20,}$/;
-
-/** Codex's ChatGPT sign-in file: tokens of the subscription, and no API key. */
-const CodexAuthFile = z
-  .object({
-    OPENAI_API_KEY: z.null().optional(),
-    tokens: z
-      .object({
-        refresh_token: z.string().min(1),
-        access_token: z.string().min(1),
-      })
-      .loose(),
-  })
-  .loose();
-
-export type ConnectionProblem = 'not_a_subscription_token' | 'api_key_refused' | 'not_a_codex_file';
+const at = (value: unknown, path: string): unknown =>
+  path
+    .split('.')
+    .reduce<unknown>((v, key) => (v as Record<string, unknown> | null | undefined)?.[key], value);
 
 /**
- * Checks what the person pasted and returns the value to seal (trimmed; the Codex file
- * re-serialised), or the problem to show. Pono never accepts an API key: the work runs on the
- * person's subscription.
+ * Checks what the person pasted, as the agent's card describes it (spec 069), and returns the value
+ * to seal (trimmed; a file re-serialised), or the problem to show. Pono never accepts an API key:
+ * the work runs on the person's subscription.
  */
-export function checkConnection(
-  agent: Agent,
+export function checkSecret(
+  secret: AgentSecret,
   pasted: string,
-): { ok: true; value: string } | { ok: false; problem: ConnectionProblem } {
+): { ok: true; value: string } | { ok: false; problem: string } {
   const text = pasted.trim();
-  if (agent === 'claude') {
-    if (/^sk-ant-api/.test(text)) return { ok: false, problem: 'api_key_refused' };
-    return CLAUDE_TOKEN.test(text)
+  if (secret.kind === 'token') {
+    if (secret.refused.test(text)) return { ok: false, problem: 'api_key_refused' };
+    return secret.pattern.test(text)
       ? { ok: true, value: text }
-      : { ok: false, problem: 'not_a_subscription_token' };
+      : { ok: false, problem: secret.problem };
   }
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
   } catch {
-    return { ok: false, problem: 'not_a_codex_file' };
+    return { ok: false, problem: secret.problem };
   }
-  const key = (parsed as { OPENAI_API_KEY?: unknown } | null)?.OPENAI_API_KEY;
+  const key = at(parsed, secret.refusedField);
   if (typeof key === 'string' && key.length > 0) return { ok: false, problem: 'api_key_refused' };
-  const file = CodexAuthFile.safeParse(parsed);
-  return file.success
-    ? { ok: true, value: JSON.stringify(file.data) }
-    : { ok: false, problem: 'not_a_codex_file' };
+  const whole =
+    (key === undefined || key === null) &&
+    secret.required.every((path) => {
+      const value = at(parsed, path);
+      return typeof value === 'string' && value.length > 0;
+    });
+  return whole
+    ? { ok: true, value: JSON.stringify(parsed) }
+    : { ok: false, problem: secret.problem };
 }
+
+export const checkConnection = (agent: Agent, pasted: string) =>
+  checkSecret(cardOf(agent).link!.secret, pasted);
 
 /** The vault context: a sealed value only opens for this account and this agent. */
 export function sealContext(accountId: string, agent: Agent): string {

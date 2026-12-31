@@ -3,14 +3,13 @@ import type { RoadmapPhase, RoadmapResponse, RoadmapSpec } from '@pono/contracts
 import * as m from '@/paraglide/messages.js';
 import { getLocale } from '@/paraglide/runtime.js';
 
-export const VIEWS = ['phases', 'board', 'calendar', 'milestones', 'text'] as const;
+export const VIEWS = ['phases', 'calendar', 'milestones', 'text'] as const;
 export type View = (typeof VIEWS)[number];
 export const asView = (value: unknown): View =>
   VIEWS.includes(value as View) ? (value as View) : 'phases';
 
 export const VIEW_LABEL: Record<View, () => string> = {
   phases: m.roadmap_view_phases,
-  board: m.roadmap_view_board,
   calendar: m.roadmap_view_calendar,
   milestones: m.roadmap_view_milestones,
   text: m.roadmap_view_text,

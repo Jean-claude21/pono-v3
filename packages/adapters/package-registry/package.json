@@ -1,0 +1,12 @@
+{
+  "name": "@pono/adapter-package-registry",
+  "private": true,
+  "type": "module",
+  "description": "The public package registry: known flaws and latest versions (spec 075).",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}

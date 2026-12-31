@@ -1,0 +1,161 @@
+# An objective sheet of Pono (spec 072). Data only: adding one is adding a file here.
+version: 1
+id: other
+label: { fr: 'Autre chose', en: 'Something else' }
+build: { fr: 'Une application pour ce que tu décris', en: 'An application for what you describe' }
+words:
+  fr: []
+  en: []
+method: other
+questions:
+  - id: audience
+    ask: { fr: 'Pour qui est-ce ?', en: 'Who is it for?' }
+    why:
+      {
+        fr: 'Une seule sorte de personnes rend la première version plus nette.',
+        en: 'A single kind of people makes the first version clearer.',
+      }
+    options:
+      - label: { fr: 'Tout le monde, sans compte', en: 'Everyone, without an account' }
+      - label: { fr: 'Des personnes que je connais', en: 'People I know' }
+      - label: { fr: 'Moi seulement', en: 'Only me' }
+        criteria:
+          - { fr: 'Personne d’autre que moi n’y entre', en: 'Nobody but me gets in' }
+  - id: action
+    ask: { fr: 'Que doit-on pouvoir y faire, d’abord ?', en: 'What should people do there first?' }
+    why:
+      {
+        fr: 'Une seule chose qui marche vaut mieux que cinq à moitié.',
+        en: 'One thing that works is better than five by half.',
+      }
+    options:
+      - label: { fr: 'Une seule chose, bien faite', en: 'One thing, well made' }
+      - label:
+          {
+            fr: 'Plusieurs choses, dans l’ordre que je dirai',
+            en: 'Several things, in the order I give',
+          }
+  - id: success
+    ask: { fr: 'Qu’est-ce qui te dira que ça marche ?', en: 'What will tell you that it works?' }
+    why:
+      { fr: 'Voir qu’on s’en sert est le premier signe.', en: 'Seeing it used is the first sign.' }
+    options:
+      - label: { fr: 'On s’en sert souvent', en: 'It is used often' }
+        goal: uses
+      - label: { fr: 'De bons retours, peu de problèmes', en: 'Good feedback, few problems' }
+        goal: feedback
+      - label: { fr: 'Aucune panne', en: 'No failure' }
+        goal: fault
+goals:
+  - id: uses
+    kind: figure
+    measure: app:uses
+    name: { fr: 'Fois où l’on s’en est servi', en: 'Times it was used' }
+    better: up
+    unit: count
+    target: 20
+    days: 7
+    guards: [no-fault, few-problems]
+  - id: feedback
+    kind: feedback
+    measure: app:problems
+    name: { fr: 'Problèmes signalés par les gens', en: 'Problems people report' }
+    better: down
+    unit: count
+    target: 0
+    days: 30
+    guards: [no-fault]
+  - id: fault
+    kind: fault
+    measure: pono:faults
+    name: { fr: 'Pannes de l’application', en: 'Failures of the application' }
+    better: down
+    unit: count
+    target: 0
+    days: 30
+    guards: [few-problems]
+guards:
+  - id: no-fault
+    measure: pono:faults
+    test: above
+    value: 0
+    says:
+      {
+        fr: 'Aucune nouvelle panne sur l’application en ligne',
+        en: 'No new failure in the application online',
+      }
+  - id: few-problems
+    measure: app:problems
+    test: above
+    value: 2
+    says:
+      {
+        fr: 'Pas plus de 2 problèmes signalés sur la période',
+        en: 'No more than 2 problems reported over the period',
+      }
+hints: [app:visits]
+counts:
+  - key: visits
+    name: { fr: 'Visites', en: 'Visits' }
+    unit: count
+    better: up
+    how:
+      {
+        fr: 'Un total d’arrivées sur l’application : aller d’une page à l’autre ne compte qu’une fois. Sans cookie, sans adresse et sans rien garder d’une personne ; les robots connus ne comptent pas. La fonctionnalité prête « visits » le fait.',
+        en: 'A total of arrivals on the application: going from page to page counts once. Without a cookie, an address or anything kept about a person; known robots do not count. The ready feature “visits” does it.',
+      }
+  - key: uses
+    name: { fr: 'Fois où l’on s’en est servi', en: 'Times it was used' }
+    unit: count
+    better: up
+    how:
+      {
+        fr: 'Le nombre de fois où le geste principal de l’application a été mené au bout.',
+        en: 'How many times the main gesture of the application was carried through.',
+      }
+  - key: problems
+    name: { fr: 'Problèmes signalés', en: 'Problems reported' }
+    unit: count
+    better: down
+    how:
+      {
+        fr: 'Les messages envoyés par « Donner mon avis » où la personne a choisi « un problème ». La fonctionnalité prête « feedback » le fait.',
+        en: 'Messages sent through “Give feedback” where the person chose “a problem”. The ready feature “feedback” does it.',
+      }
+tools:
+  - id: hosting
+    category: hosting
+    for: { fr: 'Mettre en ligne', en: 'Go online' }
+    when: { fr: 'Avant la première mise en ligne.', en: 'Before it first goes online.' }
+    always: true
+  - id: audience
+    category: audience
+    for: { fr: 'Savoir d’où viennent les visiteurs', en: 'Know where visitors come from' }
+    when:
+      {
+        fr: 'Facultatif : l’application compte déjà ses visites seule.',
+        en: 'Optional: the application already counts its visits by itself.',
+      }
+    always: true
+rhythm:
+  days: 7
+  tries: 6
+  least: { measure: app:visits, value: 50 }
+criteria:
+  - {
+      fr: 'Le geste principal se fait sans explication',
+      en: 'The main gesture is done without an explanation',
+    }
+  - { fr: 'Tout se lit et s’utilise sur téléphone', en: 'Everything reads and works on a phone' }
+  - {
+      fr: 'Tout s’utilise au clavier et se lit bien',
+      en: 'Everything works with a keyboard and reads well',
+    }
+  - {
+      fr: 'Aucune promesse, aucun avis et aucun chiffre inventés',
+      en: 'No invented promise, review or figure',
+    }
+levers:
+  - { fr: 'Le premier écran', en: 'The first screen' }
+  - { fr: 'Le nombre d’étapes du geste principal', en: 'The number of steps of the main gesture' }
+  - { fr: 'Les mots utilisés', en: 'The words used' }

@@ -1,0 +1,243 @@
+# An objective sheet of Pono (spec 072). Data only: adding one is adding a file here.
+version: 1
+id: booking
+label: { fr: 'Faire réserver', en: 'Get bookings' }
+build:
+  { fr: 'Une application où l’on réserve un moment', en: 'An application where people book a time' }
+words:
+  fr:
+    [
+      'reserv',
+      'rendez vous',
+      'rdv',
+      'creneau',
+      'salon',
+      'coiff',
+      'restaurant',
+      'table',
+      'consultation',
+      'planning de',
+      'chambre',
+    ]
+  en:
+    ['book', 'appointment', 'slot', 'salon', 'hair', 'restaurant', 'table', 'consultation', 'room']
+method: booking
+questions:
+  - id: audience
+    ask: { fr: 'Qui réserve ?', en: 'Who books?' }
+    why:
+      {
+        fr: 'Les nouveaux clients ont besoin de plus d’explications.',
+        en: 'New customers need more explaining.',
+      }
+    options:
+      - label: { fr: 'Surtout de nouveaux clients', en: 'Mostly new customers' }
+      - label: { fr: 'Surtout des habitués', en: 'Mostly regulars' }
+  - id: action
+    ask: { fr: 'Comment une réservation est-elle confirmée ?', en: 'How is a booking confirmed?' }
+    why:
+      {
+        fr: 'La personne sait tout de suite, et tu n’as rien à faire.',
+        en: 'The person knows at once, and you have nothing to do.',
+      }
+    options:
+      - label: { fr: 'Tout de suite, sans moi', en: 'At once, without me' }
+        criteria:
+          - {
+              fr: 'Un créneau déjà pris ne peut pas être réservé deux fois',
+              en: 'A slot already taken cannot be booked twice',
+            }
+      - label: { fr: 'Je confirme chaque demande', en: 'I confirm each request' }
+        needs: [email]
+        criteria:
+          - {
+              fr: 'Une demande arrive, je l’accepte ou la refuse, et la personne le sait',
+              en: 'A request arrives, I accept or refuse it, and the person knows',
+            }
+      - label: { fr: 'Avec un acompte', en: 'With a deposit' }
+        needs: [payment]
+        criteria:
+          - {
+              fr: 'Une réservation sans acompte payé ne bloque pas le créneau',
+              en: 'A booking without a paid deposit does not hold the slot',
+            }
+  - id: success
+    ask: { fr: 'Qu’est-ce qui te dira que ça marche ?', en: 'What will tell you that it works?' }
+    why:
+      {
+        fr: 'Une réservation est ce que tu attends vraiment d’une visite.',
+        en: 'A booking is what you really expect from a visit.',
+      }
+    options:
+      - label: { fr: 'Plus de réservations', en: 'More bookings' }
+        goal: bookings
+      - label: { fr: 'Moins d’annulations', en: 'Fewer cancellations' }
+        goal: cancellations
+      - label: { fr: 'De bons retours, peu de problèmes', en: 'Good feedback, few problems' }
+        goal: feedback
+      - label: { fr: 'Aucune panne', en: 'No failure' }
+        goal: fault
+goals:
+  - id: bookings
+    kind: figure
+    measure: app:bookings
+    name: { fr: 'Réservations', en: 'Bookings' }
+    better: up
+    unit: count
+    target: 10
+    days: 7
+    guards: [no-fault, few-cancellations, few-problems]
+  - id: cancellations
+    kind: figure
+    measure: app:cancel_rate
+    name: { fr: 'Annulations pour 100 réservations', en: 'Cancellations per 100 bookings' }
+    better: down
+    unit: share
+    target: 10
+    days: 30
+    guards: [no-fault, same-bookings]
+  - id: feedback
+    kind: feedback
+    measure: app:problems
+    name: { fr: 'Problèmes signalés par les gens', en: 'Problems people report' }
+    better: down
+    unit: count
+    target: 0
+    days: 30
+    guards: [no-fault]
+  - id: fault
+    kind: fault
+    measure: pono:faults
+    name: { fr: 'Pannes de l’application', en: 'Failures of the application' }
+    better: down
+    unit: count
+    target: 0
+    days: 30
+    guards: [few-problems]
+guards:
+  - id: no-fault
+    measure: pono:faults
+    test: above
+    value: 0
+    says:
+      {
+        fr: 'Aucune nouvelle panne sur l’application en ligne',
+        en: 'No new failure in the application online',
+      }
+  - id: few-problems
+    measure: app:problems
+    test: above
+    value: 2
+    says:
+      {
+        fr: 'Pas plus de 2 problèmes signalés sur la période',
+        en: 'No more than 2 problems reported over the period',
+      }
+  - id: few-cancellations
+    measure: app:cancel_rate
+    test: above
+    value: 20
+    says: { fr: 'Moins de 20 % d’annulations', en: 'Fewer than 20% cancellations' }
+  - id: same-bookings
+    measure: app:bookings
+    test: falls
+    value: 30
+    says:
+      {
+        fr: 'Les réservations ne baissent pas de plus de 30 %',
+        en: 'Bookings do not fall by more than 30%',
+      }
+hints: [app:visits, app:cancel_rate]
+counts:
+  - key: visits
+    name: { fr: 'Visites', en: 'Visits' }
+    unit: count
+    better: up
+    how:
+      {
+        fr: 'Un total d’arrivées sur l’application : aller d’une page à l’autre ne compte qu’une fois. Sans cookie, sans adresse et sans rien garder d’une personne ; les robots connus ne comptent pas. La fonctionnalité prête « visits » le fait.',
+        en: 'A total of arrivals on the application: going from page to page counts once. Without a cookie, an address or anything kept about a person; known robots do not count. The ready feature “visits” does it.',
+      }
+  - key: bookings
+    name: { fr: 'Réservations', en: 'Bookings' }
+    unit: count
+    better: up
+    how:
+      {
+        fr: 'Les réservations faites dans la période, annulées comprises.',
+        en: 'Bookings made over the period, cancelled ones included.',
+      }
+  - key: cancel_rate
+    name: { fr: 'Annulations pour 100 réservations', en: 'Cancellations per 100 bookings' }
+    unit: share
+    better: down
+    how:
+      {
+        fr: 'Les réservations annulées divisées par les réservations de la période ; pas de chiffre sans réservation.',
+        en: 'Bookings cancelled divided by the bookings of the period; no figure without a booking.',
+      }
+  - key: problems
+    name: { fr: 'Problèmes signalés', en: 'Problems reported' }
+    unit: count
+    better: down
+    how:
+      {
+        fr: 'Les messages envoyés par « Donner mon avis » où la personne a choisi « un problème ». La fonctionnalité prête « feedback » le fait.',
+        en: 'Messages sent through “Give feedback” where the person chose “a problem”. The ready feature “feedback” does it.',
+      }
+tools:
+  - id: hosting
+    category: hosting
+    for: { fr: 'Mettre en ligne', en: 'Go online' }
+    when: { fr: 'Avant la première mise en ligne.', en: 'Before it first goes online.' }
+    always: true
+  - id: email
+    category: email
+    for: { fr: 'Envoyer les e-mails', en: 'Send e-mails' }
+    when:
+      {
+        fr: 'Avant la mise en ligne, pour confirmer et rappeler.',
+        en: 'Before it goes online, to confirm and remind.',
+      }
+    always: false
+  - id: payment
+    category: payment
+    for: { fr: 'Encaisser', en: 'Take payments' }
+    when:
+      {
+        fr: 'Avant le premier acompte. Le reste se construit sans attendre.',
+        en: 'Before the first deposit. The rest is built without waiting.',
+      }
+    always: false
+  - id: audience
+    category: audience
+    for: { fr: 'Savoir d’où viennent les visiteurs', en: 'Know where visitors come from' }
+    when:
+      {
+        fr: 'Facultatif : l’application compte déjà ses visites seule.',
+        en: 'Optional: the application already counts its visits by itself.',
+      }
+    always: true
+rhythm:
+  days: 7
+  tries: 6
+  least: { measure: app:visits, value: 50 }
+criteria:
+  - {
+      fr: 'Réserver prend moins d’une minute sur téléphone',
+      en: 'Booking takes less than a minute on a phone',
+    }
+  - { fr: 'Les heures affichées sont celles du lieu', en: 'The hours shown are those of the place' }
+  - {
+      fr: 'Tout s’utilise au clavier et se lit bien',
+      en: 'Everything works with a keyboard and reads well',
+    }
+  - {
+      fr: 'Aucune promesse, aucun avis et aucun chiffre inventés',
+      en: 'No invented promise, review or figure',
+    }
+levers:
+  - { fr: 'Le nombre d’étapes pour réserver', en: 'The number of steps to book' }
+  - { fr: 'Les créneaux montrés en premier', en: 'The slots shown first' }
+  - { fr: 'Ce qui est demandé à la personne', en: 'What the person is asked' }
+  - { fr: 'Le rappel avant le rendez-vous', en: 'The reminder before the appointment' }

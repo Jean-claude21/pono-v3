@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { stringify } from 'yaml';
+import { parse, stringify } from 'yaml';
 import type { MethodFile } from '@pono/contracts';
 import { readYaml } from '@pono/plan';
 import { checkMethod, type MethodCheck } from './domain.ts';
@@ -60,4 +60,14 @@ export function effectiveMethod(text: string | null | undefined): {
     quality: own?.quality ?? same?.quality ?? other.quality!,
     review: own?.review ?? same?.review ?? other.review!,
   };
+}
+
+let french: Record<string, string> | null = null;
+/** A phase of a base method in French; a person's own method is already in their words (spec 072). */
+export function inFrench(text: string): string {
+  french ??= parse(readFileSync(join(import.meta.dirname, 'fr.yaml'), 'utf8')) as Record<
+    string,
+    string
+  >;
+  return french[text] ?? text;
 }

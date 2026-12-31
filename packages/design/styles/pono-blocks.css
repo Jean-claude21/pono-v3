@@ -1,0 +1,244 @@
+/* The console's blocks (071, D-097): cards, controls, states, the goal, the board, the home. */
+[data-mode='simple'] .tech {
+  display: none;
+}
+.box {
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--card);
+  box-shadow: none;
+}
+.box-h {
+  min-height: 46px;
+  border-bottom: 1px solid var(--b1);
+}
+.box-h h2 {
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.008em;
+}
+.box-b.flush {
+  padding: 0;
+}
+.fold {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-right: -6px;
+  border-radius: 6px;
+  color: var(--text-3);
+}
+.fold:hover {
+  background: var(--sec);
+  color: var(--text);
+}
+.fold svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  transition: transform 0.2s var(--ease-standard);
+}
+.box.shut > .box-h {
+  border-bottom: 0;
+}
+.box.shut > :not(.box-h) {
+  display: none;
+}
+.box.shut .fold svg {
+  transform: rotate(-90deg);
+}
+
+/* The lists and cards of before, in the same frame. */
+:is(.projects, .pc, .wt, .agents) {
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--card);
+}
+.agents.g-2 {
+  overflow: visible;
+  background: none;
+}
+:is(.projects a, .wt li a):hover {
+  background: var(--section);
+}
+:is(.imp-r, .rl-c label).on {
+  background: var(--section);
+}
+
+/* Controls */
+.btn {
+  height: 32px;
+  padding: 0 13px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.btn:not(.pri, .ghost, .danger) {
+  border-color: var(--b2);
+  background: var(--card);
+  box-shadow: var(--sh);
+}
+.btn:not(.pri, .ghost, .danger):hover {
+  background: var(--section);
+}
+.btn.pri {
+  border-color: var(--acc-fill);
+  background: var(--acc-fill);
+  color: var(--on-acc);
+}
+.btn.pri:hover {
+  background: var(--acc-fill);
+  opacity: 0.86;
+}
+.btn.ghost {
+  padding: 0 8px;
+  border-color: transparent;
+  color: var(--text-2);
+}
+.btn.ghost:hover {
+  background: var(--sec);
+  color: var(--text);
+  text-decoration: none;
+}
+.btn:disabled {
+  opacity: 0.5;
+}
+.seg {
+  padding: 2px;
+  border-radius: 7px;
+  background: var(--sec);
+}
+.seg button {
+  border-radius: 5px;
+  color: var(--text-2);
+  font-weight: 450;
+}
+.seg button.on {
+  background: var(--card);
+  box-shadow:
+    0 0 0 1px var(--b1),
+    var(--sh);
+  color: var(--text);
+}
+.pg .seg {
+  padding: 2px;
+}
+:is(.in, .in-t, .in-ta, .sel, select.in) {
+  border-radius: 6px;
+  background: var(--card);
+}
+:is(.in, .in-t, .in-ta):focus {
+  border-color: var(--text);
+  outline: 2px solid var(--focus);
+  outline-offset: 0;
+}
+input:is([type='checkbox'], [type='radio']) {
+  accent-color: var(--acc-fill);
+}
+
+/* A state: its colour, and always its word. */
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  max-width: 100%;
+  min-height: 22px;
+  padding: 1px 8px;
+  border: 1px solid var(--b1);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 450;
+}
+.state i,
+.state:is(.wait, .run, .ok, .idle, .bad, .near) i {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--c, var(--violet));
+}
+.live {
+  background: var(--violet);
+}
+.bar {
+  position: static;
+  display: block;
+  width: 100%;
+  min-width: 40px;
+  height: 4px;
+  margin: 0;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--sec-h);
+}
+.bar i {
+  position: static;
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--pj, var(--text));
+}
+.steps-x {
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--card);
+}
+.steps-x .now {
+  background: var(--section);
+}
+.steps-x .now .ico {
+  color: var(--violet);
+}
+.shot {
+  border-radius: 8px;
+}
+
+/* Rows of a block */
+.rowz {
+  display: grid;
+  list-style: none;
+}
+.rowz > * {
+  display: grid;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 11px 16px;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.rowz > * + * {
+  border-top: 1px solid var(--b1);
+}
+.rowz b {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.rowz small {
+  display: block;
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+.rowz > a:hover {
+  background: var(--section);
+}
+
+@media (max-width: 760px) {
+  .btn {
+    height: auto;
+    min-height: 44px;
+  }
+  .box-h .btn {
+    min-height: 40px;
+  }
+  .fold {
+    width: 40px;
+    height: 40px;
+  }
+}

@@ -40,9 +40,14 @@ describe('the starter and the ready features (023)', () => {
       { id: 'database', summary: 'a Postgres database for the application' },
       { id: 'emails', summary: 'send an e-mail from the application' },
       { id: 'errors', summary: 'tell Pono what breaks online' },
+      { id: 'feedback', summary: '« Give feedback », on every page' },
       { id: 'figures', summary: "tell the application's own figures" },
       { id: 'hosting', summary: 'put the application online' },
       { id: 'payments', summary: 'take payments through the account chosen in Pono' },
+      {
+        id: 'visits',
+        summary: 'count the visits in the application itself, for its own figures',
+      },
     ]);
     const paths = readyFeatureFiles().map((f) => f.path);
     expect(paths).toContain('.pono/features/contact/files/src/routes/contact.tsx');

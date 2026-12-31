@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { CodingAgent, SpecStep, StepFinding, StepLevel } from '@pono/contracts';
+import type { CodingAgent, SpecPass, SpecStep, StepFinding, StepLevel } from '@pono/contracts';
 import { ACCOUNTS_MIGRATIONS, signIn } from '@pono/accounts';
 import { PROJECTS_MIGRATIONS } from '@pono/projects';
 import {
@@ -549,6 +549,19 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
     expect(again.state).toBe('in_progress');
   });
 
+  it('says why the agent stopped when its provider refused it (072)', async () => {
+    const una = await person('una', 'unas');
+    const s = await json<S>(
+      call(una.cookie, '/v1/projects/unas/specs', { request: 'Una page', launch: true }),
+    );
+    const ended = work.end(s.lastWork!.id);
+    work.cut(s.lastWork!.id, 'agent_token_rejected');
+    await workEnded(deps, ended);
+    expect(await json(call(una.cookie, `/v1/specs/${s.id}`))).toMatchObject({
+      spec: { gate: 'stuck', lastWork: { state: 'failed', failure: 'agent_token_rejected' } },
+    });
+  });
+
   it('keeps its tasks, gives them to the agent, and says when the usage limit stopped it (017)', async () => {
     const eve = await person('eve', 'eats');
     const s = await json<S & { tasks: string[] }>(
@@ -767,7 +780,7 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
       delete deps.onWaiting;
     });
 
-    type Full = S & { steps: SpecStep[]; verdict: { state: string } | null };
+    type Full = S & { steps: SpecStep[]; passes: SpecPass[]; verdict: { state: string } | null };
     let n = 0;
     /** A spec just delivered: its first check runs. */
     async function delivered(pr = 50) {
@@ -824,7 +837,7 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
       expect(work.started.length).toBe(before + 1);
       expect(last()).toEqual({
         checks: ['checks'],
-        criteria: [{ text: 'It reads on a phone', reason: 'The table is cut.' }],
+        criteria: [{ text: 'It reads on a phone', reason: 'The table is cut.', unclear: false }],
         findings: ['Leak'],
       });
       expect(await s.read()).toMatchObject({ state: 'in_progress', steps: [], verdict: null });
@@ -896,7 +909,7 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
       expect(await s.read()).toMatchObject({ state: 'in_progress', failure: null });
     });
 
-    it('a step that warns tells and stops nothing; an unclear criterion is no failure (C4)', async () => {
+    it('a step that warns tells and stops nothing (C4)', async () => {
       Object.assign(levels, { look: 'warn', safety: 'warn' });
       const s = await delivered();
       const before = work.started.length;
@@ -913,7 +926,94 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
       const t = await delivered();
       await t.verdict('unclear');
       await t.answer(JSON.stringify([minor]));
-      expect((await t.read()).state).toBe('to_review');
+      // A doubt goes back too, said as a doubt (070: C1).
+      expect((await t.read()).state).toBe('in_progress');
+      expect(last()).toMatchObject({
+        criteria: [{ text: 'It reads on a phone', unclear: true }],
+        findings: [],
+      });
+    });
+
+    /** One more delivery of the same spec, with what its checks find. */
+    async function pass(
+      s: Awaited<ReturnType<typeof delivered>>,
+      second: 'pass' | 'fail' | 'unclear',
+      findings: StepFinding[] = [],
+    ) {
+      await workEnded(deps, work.end((await s.read()).lastWork!.id, 50));
+      await s.verdict(second);
+      await s.answer(JSON.stringify(findings));
+      return s.read();
+    }
+
+    it('goes on alone while it gets better, and stops after two passes that bring nothing (070: C1, C3)', async () => {
+      work.checks.corrections = 5;
+      const s = await delivered();
+      await s.verdict('fail');
+      await s.answer(JSON.stringify([grave]));
+      // Leak gone, then the failure became a doubt: two passes that are better.
+      expect((await pass(s, 'fail')).state).toBe('in_progress');
+      expect((await pass(s, 'unclear')).state).toBe('in_progress');
+      expect((await pass(s, 'unclear')).state).toBe('in_progress');
+      expect(told).toEqual([]);
+      const before = work.started.length;
+      const end = await pass(s, 'unclear');
+      expect(work.started.length).toBe(before);
+      expect(end).toMatchObject({ state: 'to_review', gate: 'review' });
+      expect(end.passes.map((p) => [p.n, p.points.length, p.ended])).toEqual([
+        [1, 2, 'correct'],
+        [2, 1, 'correct'],
+        [3, 1, 'correct'],
+        [4, 1, 'correct'],
+        [5, 1, 'stalled'],
+      ]);
+      expect(end.passes.at(-1)!.points).toEqual([
+        { kind: 'unclear', text: 'It reads on a phone', why: 'The table is cut.' },
+      ]);
+      expect(told).toEqual([s.id]);
+      // Her word opens the loop again, from its first pass (C6).
+      await call(s.cookie, `/v1/specs/${s.id}/decide`, { answer: 'change', comment: 'Shorter' });
+      expect((await s.read()).passes).toEqual([]);
+      const more = await pass(s, 'fail');
+      expect(more).toMatchObject({ state: 'in_progress', passes: [{ n: 1, ended: 'correct' }] });
+      expect((await pass(s, 'pass')).passes.at(-1)).toMatchObject({ n: 2, ended: 'done' });
+    });
+
+    it('a method that says zero sends nothing back; the loop says it reached its limit (070: C2)', async () => {
+      work.checks.corrections = 0;
+      const s = await delivered();
+      const before = work.started.length;
+      await s.verdict('fail');
+      await s.answer('[]');
+      expect(work.started.length).toBe(before);
+      expect(await s.read()).toMatchObject({
+        state: 'to_review',
+        passes: [{ n: 1, ended: 'limit' }],
+      });
+    });
+
+    it('red checks at the end of the loop are said, and start nothing more (070: C3)', async () => {
+      work.checks.corrections = 1;
+      const s = await delivered();
+      await s.verdict('fail');
+      await s.answer('[]');
+      await workEnded(deps, work.end((await s.read()).lastWork!.id, 50));
+      await checksFailed(deps, {
+        fullName: `me/${s.slug}`,
+        branch: s.branch,
+        failed: ['checks'],
+        retries: 1,
+      });
+      const before = work.started.length;
+      await s.verdict('fail');
+      await s.answer('[]');
+      expect(work.started.length).toBe(before);
+      expect(await s.read()).toMatchObject({
+        state: 'to_review',
+        failure: 'ci_red',
+        passes: [{ ended: 'correct' }, { ended: 'limit', points: [{}, { kind: 'tests' }] }],
+      });
+      expect(told).toEqual([s.id]);
     });
 
     it('a step that is off does not run, and the person is told at once when all are (C2)', async () => {
@@ -1616,7 +1716,12 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
         expect(await s.spec()).toMatchObject({ state: 'to_review', accepting: false });
         expect([s.told(), s.merged()]).toEqual([1, 0]);
       };
-      await waits(await built({ mark: 'unclear' }));
+      // A doubt goes back to the agent first (070), then the loop leaves it to her.
+      const doubt = await built({ mark: 'unclear' });
+      await doubt.finish();
+      expect(await doubt.spec()).toMatchObject({ state: 'in_progress' });
+      await doubt.finish();
+      await waits(doubt);
       await waits(await built({ found: null }));
       LEVELS.safety = LEVELS.look = 'warn';
       await waits(await built({ mark: 'fail' }));

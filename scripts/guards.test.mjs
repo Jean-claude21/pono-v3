@@ -48,6 +48,14 @@ describe('checkArchitecture', () => {
     expect(checkArchitecture(root)).toEqual([]);
   });
 
+  it('refuses the name of an agent in the engine (069, C1)', () => {
+    const named = (code) =>
+      checkArchitecture(repo(feature('work', { 'features/work/application.ts': code }))).join('\n');
+    expect(named(`export const a = 'claude';\n`)).toMatch(/names the agent "claude"/);
+    expect(named(`export const a = { codex: 'Codex' };\n`)).toMatch(/names the agent "codex"/);
+    expect(named(`// Codex offers only « no »\nexport const a = 1;\n`)).toBe('');
+  });
+
   it('refuses a deep import into another feature (C4)', () => {
     const root = repo({
       ...feature('specs'),

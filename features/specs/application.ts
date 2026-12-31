@@ -1,6 +1,21 @@
-import type { CodingAgent, CriterionVerdict, SpecStep, StepFinding } from '@pono/contracts';
+import {
+  FIRST_AGENT,
+  isIncluded,
+  type CodingAgent,
+  type CriterionVerdict,
+  type SpecPass,
+  type SpecStep,
+  type StepFinding,
+} from '@pono/contracts';
 import { findProject } from '@pono/projects';
-import { AppError, recordJournal, withAccount, withSystem, type Database } from '@pono/platform';
+import {
+  AppError,
+  createFollowers,
+  recordJournal,
+  withAccount,
+  withSystem,
+  type Database,
+} from '@pono/platform';
 import {
   catchUpPrompt,
   Decision,
@@ -30,6 +45,8 @@ import type {
   SpecsWork,
   SpecWork,
 } from './ports.ts';
+import { sentBack } from './domain-passes.ts';
+import { keepPass, passesOf } from './passes.ts';
 
 export interface SpecsDeps {
   db: Database;
@@ -83,10 +100,14 @@ type ProposedFrom =
   | 'production'
   | 'member'
   | 'loop'
+  | 'instruction'
   | 'goal'
   | 'issue'
   | 'bell'
   | 'check';
+
+/** What the person wrote themselves says how far Pono goes with its specs. */
+const HAS_LEVEL: readonly string[] = ['loop', 'instruction', 'goal', 'bell'];
 
 export interface Spec {
   id: string;
@@ -122,6 +143,8 @@ export interface Spec {
   verdict: SpecVerdict | null;
   /** The other checks of the last delivery (spec 050). */
   steps: SpecStep[];
+  /** The passes of the quality loop since the person's last word (spec 070). */
+  passes: SpecPass[];
   /** The review once on staging (spec 019). */
   review: SpecReview | null;
   proposedBy:
@@ -131,6 +154,7 @@ export interface Spec {
     | 'production'
     | 'member'
     | 'loop'
+    | 'instruction'
     | 'goal'
     | 'issue'
     | 'bell'
@@ -193,6 +217,7 @@ interface SpecRow {
     | 'production'
     | 'member'
     | 'loop'
+    | 'instruction'
     | 'goal'
     | 'issue'
     | 'bell'
@@ -319,7 +344,10 @@ async function toSpec(deps: SpecsDeps, row: SpecRow): Promise<Spec> {
   const works = await deps.work.works(row.id);
   const lastWork = works[0] ?? null;
   const verdict = await verdictOf(deps.db, row.id, works);
-  const ended = Boolean(lastWork && !['starting', 'running'].includes(lastWork.state));
+  const passes = await passesOf(deps.db, row.id);
+  const ended =
+    Boolean(lastWork && !['starting', 'running'].includes(lastWork.state)) &&
+    !sentBack(passes.at(-1), lastWork?.endedAt ?? null);
   return {
     id: row.id,
     projectSlug: row.slug,
@@ -347,6 +375,7 @@ async function toSpec(deps: SpecsDeps, row: SpecRow): Promise<Spec> {
         : null,
     verdict,
     steps: await stepsOf(deps.db, row.id, works),
+    passes,
     review: row.state === 'on_staging' ? await reviewOf(deps.db, row.id) : null,
     proposedBy: row.proposed_by,
     proposer: row.proposed_member ? ((await loginOf(deps.db, row.proposed_member)) ?? null) : null,
@@ -426,6 +455,10 @@ async function linkedAgent(
   return agent;
 }
 
+/** Who looks at a spec: told in memory, the page reads again (076). */
+const followers = createFollowers();
+export const followSpec = followers.follow;
+
 async function setState(
   db: Database,
   id: string,
@@ -439,6 +472,7 @@ async function setState(
       [id, patch.state ?? null, patch.failure ?? null, patch.prNumber ?? null, patch.prUrl ?? null],
     ),
   );
+  followers.moved(id);
 }
 
 async function journal(
@@ -457,6 +491,7 @@ async function journal(
       data: { spec: row.id, number: row.number, ...data },
     }),
   );
+  followers.moved(row.id);
 }
 
 /**
@@ -485,7 +520,7 @@ export async function proposeSpec(
     throw new AppError('autonomy_signal', 409);
   const agents = await agentsFor(deps, person.id, project.id);
   // A member never learns which agents the owner has: without any, the owner links one to say yes.
-  const agent = spec.agent ?? agents[0] ?? (source === 'member' ? 'claude' : undefined);
+  const agent = spec.agent ?? agents[0] ?? (source === 'member' ? FIRST_AGENT : undefined);
   if (!agent || (source !== 'member' && !agents.includes(agent)))
     throw new AppError('agent_not_connected', 409);
   const taken = await withSystem(deps.db, async (c) => {
@@ -543,9 +578,7 @@ export async function proposeSpec(
         own ? source : 'person',
         spec.independent,
         member ?? null,
-        source === 'loop' || source === 'goal' || source === 'bell'
-          ? (loopLevel ?? 'propose')
-          : null,
+        HAS_LEVEL.includes(source) ? (loopLevel ?? 'propose') : null,
       ],
     );
     const specId = inserted.rows[0]!.id;
@@ -1250,7 +1283,7 @@ const allowedAgents = (
   agent: AgentLimit['agent'],
 ): AgentLimit[] =>
   // The included agent's trial never takes over from the person's own agent (spec 064).
-  limits.filter((l) => l.agent === agent || (rules.fallback && l.agent !== 'opencode'));
+  limits.filter((l) => l.agent === agent || (rules.fallback && !isIncluded(l.agent)));
 
 /**
  * When a stopped spec may go on, from `at`: at once for one the person launched or decided on; in a
@@ -1270,7 +1303,7 @@ const levelFor = (
   rules: Pick<Rules, 'level' | 'production'>,
   row: Pick<SpecRow, 'proposed_by' | 'loop_level'>,
 ) =>
-  row.proposed_by === 'loop' || row.proposed_by === 'goal' || row.proposed_by === 'bell'
+  HAS_LEVEL.includes(row.proposed_by)
     ? row.loop_level
     : row.proposed_by === 'production'
       ? (rules.production ?? 'propose')
@@ -1629,6 +1662,7 @@ async function verifySpec(deps: SpecsDeps, row: SpecRow, login: string): Promise
         slug: row.slug,
         specId: row.id,
         criteria: row.criteria,
+        asked: row.request,
         fallback: (await rulesOf(deps, row.project_id)).fallback,
       },
     )
@@ -1641,6 +1675,7 @@ async function verifySpec(deps: SpecsDeps, row: SpecRow, login: string): Promise
       started.workId,
     ]),
   );
+  followers.moved(row.id);
   return 'running';
 }
 
@@ -1758,15 +1793,21 @@ async function nextCheck(deps: SpecsDeps, id: string): Promise<void> {
 
 /**
  * Every check answered (spec 050). What failed at a step that blocks goes back to the agent, all at
- * once, as many times as the method allows; then, or when nothing failed, the person decides.
+ * once, while it gets better and as many times as the method allows (spec 070); then, or when
+ * nothing failed, the person decides.
  */
 async function settleChecks(deps: SpecsDeps, row: SpecRow): Promise<void> {
   const levels = (await deps.steps?.levels(row.project_id)) ?? {};
   const works = await deps.work.works(row.id);
   const verdict = levels[LOOK] === 'block' ? await verdictOf(deps.db, row.id, works) : null;
+  // A doubt goes back too (spec 070): the agent makes it visible, or corrects it.
   const criteria = (verdict?.state === 'done' ? verdict.items : [])
-    .filter((item) => item.verdict === 'fail')
-    .map((item) => ({ text: row.criteria[item.criterion - 1] ?? '', reason: item.reason }));
+    .filter((item) => item.verdict !== 'pass')
+    .map((item) => ({
+      text: row.criteria[item.criterion - 1] ?? '',
+      reason: item.reason,
+      unclear: item.verdict === 'unclear',
+    }));
   const ran = (await stepsOf(deps.db, row.id, works)).filter(
     (s) => s.state === 'done' && levels[s.id] === 'block',
   );
@@ -1775,12 +1816,26 @@ async function settleChecks(deps: SpecsDeps, row: SpecRow): Promise<void> {
     ...(criteria.length ? [LOOK] : []),
     ...ran.filter((s) => s.findings.some((f) => f.severity === 'high')).map((s) => s.id),
   ];
-  if (failed.length && deps.steps) {
+  const judged = verdict?.state === 'done' || ran.length > 0;
+  if (deps.steps && judged) {
     const retries =
       row.ci_red?.retries ??
       (await deps.work.corrections?.(row.project_id, row.branch).catch(() => undefined)) ??
       CORRECTIONS;
-    if (row.ci_retries < retries) {
+    const next = await keepPass(deps.db, row, {
+      n: row.ci_retries + 1,
+      limit: retries,
+      points: [
+        ...criteria.map((c) => ({
+          kind: c.unclear ? ('unclear' as const) : ('criterion' as const),
+          text: c.text,
+          why: c.reason,
+        })),
+        ...findings.map((f) => ({ kind: 'finding' as const, text: f.title, why: f.why })),
+        ...(row.ci_red ? [redPoint(row.ci_red.failed)] : []),
+      ],
+    });
+    if (next === 'correct' && failed.length) {
       const prompt = deps.steps.correction({
         checks: row.ci_red?.failed ?? null,
         criteria,
@@ -1789,7 +1844,13 @@ async function settleChecks(deps: SpecsDeps, row: SpecRow): Promise<void> {
       });
       return correct(deps, row, { prompt, retries, red: row.ci_red, steps: failed });
     }
-    await journal(deps.db, row, 'pono', 'spec.checks_failed', { steps: failed });
+    if (failed.length)
+      await journal(deps.db, row, 'pono', 'spec.checks_failed', { steps: failed, ended: next });
+    // Nothing more is tried, for any of what was found: the red checks alone do not start it again.
+    if (row.ci_red && failed.length) {
+      await stayRed(deps, row);
+      return waiting(deps, row);
+    }
   }
   if (row.ci_red) await ciRed(deps, row, row.ci_red);
   // Sent back by its red checks, the spec waits for nobody yet.
@@ -1797,7 +1858,7 @@ async function settleChecks(deps: SpecsDeps, row: SpecRow): Promise<void> {
 }
 
 /** When the branch's method cannot be read. */
-const CORRECTIONS = 2;
+const CORRECTIONS = 5;
 
 /** A check's session answered (spec 050): what it found is kept, then the next check runs. */
 export async function stepAnswered(
@@ -1907,17 +1968,30 @@ async function ciRed(
     );
     return;
   }
-  if (row.ci_retries >= red.retries) {
-    await withSystem(deps.db, (c) =>
-      c.query(
-        "update specs set ci_red = null, failure = 'ci_red', updated_at = now() where id = $1",
-        [row.id],
-      ),
-    );
-    await journal(deps.db, row, 'pono', 'spec.ci_red', { retries: row.ci_retries });
-    return;
-  }
+  const next = await keepPass(deps.db, row, {
+    n: row.ci_retries + 1,
+    limit: red.retries,
+    points: [redPoint(red.failed)],
+  });
+  if (next !== 'correct') return stayRed(deps, row);
   await correct(deps, row, { prompt: ciPrompt(red.failed), retries: red.retries, red, steps: [] });
+}
+
+const redPoint = (failed: readonly string[]) => ({
+  kind: 'tests' as const,
+  text: failed.join(', '),
+  why: '',
+});
+
+/** The code host's checks are still red and nothing more is tried: the spec says it. */
+async function stayRed(deps: SpecsDeps, row: SpecRow): Promise<void> {
+  await withSystem(deps.db, (c) =>
+    c.query(
+      "update specs set ci_red = null, failure = 'ci_red', updated_at = now() where id = $1",
+      [row.id],
+    ),
+  );
+  await journal(deps.db, row, 'pono', 'spec.ci_red', { retries: row.ci_retries });
 }
 
 /** The agent goes on, on the same branch, with what the checks found. Counted: never without end. */

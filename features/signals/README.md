@@ -15,3 +15,6 @@ What breaks in the application online, and the repair it becomes (spec 028, D-05
   after it was last met.
 - Repeats are counted in memory and written once an hour; `look` opens the live sites at the hour and
   writes nothing when they answer. Nothing polls.
+- **Packages** (spec 075, `packages.ts`): once a day per live site, its `package-lock.json` against the public
+  alerts. A grave flaw is a signal of its own; light flaws, old and abandoned packages are one `old` signal a
+  month, which holds nothing back. What could not be read is never said up to date.

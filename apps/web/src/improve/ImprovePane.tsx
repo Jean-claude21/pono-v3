@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type Ref } from 'react';
 import { MEASURE_PERIODS, type GoalsResponse } from '@pono/contracts';
 import { getLocale } from '@/paraglide/runtime.js';
 import * as m from '@/paraglide/messages.js';
+import { Fold } from '@/shell/Fold.tsx';
 import type { Releases } from '@/releases/useReleases.ts';
 import { figure } from './figures.ts';
 import { Goals } from './Goals.tsx';
@@ -10,29 +11,15 @@ import { Measures } from './Measures.tsx';
 
 export const FIGURES = 'figures';
 
-/** Once online: what to reach, what to watch, and the figures both read (spec 054). */
-export function ImprovePane({
-  slug,
-  on,
-  view,
-  onView,
-  releases,
-}: Readonly<{
-  slug: string;
-  /** Somebody looks at it now: the figures are read only then. */
-  on: boolean;
-  view: string | undefined;
-  onView: (view: string | undefined) => void;
-  releases: Releases;
-}>) {
-  const { read, signals, failed } = releases;
-  const back = useRef<HTMLButtonElement>(null);
-  const detail = view === FIGURES;
-  const opened = useRef(false);
-  useEffect(() => {
-    if (detail && opened.current) back.current?.focus();
-  }, [detail]);
-  const [goals, setGoals] = useState<GoalsResponse | null>(null);
+export interface GoalsRead {
+  read: GoalsResponse | null;
+  lost: boolean;
+  load: () => Promise<void>;
+}
+
+/** The goals and the figures of an application online, read while somebody looks at them. */
+export function useGoals(slug: string, on: boolean, { signals }: Releases): GoalsRead {
+  const [read, setRead] = useState<GoalsResponse | null>(null);
   const [lost, setLost] = useState(false);
   const live = signals?.live ?? false;
   const load = useCallback(async () => {
@@ -40,12 +27,22 @@ export function ImprovePane({
       credentials: 'same-origin',
     }).catch(() => null);
     setLost(!response?.ok);
-    if (response?.ok) setGoals((await response.json()) as GoalsResponse);
+    if (response?.ok) setRead((await response.json()) as GoalsResponse);
   }, [slug]);
   useEffect(() => {
     if (on && live) void load();
   }, [on, live, load, signals]);
+  return { read, lost, load };
+}
 
+/** Once online: what to reach and what to watch (spec 054). */
+export function GoalWork({
+  slug,
+  on,
+  goals,
+  releases,
+}: Readonly<{ slug: string; on: boolean; goals: GoalsRead; releases: Releases }>) {
+  const { read, signals, failed } = releases;
   if (read && (!read.hosting || (signals && !signals.live))) return <Offline slug={slug} />;
   if (!signals)
     return (
@@ -53,31 +50,30 @@ export function ImprovePane({
         {failed ? m.error_network() : m.tools_loading()}
       </p>
     );
-  if (detail)
-    return (
-      <>
-        <button ref={back} type="button" className="lnk imp-back" onClick={() => onView(undefined)}>
-          {m.improve_back()}
-        </button>
-        <Measures slug={slug} watching={on} moved={signals} />
-      </>
-    );
   return (
-    <div className="g-main">
-      <div className="stack">
-        <Goals slug={slug} read={goals} failed={lost} load={load} />
-      </div>
-      <div className="stack">
-        <Loops slug={slug} watching={on} moved={signals} />
-        <Figures
-          read={goals}
-          onDetail={() => {
-            opened.current = true;
-            onView(FIGURES);
-          }}
-        />
-      </div>
-    </div>
+    <>
+      <Goals slug={slug} read={goals.read} failed={goals.lost} load={goals.load} />
+      <Loops slug={slug} watching={on} moved={signals} />
+    </>
+  );
+}
+
+/** The figures in full: their tables, the pages read, one more figure. */
+export function FiguresDetail({
+  slug,
+  on,
+  releases,
+  onBack,
+}: Readonly<{ slug: string; on: boolean; releases: Releases; onBack: () => void }>) {
+  const back = useRef<HTMLButtonElement>(null);
+  useEffect(() => back.current?.focus(), []);
+  return (
+    <>
+      <button ref={back} type="button" className="lnk imp-back" onClick={onBack}>
+        {m.improve_back()}
+      </button>
+      {releases.signals ? <Measures slug={slug} watching={on} moved={releases.signals} /> : null}
+    </>
   );
 }
 
@@ -90,7 +86,7 @@ function Offline({ slug }: Readonly<{ slug: string }>) {
       <div className="box-b stack">
         <p className="msg">{m.improve_offline()}</p>
         <div className="acts">
-          <a className="btn pri" href={`/projects/${slug}?tab=publish`}>
+          <a className="btn pri" href={`/projects/${slug}?tab=app`}>
             {m.goals_go_live()}
           </a>
         </div>
@@ -106,10 +102,15 @@ const SOURCE = {
 } as const;
 
 /** The figures in one glance; the tables, the pages read and one more figure are in the detail. */
-function Figures({
+export function Figures({
+  ref,
   read,
   onDetail,
-}: Readonly<{ read: GoalsResponse | null; onDetail: () => void }>) {
+}: Readonly<{
+  ref: Ref<HTMLButtonElement>;
+  read: GoalsResponse | null;
+  onDetail: () => void;
+}>) {
   const lang = getLocale();
   const days = MEASURE_PERIODS[0];
   return (
@@ -117,9 +118,10 @@ function Figures({
       <header className="box-h">
         <h2 id="figures-h">{m.improve_figures()}</h2>
         <span className="sp" />
-        <button type="button" className="btn ghost" onClick={onDetail}>
+        <button ref={ref} type="button" className="btn ghost" onClick={onDetail}>
           {m.improve_detail()}
         </button>
+        <Fold id="goal.figures" title={m.improve_figures()} />
       </header>
       {read?.measures.length ? (
         <ul className="ll">

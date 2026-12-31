@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { createFileRoute, notFound, useRouter } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequestHeader } from '@tanstack/react-start/server';
+import { Icon } from '@pono/design';
 import type {
   ProjectSheetResponse,
   SandboxResponse,
@@ -18,7 +19,8 @@ import { DeleteCard } from '@/projects/DeleteCard.tsx';
 import { FailedCard } from '@/projects/FailedCard.tsx';
 import { HandoverCard } from '@/projects/HandoverCard.tsx';
 import { STATE_LABEL, stateClass } from '@/projects/labels.ts';
-import { Overview } from '@/projects/Overview.tsx';
+import { AppImages } from '@/projects/AppImages.tsx';
+import { GoalPane, specShown } from '@/projects/GoalPane.tsx';
 import { OwnsCard } from '@/projects/OwnsCard.tsx';
 import { PhotosCard } from '@/projects/PhotosCard.tsx';
 import { IncludedCard } from '@/included/IncludedAgent.tsx';
@@ -26,21 +28,23 @@ import { AgentSignIn } from '@/projects/AgentSignIn.tsx';
 import { SandboxCard } from '@/projects/SandboxCard.tsx';
 import { SecretsCard } from '@/projects/SecretsCard.tsx';
 import { StepsCard } from '@/projects/StepsCard.tsx';
-import { FIGURES, ImprovePane } from '@/improve/ImprovePane.tsx';
 import { PlanPane } from '@/roadmap/PlanPane.tsx';
 import { PublishPane } from '@/releases/PublishPane.tsx';
 import { useReleases } from '@/releases/useReleases.ts';
 import { useRoadmap } from '@/roadmap/useRoadmap.ts';
+import { TAB_ICON, TAB_LABEL } from '@/shell/Palette.tsx';
+import { anchorOf, FACTORY_VIEW, isRoad, placeOf, PROJECT_VIEW, TABS } from '@/shell/places.ts';
 import { Shell } from '@/shell/Shell.tsx';
 import { Pane, pageSearch, tabOf, Views, type PageTab } from '@/shell/Tabs.tsx';
 import { usePageSearch } from '@/shell/usePageSearch.ts';
 import { needsPerson } from '@/specs/labels.ts';
 import type { RequestDraft } from '@/specs/RequestBox.tsx';
-import { isBoard, SpecsPane } from '@/specs/SpecsPane.tsx';
+import { isBoard, SpecsPane, WorkViews } from '@/specs/SpecsPane.tsx';
 import { ProjectSkills } from '@/skills/ProjectSkills.tsx';
 import { ProjectMap } from '@/tools/ProjectMap.tsx';
 import { ProjectTools } from '@/tools/ProjectTools.tsx';
 import { WakeUps } from '@/tools/WakeUps.tsx';
+import { useWork } from '@/works/useWork.ts';
 
 const loadSheet = createServerFn({ method: 'GET' })
   .validator((slug: string) => slug)
@@ -112,39 +116,33 @@ export const Route = createFileRoute('/projects/$slug')({
   component: ProjectSheet,
 });
 
-/** Addresses written in chats and e-mails before the tabs (spec 038b). */
-const ANCHOR: Record<string, { tab: string; view?: string }> = {
-  '#secrets': { tab: 'tools', view: 'secrets' },
-  '#photos': { tab: 'tools', view: 'photos' },
-  '#skills': { tab: 'tools', view: 'skills' },
-  '#tools': { tab: 'tools', view: 'tools' },
-  // Moved out of « Publish » (spec 054).
-  '#goals': { tab: 'improve' },
-  '#loops': { tab: 'improve' },
-  '#measures': { tab: 'improve', view: FIGURES },
-  // Moved out of the settings (spec 056).
-  '#checks': { tab: 'factory' },
-};
-
 function ProjectSheet() {
   const { viewer } = Route.useRouteContext();
-  const { project, steps, sandbox, works, specs } = Route.useLoaderData();
+  const { project, objective, aim, steps, sandbox, works, specs } = Route.useLoaderData();
   const at = usePageSearch(Route.useSearch());
   const router = useRouter();
   const ready = project.state === 'ready';
   const slug = project.slug;
   const read = useRoadmap(slug, ready);
-  const releases = useReleases(slug, ready, at.tab === 'publish' || at.tab === 'improve');
+  const now = placeOf(at);
+  const releases = useReleases(
+    slug,
+    ready,
+    !now.tab || now.tab === 'goal' || now.tab === 'app' || (now.tab === 'work' && isRoad(now.view)),
+  );
+  const shown = specShown(specs?.specs ?? []);
+  const detail = useWork(shown?.lastWork?.id ?? null);
   const [draft, setDraft] = useState<RequestDraft>({ text: '', agent: null, sent: [] });
   // Choosing an e-mail account changes the application's keys: their list is read again.
   const [keysRead, setKeysRead] = useState(0);
   // Taking the databases changes the account the project uses.
   const [toolsRead, setToolsRead] = useState(0);
   useEffect(() => {
-    const target = ANCHOR[window.location.hash];
-    if (ready && target) at.go(target, true);
-    else if (ready && at.tab === 'plan' && at.view === 'board')
-      at.go({ tab: 'specs', view: 'board' }, true);
+    if (!ready) return;
+    const target = anchorOf(window.location.hash) ?? now;
+    // An address of before leads to its place now, and the bar shows the new one (071).
+    if (target.tab !== at.tab || target.view !== at.view)
+      at.go(target, true, window.location.hash.slice(1));
     // Once, on arrival: the anchor is an address, not a state.
   }, []);
 
@@ -163,6 +161,8 @@ function ProjectSheet() {
     current: '/projects',
     viewer,
     crumb: { label: m.nav_projects(), href: '/projects' },
+    slug,
+    head: true,
     state: (
       <span className={stateClass(project.state)}>
         <i aria-hidden="true" />
@@ -185,24 +185,19 @@ function ProjectSheet() {
       </Shell>
     );
 
-  const items: PageTab[] = [
-    { key: 'overview', label: m.tab_overview() },
-    { key: 'plan', label: m.tab_plan() },
-    {
-      key: 'specs',
-      label: m.specs_title(),
-      count: specs?.specs.filter(needsPerson).length ?? 0,
-      todo: true,
-    },
-    { key: 'publish', label: m.tab_publish() },
-    { key: 'improve', label: m.tab_improve() },
-    { key: 'factory', label: m.tab_factory() },
-    { key: 'tools', label: m.tab_tools() },
-    { key: 'settings', label: m.tab_settings() },
-  ];
-  const tab = tabOf(at.tab, items);
-  const setView = (view: string) => at.go({ tab, view }, true);
-  const board = tab === 'specs' && isBoard(at.view);
+  const items: PageTab[] = TABS.map((key) => ({
+    key,
+    label: TAB_LABEL[key](),
+    icon: TAB_ICON[key],
+    ...(key === 'work' ? { count: specs?.specs.filter(needsPerson).length ?? 0, todo: true } : {}),
+  }));
+  const tab = tabOf(now.tab, items);
+  const view = now.view;
+  const setView = (next: string) => at.go({ tab, view: next }, true);
+  const road = tab === 'work' && isRoad(view);
+  const board = tab === 'work' && isBoard(view);
+  const online = releases.live?.address ?? releases.read?.address ?? null;
+  const factory = tab === 'settings' && view !== undefined && view !== PROJECT_VIEW;
   const tools: PageTab[] = [
     { key: 'tools', label: m.connections_tools() },
     { key: 'wakes', label: m.wakes_title() },
@@ -212,7 +207,7 @@ function ProjectSheet() {
     { key: 'photos', label: m.photos_title() },
     { key: 'secrets', label: m.tools_keys() },
   ];
-  const tool = tabOf(tab === 'tools' ? at.view : undefined, tools);
+  const tool = tabOf(tab === 'tools' ? view : undefined, tools);
   const unavailable = <p className="box pg-empty">{m.error_network()}</p>;
 
   return (
@@ -220,42 +215,51 @@ function ProjectSheet() {
       {...frame}
       tabs={{ items, current: tab, onSelect: (key) => at.go({ tab: key }) }}
       full={board && specs !== null}
+      actions={
+        online ? (
+          <a className="btn" href={online} target="_blank" rel="noreferrer">
+            <Icon name="i-eye" />
+            {m.app_see()}
+          </a>
+        ) : undefined
+      }
     >
-      <Pane on={tab === 'overview'}>
+      <Pane on={tab === 'goal'}>
         {specs ? (
-          <Overview
+          <GoalPane
             project={project}
+            told={Boolean(objective)}
+            aim={aim}
             list={specs}
             read={read}
             draft={draft}
             onDraft={setDraft}
             test={releases.read?.address ?? null}
-            live={releases.live}
+            releases={releases}
+            shown={shown}
+            detail={detail}
+            on={tab === 'goal'}
+            view={tab === 'goal' ? view : undefined}
+            onView={(next) => at.go({ tab, ...(next ? { view: next } : {}) })}
           />
         ) : (
           unavailable
         )}
       </Pane>
-      <Pane on={tab === 'plan'}>
-        <PlanPane
-          slug={slug}
-          read={read}
-          view={tab === 'plan' ? at.view : undefined}
-          onView={(view) =>
-            // One board per project: the plan's joins the specs (spec 053).
-            view === 'board' ? at.go({ tab: 'specs', view }) : setView(view)
-          }
-        />
-      </Pane>
-      <Pane on={tab === 'specs'}>
-        {specs ? (
+      <Pane on={tab === 'work'}>
+        {road ? (
+          <>
+            <WorkViews view={view} onView={setView} />
+            <PlanPane slug={slug} read={read} view={view} releases={releases} onView={setView} />
+          </>
+        ) : specs ? (
           <SpecsPane
             project={project}
             read={read}
             on={board}
             list={specs}
             works={works}
-            view={tab === 'specs' ? at.view : undefined}
+            view={tab === 'work' ? view : undefined}
             onView={setView}
             draft={draft}
             onDraft={setDraft}
@@ -264,27 +268,14 @@ function ProjectSheet() {
           unavailable
         )}
       </Pane>
-      <Pane on={tab === 'publish'}>
+      <Pane on={tab === 'app'}>
+        <AppImages
+          project={project}
+          shown={shown}
+          detail={detail}
+          test={releases.read?.address ?? null}
+        />
         <PublishPane slug={slug} name={project.name} releases={releases} />
-      </Pane>
-      <Pane on={tab === 'improve'}>
-        <ImprovePane
-          slug={slug}
-          on={tab === 'improve'}
-          view={tab === 'improve' ? at.view : undefined}
-          onView={(view) => at.go({ tab, ...(view ? { view } : {}) })}
-          releases={releases}
-        />
-      </Pane>
-      <Pane on={tab === 'factory'}>
-        <FactoryPane
-          slug={slug}
-          on={tab === 'factory'}
-          station={tab === 'factory' ? at.view : undefined}
-          onStation={(view) => at.go({ tab, ...(view ? { view } : {}) }, true)}
-          agents={specs?.agents ?? []}
-          onAgents={() => void router.invalidate()}
-        />
       </Pane>
       <Pane on={tab === 'tools'}>
         <Views label={m.tab_tools()} items={tools} current={tool} onSelect={setView} />
@@ -324,22 +315,43 @@ function ProjectSheet() {
         </Pane>
       </Pane>
       <Pane on={tab === 'settings'}>
-        <div className="g-main">
-          <div className="stack">
-            <PeopleCard slug={slug} />
-            <AutonomyCard slug={slug} on={tab === 'settings'} />
-            <HandoverCard
-              slug={slug}
-              name={project.name}
-              onTaken={() => setToolsRead((n) => n + 1)}
-            />
+        <Views
+          label={m.tab_settings()}
+          items={[
+            { key: PROJECT_VIEW, label: m.settings_project() },
+            { key: FACTORY_VIEW, label: m.factory_yours() },
+          ]}
+          current={factory ? FACTORY_VIEW : PROJECT_VIEW}
+          onSelect={setView}
+        />
+        <Pane on={factory}>
+          <FactoryPane
+            slug={slug}
+            on={factory}
+            station={factory && view !== FACTORY_VIEW ? view : undefined}
+            onStation={(next) => setView(next ?? FACTORY_VIEW)}
+            agents={specs?.agents ?? []}
+            onAgents={() => void router.invalidate()}
+          />
+        </Pane>
+        <Pane on={!factory}>
+          <div className="g-main">
+            <div className="stack">
+              <PeopleCard slug={slug} />
+              <AutonomyCard slug={slug} on={tab === 'settings' && !factory} />
+              <HandoverCard
+                slug={slug}
+                name={project.name}
+                onTaken={() => setToolsRead((n) => n + 1)}
+              />
+            </div>
+            <div className="stack">
+              <StepsCard project={project} steps={steps} />
+              <HelpCard slug={slug} />
+              {remove}
+            </div>
           </div>
-          <div className="stack">
-            <StepsCard project={project} steps={steps} />
-            <HelpCard slug={slug} />
-            {remove}
-          </div>
-        </div>
+        </Pane>
       </Pane>
     </Shell>
   );

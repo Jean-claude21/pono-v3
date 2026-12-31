@@ -1,0 +1,203 @@
+# An objective sheet of Pono (spec 072). Data only: adding one is adding a file here.
+version: 1
+id: internal
+label: { fr: 'Un outil pour l’équipe', en: 'A tool for the team' }
+build: { fr: 'Un outil interne pour ton équipe', en: 'An internal tool for your team' }
+words:
+  fr:
+    [
+      'interne',
+      'equipe',
+      'stock',
+      'suivi',
+      'gestion',
+      'gerer',
+      'tableur',
+      'excel',
+      'crm',
+      'facture',
+      'employes',
+      'tableau de bord',
+      'planning',
+    ]
+  en:
+    [
+      'internal',
+      'team',
+      'stock',
+      'tracking',
+      'manage',
+      'spreadsheet',
+      'excel',
+      'crm',
+      'invoice',
+      'employees',
+      'dashboard',
+      'planning',
+    ]
+method: internal
+questions:
+  - id: audience
+    ask: { fr: 'Qui s’en sert ?', en: 'Who uses it?' }
+    why:
+      {
+        fr: 'Un seul rôle rend la première version plus simple.',
+        en: 'A single role makes the first version simpler.',
+      }
+    options:
+      - label:
+          {
+            fr: 'Toute l’équipe, avec les mêmes droits',
+            en: 'The whole team, with the same rights',
+          }
+      - label: { fr: 'Une équipe et un responsable', en: 'A team and a manager' }
+        criteria:
+          - {
+              fr: 'Ce qui est réservé au responsable est refusé aux autres par le serveur',
+              en: 'What is kept for the manager is refused to others by the server',
+            }
+  - id: scope
+    ask: { fr: 'Où est ce travail aujourd’hui ?', en: 'Where is this work today?' }
+    why:
+      {
+        fr: 'Reprendre l’existant évite de tout ressaisir.',
+        en: 'Taking over what exists avoids typing it all again.',
+      }
+    options:
+      - label: { fr: 'Dans un tableur', en: 'In a spreadsheet' }
+        criteria:
+          - {
+              fr: 'Un fichier du tableur s’importe, et les lignes refusées sont dites',
+              en: 'A file of the spreadsheet is imported, and the rows refused are told',
+            }
+      - label: { fr: 'Sur papier ou dans les messages', en: 'On paper or in messages' }
+      - label: { fr: 'Dans un autre outil', en: 'In another tool' }
+  - id: success
+    ask: { fr: 'Qu’est-ce qui te dira que ça marche ?', en: 'What will tell you that it works?' }
+    why:
+      {
+        fr: 'Un outil interne sert quand on s’en sert.',
+        en: 'An internal tool is useful when it is used.',
+      }
+    options:
+      - label: { fr: 'L’équipe s’en sert vraiment', en: 'The team really uses it' }
+        goal: use
+      - label: { fr: 'De bons retours, peu de problèmes', en: 'Good feedback, few problems' }
+        goal: feedback
+      - label: { fr: 'Aucune panne', en: 'No failure' }
+        goal: fault
+goals:
+  - id: use
+    kind: figure
+    measure: app:active_people
+    name: { fr: 'Personnes qui s’en servent', en: 'People who use it' }
+    better: up
+    unit: count
+    target: 5
+    days: 7
+    guards: [no-fault, few-problems]
+  - id: feedback
+    kind: feedback
+    measure: app:problems
+    name: { fr: 'Problèmes signalés par les gens', en: 'Problems people report' }
+    better: down
+    unit: count
+    target: 0
+    days: 30
+    guards: [no-fault]
+  - id: fault
+    kind: fault
+    measure: pono:faults
+    name: { fr: 'Pannes de l’application', en: 'Failures of the application' }
+    better: down
+    unit: count
+    target: 0
+    days: 30
+    guards: [few-problems]
+guards:
+  - id: no-fault
+    measure: pono:faults
+    test: above
+    value: 0
+    says:
+      {
+        fr: 'Aucune nouvelle panne sur l’application en ligne',
+        en: 'No new failure in the application online',
+      }
+  - id: few-problems
+    measure: app:problems
+    test: above
+    value: 2
+    says:
+      {
+        fr: 'Pas plus de 2 problèmes signalés sur la période',
+        en: 'No more than 2 problems reported over the period',
+      }
+hints: [app:entries]
+counts:
+  - key: active_people
+    name: { fr: 'Personnes qui s’en servent', en: 'People who use it' }
+    unit: count
+    better: up
+    how:
+      {
+        fr: 'Les personnes de l’équipe qui ont ajouté ou changé quelque chose dans la période.',
+        en: 'People of the team who added or changed something over the period.',
+      }
+  - key: entries
+    name: { fr: 'Éléments ajoutés ou changés', en: 'Items added or changed' }
+    unit: count
+    better: up
+    how:
+      {
+        fr: 'Le total des ajouts et des changements de la période.',
+        en: 'The total of what was added and changed over the period.',
+      }
+  - key: problems
+    name: { fr: 'Problèmes signalés', en: 'Problems reported' }
+    unit: count
+    better: down
+    how:
+      {
+        fr: 'Les messages envoyés par « Donner mon avis » où la personne a choisi « un problème ». La fonctionnalité prête « feedback » le fait.',
+        en: 'Messages sent through “Give feedback” where the person chose “a problem”. The ready feature “feedback” does it.',
+      }
+tools:
+  - id: hosting
+    category: hosting
+    for: { fr: 'Mettre en ligne', en: 'Go online' }
+    when: { fr: 'Avant la première mise en ligne.', en: 'Before it first goes online.' }
+    always: true
+  - id: email
+    category: email
+    for: { fr: 'Envoyer les e-mails', en: 'Send e-mails' }
+    when:
+      {
+        fr: 'Avant la mise en ligne, pour inviter l’équipe.',
+        en: 'Before it goes online, to invite the team.',
+      }
+    always: true
+rhythm:
+  days: 30
+  tries: 6
+  least: { measure: app:entries, value: 20 }
+criteria:
+  - {
+      fr: 'Le geste le plus courant se fait en moins de 30 secondes',
+      en: 'The most common gesture takes less than 30 seconds',
+    }
+  - {
+      fr: 'Chaque changement dit qui l’a fait et quand',
+      en: 'Every change says who made it and when',
+    }
+  - { fr: 'Personne d’extérieur à l’équipe n’entre', en: 'Nobody from outside the team gets in' }
+  - { fr: 'Tout se lit et s’utilise sur téléphone', en: 'Everything reads and works on a phone' }
+  - {
+      fr: 'Tout s’utilise au clavier et se lit bien',
+      en: 'Everything works with a keyboard and reads well',
+    }
+levers:
+  - { fr: 'Le nombre de gestes du travail courant', en: 'The number of gestures of everyday work' }
+  - { fr: 'Ce qui s’ouvre en premier', en: 'What opens first' }
+  - { fr: 'La recherche et les filtres', en: 'Search and filters' }
+  - { fr: 'Les rappels', en: 'The reminders' }

@@ -1,9 +1,11 @@
 import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react';
+import { Icon, type IconName } from '@pono/design';
 import * as m from '@/paraglide/messages.js';
 
 export interface PageTab {
   key: string;
   label: string;
+  icon?: IconName;
   count?: number;
   /** The count is what waits for the person. */
   todo?: boolean;
@@ -54,6 +56,7 @@ export function PageTabs({ items, current, onSelect }: Readonly<PageTabsProps>) 
           aria-current={item.key === current ? 'page' : undefined}
           onClick={(event) => select(event, item.key)}
         >
+          {item.icon ? <Icon name={item.icon} /> : null}
           {item.label}
           {item.count ? (
             <span className={item.todo ? 'pt-n todo' : 'pt-n'}>{item.count}</span>

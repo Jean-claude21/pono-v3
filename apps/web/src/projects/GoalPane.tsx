@@ -1,27 +1,33 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { BRANDS, Icon } from '@pono/design';
 import type {
   LiveReleasesResponse,
   ProjectSummary,
   SecretsResponse,
-  ShotsResponse,
   SpecListResponse,
+  WorkDetailResponse,
 } from '@pono/contracts';
 import { longDay } from '@/board/labels.ts';
-import { ProjectShot, type LatestShot } from '@/inbox/ProjectShot.tsx';
+import { GoalLoop, Guards, runningGoal, TryChoice } from '@/improve/GoalLoop.tsx';
+import { GoalHead } from '@/improve/GoalHead.tsx';
+import { FIGURES, Figures, FiguresDetail, GoalWork, useGoals } from '@/improve/ImprovePane.tsx';
+import { InstructionList } from '@/instructions/InstructionList.tsx';
+import { SayBar } from '@/instructions/SayBar.tsx';
+import { useInstructions } from '@/instructions/useInstructions.ts';
 import { keyName } from '@/inbox/waiting.ts';
 import * as m from '@/paraglide/messages.js';
+import { getLocale } from '@/paraglide/runtime.js';
+import type { Releases } from '@/releases/useReleases.ts';
+import { Fold } from '@/shell/Fold.tsx';
+import { StyleCard } from '@/start/StyleCard.tsx';
 import { stepsOf, type StepKey } from './steps.ts';
 import { RoadmapCard } from '@/roadmap/RoadmapCard.tsx';
 import type { RoadmapRead } from '@/roadmap/useRoadmap.ts';
 import { Score } from '@/specs/Criteria.tsx';
 import { gateNote, needsPerson, SPEC_STATE_LABEL, specStateClass } from '@/specs/labels.ts';
 import { RequestBox, type RequestDraft } from '@/specs/RequestBox.tsx';
-import { usePreview } from '@/specs/usePreview.ts';
 import { FeedLine, linesOf } from '@/works/Feed.tsx';
 import { isLive, WORK_STATE_LABEL, workStateClass, type WorkState } from '@/works/labels.ts';
-import { Shots } from '@/works/Shots.tsx';
-import { shotsOf, useWork } from '@/works/useWork.ts';
 
 type Spec = SpecListResponse['specs'][number];
 
@@ -55,24 +61,6 @@ function useAsked(slug: string, moved: number): string[] {
     };
   }, [slug, moved]);
   return names;
-}
-
-/** The project's latest image, when the work followed has none of its own. */
-function useLatestShot(slug: string): LatestShot | undefined {
-  const [shot, setShot] = useState<LatestShot>();
-  useEffect(() => {
-    let alive = true;
-    fetch('/v1/me/shots', { credentials: 'same-origin' })
-      .then((r) => (r.ok ? (r.json() as Promise<ShotsResponse>) : null))
-      .catch(() => null)
-      .then((read) => {
-        if (alive) setShot(read?.shots.find((s) => s.slug === slug));
-      });
-    return () => {
-      alive = false;
-    };
-  }, [slug]);
-  return shot;
 }
 
 /** From the idea to the application its visitors use: where the project is (specs 038b, 054). */
@@ -165,35 +153,56 @@ function Steps({
   );
 }
 
-/** Where the project is, the application in images, and the one thing to do now (spec 038b). */
-export function Overview({
+/**
+ * What the project aims at, where it stands, and the one thing to do now (specs 038b, 054, 071).
+ * Without a goal it is never empty: the steps, and the sentence that sets one.
+ */
+export function GoalPane({
   project,
+  told,
+  aim,
   list,
   read,
   draft,
   onDraft,
   test,
-  live: releases,
+  releases,
+  shown,
+  detail,
+  on,
+  view,
+  onView,
 }: Readonly<{
   project: ProjectSummary;
+  /** Told in the conversation (spec 072): a mockup comes first. */
+  told: boolean;
+  /** The goal planned, before the application is online. */
+  aim: { fr: string; en: string } | null;
   list: SpecListResponse;
   read: RoadmapRead;
   draft: RequestDraft;
   onDraft: (next: RequestDraft) => void;
   /** Where the test release answers. */
   test: string | null;
-  live: LiveReleasesResponse | null;
+  releases: Releases;
+  /** The spec followed, and its work. */
+  shown: Spec | null;
+  detail: WorkDetailResponse | null;
+  /** Somebody looks at it now: the figures are read only then. */
+  on: boolean;
+  view: string | undefined;
+  onView: (view: string | undefined) => void;
 }>) {
   const slug = project.slug;
   const mine = list.specs.filter(needsPerson);
   const next = mine[0] ?? null;
-  const shown = specShown(list.specs);
-  const detail = useWork(shown?.lastWork?.id ?? null);
   const asked = useAsked(slug, detail?.items.length ?? 0);
-  const latest = useLatestShot(slug);
-  const preview = usePreview(slug);
+  const goals = useGoals(slug, on, releases);
+  const goal = runningGoal(goals.read);
+  const choice = goal?.waits === 'choice' ? goal : null;
+  const instructions = useInstructions(slug, on, releases.read);
+  const [said, setSaid] = useState<string | null>(null);
   const live = detail ? isLive(detail.work.state) : false;
-  const shots = useMemo(() => shotsOf(detail), [detail]);
   const lines = useMemo(
     () =>
       detail && live
@@ -204,63 +213,39 @@ export function Overview({
     [detail, live],
   );
   const ready = useMemo(() => new Set(detail?.captures ?? []), [detail?.captures]);
-  const canPreview = shown && (live || shown.gate === 'review');
   const brand = shown ? BRANDS[shown.agent]! : null;
   const workState = detail?.work.state ?? (shown?.lastWork?.state as WorkState | undefined);
+  const figures = useRef<HTMLButtonElement>(null);
+  const came = useRef(false);
+  const detailed = view === FIGURES;
+  useEffect(() => {
+    if (!detailed && came.current) figures.current?.focus();
+    came.current = detailed;
+  }, [detailed]);
 
+  if (detailed && releases.signals?.live !== false)
+    return (
+      <FiguresDetail slug={slug} on={on} releases={releases} onBack={() => onView(undefined)} />
+    );
   return (
     <>
+      <GoalHead read={goals.read} />
+      {aim && !goals.read?.goals.some((g) => !g.outcome) ? (
+        <p className="msg">
+          <b>{m.start_expected({ name: aim[getLocale()] })}</b> {m.start_expected_note()}
+        </p>
+      ) : null}
       {project.idea ? <p className="msg">{project.idea}</p> : null}
-      <Steps project={project} specs={list.specs} read={read} live={releases} test={test} />
+      <Steps project={project} specs={list.specs} read={read} live={releases.live} test={test} />
+      {told && !list.specs.length ? <StyleCard slug={slug} /> : null}
       <div className="g-main">
-        <section className="box" aria-labelledby="app-h">
-          <header className="box-h">
-            <h2 id="app-h">{m.overview_app()}</h2>
-            <span className="sp" />
-            {test ? (
-              <a className="btn ghost" href={test} target="_blank" rel="noreferrer">
-                <Icon name="i-eye" />
-                {m.release_open_test()}
-              </a>
-            ) : null}
-            {canPreview ? (
-              <button
-                type="button"
-                className="btn ghost"
-                disabled={preview.busy}
-                onClick={() => void preview.open(shown.id)}
-              >
-                <Icon name="i-eye" />
-                {m.now_preview()}
-              </button>
-            ) : null}
-          </header>
-          <div className="box-b stack app-big">
-            {preview.problem ? (
-              <p className="err" role="alert">
-                <Icon name="i-alert" />
-                <span>{preview.problem}</span>
-              </p>
-            ) : null}
-            {shots.length || !latest ? (
-              <Shots
-                workId={detail?.work.id ?? null}
-                shots={shots}
-                empty={live ? m.now_no_capture_live() : m.overview_no_image()}
-              />
-            ) : (
-              <ProjectShot shot={latest} name={project.name} />
-            )}
-          </div>
-        </section>
-
-        <div className="stack first-ph">
+        <div className="stack">
           <section className="box" aria-labelledby="mine-h">
             <header className="box-h">
               <h2 id="mine-h">{m.overview_decide()}</h2>
               <span className="sp" />
-              {next ? (
-                <span className={specStateClass(next.state)}>
+              {next && !choice ? (
+                <span className={next.gate === 'stuck' ? 'state bad' : specStateClass(next.state)}>
                   <i aria-hidden="true" />
                   {next.gate === 'stuck' ? m.inbox_kind_stuck() : SPEC_STATE_LABEL[next.state]()}
                 </span>
@@ -276,20 +261,24 @@ export function Overview({
                   </span>
                 </p>
               ) : null}
+              {choice ? <TryChoice slug={slug} goal={choice} load={goals.load} /> : null}
               {next ? (
                 <>
                   <h3>
-                    <span className="mono spec-no">{next.number}</span> {next.title}
+                    <span className="mono spec-no tech">{next.number}</span> {next.title}
                   </h3>
                   <Score spec={next} />
                   <p className="msg">{gateNote(next)}</p>
                   <div className="acts">
-                    <a className="btn pri" href={`/projects/${slug}/specs/${next.id}`}>
+                    <a
+                      className={choice ? 'btn' : 'btn pri'}
+                      href={`/projects/${slug}/specs/${next.id}`}
+                    >
                       {next.gate === 'validate' ? m.overview_read() : m.overview_review()}
                     </a>
                   </div>
                   {mine.length > 1 ? (
-                    <p className="st-note">
+                    <p className="st-note tech">
                       {m.overview_then({
                         numbers: mine
                           .slice(1, 6)
@@ -299,7 +288,7 @@ export function Overview({
                     </p>
                   ) : null}
                 </>
-              ) : asked.length ? null : (
+              ) : asked.length || choice ? null : (
                 <p className="msg">{m.overview_none()}</p>
               )}
             </div>
@@ -314,11 +303,13 @@ export function Overview({
                   <Icon name={brand.icon} />
                   {brand.name}
                 </span>
+                <Fold id="goal.agent" title={m.overview_now()} />
               </header>
               <div className="box-b stack">
                 <p>
                   <a className="lnk" href={`/projects/${slug}/specs/${shown.id}`}>
-                    {shown.number} {shown.title}
+                    <span className="tech">{shown.number} </span>
+                    {shown.title}
                   </a>
                 </p>
                 <span className={workStateClass(workState)}>
@@ -339,6 +330,12 @@ export function Overview({
             </section>
           ) : null}
 
+          {goal && goal.level !== 'signal' ? <GoalLoop goal={goal} /> : null}
+          <GoalWork slug={slug} on={on} goals={goals} releases={releases} />
+          <InstructionList slug={slug} all={instructions} onOpen={setSaid} />
+        </div>
+
+        <div className="stack">
           <RequestBox
             id="overview-request"
             slug={slug}
@@ -346,10 +343,19 @@ export function Overview({
             draft={draft}
             onDraft={onDraft}
           />
-
+          {goal ? <Guards goal={goal} /> : null}
+          {releases.signals?.live ? (
+            <Figures ref={figures} read={goals.read} onDetail={() => onView(FIGURES)} />
+          ) : null}
           <RoadmapCard slug={slug} read={read} />
         </div>
       </div>
+      <SayBar
+        slug={slug}
+        all={instructions}
+        open={instructions.list?.find((i) => i.id === said) ?? null}
+        onOpen={setSaid}
+      />
     </>
   );
 }

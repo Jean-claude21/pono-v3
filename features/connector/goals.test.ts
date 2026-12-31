@@ -133,6 +133,33 @@ describe.skipIf(!adminUrl)('goals in the chat (043)', () => {
     expect((await say({ action: 'seen', id: 'nothing' })).text).toContain('no such goal');
   });
 
+  it('says what a change made worse, and keeps it on the word of the person (074)', async () => {
+    const id = idOf((await say(wanted)).text);
+    expect((await say({ action: 'keep', id })).text).toContain('no change of this goal waits');
+    await withAccount(db, ana.id, async (c) => {
+      await c.query(
+        `update goals set least = '{"measure":"app:sign_ups","value":2,"name":{"fr":"Visites","en":"Visits"}}',
+           guards = '[{"measure":"app:sign_ups","test":"above","value":3,"says":{"fr":"x","en":"At most 3"}}]'
+         where id = $1`,
+        [id],
+      );
+      await c.query(
+        `insert into goal_attempts (goal_id, account_id, number, title, before_value, after_value, after_at, verdict)
+         values ($1, $2, 1, 'A video on top', 9, 4, '2026-12-23', 'worse')`,
+        [id, ana.id],
+      );
+    });
+    const asked = await say({});
+    expect(asked.text).toContain('Tell them what, then keep or undo on their word');
+    expect(asked.text).toContain('does not prove the change is the cause');
+    expect(asked.text).toContain('Must not get worse: "At most 3", 4 now (worse)');
+    const kept = await say({ action: 'keep', id });
+    expect(kept.isError).toBe(false);
+    expect(kept.text).toContain('kept by the person');
+    expect((await say({ action: 'undo', id })).isError).toBe(true);
+    await say({ action: 'stop', id });
+  });
+
   it('answers yes, the tool that is missing, or no with the nearest (G2)', async () => {
     const missing = await say({ ...wanted, measure: 'visitors' });
     expect(missing).toMatchObject({ isError: true });

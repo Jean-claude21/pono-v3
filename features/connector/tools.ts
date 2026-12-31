@@ -71,6 +71,7 @@ import {
   type Work,
   type WorkDeps,
 } from '@pono/work';
+import { ideaText, mockupText } from './objective.ts';
 import { hasNoPhase, methodsText, methodText, planProject, UNFRAMED } from './framing.ts';
 import { AppError, type Database } from '@pono/platform';
 import { effectiveMethod, listMethods, readMethod, saveMethod, specGaps } from '@pono/methods';
@@ -107,6 +108,8 @@ export interface ConnectorDeps {
   measures?: MeasuresDeps | undefined;
   /** The sentences the person wrote on those figures (spec 042). */
   loops?: LoopsDeps | undefined;
+  /** What the person told Pono to follow, to use, to always do (spec 073). */
+  instructions?: InstructionsDeps | undefined;
   bells?: BellsDeps | undefined;
   /** The figure to reach, one spec at a time (spec 043). */
   goals?: GoalsDeps | undefined;
@@ -160,6 +163,9 @@ const GOAL_REFUSALS: Record<string, string> = {
   goal_measure: 'this figure is not measured here',
   goal_target: 'this target makes no sense (more than zero to reach, a share up to 100 %)',
   goal_reached: 'the figure is there already: choose another target',
+  goal_choice: 'no change of this goal waits for a word: it was said already, or nothing got worse',
+  agent_not_connected:
+    'the spec that takes the change out needs a coding agent, linked in Connections; nothing was changed',
   goal_running: 'a goal runs already in this project: stop it first, or let it end',
   not_found: 'no such goal in that state; take its id from the list',
 };
@@ -172,6 +178,16 @@ const LOOP_REFUSALS: Record<string, string> = {
   loop_measure: 'this figure is not measured here',
   loops_full: 'the project has as many loops as it can (20)',
   not_found: 'no such loop; take its id from the list',
+};
+const INSTRUCTION_REFUSALS: Record<string, string> = {
+  invalid_instruction: 'the exact words of the person are needed, 400 characters at most',
+  instruction_unsound:
+    'Pono cannot act on that reading: a figure must be one of the list, a « use » names its tool, and a « watch » follows a figure, a tool or a weekday',
+  instruction_unread: 'it is not kept yet',
+  instruction_answer:
+    'the person must say which messages Pono may read: ask, then keep again with its id, question, options and answer',
+  instructions_full: 'the project has as many instructions as it can (30)',
+  not_found: 'no such instruction; take its id from the list',
 };
 const STEPS_REFUSAL: Record<string, string> = {
   invalid_steps: 'a known model, or known steps each at off, warn or block',
@@ -222,6 +238,7 @@ import {
   liveText,
   releaseText,
   measuresText,
+  instructionsText,
   loopsText,
   wakeUpsText,
   goalsText,
@@ -242,7 +259,15 @@ import {
   type MeasuresDeps,
 } from '@pono/measures';
 import { readMap, type MapDeps } from '@pono/map';
-import { goalSeen, moveLimits, readGoals, stopGoal, writeGoal, type GoalsDeps } from '@pono/goals';
+import {
+  chooseTry,
+  goalSeen,
+  moveLimits,
+  readGoals,
+  stopGoal,
+  writeGoal,
+  type GoalsDeps,
+} from '@pono/goals';
 import {
   editLoop,
   feasible,
@@ -254,6 +279,15 @@ import {
   type Answer,
   type LoopsDeps,
 } from '@pono/loops';
+import {
+  instructionSeen,
+  keepInstruction,
+  pauseInstruction,
+  readInstructions,
+  removeInstruction,
+  sayInstruction,
+  type InstructionsDeps,
+} from '@pono/instructions';
 import {
   arrivalSeen,
   cardOf,
@@ -789,6 +823,8 @@ export async function callTool(
         };
       }
       case 'frame_project': {
+        if (typeof args.idea === 'string' && args.idea.trim() && args.method === undefined)
+          return text(ideaText(args.idea));
         const methods = await listMethods(deps.db, person.id);
         const known = methods.find((m) => m.method.id === args.method);
         if (!known) return text(methodsText(methods));
@@ -839,6 +875,7 @@ export async function callTool(
                 ...(args.level !== undefined ? { level: args.level } : {}),
                 ...(args.brief !== undefined ? { brief: args.brief } : {}),
                 ...(args.phases !== undefined ? { phases: args.phases } : {}),
+                ...(args.objective !== undefined ? { objective: args.objective } : {}),
                 ...(args.starter !== undefined ? { starter: args.starter } : {}),
                 ...databaseSaid(args.database),
               });
@@ -878,9 +915,12 @@ export async function callTool(
             phases.length
               ? `Plan: phase 1 of ${phases.length}, « ${phases[0]!.title} »; first specs: ${phases[0]!.specs.join('; ') || 'none yet'}.`
               : 'Plan: no phase yet.',
-            phases.length
-              ? "Next: write the first spec of phase 1 (title, criteria, tasks) and show it with propose_spec; it starts on the person's « yes »."
-              : UNFRAMED,
+            ...mockupText(project),
+            project.frame?.objective
+              ? ''
+              : phases.length
+                ? "Next: write the first spec of phase 1 (title, criteria, tasks) and show it with propose_spec; it starts on the person's « yes »."
+                : UNFRAMED,
           ].join('\n'),
         );
       }
@@ -1393,7 +1433,7 @@ export async function callTool(
         const project = await projectOf(deps, person, args.project);
         const releases = need(deps.releases, 'sandbox_unconfigured');
         const base = (deps.publicUrl ?? '').replace(/\/$/, '');
-        const link = base ? `${base}/projects/${project.slug}?tab=publish` : 'the project page';
+        const link = base ? `${base}/projects/${project.slug}?tab=app` : 'the project page';
         const lang = args.language === 'en' ? 'en' : 'fr';
         const said = async (first?: string) =>
           text(
@@ -1434,7 +1474,7 @@ export async function callTool(
         const project = await projectOf(deps, person, args.project);
         const releases = need(deps.releases, 'sandbox_unconfigured');
         const base = (deps.publicUrl ?? '').replace(/\/$/, '');
-        const link = base ? `${base}/projects/${project.slug}?tab=publish` : 'the project page';
+        const link = base ? `${base}/projects/${project.slug}?tab=app` : 'the project page';
         const said = async (first?: string, checks = false) => {
           const read = await liveReleases(releases, person, project.slug);
           const ready =
@@ -1519,9 +1559,7 @@ export async function callTool(
         const project = await projectOf(deps, person, args.project);
         const signals = need(deps.signals, 'sandbox_unconfigured');
         const base = (deps.publicUrl ?? '').replace(/\/$/, '');
-        const link = base
-          ? `${base}/projects/${project.slug}?tab=publish#signals`
-          : 'the project page';
+        const link = base ? `${base}/projects/${project.slug}?tab=app#signals` : 'the project page';
         const lang = args.language === 'en' ? 'en' : 'fr';
         const id = String(args.signal ?? '');
         const said = async (first?: string) =>
@@ -1687,6 +1725,75 @@ export async function callTool(
           return said(lines.join('\n'));
         }
       }
+      case 'instructions': {
+        const project = await projectOf(deps, person, args.project);
+        const own = need(deps.instructions, 'sandbox_unconfigured');
+        const base = (deps.publicUrl ?? '').replace(/\/$/, '');
+        const page = base ? `${base}/projects/${project.slug}` : 'the project page';
+        const lang = args.language === 'en' ? 'en' : 'fr';
+        const said = async (first: string | null = null, isError = false): Promise<ToolResult> => ({
+          ...text(
+            [
+              first,
+              instructionsText(
+                project.name,
+                await readInstructions(own, person, project.slug),
+                (await own.around(person, project.slug)).measures,
+                lang,
+                page,
+              ),
+            ]
+              .filter(Boolean)
+              .join('\n'),
+          ),
+          ...(isError ? { isError } : {}),
+        });
+        const id = typeof args.id === 'string' ? args.id : '';
+        try {
+          if (args.action === 'keep') {
+            const options = Array.isArray(args.options) ? args.options.map(String) : [];
+            const question =
+              typeof args.question === 'string' ? { text: args.question, options } : null;
+            const answer = question ? options.indexOf(String(args.answer ?? '')) : -1;
+            if (question && answer < 0)
+              return await said('Not kept: ask the person first, then pass their answer.', true);
+            const { kind, when, does, tool, figure, weekday } = args;
+            const kept = await sayInstruction(
+              own,
+              person,
+              project.slug,
+              { said: args.said, locale: lang },
+              {
+                ...(id ? { id } : {}),
+                reading: { kind, when, does, tool, figure, weekday, question },
+              },
+            );
+            // In a conversation, the person's word is the agreement.
+            await keepInstruction(own, person, project.slug, kept.id, {
+              answer: question ? answer : null,
+              ...(typeof args.level === 'string' ? { level: args.level } : {}),
+            });
+            return await said('Kept. Tell the person where it is.');
+          }
+          if (args.action === 'pause' || args.action === 'resume') {
+            await pauseInstruction(own, person, project.slug, id, args.action === 'pause');
+            return await said(args.action === 'pause' ? 'Paused.' : 'It is followed again.');
+          }
+          if (args.action === 'remove') {
+            await removeInstruction(own, person, project.slug, id);
+            return await said('Removed.');
+          }
+          if (args.action === 'seen') {
+            await instructionSeen(own, person, project.slug, id);
+            return await said('Seen: it no longer waits for the person.');
+          }
+          return await said();
+        } catch (error) {
+          const why = error instanceof AppError ? INSTRUCTION_REFUSALS[error.code] : undefined;
+          if (!why) throw error;
+          return await said(`Not done: ${why}.`, true);
+        }
+      }
       case 'wake_ups': {
         const project = await projectOf(deps, person, args.project);
         const bells = need(deps.bells, 'sandbox_unconfigured');
@@ -1819,6 +1926,21 @@ export async function callTool(
             case 'stop':
               await stopGoal(goals, person, project.slug, id);
               return await said('Stopped. A spec it proposed still waits for the person.');
+            case 'keep':
+            case 'undo':
+              await chooseTry(
+                goals,
+                person,
+                project.slug,
+                id,
+                { choice: args.action },
+                'assistant',
+              );
+              return await said(
+                args.action === 'keep'
+                  ? 'Kept: the goal goes on.'
+                  : 'Taken back: the version before is served again when it can be, and a spec takes the change out of the code.',
+              );
             case 'seen':
               await goalSeen(goals, person, project.slug, id);
               return await said('Seen: it no longer waits for the person.');

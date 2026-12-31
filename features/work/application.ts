@@ -55,15 +55,20 @@ export interface WorkDeps {
   ) => Promise<AgentSkill[]>;
   /** What the agent may read at the tools the person linked (spec 038f); absent, nothing. */
   outside?: {
+    /** `reads`: only what that linked server lets read (spec 073). */
     list(
       projectId: string,
+      reads?: string,
     ): Promise<{ name: string; description: string; inputSchema: Record<string, unknown> }[]>;
     call(
       projectId: string,
       name: string,
       args: Record<string, unknown>,
+      reads?: string,
     ): Promise<{ text: string; failed: boolean }>;
   };
+  /** The person's standing instructions for the agent of a project (spec 073); null: none. */
+  instructions?: (projectId: string) => Promise<string | null>;
   /** The application's secrets (spec 021); absent, the agent gets none and cannot ask. */
   secrets?: SecretsDeps;
   /** Photographs the application of a work (spec 010); absent, steps have no image. */
@@ -86,6 +91,8 @@ export interface WorkDeps {
   onFailure?: (code: string, error: unknown) => void;
   /** Told when a work has ended and its commits were delivered (specs follow their works). */
   onWorkEnded?: (work: { id: string; specId: string | null }) => Promise<void>;
+  /** Told last, whatever the session was: the agent of that project may be free (spec 073). */
+  onFree?: (projectId: string) => Promise<void>;
   /** Told when the separate verifier answered (spec 018): one verdict per criterion, or null. */
   onVerified?: (verified: {
     workId: string;
@@ -103,6 +110,8 @@ export interface WorkDeps {
     step: string;
     text: string | null;
   }) => Promise<void>;
+  /** Told when a session that reads for a sentence ended (spec 073): its answer, or why it has none. */
+  onAsked?: (asked: { ref: string; text: string | null; failure: string | null }) => Promise<void>;
   /** Told when the review session answered (spec 019): the review read, or null when unreadable. */
   onReviewed?: (reviewed: {
     workId: string;
@@ -136,6 +145,8 @@ export interface WorkDeps {
   pause?: (ms: number) => Promise<void>;
   /** How long an agent may say nothing before its turn is interrupted; ten minutes without it. */
   silenceMs?: number;
+  /** Before a second try at a capture that did not come (076). */
+  retakeMs?: number;
 }
 
 interface Person {

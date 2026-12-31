@@ -1,31 +1,31 @@
-/* Pono console design (D-010): Nettio's validated stylesheet, verbatim, with Pono's indigo accent in place of Nettio yellow.
+/* Pono console design (D-010): Nettio's validated stylesheet, in Pono's near black and white (071, D-097): colour belongs to projects and states.
    Components emit these class names. Change the look here, never in a component.
-   Fonts are self-hosted (apps/web/public/fonts): Inter variable and Geist Mono. */
-@font-face{font-family:"Inter";font-style:normal;font-weight:100 900;font-display:swap;src:url("/fonts/inter-latin-wght-normal.woff2") format("woff2")}
+   Fonts are self-hosted (apps/web/public/fonts): Geist variable and Geist Mono. */
+@font-face{font-family:"Geist";font-style:normal;font-weight:100 900;font-display:swap;src:url("/fonts/geist-latin-wght-normal.woff2") format("woff2")}
 @font-face{font-family:"Geist Mono";font-style:normal;font-weight:400;font-display:swap;src:url("/fonts/geist-mono-latin-400-normal.woff2") format("woff2")}
 @font-face{font-family:"Geist Mono";font-style:normal;font-weight:500;font-display:swap;src:url("/fonts/geist-mono-latin-500-normal.woff2") format("woff2")}
 
 :root{
   --dur-fast:150ms;--dur-base:200ms;--dur-slow:250ms;
   --ease-standard:cubic-bezier(.35,.67,.04,.98);--ease-enter:cubic-bezier(.23,1,.32,1);
-  --bg:oklch(14.66% .0015 286);--panel:oklch(18.59% .0017 286);--card:oklch(20.77% .0018 286);--popover:oklch(24.31% .0019 286);
-  --text:oklch(97% .0006 286);--text-2:#a3a3a8;--text-3:#909096;--icon:#8a8a90;
-  --b1:oklch(100% 0 0/.08);--b2:oklch(100% 0 0/.12);
-  --sec:oklch(100% 0 0/.08);--sec-h:oklch(100% 0 0/.11);--section:oklch(100% 0 0/.035);--hl:oklch(100% 0 0/.04);
-  --focus:oklch(100% 0 0/.28);--sh-card:0 1px 2px oklch(0% 0 0/.18);--sh-pop:0 16px 40px oklch(0% 0 0/.38),0 3px 8px oklch(0% 0 0/.18);
-  --acc:#6d6af0;--acc-fill:#4f46e5;--on-acc:#fff;--acc-ink:#a5b4fc;--acc-soft:color-mix(in oklab,#6d6af0 18%,transparent);
-  --green:oklch(72% .15 155);--red:oklch(66% .19 25);--blue:oklch(70% .14 250);--orange:oklch(76% .15 60);
-  --sans:"Inter",ui-sans-serif,system-ui,sans-serif;--mono:"Geist Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  --bg:#171716;--panel:#1d1d1c;--card:#1d1d1c;--popover:#262624;
+  --text:#eceae5;--text-2:#b5b2ab;--text-3:#9a968f;--icon:#9a968f;
+  --b1:#30302d;--b2:#403f3b;
+  --sec:#2b2b29;--sec-h:#353532;--section:#232321;--hl:transparent;
+  --focus:#eceae580;--sh:0 1px 2px #0005;--sh-card:0 1px 2px #0005;--sh-pop:0 16px 40px oklch(0% 0 0/.38),0 3px 8px oklch(0% 0 0/.18);
+  --acc:#eceae5;--acc-fill:#eceae5;--on-acc:#1d1c1a;--acc-ink:#eceae5;--acc-soft:#2b2b29;
+  --you:#e2a144;--you-on:#1d1c1a;--green:#62bd8c;--red:#ef8478;--blue:#8ab4e8;--orange:#e2a144;--violet:#b3a0f2;--teal:#56bfae;--pink:#e58fb0;
+  --sans:"Geist",ui-sans-serif,system-ui,sans-serif;--mono:"Geist Mono",ui-monospace,"SF Mono",Menlo,monospace;
   --inset:8px;--card-r:8px;
 }
 [data-theme=light]{
-  --bg:#f3f3f1;--panel:#fcfcfb;--card:#fff;--popover:#fff;
-  --text:oklch(23.5% .003 90);--text-2:oklch(44% .005 90);--text-3:oklch(54% .005 90);--icon:oklch(52% .005 90);
-  --b1:oklch(0% 0 0/.09);--b2:oklch(0% 0 0/.14);
-  --sec:oklch(0% 0 0/.055);--sec-h:oklch(0% 0 0/.085);--section:oklch(0% 0 0/.03);--hl:oklch(100% 0 0/.7);
-  --focus:oklch(0% 0 0/.3);--sh-card:0 1px 2px oklch(0% 0 0/.06);--sh-pop:0 12px 32px oklch(0% 0 0/.12),0 3px 8px oklch(0% 0 0/.06);
-  --acc-ink:#4338ca;--acc-soft:color-mix(in oklab,#4f46e5 12%,transparent);
-  --green:oklch(52% .14 155);--red:oklch(52% .19 25);--blue:oklch(52% .15 252);--orange:oklch(58% .16 52);
+  --bg:#f5f4f0;--panel:#fff;--card:#fff;--popover:#fff;
+  --text:#1d1c1a;--text-2:#57544e;--text-3:#6b6760;--icon:#6b6760;
+  --b1:#e7e5df;--b2:#d8d5cd;
+  --sec:#efeeea;--sec-h:#e5e3dd;--section:#f8f7f4;
+  --focus:#1d1c1a66;--sh:0 1px 2px #1d1c1a0d;--sh-card:0 1px 2px #1d1c1a0d;--sh-pop:0 12px 32px oklch(0% 0 0/.12),0 3px 8px oklch(0% 0 0/.06);
+  --acc:#1d1c1a;--acc-fill:#1d1c1a;--on-acc:#fff;--acc-ink:#1d1c1a;--acc-soft:#efeeea;
+  --you:#a65408;--you-on:#fff;--green:#23734a;--red:#b3362b;--blue:#2a5f9e;--orange:#a65408;--violet:#6a4bc4;--teal:#14746a;--pink:#b03a68;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
@@ -293,8 +293,7 @@ svg{display:block;flex:none}
 @media (max-width:760px){body:has(.ticket.open) .bnav,body:has(.ticket.open) .tkbar{display:none !important}.grab{display:block;width:100%;height:28px;position:relative}.grab::after{content:'';position:absolute;left:50%;top:10px;width:40px;height:5px;margin-left:-20px;border-radius:3px;background:var(--b2)}.feed-h span{white-space:nowrap}#v-experts .feed{min-width:0;width:100%}.slide{min-width:0}.slide .poster{overflow-x:auto}.slide .poster th:nth-child(3),.slide .poster td:nth-child(3){display:none}.lines{min-height:0}.toast{bottom:84px}.ticket .tk-f{padding-bottom:calc(16px + env(safe-area-inset-bottom))}}
 @media (prefers-reduced-motion:reduce){*{transition:none !important;animation:none !important}}
 
-/* ===== Square everywhere, Porsche-like controls ===== */
-*,*::before,*::after{border-radius:0 !important}
+
 /* ===== Full mockup: shared view components ===== */
 .side-scroll{flex:1;min-height:0;overflow-y:auto;margin:0 -4px;padding:0 4px}
 .side-sec{padding-top:16px}
@@ -352,7 +351,7 @@ svg{display:block;flex:none}
 .code-l span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:1100px){.conn{grid-template-columns:1fr}}
 @media (max-width:760px){.tab-x,.tab-add{display:none}.tab{padding:0}.tabs-l{overflow:visible}.np{padding:20px 14px 96px}}
-.tab-x,.tab-add,.tab-th,.ed-del,.in-t,.code-l,.conn>div,.conn .lg,.np-g :is(button,a){border-radius:3px!important}
+.tab-x,.tab-add,.tab-th,.ed-del,.in-t,.code-l,.conn>div,.conn .lg,.np-g :is(button,a){border-radius:3px}
 .st-wrap.wide{grid-template-columns:minmax(0,1010px)}
 #st-scroll{container-type:inline-size}
 @container (max-width:1060px){.st-wrap.with-pv{grid-template-columns:minmax(0,720px)!important}.st-wrap.with-pv .pv{position:static}}
@@ -489,14 +488,6 @@ svg{display:block;flex:none}
   .dh .acts{margin:0}
   .bub{max-width:92%}
 }
-/* light radius scale: 2 px small marks, 3 px controls, 4 px containers */
-:is(.badge,.cnt,.ni .cnt,.tile .q,.dotc,.live,.pie,.ck i,.sw2::after,.sw::after,.mark,.av,.legend i,.state i,.waitl .dot,.off i,.ibx-dot,.pill,.fict,.kind){border-radius:2px !important}
-:is(.btn,.go,.tkbar,.step,.xp,.cat,.pay button,.seg,.seg button,.sg button,.sel,.in,.search,.composer,.client,.client .chg,.ni,.st-ni,.tab,.row,.fr,.ln,.ck,.sw,.sw2,.send,.cc,.done,.toast,.bar,.bar i,.step){border-radius:3px !important}
-:is(.panel,.flight,.st-card,.pv,.tile,.sum,.poster,.slide,.side-foot,.kpis,.box,.bcol,.itm,.mc,.bub,.more-g :is(button,a)){border-radius:4px !important}
-:is(.chip-s,.fchip,.cnt2,.cnt-tbl input,.mbar,.mbar i,.fbar,.fbar i){border-radius:2px !important}
-.fchip{border-radius:3px !important}
-.sg button{border-radius:0 !important}.sg button:first-child{border-radius:3px 0 0 3px !important}.sg button:last-child{border-radius:0 3px 3px 0 !important}
-.ticket.open{border-radius:4px 4px 0 0 !important}
 .pie{width:14px;height:14px;margin-top:2px;background:linear-gradient(to top,var(--c,var(--acc)) calc(var(--p)*1%),var(--sec-h) 0)}
 .btn{height:40px;padding:0 18px;border:1px solid var(--text-3);background:transparent;color:var(--text);font-size:13px;font-weight:600;gap:8px;transition:background var(--dur-fast),border-color var(--dur-fast),color var(--dur-fast)}
 .btn:hover{background:var(--section);border-color:var(--text)}
@@ -678,8 +669,6 @@ svg{display:block;flex:none}
 .nc{display:grid;gap:12px}
 .nc .fr2{display:grid;grid-template-columns:150px 1fr;gap:10px;align-items:center;font-size:12.5px;color:var(--text-2)}
 .cap{font-size:12.5px;color:var(--orange);line-height:1.5}
-:is(.scope,.kp-g button,.img-g button,.p3 .nop,.tk-acts .btn,.sc-l button){border-radius:3px !important}
-:is(.ln-ed,.discp,.cmp>div,.funnel,.img-cell,.more.cen .more-s){border-radius:4px !important}
 @media (max-width:760px){
   .cmp{grid-template-columns:1fr}.funnel{grid-template-columns:repeat(3,1fr)}.funnel div:nth-child(3){border-right:0}.funnel div:nth-child(-n+3){border-bottom:1px solid var(--b1)}
   .nc .fr2{grid-template-columns:1fr}
@@ -735,7 +724,6 @@ a{color:inherit;text-decoration:none}
 .pin .kp-g .ico{width:18px;height:18px}
 @keyframes shake{20%{transform:translateX(-8px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(3px)}}
 @media (prefers-reduced-motion:reduce){.pin.bad .pin-d{animation:none}}
-:is(.who button,.ini,.pin-d i){border-radius:3px!important}
 /* Sidebar foot: the person, and lock or sign-out */
 .side-me{display:flex;align-items:center;gap:8px;padding:8px 10px;margin:0 0 6px;font-size:12.5px}
 .side-me span{flex:1;min-width:0;display:flex;flex-direction:column}

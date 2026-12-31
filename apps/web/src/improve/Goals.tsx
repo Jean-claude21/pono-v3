@@ -7,6 +7,7 @@ import * as m from '@/paraglide/messages.js';
 import { goalProblem } from '@/releases/labels.ts';
 import { dateOf } from '@/releases/parts.tsx';
 import { send } from '@/tools/useTools.ts';
+import { TryNote, TryState } from './GoalLoop.tsx';
 import { GoalForm, StopFields } from './GoalForm.tsx';
 
 export type Goal = GoalsResponse['goals'][number];
@@ -114,7 +115,7 @@ export function Goals({
   );
 }
 
-function waitText(goal: Goal, nextReadAt: string): string {
+export function waitText(goal: Goal, nextReadAt: string): string {
   const last = goal.attempts.at(-1);
   switch (goal.waits) {
     case 'spec':
@@ -133,6 +134,14 @@ function waitText(goal: Goal, nextReadAt: string): string {
       return m.goals_wait_failure();
     case 'cut':
       return m.goals_wait_cut();
+    case 'choice':
+      return m.goals_wait_choice();
+    case 'undo':
+      return m.goals_wait_undo();
+    case 'few':
+      return m.goals_wait_few();
+    case 'fault':
+      return m.goals_wait_fault();
     default:
       return m.goals_wait_next({ date: dateOf(nextReadAt) });
   }
@@ -223,7 +232,11 @@ function GoalView({
               <b>{m.goals_set()}</b>
               <p>
                 {goal.phrase[lang]}.
-                {goal.writtenIn === 'assistant' ? ` ${m.goals_from_chat()}` : null}
+                {goal.writtenIn === 'assistant'
+                  ? ` ${m.goals_from_chat()}`
+                  : goal.writtenIn === 'pono'
+                    ? ` ${m.goals_from_pono()}`
+                    : null}
               </p>
             </div>
             <span className="num">{goal.start[lang]}</span>
@@ -250,8 +263,12 @@ function GoalView({
                         ? m.goals_not_measured()
                         : m.goals_not_yet()}
                 </p>
+                <TryNote slug={slug} one={one} />
               </div>
-              <span className="num">{one.measured ? one.after[lang] : '–'}</span>
+              <span className="try-r">
+                <span className="num">{one.measured ? one.after[lang] : '–'}</span>
+                <TryState one={one} />
+              </span>
             </li>
           ))}
           <li className={goal.outcome === 'reached' ? 'end' : undefined}>
@@ -306,12 +323,12 @@ function GoalView({
               </a>
             ) : null}
             {goal.waits === 'cut' ? (
-              <a className="btn" href={`/projects/${slug}?tab=factory&view=figure`}>
+              <a className="btn" href={`/projects/${slug}?tab=settings&view=figure`}>
                 {m.goals_open_factory()}
               </a>
             ) : null}
             {goal.waits === 'online' ? (
-              <a className="btn" href={`/projects/${slug}?tab=publish`}>
+              <a className="btn" href={`/projects/${slug}?tab=app`}>
                 {m.goals_go_live()}
               </a>
             ) : null}

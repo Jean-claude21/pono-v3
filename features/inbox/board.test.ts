@@ -92,6 +92,7 @@ describe.skipIf(!adminUrl)('the board, on a real Postgres (053)', () => {
           : [],
       board: {
         online: async () => online,
+        measuring: async () => online,
         effects: async () =>
           measured
             ? [
@@ -261,8 +262,8 @@ describe.skipIf(!adminUrl)('the board, on a real Postgres (053)', () => {
 
     const of = (number: string, slug = 'ana-shop') =>
       cards.find((c) => c.number === number && c.project.slug === slug)!;
-    expect(of('001')).toMatchObject({ online: true, effect: null });
-    expect(of('003').online).toBe(false);
+    expect(of('001')).toMatchObject({ online: true, measuring: true, effect: null });
+    expect(of('003')).toMatchObject({ online: false, measuring: false });
     expect(of('002').effect).toMatchObject({ before: 3, after: 6, target: 6, reached: true });
     expect(of('007')).toMatchObject({
       agent: 'codex',

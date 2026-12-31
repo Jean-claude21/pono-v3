@@ -13,9 +13,11 @@ import { usePageSearch } from '@/shell/usePageSearch.ts';
 import { Markdown } from '@/works/Markdown.tsx';
 import { Facts } from '@/works/Facts.tsx';
 import { Criteria, Score } from '@/specs/Criteria.tsx';
+import { LoopNote, Passes } from '@/specs/Passes.tsx';
 import { seriousOf, StepResults } from '@/specs/Steps.tsx';
 import { Review } from '@/specs/Review.tsx';
 import { answersOf, notedText, useDecision, type Answer } from '@/specs/useDecision.ts';
+import { useSpecMoves } from '@/specs/useSpecMoves.ts';
 import { usePreview } from '@/specs/usePreview.ts';
 import { FeedLine, linesOf } from '@/works/Feed.tsx';
 import { Shots } from '@/works/Shots.tsx';
@@ -87,6 +89,9 @@ function SpecPage() {
   const preview = usePreview(slug);
   const word = useDecision(spec.id, () => router.invalidate());
   const { act, busy, problem, setProblem } = word;
+  useSpecMoves(spec.id, spec.state === 'in_progress' || spec.state === 'to_review', () =>
+    router.invalidate(),
+  );
   const [changing, setChanging] = useState(false);
   const [change, setChange] = useState('');
   const [confirmAbandon, setConfirmAbandon] = useState(false);
@@ -226,6 +231,7 @@ function SpecPage() {
         ) : (
           <>
             <Score spec={spec} />
+            <LoopNote spec={spec} />
             {failing ? (
               <ul className="see">
                 {serious.slice(0, 3).map((finding) => (
@@ -360,7 +366,8 @@ function SpecPage() {
       title={`${spec.number} ${spec.title}`}
       current="/projects"
       viewer={viewer}
-      crumb={{ label: slug, href: `/projects/${slug}` }}
+      crumb={{ label: slug, href: `/projects/${slug}?tab=work` }}
+      slug={slug}
       state={
         <span className={specStateClass(spec.state)}>
           <i aria-hidden="true" />
@@ -437,6 +444,7 @@ function SpecPage() {
               <Pane on={tab === 'checks'}>
                 {criteria}
                 <StepResults spec={spec} />
+                <Passes spec={spec} />
               </Pane>
               <Pane on={tab === 'request'}>{request}</Pane>
               <Pane on={tab === 'report'}>

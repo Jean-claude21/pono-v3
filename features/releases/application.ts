@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { Measure, ProjectReleasesResponse } from '@pono/contracts';
 import {
   AppError,
+  createFollowers,
   recordJournal,
   withAccount,
   withSystem,
@@ -137,16 +138,9 @@ export const wait = (deps: ReleasesDeps, ms: number) =>
 
 /* ---- who looks at a project's releases: told in memory, the page reads again (C9) ---- */
 
-const listeners = new Map<string, Set<() => void>>();
-export function followReleases(projectId: string, tell: () => void): () => void {
-  const own = listeners.get(projectId) ?? new Set();
-  listeners.set(projectId, own.add(tell));
-  return () => {
-    own.delete(tell);
-    if (!own.size) listeners.delete(projectId);
-  };
-}
-export const moved = (projectId: string) => listeners.get(projectId)?.forEach((tell) => tell());
+const followers = createFollowers();
+export const followReleases = followers.follow;
+export const moved = followers.moved;
 
 /* ---- one thing at a time per project: a site is never made twice (C5) ---- */
 

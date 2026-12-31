@@ -1,4 +1,5 @@
 import type { Database, Vault } from '@pono/platform';
+import type { Flaw } from './domain-packages.ts';
 
 export interface Person {
   id: string;
@@ -35,6 +36,15 @@ export interface SignalsDeps {
   failedChecks(repository: string, branch: string): Promise<string[] | null>;
   /** The status of a public page; throws when nothing answers. */
   visit(address: string): Promise<number>;
+  /** The packages of live applications (spec 075); absent, none is read. */
+  packages?: {
+    /** The lock file of the shared branch; null when there is none, throws when it cannot be read. */
+    lock(projectId: string): Promise<string | null>;
+    /** Whether a package comes from the public registry: the others are never named outside. */
+    serves(resolved: string): boolean;
+    flaws(versions: Record<string, string[]>): Promise<Flaw[]>;
+    latest(name: string): Promise<string | null>;
+  };
   /** A signal waits for the person. */
   onWaiting?: (event: { accountId: string; signalId: string }) => Promise<unknown>;
   /** Something the open pages show has changed. */
@@ -61,6 +71,8 @@ export interface SignalsMemory {
   /** Faults already written, and how often they came since: `project fingerprint`. */
   seen: Map<string, { projectId: string; fingerprint: string; more: number }>;
   minutes: Map<string, { from: number; count: number }>;
+  /** The day each project's packages were last read. */
+  packages: Map<string, string>;
   prunedAt: number;
 }
 
@@ -68,5 +80,6 @@ export const createSignalsMemory = (): SignalsMemory => ({
   sites: new Map(),
   seen: new Map(),
   minutes: new Map(),
+  packages: new Map(),
   prunedAt: 0,
 });

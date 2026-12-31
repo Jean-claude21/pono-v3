@@ -64,7 +64,8 @@ export interface SpecsSteps {
   redGoesBack(projectId: string, failed: readonly string[]): Promise<boolean>;
   correction(failures: {
     checks: readonly string[] | null;
-    criteria: readonly { text: string; reason: string }[];
+    /** `unclear`: the verifier could not see it (spec 070). */
+    criteria: readonly { text: string; reason: string; unclear?: boolean }[];
     findings: readonly StepFinding[];
     /** What the person said on this spec, oldest first. */
     words: readonly string[];
@@ -130,6 +131,8 @@ export interface SpecsWork {
       slug: string;
       specId: string;
       criteria: readonly string[];
+      /** What the person asked, to compare the captures with (spec 076). */
+      asked?: string;
       /** False: only the builder's agent, even at its limit (spec 035). */
       fallback: boolean;
     },

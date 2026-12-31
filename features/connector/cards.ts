@@ -28,6 +28,7 @@ const WAITS: Record<NonNullable<BoardCard['waiting']>['kind'], string> = {
   secret: 'a key to give, in the console',
   release: 'a release that failed',
   signal: 'a problem online',
+  instruction: 'news for an instruction',
   loop: 'a figure to look at',
   goal: 'news of a goal',
   ask: 'a request of the agent (agent_requests)',
@@ -146,7 +147,7 @@ export function goalData(
   return {
     screen: 'goal' as const,
     project: { name: project.name, slug: project.slug },
-    url: base ? `${base}/projects/${project.slug}?tab=improve#goals` : null,
+    url: base ? `${base}/projects/${project.slug}?tab=goal#goals` : null,
     goal: goal
       ? {
           /** The figure when it is still measured; the whole sentence otherwise. */

@@ -66,6 +66,12 @@ export const COPIED: readonly CopiedTable[] = [
     columns: ['id', 'spec_id', 'work_id', 'state', 'items', 'created_at', 'updated_at'],
   },
   {
+    table: 'spec_passes',
+    key: 'spec_passes',
+    order: 'created_at',
+    columns: ['spec_id', 'round', 'n', 'points', 'weight', 'ended', 'created_at'],
+  },
+  {
     table: 'step_runs',
     key: 'step_runs',
     order: 'created_at',
@@ -493,6 +499,8 @@ export const COPIED: readonly CopiedTable[] = [
       'outcome',
       'ended_at',
       'created_at',
+      'guards',
+      'least',
     ],
   },
   {
@@ -507,6 +515,34 @@ export const COPIED: readonly CopiedTable[] = [
       'before_value',
       'after_value',
       'after_at',
+      'created_at',
+      'long',
+      'verdict',
+      'guard',
+      'choice',
+      'undo_spec_id',
+      'went_back',
+    ],
+  },
+  {
+    table: 'instructions',
+    key: 'instructions',
+    order: 'created_at',
+    columns: [
+      'id',
+      'project_id',
+      'said',
+      'lang',
+      'written_in',
+      'state',
+      'reading',
+      'answer',
+      'level',
+      'paused',
+      'loop_id',
+      'read_at',
+      'last_text',
+      'spec_id',
       'created_at',
     ],
   },
@@ -577,6 +613,8 @@ export const COPIED: readonly CopiedTable[] = [
 
 /** Tables with an `account_id` that the copy leaves out, and why. */
 export const SKIPPED: Readonly<Record<string, string>> = {
+  feedback_doors: 'only which bell receives the feedback, listed in bells',
+  goal_starts: 'only that a goal began once, on the day its goal says',
   account_grants: 'only the sealed code host authorisation',
   model_passes: 'only the hash of the pass given to the agent',
   tool_sign_ins: 'a sign-in under way at a server, for ten minutes at most',
@@ -589,6 +627,7 @@ export const SKIPPED: Readonly<Record<string, string>> = {
   stack_misses: 'which default tool a new project could not take, until she chooses one',
   measure_readings: 'totals read at her own audience tool and application, an hour old at most',
   measure_setups: 'only which spec counts the visits or adds a figure, listed in specs',
+  package_checks: 'only when the packages were last read, the flaws are listed in signals',
   signal_setups: 'only which spec adds the reporting of errors, listed in specs',
 };
 

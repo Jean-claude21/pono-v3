@@ -9,6 +9,8 @@ export interface BoardFacts {
   online(accountId: string): Promise<string[]>;
   /** The projects whose dates start nothing (spec 056). */
   datesCut?(accountId: string): Promise<string[]>;
+  /** The specs tried for a goal, their effect not read yet (071). */
+  measuring?(accountId: string): Promise<string[]>;
   /** The tries of goals whose effect was read. */
   effects(
     accountId: string,
@@ -82,11 +84,12 @@ export async function boardOf(
   accountId: string,
   slug: string | null = null,
 ): Promise<BoardResponse> {
-  const [waiting, online, effects, cut] = await Promise.all([
+  const [waiting, online, effects, cut, tried] = await Promise.all([
     waitingFor(deps, accountId),
     deps.board ? deps.board.online(accountId) : ([] as string[]),
     deps.board ? deps.board.effects(accountId) : [],
     deps.board?.datesCut ? deps.board.datesCut(accountId) : ([] as string[]),
+    deps.board?.measuring ? deps.board.measuring(accountId) : ([] as string[]),
   ]);
   const { specs, works } = await withAccount(deps.db, accountId, async (c) => ({
     specs: (
@@ -136,6 +139,7 @@ export async function boardOf(
     step: null,
     waiting: null,
     online: false,
+    measuring: false,
     effect: null,
   } satisfies Partial<BoardCard>;
 
@@ -204,6 +208,7 @@ export async function boardOf(
         start: lane === 'todo' ? startOf(spec, facts, cut.includes(row.project_id)) : null,
         step: lane === 'doing' ? stepOf(spec) : null,
         online: online.includes(row.id),
+        measuring: lane === 'done' && online.includes(row.id) && tried.includes(row.id),
         effect: lane === 'effect' && read ? effectOf(read) : null,
       },
     ];

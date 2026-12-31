@@ -4,10 +4,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ACCOUNTS_MIGRATIONS, signIn } from '@pono/accounts';
 import { createDatabase, PLATFORM_MIGRATIONS, runMigrations, type Database } from '@pono/platform';
 import { createTestDatabase, type TestDatabase } from '@pono/testing';
+import { correctionsOf } from '@pono/contracts';
 import {
   baseMethods,
   effectiveMethod,
   findMethod,
+  inFrench,
   levelOf,
   listMethods,
   METHODS_MIGRATIONS,
@@ -60,6 +62,18 @@ describe('methods as data (015)', () => {
     expect(readMethod('version: 1\nid: a\nlabel: A\nreview: { next: code }\n').problems).toEqual([
       'field review, field next: propose or signal',
     ]);
+  });
+
+  it('has every phase of the base methods in French (072)', () => {
+    const texts = baseMethods().flatMap(({ method }) =>
+      (['trial', 'launch', 'full'] as const).flatMap((id) => {
+        const { for: aim, leavesOut, phases } = levelOf(method, id);
+        return [aim, leavesOut, ...phases.flatMap((p) => [p.title, p.exit, ...p.specs])];
+      }),
+    );
+    const same = new Set(['Promotions', 'Invitations', 'Administration', 'Import', 'Exports']);
+    for (const text of texts)
+      if (text && !same.has(text)) expect(inFrench(text), text).not.toBe(text);
   });
 
   it('holds no question or phase in code: the engine only reads data (C3)', () => {
@@ -223,7 +237,7 @@ describe('quality section of a method (018)', () => {
         skills: expect.any(Array),
         pages: ['/'],
         verify: true,
-        ci_retries: 2,
+        passes: 5,
         images: ['photos', 'library', 'generate'],
       });
     }
@@ -261,7 +275,12 @@ describe('quality section of a method (018)', () => {
     expect(effectiveMethod(own).quality).toMatchObject({ verify: false, pages: ['/'] });
     const noQuality = 'version: 1\nid: shop\nlabel: Mine\n';
     expect(effectiveMethod(noQuality).quality.skills).toContain('emails');
-    expect(effectiveMethod(null).quality.ci_retries).toBe(2);
+    expect(correctionsOf(effectiveMethod(null).quality)).toBe(5);
+    // A method written before spec 070: its zero still holds, its other counts give way.
+    const quality = { ...effectiveMethod(null).quality, passes: undefined };
+    expect(correctionsOf({ ...quality, ci_retries: 0 })).toBe(0);
+    expect(correctionsOf({ ...quality, ci_retries: 2 })).toBe(5);
+    expect(correctionsOf({ ...quality, passes: 3, ci_retries: 0 })).toBe(3);
     expect(effectiveMethod('version: 1\nid: mine\nlabel: Mine\n').spec?.criteria?.min).toBe(2);
   });
 });

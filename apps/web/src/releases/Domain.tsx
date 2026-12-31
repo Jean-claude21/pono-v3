@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Icon } from '@pono/design';
 import type { LiveReleasesResponse } from '@pono/contracts';
 import * as m from '@/paraglide/messages.js';
+import { Fold } from '@/shell/Fold.tsx';
 import { CopyLine } from '@/shell/CopyLine.tsx';
 import { send } from '@/tools/useTools.ts';
 import { actionText, domainProblem, isMoving, recordText } from './labels.ts';
@@ -60,6 +61,7 @@ export function Domain({
             {STATE[domain.state].label()}
           </span>
         ) : null}
+        <Fold id="app.domain" title={m.domain_title()} />
       </header>
       <div className="box-b stack">
         {!domain ? (

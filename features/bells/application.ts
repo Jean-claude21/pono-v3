@@ -634,6 +634,37 @@ export async function writeBell(
   return { id: kept, address: addressOf(deps, kept) };
 }
 
+/**
+ * Where an application tells what people say of it (spec 074): a bell like another, made once, that
+ * shows each word to the person. Null once they removed it.
+ */
+export async function feedbackAddress(
+  deps: BellsDeps,
+  project: { id: string; accountId: string },
+  name: string,
+): Promise<string | null> {
+  const bell = await withSystem(deps.db, async (c) => {
+    // Held: two releases checked at once make one bell.
+    const held = await c.query('select 1 from projects where id = $1 for update', [project.id]);
+    if (!held.rowCount) return null;
+    const door = await c.query<{ bell_id: string | null }>(
+      'select bell_id from feedback_doors where project_id = $1',
+      [project.id],
+    );
+    if (door.rows[0]) return door.rows[0].bell_id;
+    const made = await c.query<{ id: string }>(
+      `insert into bells (project_id, account_id, name, level) values ($1, $2, $3, 'signal') returning id`,
+      [project.id, project.accountId, name],
+    );
+    await c.query(
+      'insert into feedback_doors (project_id, account_id, bell_id) values ($1, $2, $3)',
+      [project.id, project.accountId, made.rows[0]!.id],
+    );
+    return made.rows[0]!.id;
+  });
+  return bell && addressOf(deps, bell);
+}
+
 /** Forgets what was known of a bell: its next ring is read with what the person wants now. */
 async function hearAgain(deps: BellsDeps, id: string): Promise<void> {
   deps.memory.quiet.delete(id);

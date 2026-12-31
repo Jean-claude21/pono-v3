@@ -1071,7 +1071,9 @@
   margin: 0;
   padding: 0;
   list-style: none;
+  overflow: hidden;
   border: 1px solid var(--b1);
+  border-radius: 10px;
 }
 .rm-strip li {
   padding: 10px 14px 12px;
@@ -1112,6 +1114,7 @@
   gap: 24px;
   padding: 18px 18px 18px 20px;
   border: 1px solid var(--b1);
+  border-radius: 10px;
   background: var(--section);
 }
 .rm-phase.now {
@@ -1177,6 +1180,9 @@
   gap: 4px 12px;
   padding: 9px 0;
   font-size: 13px;
+}
+.rm-list.rm-up li {
+  grid-template-columns: minmax(0, 1fr) 104px;
 }
 .rm-list li + li {
   border-top: 1px solid var(--b1);
@@ -1488,6 +1494,9 @@ a.rm-ev:hover {
   .rm-list li .rm-pr {
     display: none;
   }
+  .rm-list.rm-up li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
   .rm-cal {
     display: none;
   }
@@ -1531,7 +1540,7 @@ a.rm-ev:hover {
   aspect-ratio: 4 / 3;
   object-fit: cover;
   border: 1px solid var(--b1);
-  border-radius: 2px;
+  border-radius: 4px;
   background: var(--sec);
 }
 .photo-d textarea {
@@ -1544,7 +1553,7 @@ a.rm-ev:hover {
   padding: 6px 8px;
   line-height: 1.4;
   border: 1px solid var(--b1);
-  border-radius: 2px;
+  border-radius: 4px;
   background: var(--card);
   color: var(--text);
   font: inherit;
@@ -1650,7 +1659,7 @@ a.rm-ev:hover {
 .now-shot {
   display: block;
   border: 1px solid var(--b1);
-  border-radius: 3px;
+  border-radius: 6px;
   overflow: hidden;
   background: var(--panel);
 }
@@ -1675,7 +1684,7 @@ a.rm-ev:hover {
   margin: 0;
   padding: 28px 16px;
   border: 1px solid var(--b1);
-  border-radius: 3px;
+  border-radius: 6px;
   color: var(--text-2);
   text-align: center;
 }
@@ -1693,7 +1702,7 @@ a.rm-ev:hover {
   height: 48px;
   padding: 0;
   border: 1px solid var(--b1);
-  border-radius: 2px;
+  border-radius: 4px;
   background: var(--panel);
   overflow: hidden;
   cursor: pointer;
@@ -1756,7 +1765,7 @@ a.rm-ev:hover {
 .sec-scope {
   padding: 1px 6px;
   border: 1px solid var(--b1);
-  border-radius: 2px;
+  border-radius: 4px;
   font-size: 11.5px;
   color: var(--text-2);
   white-space: nowrap;
@@ -1775,7 +1784,7 @@ a.rm-ev:hover {
   padding: 12px;
   border: 1px solid var(--acc);
   background: var(--acc-soft);
-  border-radius: 2px;
+  border-radius: 4px;
 }
 .sec-ask + .sec-ask {
   margin-top: 8px;
@@ -1835,7 +1844,7 @@ a.rm-ev:hover {
   gap: 12px;
   padding: 12px;
   border: 1px solid var(--b1);
-  border-radius: 2px;
+  border-radius: 4px;
   background: var(--card);
 }
 .sec-form .seg {
@@ -1854,7 +1863,7 @@ a.rm-ev:hover {
   padding: 8px 10px;
   border: 1px solid var(--acc);
   background: var(--acc-soft);
-  border-radius: 2px;
+  border-radius: 4px;
   font-size: 13px;
   line-height: 1.5;
 }
@@ -2176,7 +2185,7 @@ a.rm-ev:hover {
   width: 10px;
   height: 10px;
   border: 1px solid var(--text-3);
-  border-radius: 2px;
+  border-radius: 4px;
 }
 .lv-warn {
   border-color: var(--orange);
@@ -2798,6 +2807,24 @@ a.rm-ev:hover {
   font-weight: 600;
 }
 
+/* The passes of the quality loop (spec 070): what was left, then what Pono did. */
+.passes {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.passes > li {
+  display: grid;
+  gap: 8px;
+}
+.passes small {
+  display: block;
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+
 /* A new project: what the person gives, then what Pono will do, beside it. */
 .project-form .agent-form {
   display: grid;
@@ -3382,7 +3409,7 @@ label.sk-on {
   width: 100%;
   min-height: 32px;
   padding: 0 8px;
-  border-radius: 3px;
+  border-radius: 6px;
   color: var(--text-2);
   font-size: 13px;
   text-align: left;
@@ -3431,7 +3458,7 @@ label.sk-on {
   margin: 4px 0 10px;
   padding: 12px;
   border: 1px solid var(--b1);
-  border-radius: 3px;
+  border-radius: 6px;
   background: var(--section);
 }
 .ska label {
@@ -3551,7 +3578,7 @@ label.sk-on {
 }
 .mdx code {
   padding: 1px 4px;
-  border-radius: 2px;
+  border-radius: 4px;
   background: var(--sec);
   font: 450 12.5px var(--mono);
 }
@@ -3559,7 +3586,7 @@ label.sk-on {
   margin-bottom: 0;
   padding: 14px 16px;
   border: 1px solid var(--b1);
-  border-radius: 3px;
+  border-radius: 6px;
   overflow-x: auto;
   background: var(--section);
   font: 450 12.5px/1.6 var(--mono);
@@ -3587,7 +3614,7 @@ label.sk-on {
 }
 .mdx blockquote {
   padding: 12px 16px;
-  border-radius: 3px;
+  border-radius: 6px;
   background: var(--section);
   color: var(--text-2);
 }
@@ -4855,7 +4882,7 @@ input[type='date'] {
   width: 100%;
   padding: 10px 12px;
   border: 1px solid var(--b1);
-  border-radius: 4px;
+  border-radius: 8px;
   background: var(--card);
   box-shadow: var(--sh-card);
   text-align: left;
@@ -4979,7 +5006,7 @@ svg:has(> use[href^='#l-']) {
   width: 100%;
   height: 76px;
   border: 1px solid var(--b1);
-  border-radius: 3px;
+  border-radius: 6px;
   object-fit: cover;
   object-position: top;
 }
@@ -5048,7 +5075,7 @@ svg:has(> use[href^='#l-']) {
   place-items: center;
   width: 36px;
   height: 36px;
-  border-radius: 3px;
+  border-radius: 6px;
   color: var(--text-2);
 }
 .kx:hover {
@@ -5249,11 +5276,6 @@ svg:has(> use[href^='#l-']) {
   font: 450 12px var(--mono);
   overflow-wrap: anywhere;
 }
-@media (min-width: 761px) and (max-width: 1400px) {
-  .kwrap.open .kb {
-    grid-template-columns: repeat(5, 196px);
-  }
-}
 @media (max-width: 760px) {
   .kmain {
     padding: 14px 14px 24px;
@@ -5273,9 +5295,6 @@ svg:has(> use[href^='#l-']) {
     display: flex;
   }
   .kl h3 {
-    display: none;
-  }
-  .kwrap.open .kmain {
     display: none;
   }
   .kd {
@@ -5367,7 +5386,7 @@ svg:has(> use[href^='#l-']) {
   height: 40px;
   padding: 0 14px;
   border: 1px solid var(--b2);
-  border-radius: 3px;
+  border-radius: 6px;
   background: var(--panel);
   color: var(--text-2);
   font-weight: 550;
@@ -5477,7 +5496,7 @@ svg:has(> use[href^='#l-']) {
   padding: 10px 12px;
   overflow: auto;
   border: 1px solid var(--b1);
-  border-radius: 3px;
+  border-radius: 6px;
   background: var(--section);
   color: var(--text-2);
   font: 12px/1.5 var(--mono, monospace);
@@ -5626,7 +5645,7 @@ svg:has(> use[href^='#l-']) {
 .lvs {
   display: grid;
   border: 1px solid var(--b2);
-  border-radius: 3px;
+  border-radius: 6px;
 }
 .lvs label {
   position: relative;

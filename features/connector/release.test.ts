@@ -7,7 +7,7 @@ import type {
 import { handoverText, liveText, releaseText } from './domain.ts';
 
 type Release = ProjectReleasesResponse['releases'][number];
-const LINK = 'https://pono.test/projects/shop?tab=publish';
+const LINK = 'https://pono.test/projects/shop?tab=app';
 const read = (patch: Partial<ProjectReleasesResponse> = {}): ProjectReleasesResponse => ({
   hosting: { kind: 'host', name: 'Host', label: 'Mine', place: '' },
   missing: [],

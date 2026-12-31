@@ -2,6 +2,7 @@ import { zone } from '@/shell/zone.ts';
 import type { SpecResponse } from '@pono/contracts';
 import * as m from '@/paraglide/messages.js';
 import { getLocale } from '@/paraglide/runtime.js';
+import { WORK_FAILURE } from '@/works/labels.ts';
 
 export type SpecState = SpecResponse['state'];
 export type Gate = NonNullable<SpecResponse['gate']>;
@@ -108,6 +109,7 @@ export function gateNote(
         | 'accepting'
         | 'dateOff'
         | 'failure'
+        | 'lastWork'
       >
     >,
 ): string | null {
@@ -115,6 +117,11 @@ export function gateNote(
   if (spec.accepting) return m.spec_gate_accepting();
   if (spec.askWaiting) return m.spec_gate_asked();
   if (spec.quota) return quotaNote(spec.quota);
+  // The reason first: « nothing was pushed » says nothing of an agent its provider refused.
+  if (spec.gate === 'stuck' && spec.lastWork?.failure)
+    return m.spec_gate_stopped({
+      why: (WORK_FAILURE[spec.lastWork.failure] ?? WORK_FAILURE.agent_error!)(),
+    });
   if (spec.gate === 'review' && spec.failure && CUT[spec.failure]) return m.spec_gate_cut();
   if (spec.gate === 'queued' && spec.notBefore && spec.dateOff) return m.spec_gate_date_off();
   if (spec.gate === 'queued' && spec.notBefore) return m.spec_gate_dated(dated(spec.notBefore));
@@ -132,6 +139,8 @@ export function gateNote(
   if (spec.gate === 'validate' && spec.proposedBy === 'production')
     return m.spec_gate_validate_production();
   if (spec.gate === 'validate' && spec.proposedBy === 'loop') return m.spec_gate_validate_loop();
+  if (spec.gate === 'validate' && spec.proposedBy === 'instruction')
+    return m.spec_gate_validate_instruction();
   if (spec.gate === 'validate' && spec.proposedBy === 'goal') return m.spec_gate_validate_goal();
   if (spec.gate === 'validate' && spec.proposedBy === 'issue') return m.spec_gate_validate_issue();
   if (spec.gate === 'validate' && spec.proposedBy === 'bell') return m.spec_gate_validate_bell();

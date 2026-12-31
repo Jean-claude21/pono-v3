@@ -1,0 +1,291 @@
+# An objective sheet of Pono (spec 072). Data only: adding one is adding a file here.
+version: 1
+id: signups
+label: { fr: 'Faire inscrire', en: 'Get sign-ups' }
+build:
+  {
+    fr: 'Une page qui présente ton offre et fait inscrire',
+    en: 'A page that presents your offer and gets sign-ups',
+  }
+words:
+  fr:
+    [
+      'page de vente',
+      'landing',
+      'inscri',
+      'cours',
+      'formation',
+      'atelier',
+      'liste d attente',
+      'newsletter',
+      'evenement',
+      'conference',
+      'webinaire',
+      'prospect',
+      'vend mon',
+      'vendre mon',
+      'vitrine',
+      'presenter mon',
+    ]
+  en:
+    [
+      'landing',
+      'sign up',
+      'signup',
+      'course',
+      'training',
+      'workshop',
+      'waiting list',
+      'waitlist',
+      'newsletter',
+      'event',
+      'webinar',
+      'lead',
+      'sell my',
+      'showcase',
+      'present my',
+    ]
+method: showcase
+questions:
+  - id: audience
+    ask: { fr: 'À qui s’adresse ton offre ?', en: 'Who is your offer for?' }
+    why:
+      {
+        fr: 'Une page convainc mieux quand elle parle à une seule personne.',
+        en: 'A page convinces better when it speaks to one person.',
+      }
+    options:
+      - label: { fr: 'Des personnes qui débutent', en: 'People who are starting' }
+      - label: { fr: 'Des personnes qui s’y connaissent', en: 'People who already know it' }
+      - label: { fr: 'Des entreprises', en: 'Companies' }
+  - id: action
+    ask: { fr: 'Que doit faire un visiteur ?', en: 'What should a visitor do?' }
+    why:
+      {
+        fr: 'S’inscrire ne demande rien à relier, et tu vois vite si la page convainc.',
+        en: 'Signing up needs nothing linked, and you soon see whether the page convinces.',
+      }
+    options:
+      - label: { fr: 'S’inscrire, et payer plus tard', en: 'Sign up, and pay later' }
+        goal: signups
+        criteria:
+          - {
+              fr: 'Une inscription arrive et la personne voit qu’elle est notée',
+              en: 'A sign-up arrives and the person sees it was noted',
+            }
+      - label: { fr: 'Payer tout de suite', en: 'Pay right away' }
+        goal: payments
+        needs: [payment]
+        criteria:
+          - {
+              fr: 'Un paiement d’essai aboutit, et un paiement refusé est expliqué',
+              en: 'A test payment goes through, and a refused one is explained',
+            }
+      - label: { fr: 'M’écrire', en: 'Write to me' }
+        goal: messages
+        needs: [email]
+        criteria:
+          - {
+              fr: 'Un message arrive et la personne voit qu’il est envoyé',
+              en: 'A message arrives and the person sees it was sent',
+            }
+  - id: success
+    ask: { fr: 'Qu’est-ce qui te dira que ça marche ?', en: 'What will tell you that it works?' }
+    why:
+      {
+        fr: 'Le chiffre se compte dès la première visite.',
+        en: 'The figure is counted from the first visit.',
+      }
+    options:
+      - label: { fr: 'Plus de visiteurs qui vont au bout', en: 'More visitors who go all the way' }
+      - label: { fr: 'De bons retours, peu de problèmes', en: 'Good feedback, few problems' }
+        goal: feedback
+      - label: { fr: 'Aucune panne', en: 'No failure' }
+        goal: fault
+goals:
+  - id: signups
+    kind: figure
+    measure: app:signup_rate
+    name: { fr: 'Inscriptions pour 100 visites', en: 'Sign-ups per 100 visits' }
+    better: up
+    unit: share
+    target: 3
+    days: 7
+    guards: [no-fault, few-problems, same-visits]
+  - id: payments
+    kind: figure
+    measure: app:payment_rate
+    name: { fr: 'Achats pour 100 visites', en: 'Purchases per 100 visits' }
+    better: up
+    unit: share
+    target: 1
+    days: 30
+    guards: [no-fault, few-problems, same-visits]
+  - id: messages
+    kind: figure
+    measure: app:message_rate
+    name: { fr: 'Messages pour 100 visites', en: 'Messages per 100 visits' }
+    better: up
+    unit: share
+    target: 3
+    days: 30
+    guards: [no-fault, same-visits]
+  - id: feedback
+    kind: feedback
+    measure: app:problems
+    name: { fr: 'Problèmes signalés par les gens', en: 'Problems people report' }
+    better: down
+    unit: count
+    target: 0
+    days: 30
+    guards: [no-fault]
+  - id: fault
+    kind: fault
+    measure: pono:faults
+    name: { fr: 'Pannes de l’application', en: 'Failures of the application' }
+    better: down
+    unit: count
+    target: 0
+    days: 30
+    guards: [few-problems]
+guards:
+  - id: no-fault
+    measure: pono:faults
+    test: above
+    value: 0
+    says:
+      {
+        fr: 'Aucune nouvelle panne sur l’application en ligne',
+        en: 'No new failure in the application online',
+      }
+  - id: few-problems
+    measure: app:problems
+    test: above
+    value: 2
+    says:
+      {
+        fr: 'Pas plus de 2 problèmes signalés sur la période',
+        en: 'No more than 2 problems reported over the period',
+      }
+  - id: same-visits
+    measure: app:visits
+    test: falls
+    value: 40
+    says:
+      {
+        fr: 'Les visites ne baissent pas de plus de 40 %',
+        en: 'Visits do not fall by more than 40%',
+      }
+hints: [app:visits, app:signups]
+counts:
+  - key: visits
+    name: { fr: 'Visites', en: 'Visits' }
+    unit: count
+    better: up
+    how:
+      {
+        fr: 'Un total d’arrivées sur l’application : aller d’une page à l’autre ne compte qu’une fois. Sans cookie, sans adresse et sans rien garder d’une personne ; les robots connus ne comptent pas. La fonctionnalité prête « visits » le fait.',
+        en: 'A total of arrivals on the application: going from page to page counts once. Without a cookie, an address or anything kept about a person; known robots do not count. The ready feature “visits” does it.',
+      }
+  - key: signups
+    name: { fr: 'Inscriptions', en: 'Sign-ups' }
+    unit: count
+    better: up
+    how:
+      {
+        fr: 'Les inscriptions enregistrées dans la base, une par adresse.',
+        en: 'Sign-ups kept in the database, one per address.',
+      }
+  - key: signup_rate
+    name: { fr: 'Inscriptions pour 100 visites', en: 'Sign-ups per 100 visits' }
+    unit: share
+    better: up
+    how:
+      {
+        fr: 'Les inscriptions divisées par les visites de la même période ; pas de chiffre sans visite.',
+        en: 'Sign-ups divided by the visits of the same period; no figure without a visit.',
+      }
+  - key: payment_rate
+    name: { fr: 'Achats pour 100 visites', en: 'Purchases per 100 visits' }
+    unit: share
+    better: up
+    how:
+      {
+        fr: 'Les paiements aboutis divisés par les visites de la même période ; pas de chiffre sans visite.',
+        en: 'Payments that went through divided by the visits of the same period; no figure without a visit.',
+      }
+  - key: message_rate
+    name: { fr: 'Messages pour 100 visites', en: 'Messages per 100 visits' }
+    unit: share
+    better: up
+    how:
+      {
+        fr: 'Les messages reçus divisés par les visites de la même période ; pas de chiffre sans visite.',
+        en: 'Messages received divided by the visits of the same period; no figure without a visit.',
+      }
+  - key: problems
+    name: { fr: 'Problèmes signalés', en: 'Problems reported' }
+    unit: count
+    better: down
+    how:
+      {
+        fr: 'Les messages envoyés par « Donner mon avis » où la personne a choisi « un problème ». La fonctionnalité prête « feedback » le fait.',
+        en: 'Messages sent through “Give feedback” where the person chose “a problem”. The ready feature “feedback” does it.',
+      }
+tools:
+  - id: hosting
+    category: hosting
+    for: { fr: 'Mettre en ligne', en: 'Go online' }
+    when: { fr: 'Avant la première mise en ligne.', en: 'Before it first goes online.' }
+    always: true
+  - id: payment
+    category: payment
+    for: { fr: 'Encaisser', en: 'Take payments' }
+    when:
+      {
+        fr: 'Avant la première vente. La page se construit sans attendre.',
+        en: 'Before the first sale. The page is built without waiting.',
+      }
+    always: false
+  - id: email
+    category: email
+    for: { fr: 'Envoyer les e-mails', en: 'Send e-mails' }
+    when:
+      {
+        fr: 'Avant la mise en ligne, pour recevoir les messages.',
+        en: 'Before it goes online, to receive the messages.',
+      }
+    always: false
+  - id: audience
+    category: audience
+    for: { fr: 'Savoir d’où viennent les visiteurs', en: 'Know where visitors come from' }
+    when:
+      {
+        fr: 'Facultatif : l’application compte déjà ses visites seule.',
+        en: 'Optional: the application already counts its visits by itself.',
+      }
+    always: true
+rhythm:
+  days: 7
+  tries: 6
+  least: { measure: app:visits, value: 100 }
+criteria:
+  - {
+      fr: 'Ce qui est offert, pour qui et à quel prix se lit sans faire défiler, sur téléphone',
+      en: 'What is offered, for whom and at what price reads without scrolling, on a phone',
+    }
+  - { fr: 'Tout se lit et s’utilise sur téléphone', en: 'Everything reads and works on a phone' }
+  - {
+      fr: 'Tout s’utilise au clavier et se lit bien',
+      en: 'Everything works with a keyboard and reads well',
+    }
+  - {
+      fr: 'Aucune promesse, aucun avis et aucun chiffre inventés',
+      en: 'No invented promise, review or figure',
+    }
+levers:
+  - { fr: 'Le titre et la première phrase', en: 'The title and the first sentence' }
+  - { fr: 'La place du prix et du bouton', en: 'Where the price and the button stand' }
+  - { fr: 'Ce que le formulaire demande', en: 'What the form asks' }
+  - { fr: 'L’ordre et la longueur de la page', en: 'The order and the length of the page' }
+  - { fr: 'Les réponses aux questions qui reviennent', en: 'Answers to the questions people ask' }

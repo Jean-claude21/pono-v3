@@ -266,6 +266,35 @@ describe.skipIf(!adminUrl)('projects on a real Postgres', () => {
     expect(readMethod(files['.pono/method.yaml']!).problems).toEqual([]);
   });
 
+  it('keeps the objective agreed and writes it in the repository, a mockup first, in French (072: C7, C8)', async () => {
+    const lea = await person('lea');
+    hosts.seeded.length = 0;
+    const objective = {
+      lang: 'fr',
+      sheet: 'shop',
+      goal: 'orders',
+      target: 2,
+      answers: [{ question: 'Combien de produits vends-tu ?', answer: 'Moins de 20' }],
+      criteria: [{ text: 'Le prix se voit tout de suite', mine: true }],
+    };
+    const input = { name: 'Bijoux', idea: 'Ma boutique de bijoux', level: 'trial', objective };
+    const answer = await send(lea.cookie, 'POST', '/v1/projects', input);
+    expect(answer.status).toBe(201);
+    expect(await answer.json()).toMatchObject({
+      objective: { goal: 'orders', target: 2 },
+      aim: { fr: 'Commandes pour 100 visites' },
+    });
+    const files = Object.fromEntries(hosts.seeded[0]!.map((f) => [f.path, f.content]));
+    expect(files['.pono/objective.yaml']).toContain('measure: app:order_rate');
+    expect(files['.pono/objective.yaml']).toContain('Le prix se voit tout de suite');
+    const line = planLine(readPlan(files['.pono/plan.yaml']!).summary!);
+    expect(line).toContain('phase 1 of 2, « La maquette »');
+    expect(line).toContain('« Maquette à toucher » (todo)');
+    expect(files['.pono/plan.yaml']).toContain('Panier et commande de démonstration');
+    const unknown = { ...input, name: 'Autre', objective: { ...objective, sheet: 'nope' } };
+    expect((await send(lea.cookie, 'POST', '/v1/projects', unknown)).status).toBe(400);
+  });
+
   it('writes the phases of the level and what version 1 is for (061: C5)', async () => {
     const gus = await person('gus');
     const made = async (more: object) => {

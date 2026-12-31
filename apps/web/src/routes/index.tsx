@@ -28,6 +28,7 @@ import {
   readWaiting,
   type Decision,
 } from '@/inbox/waiting.ts';
+import { Today } from '@/inbox/Today.tsx';
 import { Landing } from '@/landing/Landing.tsx';
 import * as m from '@/paraglide/messages.js';
 import { getLocale } from '@/paraglide/runtime.js';
@@ -67,6 +68,7 @@ const loadHome = createServerFn({ method: 'GET' }).handler(async () => {
     waiting,
     shots: shots?.shots ?? [],
     board: board?.cards ?? null,
+    projects: projects?.projects ?? [],
     start: first
       ? {
           assistant: Boolean(assistants?.assistants.length),
@@ -117,6 +119,7 @@ const KIND: Record<Decision['kind'], { label: () => string; tone: string }> = {
   release: { label: m.inbox_kind_release, tone: 'state bad' },
   signal: { label: m.inbox_kind_signal, tone: 'state bad' },
   loop: { label: m.inbox_kind_loop, tone: 'state wait' },
+  instruction: { label: m.inbox_kind_instruction, tone: 'state wait' },
   goal: { label: m.inbox_kind_goal, tone: 'state wait' },
   ask: { label: m.inbox_kind_ask, tone: 'state wait' },
   ring: { label: m.inbox_kind_ring, tone: 'state wait' },
@@ -126,7 +129,7 @@ function Home({
   viewer,
   home,
 }: Readonly<{ viewer: MeResponse; home: Awaited<ReturnType<typeof loadHome>> }>) {
-  const { minutes, waiting: loaded, shots, start, board } = home;
+  const { minutes, waiting: loaded, shots, start, board, projects } = home;
   const at = usePageSearch(Route.useSearch());
   const read = useBoard(null, true, board);
   // An answer given on the board leaves « À décider » too.
@@ -144,6 +147,7 @@ function Home({
   const urgent = slugs.filter((s) => decisions.some((d) => d.project.slug === s && isUrgent(d)));
   const later = slugs.filter((s) => !urgent.includes(s));
   const items: PageTab[] = [
+    { key: 'today', label: m.home_tab_today() },
     { key: 'board', label: m.home_tab_board() },
     { key: 'decide', label: m.inbox_title(), count: decisions.length, todo: true },
     ...(waiting?.mail.available ? [{ key: 'mail', label: m.home_tab_mail() }] : []),
@@ -177,6 +181,18 @@ function Home({
       tabs={{ items, current: tab, onSelect: (key) => at.go({ tab: key }) }}
       full={tab === 'board' && !start}
     >
+      <Pane on={tab === 'today'}>
+        {start ? (
+          <FirstSteps {...start} />
+        ) : (
+          <Today
+            projects={projects}
+            cards={read.cards ?? []}
+            decisions={decisions}
+            onAll={() => at.go({ tab: 'decide' })}
+          />
+        )}
+      </Pane>
       <Pane on={tab === 'board'}>
         {start ? <FirstSteps {...start} /> : <Board read={read} shots={shots} onChanged={again} />}
       </Pane>

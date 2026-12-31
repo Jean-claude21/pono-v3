@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Icon } from '@pono/design';
 import type { SignalsResponse } from '@pono/contracts';
 import { getLocale } from '@/paraglide/runtime.js';
 import * as m from '@/paraglide/messages.js';
+import { Fold } from '@/shell/Fold.tsx';
 import { send } from '@/tools/useTools.ts';
+import { packagesNote } from '@/roadmap/Upkeep.tsx';
 import { signalProblem } from './labels.ts';
 import { dateOf } from './parts.tsx';
 
@@ -17,6 +19,11 @@ export function Signals({
 }: Readonly<{ slug: string; read: SignalsResponse; load: () => Promise<void> }>) {
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  // The list is read after the page: a link to it scrolls once it is there.
+  useEffect(() => {
+    if (window.location.hash === '#signals')
+      document.getElementById('signals')?.scrollIntoView({ block: 'start' });
+  }, []);
   const current = read.signals.filter((s) => s.state === 'open' || s.state === 'fixing');
   const past = read.signals.filter((s) => s.state === 'fixed' || s.state === 'ignored');
   const open = current.some((s) => s.state === 'open');
@@ -57,6 +64,7 @@ export function Signals({
               ? m.signals_one()
               : m.signals_many({ count: String(current.length) })}
         </span>
+        <Fold id="app.signals" title={m.signals_title()} />
       </header>
       {current.length ? <ul className="sig-l">{current.map(row)}</ul> : null}
       <div className="box-b stack">
@@ -69,6 +77,7 @@ export function Signals({
         ) : (
           <p className="st-note">{m.signals_not_live()}</p>
         )}
+        {read.live ? <p className="st-note">{packagesNote(read)}</p> : null}
         {read.setupSpec ? (
           <p className="otl-w">
             {m.signals_setup_doing()}{' '}
@@ -129,9 +138,13 @@ const titleOf = ({ kind, path }: Signal) =>
     ? m.signal_down()
     : kind === 'checks'
       ? m.signal_checks()
-      : path && path !== '/'
-        ? m.signal_error_on({ page: path })
-        : m.signal_error();
+      : kind === 'package'
+        ? m.signal_package()
+        : kind === 'old'
+          ? m.signal_old()
+          : path && path !== '/'
+            ? m.signal_error_on({ page: path })
+            : m.signal_error();
 
 function stateOf(signal: Signal): string {
   if (signal.state === 'fixed') return m.signal_fixed();

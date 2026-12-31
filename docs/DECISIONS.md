@@ -1653,3 +1653,95 @@ demande. La maquette validée les dessine sur un seul écran.
    les siennes.
 2. La v2 est arrêtée, pas supprimée. `specs/034-switchover/rollback.md` dit comment y revenir.
 3. Rien n'a été copié : ni les projets de la v2, ni ceux de la version de test. Un projet n'est suivi que par un seul Pono.
+
+## D-095 — Un agent est une fiche, pas du code (2026-12-31, spec 069)
+
+1. `packages/contracts/agents.ts` porte une fiche par agent : son nom, comment la personne le relie, s'il est inclus. Le moteur, le
+   connecteur et la console la lisent. Ajouter un agent demande sa fiche et son adaptateur, dans `packages/adapters/`.
+2. Le protocole reste le même pour tous : ACP, dans le sandbox du projet.
+3. La base vérifie la forme du nom, plus la liste. La CI refuse un nom d'agent écrit dans le moteur.
+
+## D-096 — La boucle de qualité continue tant qu'elle progresse (2026-12-31, spec 070)
+
+1. Ce qui reste ouvert après un passage repart à l'agent sans clic : critère échoué, critère incertain, défaut grave, contrôle rouge.
+2. Cinq corrections au plus, ou le nombre écrit dans la méthode (`passes`). Deux passages de suite sans progrès l'arrêtent plus tôt. Un
+   échec pèse deux, un doute pèse un : passer d'un échec à un doute est un progrès.
+3. Un doute n'est plus laissé à la personne du premier coup : l'agent doit d'abord le rendre visible par un parcours.
+4. Les critères appartiennent à la personne. Pono juge ceux qu'il garde, jamais ceux du dépôt ; l'agent ne peut ni les retirer ni les
+   affaiblir.
+5. Un mot de la personne ouvre un nouveau tour de passages. À l'arrêt, Pono dit pourquoi, et ce qui bloque.
+
+## D-097 — Cinq onglets, le but d'abord (2026-12-31, spec 071)
+
+1. Un projet a cinq onglets : Objectif, Travail, Application, Outils, Réglages. L'usine se règle dans Réglages, vue « Ton usine ». Rien
+   n'est retiré, et une ancienne adresse mène à la nouvelle place.
+2. Le tableau a quatre colonnes, lues par la personne : à décider, en cours, à valider, on mesure. Un arrêt est un choix, pas une
+   validation.
+3. Noir et blanc, police Geist. Une couleur désigne un projet ou un état, et un état a toujours un mot. Cela remplace l'accent indigo et
+   les rayons de D-010.
+4. Simple et Technique montrent les mêmes données. Technique ajoute les numéros, les branches et le code.
+
+## D-098 — L'objectif est une fiche, et la maquette vient d'abord (2026-12-31, spec 072)
+
+1. Une personne raconte ce qu'elle veut ; une fiche en déduit le but, les garde-fous, ce qu'il faut compter et les outils. Une fiche est un
+   fichier de données : en ajouter une ne touche pas au moteur.
+2. Pono reconnaît la fiche par les mots de la phrase, sans appeler de modèle. Il montre ce qu'il a compris, tout se corrige, et une phrase
+   non reconnue est dite.
+3. Trois questions au plus, chacune avec un conseil et « choisis pour moi ». Aucun outil n'est demandé avant d'être utile.
+4. La première spec d'un projet raconté est une maquette cliquable. Le logo, les couleurs et les photos se donnent juste avant, et restent
+   facultatifs.
+5. L'objectif vit dans le projet et dans son dépôt (`.pono/objective.yaml`). Un ancien projet, sans objectif, ne change pas.
+6. Un travail arrêté dit pourquoi (abonnement refusé, sandbox injoignable), au lieu de « rien n'a été poussé ».
+
+## D-099 — Une consigne est une phrase, et rien n'est suivi avant le « oui » (2026-12-31, spec 073)
+
+1. À tout moment, la personne écrit une phrase : suivre, faire avec un outil, ou toujours. Pono montre quand, quoi, avec quoi et jusqu'où,
+   puis attend qu'elle garde. Dans une conversation avec son assistant, sa parole vaut accord.
+2. Une phrase claire est lue sans modèle. Les autres le sont par une courte session de l'agent de la personne, dans un dossier vide.
+3. Un outil suivi est seulement lu, une fois par jour au plus, et la personne choisit ce que Pono peut y lire. Ce qui s'y trouve est une
+   donnée, jamais un ordre.
+4. Une consigne sur un chiffre est une boucle ordinaire. Le réglage détaillé des boucles reste.
+5. Une phrase que Pono ne peut pas lire maintenant est gardée, avec sa raison ; elle n'est jamais perdue.
+
+## D-100 — La boucle de résultat change une chose à la fois, et la personne garde ou retire (2026-12-31, spec 074)
+
+1. Le but raconté démarre seul à la première mise en ligne, une seule fois. Un but écrit ou arrêté par la personne n'est jamais remplacé.
+2. Un changement est mesuré sur une période entière. Sous le volume minimum, Pono ne conclut pas : il passe à 30 jours, puis attend. Sous
+   10 % d'écart, il dit « pareil ».
+3. Un but a deux ou trois garde-fous. S'il baisse, ou si un garde-fou se dégrade, Pono demande : garder ou retirer. Il ne dit jamais que
+   le changement en est la cause. Un garde-fou déjà dégradé avant n'accuse pas le changement.
+4. Retirer remet la version d'avant quand elle seule sépare les deux mises en ligne et que la base le permet, puis une spec enlève le code.
+5. Une panne en ligne passe avant le but.
+6. Une application compte ses visites (`visits`) et reçoit des avis (`feedback`) sans cookie et sans savoir qui. Chaque avis arrive dans
+   « À décider » par une sonnette du projet ; si la personne la supprime, elle n'est pas recréée.
+
+## D-101 — Une faille grave est une panne, le reste attend le lot du mois (2026-12-31, spec 075)
+
+1. Une fois par jour, Pono compare les paquets d'une application en ligne aux alertes publiques. Seuls les noms et versions des paquets
+   publics sortent ; un paquet privé n'est jamais nommé dehors.
+2. Une faille haute ou critique dans ce qu'un visiteur atteint suit le chemin d'une panne : une correction proposée, avant le but. Une
+   alerte dite une fois ne l'est plus, sauf si elle revient après une correction.
+3. Les failles légères, celles des outils de construction, les versions anciennes et les paquets abandonnés vont dans un seul lot, une fois
+   par mois au plus.
+4. Ce que Pono n'a pas pu lire n'est jamais dit « à jour ».
+5. Une spec du plan peut dire ce qu'elle attend (`after`) et l'outil à relier (`tool`). L'entretien est une phase toujours présente, montrée
+   par Pono et jamais écrite dans le plan.
+
+## D-102 — Un critère demandé par Pono doit pouvoir être montré (2026-12-31, spec 076)
+
+Trouvé en construisant une vraie application : la boucle de qualité s'épuisait sur des doutes que personne ne pouvait lever.
+
+1. Un parcours se joue aussi au format téléphone (`device: phone`). Avant, « sur téléphone » ne pouvait jamais être prouvé.
+2. Le vérificateur lit la demande de la personne, comme une donnée, pour comparer le style et les chiffres à ce qui a été demandé.
+3. Un critère parle de ce qui se voit. L'organisation du code reste dans la demande et dans la relecture du code, jamais dans un critère.
+4. Une spec que Pono renvoie à l'agent n'attend personne, et sa page suit le travail sans être rechargée.
+
+## D-103 — Un travail ne s'arrête ni sur un refus, ni sur une coupure (2026-12-31, spec 076)
+
+Trouvé en construisant la même application.
+
+1. Une commande est lue comme un shell la lit : guillemets, sous-commandes, description ignorée. Au moindre doute, la règle refuse encore.
+2. Un agent qui termine son tour juste après un refus est relancé sans la commande, trois fois au plus. S'il a continué à travailler après le refus, son « fini » est un vrai « fini ».
+3. La dernière parole de la personne l'emporte sur un critère plus ancien ; le vérificateur le dit dans sa raison.
+4. La console répond même quand l'API se tait : une erreur 502 lisible, jamais un arrêt.
+5. Une capture absente est redemandée une seule fois.

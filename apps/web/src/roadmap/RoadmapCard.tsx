@@ -1,4 +1,5 @@
 import * as m from '@/paraglide/messages.js';
+import { Fold } from '@/shell/Fold.tsx';
 import { FrameFirst } from './FrameFirst.tsx';
 import type { RoadmapRead } from './useRoadmap.ts';
 import { PhaseStrip, StatusLine } from './Views.tsx';
@@ -11,9 +12,10 @@ export function RoadmapCard({ slug, read }: Readonly<{ slug: string; read: Roadm
       <header className="box-h">
         <h2 id="roadmap">{m.roadmap_title()}</h2>
         <span className="sp" />
-        <a className="btn ghost" href={`/projects/${slug}?tab=plan`}>
+        <a className="btn ghost" href={`/projects/${slug}?tab=work&view=phases`}>
           {m.roadmap_open()}
         </a>
+        <Fold id="goal.roadmap" title={m.roadmap_title()} />
       </header>
       <div className="box-b rm-card">
         {read === 'loading' ? (

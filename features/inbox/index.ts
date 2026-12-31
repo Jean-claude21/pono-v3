@@ -5,6 +5,7 @@ export {
   mailOf,
   releaseKey,
   signalKey,
+  instructionKey,
   loopKey,
   askKey,
   goalKey,

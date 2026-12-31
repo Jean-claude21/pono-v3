@@ -1,4 +1,10 @@
 import { z } from 'zod';
+import { CodingAgent, LinkedAgent } from './agents.ts';
+import { ProjectObjective } from './objectives.ts';
+
+export * from './agents.ts';
+export * from './objectives.ts';
+export * from './instructions.ts';
 
 /** `GET /health`: the process is up. Never touches the database. */
 export const HealthResponse = z.object({ status: z.literal('ok') });
@@ -48,10 +54,6 @@ export const AdminAccountsResponse = z.object({
 });
 export type AdminAccountsResponse = z.infer<typeof AdminAccountsResponse>;
 
-/** Every agent a work may run with; the last one is included with Pono, for a limited trial (064). */
-export const CodingAgent = z.enum(['claude', 'codex', 'opencode']);
-export type CodingAgent = z.infer<typeof CodingAgent>;
-
 /** `GET /v1/me/included`: what is left of the included agent's trial, in percent; never an amount. */
 export const IncludedResponse = z.object({
   available: z.boolean(),
@@ -63,7 +65,7 @@ export type IncludedResponse = z.infer<typeof IncludedResponse>;
 export const AgentsResponse = z.object({
   agents: z.array(
     z.object({
-      agent: z.enum(['claude', 'codex']),
+      agent: LinkedAgent,
       connectedAt: z.string().nullable(),
       quotas: z.array(
         z.object({
@@ -121,6 +123,10 @@ export type ImportableResponse = z.infer<typeof ImportableResponse>;
 /** The project sheet: what the project owns. Database addresses are never part of it. */
 export const ProjectSheetResponse = z.object({
   project: ProjectSummary,
+  /** What the person agreed when they told the project (spec 072); null for one made otherwise. */
+  objective: ProjectObjective.nullable().default(null),
+  /** Its goal as the person reads it: the sheet's name for it, or their own words. */
+  aim: z.object({ fr: z.string(), en: z.string() }).nullable().default(null),
   steps: z.array(
     z.object({
       step: ProjectStep,
@@ -282,6 +288,8 @@ export type ShotsResponse = z.infer<typeof ShotsResponse>;
 
 /** A spec: one branch, one pull request, one path (spec 009). */
 const SpecWorkResponse = z.object({
+  /** Why it did not end well, in the words of `WORK_FAILURE`. */
+  failure: z.string().nullable().default(null),
   id: z.string(),
   state: z.string(),
   /** When the agent's usage limit lifts, for a work stopped by it (spec 017). */
@@ -486,6 +494,27 @@ export const SpecQuota = z.object({
   resumesAt: z.string().nullable().default(null),
 });
 
+/** What a pass of the quality loop left open (spec 070). */
+export const PassPoint = z.object({
+  kind: z.enum(['criterion', 'unclear', 'finding', 'tests']),
+  text: z.string(),
+  why: z.string(),
+});
+export type PassPoint = z.infer<typeof PassPoint>;
+/**
+ * `correct`: the agent went on by itself; `done`: nothing left; `stalled`: two passes in a row
+ * brought nothing better; `limit`: as many corrections as the method allows.
+ */
+export const PassEnd = z.enum(['correct', 'done', 'stalled', 'limit']);
+export type PassEnd = z.infer<typeof PassEnd>;
+export const SpecPass = z.object({
+  n: z.number().int(),
+  points: z.array(PassPoint),
+  ended: PassEnd,
+  at: z.string(),
+});
+export type SpecPass = z.infer<typeof SpecPass>;
+
 export const SpecResponse = z.object({
   id: z.string(),
   projectSlug: z.string(),
@@ -516,6 +545,8 @@ export const SpecResponse = z.object({
   verdict: SpecVerdict.nullable().default(null),
   /** The other checks of the last delivery that ran in a session of their own (spec 050). */
   steps: z.array(SpecStep).default([]),
+  /** The passes of the quality loop since the person's last word, oldest first (spec 070). */
+  passes: z.array(SpecPass).default([]),
   /** The review once on staging (spec 019), and the next spec it proposed. */
   review: SpecReview.nullable().default(null),
   /** Who proposed the spec: the person (through the assistant or the console) or a review. */
@@ -527,6 +558,7 @@ export const SpecResponse = z.object({
       'production',
       'member',
       'loop',
+      'instruction',
       'goal',
       'issue',
       'bell',
@@ -709,6 +741,7 @@ export const WaitingResponse = z.object({
         'release',
         'signal',
         'loop',
+        'instruction',
         'goal',
         'ask',
         'ring',
@@ -761,6 +794,13 @@ export const PlanSpec = z.looseObject({
   not_before: PlanDate,
   /** To finish by this day. */
   due: PlanDate,
+  /** The ids of the specs to finish before this one (spec 075). */
+  after: z
+    .array(z.union([z.string().min(1), z.number()]).transform(String))
+    .nullish()
+    .transform((ids) => ids ?? []),
+  /** The tool the person has to connect for it. */
+  tool: z.string().trim().max(80).nullish(),
 });
 export const PlanPhase = z.looseObject({
   id: z.union([z.string().min(1), z.number()]).transform(String),
@@ -846,7 +886,10 @@ export const MethodQuality = z.looseObject({
     .nullish()
     .transform((p) => (p?.length ? p : ['/'])),
   verify: z.boolean().default(true),
-  ci_retries: z.number().int().min(0).max(3).default(2),
+  /** How many times what the checks found goes back to the agent by itself (spec 070). */
+  passes: z.number().int().min(0).max(8).optional(),
+  /** Before spec 070; only its zero still counts: nothing goes back. */
+  ci_retries: z.number().int().min(0).max(3).optional(),
   /** Where the agent's images come from, in order (spec 018b): the person's photos, a free library, generation. */
   images: z
     .array(z.enum(IMAGE_SOURCES, { error: 'photos, library or generate' }))
@@ -855,6 +898,9 @@ export const MethodQuality = z.looseObject({
     .transform((s) => (s ? [...new Set(s)] : [...IMAGE_SOURCES])),
 });
 export type MethodQuality = z.infer<typeof MethodQuality>;
+/** Without a word of the method: five corrections, the loop stops earlier when it brings nothing. */
+export const correctionsOf = (quality: MethodQuality): number =>
+  quality.passes ?? (quality.ci_retries === 0 ? 0 : 5);
 /** The review of each spec once on staging (spec 019): what it covers, and what it proposes. */
 /** The review's points when a method writes only `next` (spec 019). */
 export const REVIEW_POINTS = [
@@ -938,6 +984,9 @@ export const RoadmapSpec = z.object({
   column: z.enum(ROADMAP_COLUMNS),
   notBefore: z.string().nullable(),
   due: z.string().nullable(),
+  /** What it still waits for, by name, and the tool to connect (spec 075). */
+  after: z.array(z.string()).default([]),
+  tool: z.string().nullable().default(null),
   /** The phase's number, 1-based; null for a spec of Pono the plan does not list. */
   phase: z.number().nullable(),
   pono: z
@@ -1333,6 +1382,17 @@ export const SignalsResponse = z.object({
   /** A release is online: Pono opens it every hour. */
   live: z.boolean(),
   lookedAt: z.string().nullable(),
+  /** The last reading of its packages (spec 075); null before the first one. */
+  packages: z
+    .object({
+      /** False without a list of packages Pono can read. */
+      followed: z.boolean(),
+      total: z.number(),
+      flaws: z.number(),
+      lookedAt: z.string(),
+    })
+    .nullable()
+    .default(null),
   /** The application tells its errors; false for one made before it could. */
   reports: z.boolean(),
   /** The person's own error tracker (spec 028b); `ready` when the application can speak to it. */
@@ -1342,7 +1402,7 @@ export const SignalsResponse = z.object({
   signals: z.array(
     z.object({
       id: z.string(),
-      kind: z.enum(['error', 'down', 'checks']),
+      kind: z.enum(['error', 'down', 'checks', 'package', 'old']),
       message: z.string(),
       path: z.string().nullable(),
       count: z.number(),
@@ -1598,9 +1658,20 @@ export const GOAL_WAITS = [
   'failure',
   /** The person cut the figures in the factory (spec 056). */
   'cut',
+  /** A change made something worse: the person keeps it or takes it back (spec 074). */
+  'choice',
+  /** The change is being taken out of the code. */
+  'undo',
+  /** Too few visits to conclude anything. */
+  'few',
+  /** A fault online goes before the goal. */
+  'fault',
   'next',
   'follow',
 ] as const;
+export const GOAL_VERDICTS = ['better', 'same', 'worse', 'small'] as const;
+export const GOAL_CHOICES = ['keep', 'undo'] as const;
+export const GoalChoice = z.object({ choice: z.enum(GOAL_CHOICES) });
 
 /** `GET /v1/projects/:slug/goals` (spec 043): the one that runs first. */
 export const GoalsResponse = z.object({
@@ -1610,12 +1681,19 @@ export const GoalsResponse = z.object({
     GoalSentence.extend({
       id: z.string(),
       phrase: InBoth,
-      writtenIn: z.enum(['console', 'assistant']),
+      writtenIn: z.enum(['console', 'assistant', 'pono']),
       unit: Measure.shape.unit,
       /** At the start, now (the last reading once ended), and the target, as they are read. */
       start: InBoth,
       now: InBoth,
       aim: InBoth,
+      /** The same as numbers, for the curve; the target of a share is a share too (071). */
+      curve: z.object({
+        start: z.number().nullable(),
+        tries: z.array(z.object({ number: z.number(), value: z.number().nullable() })),
+        now: z.number().nullable(),
+        aim: z.number(),
+      }),
       outcome: z.enum(['reached', 'tries', 'date', 'stopped']).nullable(),
       endedAt: z.string().nullable(),
       /** Its end, or its failure, waits to be seen. */
@@ -1623,6 +1701,17 @@ export const GoalsResponse = z.object({
       waits: z.enum(GOAL_WAITS).nullable(),
       /** For `effect` and `early`: when it can be read. */
       waitsUntil: z.string().nullable(),
+      /** What must not get worse (spec 074). */
+      guards: z.array(
+        z.object({
+          measure: z.string(),
+          says: InBoth,
+          now: InBoth,
+          state: z.enum(['ok', 'broken', 'unknown']),
+        }),
+      ),
+      /** Under this much over the period, nothing is concluded. */
+      least: z.object({ name: InBoth, value: z.number(), seen: z.number().nullable() }).nullable(),
       attempts: z.array(
         z.object({
           number: z.number(),
@@ -1634,6 +1723,21 @@ export const GoalsResponse = z.object({
           before: InBoth,
           after: InBoth,
           measured: z.boolean(),
+          /** Over how many days its effect is read: 30 when the first period had too few visits. */
+          days: z.number(),
+          verdict: z.enum(GOAL_VERDICTS).nullable(),
+          /** The guard that got worse once it was online. */
+          guard: z.object({ says: InBoth, before: InBoth, now: InBoth }).nullable(),
+          choice: z.enum(['kept', 'undone']).nullable(),
+          /** The person has to keep it or take it back. */
+          asks: z.boolean(),
+          undo: z
+            .object({
+              spec: z.object({ id: z.string(), number: z.string(), state: z.string() }).nullable(),
+              /** The version before is served again. */
+              wentBack: z.boolean(),
+            })
+            .nullable(),
         }),
       ),
       createdAt: z.string(),
@@ -1999,6 +2103,8 @@ export const BoardCard = z.object({
     .nullable(),
   /** Delivered: part of the version people see. */
   online: z.boolean(),
+  /** A try of a goal people see, whose effect is not read yet (071). */
+  measuring: z.boolean(),
   /** A try of a goal whose effect was read. */
   effect: z
     .object({

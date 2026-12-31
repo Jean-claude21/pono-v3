@@ -6,12 +6,13 @@ import type {
   SpecResponse,
 } from '@pono/contracts';
 import { requireSession, sameOrigin, type AccountEnv } from '@pono/accounts';
-import { AppError, type Database } from '@pono/platform';
+import { AppError, streamMoves, type Database } from '@pono/platform';
 import { findProject } from '@pono/projects';
 import {
   agentsFor,
   decideSpec,
   filesOf,
+  followSpec,
   listSpecs,
   moveFirst,
   proposeSpec,
@@ -34,6 +35,7 @@ type DeliveryView = NonNullable<SpecResponse['lastWork']>['delivery'];
 const workView = (work: SpecWork) => ({
   id: work.id,
   state: work.state,
+  failure: work.failure ?? null,
   resetsAt: work.resetsAt?.toISOString() ?? null,
   summary: work.summary,
   // The work feature keeps the exact shape the contract describes.
@@ -71,6 +73,7 @@ export const specView = (spec: Spec): SpecResponse => ({
   accepting: spec.accepting,
   verdict: spec.verdict ? { ...spec.verdict, at: spec.verdict.at.toISOString() } : null,
   steps: spec.steps,
+  passes: spec.passes,
   review: spec.review ? { ...spec.review, at: spec.review.at.toISOString() } : null,
   proposedBy: spec.proposedBy,
   proposer: spec.proposer,
@@ -135,6 +138,10 @@ export function specsRoutes({ db, deps, publicUrl }: SpecsRoutesOptions): Hono<A
   app.post('/v1/specs/:id/first', async (c) =>
     c.json<SpecResponse>(specView(await moveFirst(ready(), c.get('account'), c.req.param('id')))),
   );
+  app.get('/v1/specs/:id/events', async (c) => {
+    const { spec } = await specOf(ready(), c.get('account'), c.req.param('id'), false);
+    return streamMoves(c, (tell) => followSpec(spec.id, tell));
+  });
   app.get('/v1/specs/:id/files', async (c) =>
     c.json<SpecFilesResponse>(await filesOf(ready(), c.get('account'), c.req.param('id'))),
   );

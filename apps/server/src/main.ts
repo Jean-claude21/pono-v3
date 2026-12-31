@@ -1,9 +1,11 @@
 // Composition root: reads the configuration, wires adapters to ports, starts the server.
 // It is the only file outside packages/adapters/ allowed to name a provider.
+import { CodingAgent } from '@pono/contracts';
 import { serve } from '@hono/node-server';
 import { accountsRoutes, providerAccessToken, type IdentityProvider } from '@pono/accounts';
 import { devIdentity } from '@pono/adapter-dev-identity';
 import { githubIdentity, publicArchives } from '@pono/adapter-github';
+import { publicPackageRegistry } from '@pono/adapter-package-registry';
 import { publicSkillDirectory } from '@pono/adapter-skills-directory';
 import { libraryRoutes, projectSkillSet, type LibraryDeps } from '@pono/library';
 import {
@@ -11,12 +13,15 @@ import {
   goalsRoutes,
   openGoals,
   readEffects,
+  readMeasuring,
   runGoals,
   type GoalsDeps,
+  startGoal,
 } from '@pono/goals';
 import {
   bellRoutes,
   bellsSettled,
+  feedbackAddress,
   codeArrived,
   createBellsMemory,
   openArrivals,
@@ -25,9 +30,19 @@ import {
   wakeUpRoutes,
   type BellsDeps,
 } from '@pono/bells';
+import {
+  goOnReading,
+  instructionAnswered,
+  instructionsNote,
+  instructionsRoutes,
+  openInstructions,
+  runInstructions,
+  type InstructionsDeps,
+} from '@pono/instructions';
 import { loopsRoutes, openLoops, runLoops, type LoopsDeps } from '@pono/loops';
 import { figuresVariables, measuresRoutes, readMeasures, type MeasuresDeps } from '@pono/measures';
 import { effectiveMethod } from '@pono/methods';
+import { objectivesRoutes } from '@pono/objectives';
 import {
   correctionPrompt,
   findingsOf,
@@ -57,6 +72,7 @@ import {
   createProject,
   deleteProject,
   findProject,
+  frameOfProject,
   projectsRoutes,
   resumeProject,
   type ProjectsDeps,
@@ -72,7 +88,7 @@ import {
   sharpCodec,
   workersAiGenerator,
 } from '@pono/adapter-images';
-import { imagesRoutes, type ImagesDeps } from '@pono/images';
+import { imagesRoutes, listPhotos, type ImagesDeps } from '@pono/images';
 import { autonomyRoutes, autonomyRules, plansCut, type AutonomyDeps } from '@pono/autonomy';
 import {
   releaseSecrets,
@@ -85,6 +101,7 @@ import {
   notifyWaiting,
   releaseKey,
   sendSummaries,
+  instructionKey,
   loopKey,
   askKey,
   goalKey,
@@ -125,14 +142,17 @@ import {
   signalMeasures,
   signalNoticeRoutes,
   signalsRoutes,
+  faultyNow,
   signalsSettled,
   signalVariables,
   siteGone,
   siteLive,
+  LOCK_FILE,
   watchSites,
   type SignalsDeps,
 } from '@pono/signals';
 import {
+  goBackOn,
   callReleaseTool,
   failedReleases,
   forgetReleases,
@@ -182,6 +202,7 @@ import {
   type WorkDeps,
   refreshAppSecrets,
   projectFiles,
+  stagingFile,
   stagingPaths,
 } from '@pono/work';
 import {
@@ -192,6 +213,7 @@ import {
   stepAnswered,
   verdictGiven,
   decideSpec,
+  listSpecs,
   proposeSpec,
   reviewGiven,
   workEnded,
@@ -237,6 +259,8 @@ import {
 } from '@pono/platform';
 import { alarm } from './alarm.ts';
 import { createApp } from './app.ts';
+import { toldGoals } from './goals.ts';
+import { instructionsOf } from './instructions.ts';
 
 const config = loadConfig(process.env);
 const log = createLogger(config.LOG_LEVEL);
@@ -357,7 +381,7 @@ const inbox: InboxDeps | undefined = db
           since: r.since,
           resumesAt: null,
           held: null,
-          path: `/projects/${r.project.slug}?tab=publish`,
+          path: `/projects/${r.project.slug}?tab=app`,
           key: releaseKey(r.releaseId),
         })),
         ...(await openSignals({ db }, accountId)).map((s) => ({
@@ -368,7 +392,7 @@ const inbox: InboxDeps | undefined = db
           since: s.since,
           resumesAt: null,
           held: null,
-          path: `/projects/${s.slug}?tab=publish#signals`,
+          path: `/projects/${s.slug}?tab=app#signals`,
           key: signalKey(s.id, s.since),
         })),
         ...(await openLoops({ db }, accountId)).map((l) => ({
@@ -379,8 +403,19 @@ const inbox: InboxDeps | undefined = db
           since: l.since,
           resumesAt: null,
           held: null,
-          path: `/projects/${l.slug}?tab=improve#loops`,
+          path: `/projects/${l.slug}?tab=goal#loops`,
           key: loopKey(l.id, l.since),
+        })),
+        ...(await openInstructions({ db }, accountId)).map((i) => ({
+          kind: 'instruction' as const,
+          project: { slug: i.slug, name: i.name },
+          subject: i.subject,
+          verdict: null,
+          since: i.since,
+          resumesAt: null,
+          held: null,
+          path: `/projects/${i.slug}?tab=goal#instructions`,
+          key: instructionKey(i.id, i.since),
         })),
         ...(await openGoals({ db }, accountId)).map((g) => ({
           kind: 'goal' as const,
@@ -390,7 +425,7 @@ const inbox: InboxDeps | undefined = db
           since: g.since,
           resumesAt: null,
           held: null,
-          path: `/projects/${g.slug}?tab=improve#goals`,
+          path: `/projects/${g.slug}?tab=goal#goals`,
           key: goalKey(g.id, g.since),
         })),
         ...(await openArrivals({ db }, accountId)).map((a) => ({
@@ -420,6 +455,7 @@ const inbox: InboxDeps | undefined = db
       board: {
         online: (accountId) => specsOnline({ db }, accountId),
         effects: (accountId) => readEffects({ db }, accountId),
+        measuring: (accountId) => readMeasuring({ db }, accountId),
         datesCut: (accountId) => plansCut(db, accountId),
       },
     }
@@ -609,6 +645,10 @@ const releases: ReleasesDeps | undefined =
             await testReleased(load, { accountId, projectId }).catch((error) =>
               incident('load', 'load_not_started', error),
             );
+          if (goals && stage === 'production')
+            await startGoal(goals, { accountId, projectId }).catch((error) =>
+              incident('goals', 'goal_not_started', error),
+            );
           await setBells(tools, accountId, projectId);
         },
         load: async (projectId) => (load ? loadFinding(load, projectId) : null),
@@ -624,13 +664,15 @@ const releases: ReleasesDeps | undefined =
           promote: (repository, input) =>
             onRepository(repository, (t) => codeHost.promote(t, repository, input)),
         },
-        secrets: (accountId, projectId, stage) =>
-          releaseSecrets(
+        secrets: async (accountId, projectId, stage) => ({
+          ...(await releaseSecrets(
             secrets,
             accountId,
             projectId,
             stage === 'production' ? 'production' : 'development',
-          ),
+          )),
+          ...(stage === 'production' ? await feedbackVariable(accountId, projectId) : {}),
+        }),
         changedKeys: (accountId, projectId, since) =>
           secretsChangedSince(secrets, accountId, projectId, 'production', since),
         databases: ownedSnapshots({ apiKey: config.PONO_DATABASE_HOST_TOKEN ?? '' }, (of) =>
@@ -649,6 +691,24 @@ const releases: ReleasesDeps | undefined =
         onFailure: (code, error) => incident('releases', code, error),
       }
     : undefined;
+/** Where the live site tells what people say of it (spec 074), when it has « Give feedback ». */
+async function feedbackVariable(
+  accountId: string,
+  projectId: string,
+): Promise<Record<string, string>> {
+  if (!bells || !work) return {};
+  const paths = await stagingPaths(work, projectId).catch(() => null);
+  if (!paths?.includes('src/features/feedback/server.ts')) return {};
+  const told = await frameOfProject(bells.db, accountId, projectId);
+  const url = await feedbackAddress(
+    bells,
+    { id: projectId, accountId },
+    told?.frame?.objective?.lang === 'en'
+      ? 'Feedback from the application'
+      : 'Avis laissés dans l’application',
+  );
+  return url ? { PONO_FEEDBACK_URL: url } : {};
+}
 // What breaks online (spec 028): told by the application, seen at the hour, or said by the checks.
 // Its own alarm: with nothing wrong, it never wakes the database.
 const signals: SignalsDeps | undefined =
@@ -675,6 +735,10 @@ const signals: SignalsDeps | undefined =
           return names.length || !unstarted.length ? names : null;
         },
         visit: releases.visit,
+        packages: {
+          ...publicPackageRegistry(),
+          lock: (projectId) => stagingFile(work, projectId, LOCK_FILE),
+        },
         onWaiting: async (event) => (inbox ? notifyWaiting(inbox, event) : undefined),
         onMoved: releaseMoved,
         wakeAt: (at) => watchClock.wakeAt(at),
@@ -737,6 +801,13 @@ const goals: GoalsDeps | undefined =
           return proposeSpec(specs, person, slug, input, 'goal', undefined, level);
         },
         onlineSince: (projectId, specIds) => onlineSince(releases, projectId, specIds),
+        ...toldGoals(loops.db),
+        faulty: (projectId) => faultyNow(loops, projectId),
+        withdraw: async (person, slug, input, source) => {
+          if (!specs) throw new AppError('sandbox_unconfigured', 503);
+          return proposeSpec(specs, person, slug, { ...input, launch: true }, source);
+        },
+        back: (person, slug, specId, source) => goBackOn(releases, person, slug, specId, source),
         onWaiting: async (event) => (inbox ? notifyWaiting(inbox, event) : undefined),
         onMoved: releaseMoved,
         wakeAt: (at) => goalsClock.wakeAt(at),
@@ -822,14 +893,16 @@ if (tools && releases) tools.siteExists = (projectId) => siteExists(releases, pr
 // own test release (025).
 if (work && tools)
   work.outside = {
-    list: async (projectId) => [
-      ...(await agentTools(tools, projectId)),
-      ...((await projectHosting(tools, projectId))?.agentReads && releases ? [releaseTool] : []),
+    list: async (projectId, reads) => [
+      ...(await agentTools(tools, projectId, reads)),
+      ...(!reads && releases && (await projectHosting(tools, projectId))?.agentReads
+        ? [releaseTool]
+        : []),
     ],
-    call: (projectId, name, args) =>
-      releases && name === releaseTool.name
+    call: (projectId, name, args, reads) =>
+      !reads && releases && name === releaseTool.name
         ? callReleaseTool(releases, projectId)
-        : callAgentTool(tools, projectId, name, args),
+        : callAgentTool(tools, projectId, name, args, reads),
   };
 if (projects)
   projects.testsOf = ({ starter, frame }) =>
@@ -1049,7 +1122,7 @@ const bench: BenchDeps | undefined =
             specs,
             person,
             slug,
-            { ...input, agent: config.PONO_BENCH_AGENT, launch: true },
+            { ...input, agent: CodingAgent.parse(config.PONO_BENCH_AGENT), launch: true },
             'console',
           ),
         abandonSpec: async (person, specId) =>
@@ -1084,6 +1157,33 @@ if (work && specs) {
     await branchEnded?.(event);
     if (!event.red) await specChecksPassed(specs, event);
   };
+}
+
+// The sentences of a person (spec 073): what to follow, to use, to always do.
+const instructions: InstructionsDeps | undefined =
+  loops && measures && tools && work && specs
+    ? instructionsOf({
+        db: loops.db,
+        loops,
+        measures,
+        tools,
+        work,
+        specs,
+        onWaiting: async (event) => (inbox ? notifyWaiting(inbox, event) : undefined),
+        onMoved: releaseMoved,
+        wakeAt: (at) => instructionsClock.wakeAt(at),
+        onFailure: (code, error) => incident('instructions', code, error),
+      })
+    : undefined;
+const instructionsClock = alarm(
+  async () => (instructions ? runInstructions(instructions) : null),
+  (error) => incident('instructions', 'instructions_failed', error),
+);
+if (work && instructions) {
+  const { db: own } = instructions;
+  work.instructions = (projectId) => instructionsNote(own, projectId);
+  work.onAsked = (answer) => instructionAnswered(instructions, answer);
+  work.onFree = (projectId) => goOnReading(instructions, projectId);
 }
 
 // Monitoring: health checked when the administrator looks, never on a timer (D-023).
@@ -1140,6 +1240,23 @@ const app = createApp(
           }),
           keysRoutes({ db, vault, publicUrl: config.PONO_PUBLIC_URL }),
           projectsRoutes({ db, deps: projects, publicUrl: config.PONO_PUBLIC_URL }),
+          objectivesRoutes({
+            db,
+            publicUrl: config.PONO_PUBLIC_URL,
+            ...(specs
+              ? {
+                  mockup: {
+                    project: (person, slug) => findProject(db, person.id, slug),
+                    asked: async (person, slug) =>
+                      (await listSpecs(specs, person, slug)).length > 0,
+                    photos: async (person, slug) =>
+                      images ? (await listPhotos(images, person, slug)).photos.length : 0,
+                    launch: (person, slug, spec) =>
+                      proposeSpec(specs, person, slug, { ...spec, launch: true }, 'console'),
+                  },
+                }
+              : {}),
+          }),
           workRoutes({ db, deps: work, publicUrl: config.PONO_PUBLIC_URL }),
           relayRoutes({ deps: work }),
           codeHostRoutes({ deps: work }),
@@ -1172,6 +1289,9 @@ const app = createApp(
           ...(bells ? [wakeUpRoutes({ deps: bells }), bellRoutes({ deps: bells })] : []),
           ...(goals ? [goalsRoutes({ deps: goals, publicUrl: config.PONO_PUBLIC_URL })] : []),
           ...(loops ? [loopsRoutes({ deps: loops, publicUrl: config.PONO_PUBLIC_URL })] : []),
+          ...(instructions
+            ? [instructionsRoutes({ deps: instructions, publicUrl: config.PONO_PUBLIC_URL })]
+            : []),
           ...(measures
             ? [measuresRoutes({ deps: measures, publicUrl: config.PONO_PUBLIC_URL })]
             : []),
@@ -1208,6 +1328,7 @@ const app = createApp(
               measures,
               onRefused: (tool, code) => log.info('tool refused', { tool, code }),
               loops,
+              instructions,
               goals,
               bells,
               handover,
@@ -1276,6 +1397,7 @@ serve({ fetch: app.fetch, port: config.PORT, hostname: '0.0.0.0' }, ({ port }) =
   // The loops written by people: a daily reading missed meanwhile is done now, the next one planned (042).
   if (loops) void loopsClock.ring();
   if (goals) void goalsClock.ring();
+  if (instructions) void instructionsClock.ring();
   // New skills start a bench pass once, when PONO_BENCH=auto (spec 024); never on a timer.
   if (bench) {
     autoBench(bench).then(
