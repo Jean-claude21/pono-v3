@@ -71,11 +71,11 @@ function Frame({
     <aside className="kd" aria-labelledby="kd-h">
       <header>
         <div>
-          <a className="kp" href={`/projects/${card.project.slug}?tab=specs`}>
+          <a className="kp" href={`/projects/${card.project.slug}?tab=work`}>
             {card.project.name}
           </a>
           <h2 id="kd-h" tabIndex={-1} ref={title}>
-            {card.number ? <span className="num">{card.number} </span> : null}
+            {card.number ? <span className="num tech">{card.number} </span> : null}
             {cardTitle(card)}
           </h2>
         </div>
@@ -234,7 +234,7 @@ function SpecPanel({ card, onClose, onChanged }: Readonly<PanelProps>) {
           : null}
       </>
     ) : card.effect ? (
-      <a className="btn" href={`/projects/${slug}?tab=improve#goals`}>
+      <a className="btn" href={`/projects/${slug}?tab=goal#goals`}>
         {m.board_see_goal()}
       </a>
     ) : delivered ? (
@@ -245,7 +245,7 @@ function SpecPanel({ card, onClose, onChanged }: Readonly<PanelProps>) {
           </a>
         ) : null}
         {card.online ? (
-          <a className="btn" href={`/projects/${slug}?tab=publish`}>
+          <a className="btn" href={`/projects/${slug}?tab=app`}>
             {m.board_go_back()}
           </a>
         ) : null}

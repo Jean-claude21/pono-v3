@@ -207,7 +207,8 @@ function WorkPage() {
       title={work.request.split('\n')[0] ?? m.works_title()}
       current="/projects"
       viewer={viewer}
-      crumb={{ label: slug, href: `/projects/${slug}` }}
+      crumb={{ label: slug, href: `/projects/${slug}?tab=work` }}
+      slug={slug}
       state={
         <span className={workStateClass(work.state)}>
           {live ? <span className="live" aria-hidden="true" /> : <i aria-hidden="true" />}

@@ -100,7 +100,7 @@ export function LoadTrial({ slug }: Readonly<{ slug: string }>) {
       ) : (
         <p className="st-note">
           {m.load_no_release()}{' '}
-          <a className="lnk" href={`/projects/${slug}?tab=publish`}>
+          <a className="lnk" href={`/projects/${slug}?tab=app`}>
             {m.load_open_publish()}
           </a>
         </p>

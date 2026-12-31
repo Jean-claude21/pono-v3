@@ -2,6 +2,7 @@ import { BRANDS, CODE_BRAND, Icon, PUBLIC_BRANDS, type IconName } from '@pono/de
 import { LEGAL_MAIL } from '@/legal/content.ts';
 import * as m from '@/paraglide/messages.js';
 import { LangSwitch, LegalFoot } from '@/shell/Entry.tsx';
+import { Logo } from '@/shell/Logo.tsx';
 
 /**
  * The public page (spec 066). Every sentence says what exists; the check it shows is a real one, on
@@ -12,6 +13,7 @@ export function Landing({ open }: Readonly<{ open: boolean }>) {
     <div className="entry land">
       <header className="land-h">
         <a href="/" className="entry-home" aria-label={m.entry_home()}>
+          <Logo />
           {m.meta_title()}
         </a>
         <nav aria-label={m.land_nav()}>

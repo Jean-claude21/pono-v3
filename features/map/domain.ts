@@ -131,7 +131,7 @@ export function mapOf(facts: Facts): MapResponse {
             name: both(chosen.name),
             account: chosen.account,
             state: chosen.problem ? 'problem' : 'next',
-            url: '?tab=publish',
+            url: '?tab=app',
           }),
         ]
       : [];
@@ -161,7 +161,7 @@ export function mapOf(facts: Facts): MapResponse {
     return tool ? both(tool.name) : null;
   };
   const watched = served('production')
-    ? [block({ id: 'pono', role: 'pono', name: both('Pono'), url: '?tab=publish' })]
+    ? [block({ id: 'pono', role: 'pono', name: both('Pono'), url: '?tab=app' })]
     : [];
   const sentences = [
     ...(facts.goal ? [{ ...facts.goal, role: 'goal' as const, paused: false }] : []),
@@ -174,7 +174,7 @@ export function mapOf(facts: Facts): MapResponse {
       name: phrase,
       state: !from ? 'problem' : paused ? 'paused' : 'used',
       reads: from,
-      url: `?tab=improve#${role}s`,
+      url: `?tab=goal#${role}s`,
     });
   });
 
@@ -226,7 +226,7 @@ export function mapOf(facts: Facts): MapResponse {
                   role: 'domain',
                   name: both(facts.domain.name),
                   state: facts.domain.inService ? 'used' : 'next',
-                  url: facts.domain.inService ? `https://${facts.domain.name}` : '?tab=publish',
+                  url: facts.domain.inService ? `https://${facts.domain.name}` : '?tab=app',
                 }),
               ]
             : []),

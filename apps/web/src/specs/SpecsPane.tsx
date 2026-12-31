@@ -5,6 +5,7 @@ import { plannedCards } from '@/board/labels.ts';
 import { useBoard } from '@/board/useBoard.ts';
 import * as m from '@/paraglide/messages.js';
 import type { RoadmapRead } from '@/roadmap/useRoadmap.ts';
+import { isRoad, ROAD } from '@/shell/places.ts';
 import { tabOf, Views } from '@/shell/Tabs.tsx';
 import { gateNote, needsPerson, SPEC_STATE_LABEL, specStateClass } from '@/specs/labels.ts';
 import { RequestBox, type RequestDraft } from '@/specs/RequestBox.tsx';
@@ -18,7 +19,7 @@ function SpecRow({ slug, spec }: Readonly<{ slug: string; spec: SpecResponse }>)
     <li>
       <a href={`/projects/${slug}/specs/${spec.id}`}>
         <span className="projects-name">
-          <span className="mono spec-no">{spec.number}</span> {spec.title}
+          <span className="mono spec-no tech">{spec.number}</span> {spec.title}
         </span>
         <span className={specStateClass(spec.state)}>
           <i aria-hidden="true" />
@@ -32,6 +33,25 @@ function SpecRow({ slug, spec }: Readonly<{ slug: string; spec: SpecResponse }>)
 
 /** The board is what opens; each list keeps its own address (spec 053). */
 export const isBoard = (view: string | undefined) => view === undefined || view === 'board';
+
+/** The three ways to read the work (071): the board, the lists, the roadmap. */
+export function WorkViews({
+  view,
+  onView,
+}: Readonly<{ view: string | undefined; onView: (view: string) => void }>) {
+  return (
+    <Views
+      label={m.board_view()}
+      items={[
+        { key: 'board', label: m.home_tab_board() },
+        { key: 'list', label: m.board_list() },
+        { key: 'road', label: m.work_road() },
+      ]}
+      current={isBoard(view) ? 'board' : isRoad(view) ? 'road' : 'list'}
+      onSelect={(key) => onView(key === 'road' ? ROAD[0] : key === 'list' ? 'decide' : 'board')}
+    />
+  );
+}
 
 /** The project's board (spec 053), or its specs as lists, and the works of the agent (spec 038b). */
 export function SpecsPane({
@@ -60,17 +80,7 @@ export function SpecsPane({
   const { slug } = project;
   const router = useRouter();
   const board = useBoard(slug, on, null);
-  const choice = (
-    <Views
-      label={m.board_view()}
-      items={[
-        { key: 'board', label: m.home_tab_board() },
-        { key: 'list', label: m.board_list() },
-      ]}
-      current={isBoard(view) ? 'board' : 'list'}
-      onSelect={(key) => onView(key === 'board' ? 'board' : 'decide')}
-    />
-  );
+  const choice = <WorkViews view={view} onView={onView} />;
   if (isBoard(view))
     return (
       <Board

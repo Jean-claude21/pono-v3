@@ -3,6 +3,7 @@ import { Icon } from '@pono/design';
 import type { ProjectReleasesResponse } from '@pono/contracts';
 import { getLocale } from '@/paraglide/runtime.js';
 import * as m from '@/paraglide/messages.js';
+import { Fold } from '@/shell/Fold.tsx';
 import { ToolLogo } from '@/tools/ToolLogo.tsx';
 import { send } from '@/tools/useTools.ts';
 import {
@@ -106,6 +107,7 @@ function TestRelease({
           {moving ? <span className="live" aria-hidden="true" /> : <i aria-hidden="true" />}
           {last ? RELEASE_LABEL[last.state]() : m.release_none()}
         </span>
+        <Fold id="app.test" title={m.release_test()} />
       </header>
       {moving && last ? <Progress release={last} host={hosting.name} /> : null}
       <div className="box-b rel">
@@ -275,6 +277,8 @@ function Versions({
     <section className="box" aria-labelledby="versions-h">
       <header className="box-h">
         <h2 id="versions-h">{m.release_versions()}</h2>
+        <span className="sp" />
+        <Fold id="app.versions" title={m.release_versions()} />
       </header>
       {live.length ? (
         <Views

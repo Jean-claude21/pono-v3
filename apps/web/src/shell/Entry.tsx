@@ -3,6 +3,7 @@ import { Icon } from '@pono/design';
 import { LEGAL_MAIL, LEGAL_ORDER, LEGAL_PATHS, type LegalKey } from '@/legal/content.ts';
 import * as m from '@/paraglide/messages.js';
 import { getLocale, locales, setLocale, type Locale } from '@/paraglide/runtime.js';
+import { Logo } from './Logo.tsx';
 
 export const legalName = (key: LegalKey): string =>
   ({
@@ -58,6 +59,7 @@ export function Entry({ children, wide }: Readonly<{ children: ReactNode; wide?:
       <header className="entry-h">
         {/* The name leads home: the sign-in for a visitor, the console for a signed-in person. */}
         <a href="/" className="entry-home" aria-label={m.entry_home()}>
+          <Logo />
           {m.meta_title()}
         </a>
         <span className="sp" />

@@ -6,16 +6,21 @@ import * as m from '@/paraglide/messages.js';
 import { getLocale } from '@/paraglide/runtime.js';
 import { figure } from '@/improve/figures.ts';
 import { Views } from '@/shell/Tabs.tsx';
+import { hueOf } from '@/shell/Tile.tsx';
 import { captureUrl } from '@/works/Shots.tsx';
 import {
-  LANE_LABEL,
-  LANES,
+  COLUMN_LABEL,
+  COLUMN_NOTE,
+  COLUMN_TONE,
+  COLUMNS,
+  placeOfCard,
   shortDate,
   startText,
   stepText,
+  UNDER_LABEL,
   WAIT_LABEL,
   type Card,
-  type Lane,
+  type Column,
 } from './labels.ts';
 import { Panel } from './Panel.tsx';
 import type { BoardRead } from './useBoard.ts';
@@ -54,7 +59,9 @@ export function CardState({ card }: Readonly<{ card: Card }>) {
             : ['state idle', m.board_not_reached()]
           : card.plan
             ? ['state ok', m.board_plan_done()]
-            : ['state ok', card.online ? m.board_online() : m.board_testing()];
+            : card.measuring
+              ? ['state run', m.board_measuring()]
+              : ['state ok', card.online ? m.board_online() : m.board_testing()];
   return (
     <span className={tone}>
       <i aria-hidden="true" />
@@ -78,9 +85,14 @@ function CardButton({
       aria-pressed={on}
       onClick={onOpen}
     >
-      {named ? <span className="kp">{card.project.name}</span> : null}
+      {named ? (
+        <span className={`kp ${hueOf(card.project.slug)}`}>
+          <i aria-hidden="true" />
+          {card.project.name}
+        </span>
+      ) : null}
       <b>
-        {card.number ? <span className="num">{card.number} </span> : null}
+        {card.number ? <span className="num tech">{card.number} </span> : null}
         {cardTitle(card)}
       </b>
       {card.effect ? (
@@ -107,8 +119,8 @@ function CardButton({
 }
 
 /**
- * The board (spec 053): what is planned, under way, waiting for the person, delivered, and what it
- * changed; the card opened beside it. One project, or all of them.
+ * The board (specs 053, 071) in four columns: what the person chooses, what the agent does and what
+ * comes next, what waits for a yes, what is measured and delivered. The card opens over its side.
  */
 export function Board({
   read,
@@ -129,8 +141,8 @@ export function Board({
 }>) {
   const [open, setOpen] = useState<string | null>(null);
   const [kept, setKept] = useState<Card | null>(null);
-  const [lane, setLane] = useState<Lane>('you');
-  const [whole, setWhole] = useState<Lane[]>([]);
+  const [lane, setLane] = useState<Column>('decide');
+  const [whole, setWhole] = useState<string[]>([]);
   const [group, setGroup] = useState('state');
   const [only, setOnly] = useState('');
   const all: Card[] = [...(read.cards ?? []), ...planned];
@@ -177,39 +189,64 @@ export function Board({
     <CardButton key={c.id} card={c} named={named} on={open === c.id} onOpen={() => show(c)} />
   );
   const many = !slug;
+  const inColumn = (key: Column, under?: 'next' | 'kept') =>
+    cards.filter((c) => {
+      const place = placeOfCard(c);
+      return place.column === key && place.under === under;
+    });
+  /** The first cards of a list, and the way to the others. */
+  const few = (key: string, list: Card[]) => {
+    const shown = whole.includes(key) ? list : list.slice(0, FEW);
+    return (
+      <>
+        {shown.map((c) => button(c, many))}
+        {list.length > shown.length ? (
+          <button type="button" className="lnk" onClick={() => setWhole([...whole, key])}>
+            {moreText(list.length - shown.length)}
+          </button>
+        ) : null}
+      </>
+    );
+  };
   const lanes = (
     <>
       <div className="kl-pick">
         <Views
           label={m.board_lane()}
-          items={LANES.map((key) => ({
+          items={COLUMNS.map((key) => ({
             key,
-            label: LANE_LABEL[key](),
-            count: cards.filter((c) => c.lane === key).length,
+            label: COLUMN_LABEL[key](),
+            count: inColumn(key).length,
           }))}
           current={lane}
-          onSelect={(key) => setLane(key as Lane)}
+          onSelect={(key) => setLane(key as Column)}
         />
       </div>
       <div className="kb">
-        {LANES.map((key) => {
-          const list = cards.filter((c) => c.lane === key);
-          const shown = whole.includes(key) ? list : list.slice(0, FEW);
+        {COLUMNS.map((key) => {
+          const under = key === 'doing' ? 'next' : key === 'measure' ? 'kept' : null;
+          const list = inColumn(key);
+          const rest = under ? inColumn(key, under) : [];
           return (
             <section
               key={key}
-              className={`kl l-${key}${lane === key ? ' cur' : ''}`}
+              className={`kl${lane === key ? ' cur' : ''}`}
               aria-labelledby={`kl-${key}`}
             >
               <h3 id={`kl-${key}`}>
-                {LANE_LABEL[key]()} <span className="num">{list.length}</span>
+                <i className={`gl ${COLUMN_TONE[key]}`} aria-hidden="true" />
+                {COLUMN_LABEL[key]()} <span className="num">{list.length}</span>
               </h3>
-              {shown.map((c) => button(c, many))}
-              {list.length ? null : <p className="ke">{m.board_empty()}</p>}
-              {list.length > shown.length ? (
-                <button type="button" className="lnk" onClick={() => setWhole([...whole, key])}>
-                  {moreText(list.length - shown.length)}
-                </button>
+              <p className="kl-n">{COLUMN_NOTE[key]()}</p>
+              {few(key, list)}
+              {list.length || rest.length ? null : <p className="ke">{m.board_empty()}</p>}
+              {under && rest.length ? (
+                <>
+                  <h4>
+                    {UNDER_LABEL[under]()} <span className="num">{rest.length}</span>
+                  </h4>
+                  {few(under, rest)}
+                </>
               ) : null}
             </section>
           );
@@ -223,9 +260,9 @@ export function Board({
     <div className="kg" role="table" aria-label={m.board_label()}>
       <div className="kg-h" role="row">
         <span role="columnheader">{m.board_project()}</span>
-        {LANES.map((key) => (
+        {COLUMNS.map((key) => (
           <span key={key} role="columnheader">
-            {LANE_LABEL[key]()}
+            {COLUMN_LABEL[key]()}
           </span>
         ))}
       </div>
@@ -234,7 +271,7 @@ export function Board({
         .sort(([a], [b]) => moving(b) - moving(a))
         .map(([key, name]) => {
           const shot = shots.find((s) => s.slug === key);
-          const href = `/projects/${key}?tab=specs`;
+          const href = `/projects/${key}?tab=work`;
           return (
             <div key={key} className="kg-r" role="row">
               <span role="rowheader">
@@ -245,13 +282,15 @@ export function Board({
                   <b>{name}</b>
                 </a>
               </span>
-              {LANES.map((at) => {
-                const list = cards.filter((c) => c.project.slug === key && c.lane === at);
-                const shown = list.slice(0, at === 'done' ? 1 : 2);
+              {COLUMNS.map((at) => {
+                const list = [undefined, 'next' as const, 'kept' as const]
+                  .flatMap((under) => inColumn(at, under))
+                  .filter((c) => c.project.slug === key);
+                const shown = list.slice(0, 2);
                 return (
                   <div key={at} role="cell" className={list.length ? undefined : 'none'}>
                     <span className="kg-l" aria-hidden="true">
-                      {LANE_LABEL[at]()}
+                      {COLUMN_LABEL[at]()}
                     </span>
                     {shown.map((c) => button(c, false))}
                     {list.length > shown.length ? (

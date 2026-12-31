@@ -1,0 +1,377 @@
+/* What the person reads and does (071, D-097): the search, the goal, the board, the home. */
+/* Search */
+.pal {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  align-items: start;
+  justify-items: center;
+  padding: 12vh 16px 16px;
+  background: #1d1c1a52;
+}
+.pal > div {
+  width: min(560px, 100%);
+  overflow: hidden;
+  border: 1px solid var(--b2);
+  border-radius: 12px;
+  background: var(--popover);
+  box-shadow: var(--sh-pop);
+}
+.pal input {
+  width: 100%;
+  height: 48px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--b1);
+  font-size: 15px;
+}
+.pal input::placeholder {
+  color: var(--text-2);
+  opacity: 1;
+}
+.pal input:focus-visible {
+  box-shadow: none;
+}
+.pal ul {
+  max-height: 50vh;
+  padding: 6px;
+  overflow: auto;
+  list-style: none;
+}
+.pal a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 7px;
+  font-size: 13.5px;
+}
+.pal a > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pal a:is(:hover, .on) {
+  background: var(--sec);
+}
+.pal small {
+  flex: none;
+  max-width: 40%;
+  margin-left: auto;
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pal p {
+  padding: 14px 16px;
+  color: var(--text-2);
+  font-size: 13.5px;
+}
+/* The goal */
+.aim {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  align-items: center;
+  gap: 28px;
+  padding: 24px;
+}
+.aim h2 {
+  max-width: 24ch;
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.22;
+  text-wrap: balance;
+}
+.aim .say {
+  max-width: 52ch;
+  margin-top: 12px;
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.aim .say b {
+  color: var(--pj);
+  font-weight: 600;
+}
+.aim .state {
+  margin-top: 14px;
+}
+.chart {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.chart text {
+  fill: var(--text-2);
+  font: 12px var(--sans);
+}
+.chart .n {
+  fill: var(--text);
+  font-family: var(--mono);
+}
+.chart .aim-l {
+  stroke: var(--text-3);
+  stroke-dasharray: 4 4;
+}
+.chart .area {
+  fill: var(--pj);
+  opacity: 0.1;
+}
+.chart .line {
+  fill: none;
+  stroke: var(--pj);
+  stroke-linejoin: round;
+  stroke-width: 2.2;
+}
+.chart circle {
+  fill: var(--card);
+  stroke: var(--pj);
+  stroke-width: 2;
+}
+.chart circle.last {
+  fill: var(--pj);
+}
+
+/* The board */
+.kb {
+  grid-template-columns: repeat(4, minmax(220px, 1fr));
+  gap: 14px;
+}
+.kl {
+  padding: 8px;
+  border: 1px solid var(--b1);
+  border-radius: 10px;
+  background: var(--section);
+}
+.kl h3,
+.kl.l-you h3 {
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 4px 6px 0;
+  border: 0;
+  font-size: 13.5px;
+}
+.kl h3 .num,
+.kl.l-you h3 .num {
+  color: var(--text-2);
+}
+.kl .gl {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c);
+}
+.kl-n {
+  margin: -5px 6px 2px;
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+.kl h4 {
+  padding: 8px 6px 0;
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.kl .ke {
+  padding: 18px 6px;
+  border: 1px dashed var(--b2);
+  border-radius: 8px;
+  color: var(--text-2);
+  text-align: center;
+}
+.kc {
+  gap: 8px;
+  padding: 12px;
+  border-radius: 8px;
+  box-shadow: var(--sh);
+}
+.kc b {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.kp {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.kp i {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: var(--pj);
+}
+.kg-h,
+.kg-r {
+  grid-template-columns: 150px repeat(4, minmax(0, 1fr));
+}
+/* An element, over the board: the columns behind keep their place. */
+.kwrap {
+  position: relative;
+}
+.kd {
+  position: fixed;
+  inset: 0 0 0 auto;
+  z-index: 40;
+  width: min(560px, 100vw);
+  box-shadow: var(--sh-pop);
+  animation: kd-in 0.2s var(--ease-enter);
+}
+@keyframes kd-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+.kd h2 {
+  font-size: 20px;
+  letter-spacing: -0.022em;
+  line-height: 1.3;
+}
+
+/* The home */
+.hi {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0 4px;
+}
+.hi h2 {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+.hi p {
+  margin-top: 3px;
+  color: var(--text-2);
+  font-size: 13.5px;
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border: 1px solid var(--b1);
+  border-radius: 10px;
+  background: var(--card);
+}
+.stats > div {
+  padding: 14px 16px;
+}
+.stats > div + div {
+  border-left: 1px solid var(--b1);
+}
+.stats dt {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.stats dt .ico {
+  width: 15px;
+  height: 15px;
+}
+.stats dd {
+  margin-top: 5px;
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.stats .c {
+  color: var(--c);
+}
+.stats small {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.prj > a {
+  grid-template-columns: 28px minmax(0, 1.1fr) minmax(0, 1.2fr) max-content;
+}
+.prj .fig {
+  display: grid;
+  gap: 7px;
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+.prj .state {
+  justify-self: end;
+}
+.todo > li {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+@media (max-width: 1100px) {
+  .kb {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .aim {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .pal {
+    padding-top: 16px;
+  }
+  .pal input {
+    font-size: 16px;
+  }
+  .pal a {
+    min-height: 44px;
+  }
+  .aim {
+    padding: 18px 16px;
+  }
+  .aim h2,
+  .hi h2 {
+    font-size: 21px;
+  }
+  .kb {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .kl {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .kl-n {
+    margin: 0;
+  }
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .stats > div:nth-child(3) {
+    border-left: 0;
+  }
+  .stats > div:nth-child(n + 3) {
+    border-top: 1px solid var(--b1);
+  }
+  .prj > a {
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+  }
+  .prj .fig {
+    grid-row: 2;
+    grid-column: 2 / -1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kd {
+    animation: none;
+  }
+}
+.rowz .one {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

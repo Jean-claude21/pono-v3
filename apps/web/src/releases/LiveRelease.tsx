@@ -3,6 +3,7 @@ import { Icon } from '@pono/design';
 import type { LiveReleasesResponse } from '@pono/contracts';
 import { getLocale } from '@/paraglide/runtime.js';
 import * as m from '@/paraglide/messages.js';
+import { Fold } from '@/shell/Fold.tsx';
 import { ToolLogo } from '@/tools/ToolLogo.tsx';
 import { send } from '@/tools/useTools.ts';
 import {
@@ -119,6 +120,7 @@ export function LiveRelease({
           {moving ? <span className="live" aria-hidden="true" /> : <i aria-hidden="true" />}
           {last ? RELEASE_LABEL[last.state]() : m.release_none()}
         </span>
+        <Fold id="app.live" title={m.release_live()} />
       </header>
       {moving && last ? <Progress release={last} host={hosting.name} live={!last.domain} /> : null}
       <div className={live.exists ? 'box-b rel' : 'box-b rel one'}>

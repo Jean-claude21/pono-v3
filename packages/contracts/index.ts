@@ -1644,6 +1644,13 @@ export const GoalsResponse = z.object({
       start: InBoth,
       now: InBoth,
       aim: InBoth,
+      /** The same as numbers, for the curve; the target of a share is a share too (071). */
+      curve: z.object({
+        start: z.number().nullable(),
+        tries: z.array(z.object({ number: z.number(), value: z.number().nullable() })),
+        now: z.number().nullable(),
+        aim: z.number(),
+      }),
       outcome: z.enum(['reached', 'tries', 'date', 'stopped']).nullable(),
       endedAt: z.string().nullable(),
       /** Its end, or its failure, waits to be seen. */
@@ -2027,6 +2034,8 @@ export const BoardCard = z.object({
     .nullable(),
   /** Delivered: part of the version people see. */
   online: z.boolean(),
+  /** A try of a goal people see, whose effect is not read yet (071). */
+  measuring: z.boolean(),
   /** A try of a goal whose effect was read. */
   effect: z
     .object({

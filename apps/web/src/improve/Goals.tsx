@@ -114,7 +114,7 @@ export function Goals({
   );
 }
 
-function waitText(goal: Goal, nextReadAt: string): string {
+export function waitText(goal: Goal, nextReadAt: string): string {
   const last = goal.attempts.at(-1);
   switch (goal.waits) {
     case 'spec':
@@ -306,12 +306,12 @@ function GoalView({
               </a>
             ) : null}
             {goal.waits === 'cut' ? (
-              <a className="btn" href={`/projects/${slug}?tab=factory&view=figure`}>
+              <a className="btn" href={`/projects/${slug}?tab=settings&view=figure`}>
                 {m.goals_open_factory()}
               </a>
             ) : null}
             {goal.waits === 'online' ? (
-              <a className="btn" href={`/projects/${slug}?tab=publish`}>
+              <a className="btn" href={`/projects/${slug}?tab=app`}>
                 {m.goals_go_live()}
               </a>
             ) : null}

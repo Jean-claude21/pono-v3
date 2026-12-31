@@ -146,7 +146,7 @@ export function goalData(
   return {
     screen: 'goal' as const,
     project: { name: project.name, slug: project.slug },
-    url: base ? `${base}/projects/${project.slug}?tab=improve#goals` : null,
+    url: base ? `${base}/projects/${project.slug}?tab=goal#goals` : null,
     goal: goal
       ? {
           /** The figure when it is still measured; the whole sentence otherwise. */
