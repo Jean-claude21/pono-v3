@@ -485,6 +485,27 @@ export const SpecQuota = z.object({
   resumesAt: z.string().nullable().default(null),
 });
 
+/** What a pass of the quality loop left open (spec 070). */
+export const PassPoint = z.object({
+  kind: z.enum(['criterion', 'unclear', 'finding', 'tests']),
+  text: z.string(),
+  why: z.string(),
+});
+export type PassPoint = z.infer<typeof PassPoint>;
+/**
+ * `correct`: the agent went on by itself; `done`: nothing left; `stalled`: two passes in a row
+ * brought nothing better; `limit`: as many corrections as the method allows.
+ */
+export const PassEnd = z.enum(['correct', 'done', 'stalled', 'limit']);
+export type PassEnd = z.infer<typeof PassEnd>;
+export const SpecPass = z.object({
+  n: z.number().int(),
+  points: z.array(PassPoint),
+  ended: PassEnd,
+  at: z.string(),
+});
+export type SpecPass = z.infer<typeof SpecPass>;
+
 export const SpecResponse = z.object({
   id: z.string(),
   projectSlug: z.string(),
@@ -515,6 +536,8 @@ export const SpecResponse = z.object({
   verdict: SpecVerdict.nullable().default(null),
   /** The other checks of the last delivery that ran in a session of their own (spec 050). */
   steps: z.array(SpecStep).default([]),
+  /** The passes of the quality loop since the person's last word, oldest first (spec 070). */
+  passes: z.array(SpecPass).default([]),
   /** The review once on staging (spec 019), and the next spec it proposed. */
   review: SpecReview.nullable().default(null),
   /** Who proposed the spec: the person (through the assistant or the console) or a review. */
@@ -845,7 +868,10 @@ export const MethodQuality = z.looseObject({
     .nullish()
     .transform((p) => (p?.length ? p : ['/'])),
   verify: z.boolean().default(true),
-  ci_retries: z.number().int().min(0).max(3).default(2),
+  /** How many times what the checks found goes back to the agent by itself (spec 070). */
+  passes: z.number().int().min(0).max(8).optional(),
+  /** Before spec 070; only its zero still counts: nothing goes back. */
+  ci_retries: z.number().int().min(0).max(3).optional(),
   /** Where the agent's images come from, in order (spec 018b): the person's photos, a free library, generation. */
   images: z
     .array(z.enum(IMAGE_SOURCES, { error: 'photos, library or generate' }))
@@ -854,6 +880,9 @@ export const MethodQuality = z.looseObject({
     .transform((s) => (s ? [...new Set(s)] : [...IMAGE_SOURCES])),
 });
 export type MethodQuality = z.infer<typeof MethodQuality>;
+/** Without a word of the method: five corrections, the loop stops earlier when it brings nothing. */
+export const correctionsOf = (quality: MethodQuality): number =>
+  quality.passes ?? (quality.ci_retries === 0 ? 0 : 5);
 /** The review of each spec once on staging (spec 019): what it covers, and what it proposes. */
 /** The review's points when a method writes only `next` (spec 019). */
 export const REVIEW_POINTS = [

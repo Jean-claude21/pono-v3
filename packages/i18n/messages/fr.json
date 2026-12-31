@@ -2262,5 +2262,19 @@
   "land_q6": "Pono peut-il se tromper ?",
   "land_a6": "Oui. Un contrôle est un avis, appuyé sur des images. Quand Pono n’a pas pu prouver un critère, il l’écrit au lieu de le compter comme réussi.",
   "land_end_title": "Quelle application veux-tu voir marcher ?",
-  "land_signature": "Pose. Ça tient."
+  "land_signature": "Pose. Ça tient.",
+  "pass_title": "Les passages",
+  "pass_intro": "Pono vérifie, renvoie à l’agent ce qui reste, puis vérifie encore. Il s’arrête quand tout est réussi, ou quand il n’avance plus.",
+  "pass_n": "Passage {n}",
+  "pass_left_none": "rien à reprendre",
+  "pass_left_one": "1 point à reprendre",
+  "pass_left_many": "{count} points à reprendre",
+  "pass_kind_criterion": "Échoué",
+  "pass_kind_unclear": "À revoir",
+  "pass_kind_finding": "Défaut grave",
+  "pass_kind_tests": "Contrôles rouges",
+  "pass_ended_correct": "Reparti seul à l’agent.",
+  "pass_ended_done": "Tout est réussi.",
+  "pass_ended_stalled": "Pono s’est arrêté : deux passages de suite n’ont rien amélioré. Dis ce que tu veux changer, ou accepte ainsi.",
+  "pass_ended_limit": "Pono s’est arrêté : le nombre de corrections prévu est atteint. Dis ce que tu veux changer, ou accepte ainsi."
 }

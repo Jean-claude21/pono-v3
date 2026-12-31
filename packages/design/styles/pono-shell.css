@@ -2798,6 +2798,24 @@ a.rm-ev:hover {
   font-weight: 600;
 }
 
+/* The passes of the quality loop (spec 070): what was left, then what Pono did. */
+.passes {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.passes > li {
+  display: grid;
+  gap: 8px;
+}
+.passes small {
+  display: block;
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+
 /* A new project: what the person gives, then what Pono will do, beside it. */
 .project-form .agent-form {
   display: grid;

@@ -31,6 +31,7 @@ import {
 import {
   IMAGE_SOURCES,
   type CaptureSource,
+  correctionsOf,
   INCLUDED_AGENT,
   isIncluded,
   type CodingAgent,
@@ -2380,14 +2381,16 @@ export async function correctionsAllowed(
   projectId: string,
   branch: string,
 ): Promise<number> {
-  const byDefault = effectiveMethod(null).quality.ci_retries;
+  const byDefault = correctionsOf(effectiveMethod(null).quality);
   const { fullName } = await resourcesOf(deps.db, projectId);
   if (!deps.changes || !fullName) return byDefault;
   const { token } = await deps.changes.code.repositoryToken(fullName);
   try {
     const mirror = await refreshMirror({ ...deps.changes, host: deps.host }, fullName, token);
-    return effectiveMethod((await filesAt(mirror, branch, [PLAN_FILES.method]))[PLAN_FILES.method])
-      .quality.ci_retries;
+    return correctionsOf(
+      effectiveMethod((await filesAt(mirror, branch, [PLAN_FILES.method]))[PLAN_FILES.method])
+        .quality,
+    );
   } finally {
     await deps.changes.code.revoke(token).catch(() => undefined);
   }
@@ -2405,7 +2408,7 @@ export async function checksFailed(
   if (!changes || !deps.onChecksFailed || !BRANCH_PATTERN.test(event.branch)) return;
   const { token } = await changes.code.repositoryToken(event.fullName);
   let failed: string[] = [];
-  let retries = effectiveMethod(null).quality.ci_retries;
+  let retries = correctionsOf(effectiveMethod(null).quality);
   try {
     if (event.prNumber) {
       const read = await changes.code.checks(token, event.fullName, event.prNumber);
@@ -2414,9 +2417,10 @@ export async function checksFailed(
       failed = read.failed ?? [];
     }
     const mirror = await refreshMirror({ ...changes, host: deps.host }, event.fullName, token);
-    retries = effectiveMethod(
-      (await filesAt(mirror, event.branch, [PLAN_FILES.method]))[PLAN_FILES.method],
-    ).quality.ci_retries;
+    retries = correctionsOf(
+      effectiveMethod((await filesAt(mirror, event.branch, [PLAN_FILES.method]))[PLAN_FILES.method])
+        .quality,
+    );
   } finally {
     await changes.code.revoke(token).catch(() => undefined);
   }

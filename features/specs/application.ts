@@ -3,6 +3,7 @@ import {
   isIncluded,
   type CodingAgent,
   type CriterionVerdict,
+  type SpecPass,
   type SpecStep,
   type StepFinding,
 } from '@pono/contracts';
@@ -37,6 +38,7 @@ import type {
   SpecsWork,
   SpecWork,
 } from './ports.ts';
+import { keepPass, passesOf } from './passes.ts';
 
 export interface SpecsDeps {
   db: Database;
@@ -129,6 +131,8 @@ export interface Spec {
   verdict: SpecVerdict | null;
   /** The other checks of the last delivery (spec 050). */
   steps: SpecStep[];
+  /** The passes of the quality loop since the person's last word (spec 070). */
+  passes: SpecPass[];
   /** The review once on staging (spec 019). */
   review: SpecReview | null;
   proposedBy:
@@ -354,6 +358,7 @@ async function toSpec(deps: SpecsDeps, row: SpecRow): Promise<Spec> {
         : null,
     verdict,
     steps: await stepsOf(deps.db, row.id, works),
+    passes: await passesOf(deps.db, row.id),
     review: row.state === 'on_staging' ? await reviewOf(deps.db, row.id) : null,
     proposedBy: row.proposed_by,
     proposer: row.proposed_member ? ((await loginOf(deps.db, row.proposed_member)) ?? null) : null,
@@ -1765,15 +1770,21 @@ async function nextCheck(deps: SpecsDeps, id: string): Promise<void> {
 
 /**
  * Every check answered (spec 050). What failed at a step that blocks goes back to the agent, all at
- * once, as many times as the method allows; then, or when nothing failed, the person decides.
+ * once, while it gets better and as many times as the method allows (spec 070); then, or when
+ * nothing failed, the person decides.
  */
 async function settleChecks(deps: SpecsDeps, row: SpecRow): Promise<void> {
   const levels = (await deps.steps?.levels(row.project_id)) ?? {};
   const works = await deps.work.works(row.id);
   const verdict = levels[LOOK] === 'block' ? await verdictOf(deps.db, row.id, works) : null;
+  // A doubt goes back too (spec 070): the agent makes it visible, or corrects it.
   const criteria = (verdict?.state === 'done' ? verdict.items : [])
-    .filter((item) => item.verdict === 'fail')
-    .map((item) => ({ text: row.criteria[item.criterion - 1] ?? '', reason: item.reason }));
+    .filter((item) => item.verdict !== 'pass')
+    .map((item) => ({
+      text: row.criteria[item.criterion - 1] ?? '',
+      reason: item.reason,
+      unclear: item.verdict === 'unclear',
+    }));
   const ran = (await stepsOf(deps.db, row.id, works)).filter(
     (s) => s.state === 'done' && levels[s.id] === 'block',
   );
@@ -1782,12 +1793,26 @@ async function settleChecks(deps: SpecsDeps, row: SpecRow): Promise<void> {
     ...(criteria.length ? [LOOK] : []),
     ...ran.filter((s) => s.findings.some((f) => f.severity === 'high')).map((s) => s.id),
   ];
-  if (failed.length && deps.steps) {
+  const judged = verdict?.state === 'done' || ran.length > 0;
+  if (deps.steps && judged) {
     const retries =
       row.ci_red?.retries ??
       (await deps.work.corrections?.(row.project_id, row.branch).catch(() => undefined)) ??
       CORRECTIONS;
-    if (row.ci_retries < retries) {
+    const next = await keepPass(deps.db, row, {
+      n: row.ci_retries + 1,
+      limit: retries,
+      points: [
+        ...criteria.map((c) => ({
+          kind: c.unclear ? ('unclear' as const) : ('criterion' as const),
+          text: c.text,
+          why: c.reason,
+        })),
+        ...findings.map((f) => ({ kind: 'finding' as const, text: f.title, why: f.why })),
+        ...(row.ci_red ? [redPoint(row.ci_red.failed)] : []),
+      ],
+    });
+    if (next === 'correct' && failed.length) {
       const prompt = deps.steps.correction({
         checks: row.ci_red?.failed ?? null,
         criteria,
@@ -1796,7 +1821,13 @@ async function settleChecks(deps: SpecsDeps, row: SpecRow): Promise<void> {
       });
       return correct(deps, row, { prompt, retries, red: row.ci_red, steps: failed });
     }
-    await journal(deps.db, row, 'pono', 'spec.checks_failed', { steps: failed });
+    if (failed.length)
+      await journal(deps.db, row, 'pono', 'spec.checks_failed', { steps: failed, ended: next });
+    // Nothing more is tried, for any of what was found: the red checks alone do not start it again.
+    if (row.ci_red && failed.length) {
+      await stayRed(deps, row);
+      return waiting(deps, row);
+    }
   }
   if (row.ci_red) await ciRed(deps, row, row.ci_red);
   // Sent back by its red checks, the spec waits for nobody yet.
@@ -1804,7 +1835,7 @@ async function settleChecks(deps: SpecsDeps, row: SpecRow): Promise<void> {
 }
 
 /** When the branch's method cannot be read. */
-const CORRECTIONS = 2;
+const CORRECTIONS = 5;
 
 /** A check's session answered (spec 050): what it found is kept, then the next check runs. */
 export async function stepAnswered(
@@ -1914,17 +1945,30 @@ async function ciRed(
     );
     return;
   }
-  if (row.ci_retries >= red.retries) {
-    await withSystem(deps.db, (c) =>
-      c.query(
-        "update specs set ci_red = null, failure = 'ci_red', updated_at = now() where id = $1",
-        [row.id],
-      ),
-    );
-    await journal(deps.db, row, 'pono', 'spec.ci_red', { retries: row.ci_retries });
-    return;
-  }
+  const next = await keepPass(deps.db, row, {
+    n: row.ci_retries + 1,
+    limit: red.retries,
+    points: [redPoint(red.failed)],
+  });
+  if (next !== 'correct') return stayRed(deps, row);
   await correct(deps, row, { prompt: ciPrompt(red.failed), retries: red.retries, red, steps: [] });
+}
+
+const redPoint = (failed: readonly string[]) => ({
+  kind: 'tests' as const,
+  text: failed.join(', '),
+  why: '',
+});
+
+/** The code host's checks are still red and nothing more is tried: the spec says it. */
+async function stayRed(deps: SpecsDeps, row: SpecRow): Promise<void> {
+  await withSystem(deps.db, (c) =>
+    c.query(
+      "update specs set ci_red = null, failure = 'ci_red', updated_at = now() where id = $1",
+      [row.id],
+    ),
+  );
+  await journal(deps.db, row, 'pono', 'spec.ci_red', { retries: row.ci_retries });
 }
 
 /** The agent goes on, on the same branch, with what the checks found. Counted: never without end. */

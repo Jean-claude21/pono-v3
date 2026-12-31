@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ACCOUNTS_MIGRATIONS, signIn } from '@pono/accounts';
 import { createDatabase, PLATFORM_MIGRATIONS, runMigrations, type Database } from '@pono/platform';
 import { createTestDatabase, type TestDatabase } from '@pono/testing';
+import { correctionsOf } from '@pono/contracts';
 import {
   baseMethods,
   effectiveMethod,
@@ -223,7 +224,7 @@ describe('quality section of a method (018)', () => {
         skills: expect.any(Array),
         pages: ['/'],
         verify: true,
-        ci_retries: 2,
+        passes: 5,
         images: ['photos', 'library', 'generate'],
       });
     }
@@ -261,7 +262,12 @@ describe('quality section of a method (018)', () => {
     expect(effectiveMethod(own).quality).toMatchObject({ verify: false, pages: ['/'] });
     const noQuality = 'version: 1\nid: shop\nlabel: Mine\n';
     expect(effectiveMethod(noQuality).quality.skills).toContain('emails');
-    expect(effectiveMethod(null).quality.ci_retries).toBe(2);
+    expect(correctionsOf(effectiveMethod(null).quality)).toBe(5);
+    // A method written before spec 070: its zero still holds, its other counts give way.
+    const quality = { ...effectiveMethod(null).quality, passes: undefined };
+    expect(correctionsOf({ ...quality, ci_retries: 0 })).toBe(0);
+    expect(correctionsOf({ ...quality, ci_retries: 2 })).toBe(5);
+    expect(correctionsOf({ ...quality, passes: 3, ci_retries: 0 })).toBe(3);
     expect(effectiveMethod('version: 1\nid: mine\nlabel: Mine\n').spec?.criteria?.min).toBe(2);
   });
 });
