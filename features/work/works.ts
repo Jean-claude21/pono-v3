@@ -258,6 +258,8 @@ class Session {
   refusal: ModelRefusal | null = null;
   /** The rule's last refusal, until the agent's turn ends. */
   ruleRefused: { title: string; rule: string } | null = null;
+  /** The agent went on by itself after that refusal. */
+  private wentOn = false;
   /** The person asked to stop: a cancelled turn is not picked up again. */
   personStopped = false;
   continuations = 0;
@@ -406,6 +408,12 @@ class Session {
     if (!this.guard.accept(entry.seq)) return; // replay ignored
     if (!this.wentSilent) this.watch();
     const item = feedItem(entry);
+    if (
+      item?.kind === 'message' ||
+      item?.kind === 'step' ||
+      (item?.kind === 'tool' && item.status === 'pending')
+    )
+      this.wentOn = true;
     if (item?.kind === 'message' || item?.kind === 'thought') {
       if (this.words && (this.words.kind !== item.kind || this.words.text.length >= WORDS_MAX))
         await this.keepWords();
@@ -466,7 +474,10 @@ class Session {
         const title = String(
           (msg.params?.toolCall as { title?: string } | undefined)?.title ?? '',
         ).slice(0, 300);
-        if (decision.decision === 'refused') this.ruleRefused = { title, rule: decision.rule };
+        if (decision.decision === 'refused') {
+          this.ruleRefused = { title, rule: decision.rule };
+          this.wentOn = false;
+        }
         await this.keep(entry.seq, {
           kind: 'policy',
           title,
@@ -497,11 +508,18 @@ class Session {
     if (!this.deps.camera || !externalId) return Promise.resolve();
     this.shots = this.shots
       .then(async () => {
-        const shot = await photograph(this.deps, {
-          externalId,
-          dir: workDir(this.deps.host.base.home, this.work.slug),
-          ...(this.work.language ? { language: this.work.language } : {}),
-        });
+        const take = () =>
+          photograph(this.deps, {
+            externalId,
+            dir: workDir(this.deps.host.base.home, this.work.slug),
+            ...(this.work.language ? { language: this.work.language } : {}),
+          });
+        // Right after a commit the application may still be starting again: asked once more (076).
+        let shot = await take();
+        if (!shot) {
+          await new Promise((resolve) => setTimeout(resolve, this.deps.retakeMs ?? RETAKE_MS));
+          shot = await take();
+        }
         if (!shot) return;
         await withSystem(this.deps.db, (c) =>
           c.query(
@@ -538,9 +556,12 @@ class Session {
     const silent = this.wentSilent;
     this.wentSilent = false;
     // Some agents end their turn when a command is refused (Codex offers only « no, and tell me
-    // what to do differently »): Pono tells it and the work goes on, at most three times.
+    // what to do differently »): Pono tells it and the work goes on, at most three times. Others say
+    // that they are done, right after the refusal and with nothing finished (OpenCode, 076).
+    const cutShort =
+      stopReason === 'cancelled' || (stopReason === 'end_turn' && !!refused && !this.wentOn);
     if (
-      stopReason === 'cancelled' &&
+      cutShort &&
       (refused || silent) &&
       !this.personStopped &&
       !this.refusal &&
@@ -781,13 +802,16 @@ export async function deliver(
       project_id: string;
       account_id: string;
       slug: string;
-      request: string;
+      asked_first: string;
       branch: string | null;
       base_sha: string | null;
       external_id: string | null;
       sealed: string | null;
     }>(
-      `select w.project_id, w.account_id, p.slug, w.request, w.branch, w.base_sha, s.external_id, d.sealed
+      // The branch is named after what was asked first, not after the last remark (076).
+      `select w.project_id, w.account_id, p.slug, w.branch, w.base_sha, s.external_id, d.sealed,
+         coalesce((select f.request from works f where f.project_id = w.project_id
+           and f.branch = w.branch order by f.created_at limit 1), w.request) as asked_first
        from works w join projects p on p.id = w.project_id
        left join sandboxes s on s.project_id = w.project_id
        left join branch_databases d on d.project_id = w.project_id and d.branch = w.branch and d.removed_at is null
@@ -881,7 +905,7 @@ export async function deliver(
       const pr = await changes.code.pullRequest(token, fullName, {
         head: row.branch,
         base,
-        title: prTitle(row.request),
+        title: prTitle(row.asked_first),
         body: [
           summary ?? '',
           '',
@@ -1045,6 +1069,8 @@ export async function releaseBranch(
   return branchClosed(deps, { fullName, branch });
 }
 const MAX_CONTINUATIONS = 3;
+/** Before a second try at a capture that did not come. */
+const RETAKE_MS = 8000;
 /** An agent that says nothing for this long is stuck: less than what puts its sandbox to sleep. */
 const SILENCE_MS = 10 * 60_000;
 /** What a stuck agent has to end its turn once asked to. */
@@ -1648,7 +1674,13 @@ export async function continueWork(
 export async function startVerify(
   deps: WorkDeps,
   person: Person,
-  input: { slug: string; specId: string; criteria: readonly string[]; fallback?: boolean },
+  input: {
+    slug: string;
+    specId: string;
+    criteria: readonly string[];
+    asked?: string;
+    fallback?: boolean;
+  },
 ): Promise<{ workId: string } | null> {
   if (!input.criteria.length) return null;
   const project = await findProject(deps.db, person.id, input.slug);
@@ -1659,7 +1691,13 @@ async function launchVerify(
   deps: WorkDeps,
   person: Person,
   project: Project,
-  input: { slug: string; specId: string; criteria: readonly string[]; fallback?: boolean },
+  input: {
+    slug: string;
+    specId: string;
+    criteria: readonly string[];
+    asked?: string;
+    fallback?: boolean;
+  },
 ): Promise<{ workId: string } | null> {
   const last = await withAccount(deps.db, person.id, async (c) => {
     const found = await c.query<{
@@ -1826,6 +1864,7 @@ async function launchVerify(
         text: verifierPrompt(
           input.criteria,
           captures.map((shot) => shot.label),
+          input.asked,
         ),
       },
       ...captures.flatMap((shot, i) => [

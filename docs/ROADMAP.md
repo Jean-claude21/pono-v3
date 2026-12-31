@@ -213,6 +213,7 @@ outils rangés par rôle. Schéma : `pono-strategie/v3/usine-pono.html`. Les éc
 | 073 instructions         | on dit en une phrase quoi suivre, quoi faire, avec quel outil ; Pono montre ce qu'il a compris            | 🔨   |
 | 074 result-loop          | le but démarre seul, un changement à la fois, garder ou retirer, panne d'abord, avis et visites           | 🔨   |
 | 075 upkeep               | failles lues chaque jour, un lot de paquets par mois, feuille de route avec attentes, outils et entretien | 🔨   |
+| 076 live-proof           | une vraie application construite d'une phrase, puis améliorée ; tout défaut est corrigé dans Pono         | 🔨   |
 
 Fin de P5 : une usine partie d'un modèle, réglée par la personne, fait progresser une vraie application vers son but.
 

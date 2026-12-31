@@ -1726,3 +1726,22 @@ demande. La maquette validée les dessine sur un seul écran.
 4. Ce que Pono n'a pas pu lire n'est jamais dit « à jour ».
 5. Une spec du plan peut dire ce qu'elle attend (`after`) et l'outil à relier (`tool`). L'entretien est une phase toujours présente, montrée
    par Pono et jamais écrite dans le plan.
+
+## D-102 — Un critère demandé par Pono doit pouvoir être montré (2026-12-31, spec 076)
+
+Trouvé en construisant une vraie application : la boucle de qualité s'épuisait sur des doutes que personne ne pouvait lever.
+
+1. Un parcours se joue aussi au format téléphone (`device: phone`). Avant, « sur téléphone » ne pouvait jamais être prouvé.
+2. Le vérificateur lit la demande de la personne, comme une donnée, pour comparer le style et les chiffres à ce qui a été demandé.
+3. Un critère parle de ce qui se voit. L'organisation du code reste dans la demande et dans la relecture du code, jamais dans un critère.
+4. Une spec que Pono renvoie à l'agent n'attend personne, et sa page suit le travail sans être rechargée.
+
+## D-103 — Un travail ne s'arrête ni sur un refus, ni sur une coupure (2026-12-31, spec 076)
+
+Trouvé en construisant la même application.
+
+1. Une commande est lue comme un shell la lit : guillemets, sous-commandes, description ignorée. Au moindre doute, la règle refuse encore.
+2. Un agent qui termine son tour juste après un refus est relancé sans la commande, trois fois au plus. S'il a continué à travailler après le refus, son « fini » est un vrai « fini ».
+3. La dernière parole de la personne l'emporte sur un critère plus ancien ; le vérificateur le dit dans sa raison.
+4. La console répond même quand l'API se tait : une erreur 502 lisible, jamais un arrêt.
+5. Une capture absente est redemandée une seule fois.

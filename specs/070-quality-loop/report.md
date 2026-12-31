@@ -13,4 +13,4 @@
 
 **Trouvé par la suite.** La table des passages manquait dans la copie que la personne peut demander de ses données. Ajoutée.
 
-**Reste à faire.** Un passage réel, avec un vrai agent, sur la version de test.
+**Passage réel.** Fait pendant l'essai de la spec 076, avec un vrai agent et un vrai sandbox, sur une console locale : la maquette a été renvoyée à l'agent sans aucun clic. Pas encore refait sur la version de test.

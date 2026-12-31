@@ -150,6 +150,7 @@ export async function playJourneys(
     const offset = steps.length - journey.steps.length;
     const played = await camera.journey(steps, {
       max: left,
+      phone: journey.device === 'phone',
       ...(input.language ? { language: input.language } : {}),
     });
     for (const shot of played.shots) {
@@ -158,8 +159,8 @@ export async function playJourneys(
       const failed = played.failed?.step === shot.step ? played.failed : null;
       captures.push({
         label: failed
-          ? `journey « ${journey.name} », failed at step ${index + 1} (${stepText(step)}): ${failed.reason}`
-          : `journey « ${journey.name} », after step ${index + 1} (${stepText(step)}) on desktop`,
+          ? `journey « ${journey.name} »${journey.device === 'phone' ? ' on phone' : ''}, failed at step ${index + 1} (${stepText(step)}): ${failed.reason}`
+          : `journey « ${journey.name} », after step ${index + 1} (${stepText(step)}) on ${journey.device ?? 'desktop'}`,
         data: shot.bytes.toString('base64'),
         mimeType: shot.mime,
         source: {

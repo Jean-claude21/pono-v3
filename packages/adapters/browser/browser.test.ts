@@ -40,6 +40,9 @@ describe('what a capture never shows (038c)', () => {
         if (url.pathname === '/keys')
           return void response.end(`<title>t</title><form onsubmit="o.textContent='sent:'+i.value;return false">
             <label>Idea <input id="i"></label><button>Add</button></form><p id="o"></p>`);
+        if (url.pathname === '/wide')
+          return void response.end(`<meta name="viewport" content="width=device-width"><title>t</title><p id="o"></p>
+            <script>o.textContent='wide:'+innerWidth+(navigator.maxTouchPoints?' touch':'')</script>`);
         if (url.pathname === '/kept')
           return void response.end(`<title>t</title><button onclick="localStorage.n=1;o.textContent='kept'">Keep</button>
             <p id="o"></p><script>o.textContent=localStorage.n?'kept':'nothing kept'</script>`);
@@ -94,6 +97,22 @@ describe('what a capture never shows (038c)', () => {
         );
         expect(played.failed).toBeNull();
         expect(played.shots.map((shot) => shot.step)).toEqual([1, 3, 4, 5]);
+      } finally {
+        await camera.close();
+      }
+    }, 60_000);
+
+    it('plays a journey on a phone when asked (076)', async () => {
+      const camera = browserCamera({ executablePath: path! });
+      try {
+        const open = { goto: `${base}/wide` };
+        const phone = await camera.journey([open, { see: 'wide:390 touch' }], {
+          max: 2,
+          phone: true,
+        });
+        expect(phone.failed).toBeNull();
+        const desktop = await camera.journey([open, { see: 'wide:1280' }], { max: 2 });
+        expect(desktop.failed).toBeNull();
       } finally {
         await camera.close();
       }

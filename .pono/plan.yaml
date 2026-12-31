@@ -333,3 +333,6 @@ phases:
       - id: '075'
         name: 'upkeep'
         state: in_progress
+      - id: '076'
+        name: 'live-proof'
+        state: in_progress

@@ -10,6 +10,7 @@ import workCss from '@pono/design/pono-work.css?url';
 import startCss from '@pono/design/pono-start.css?url';
 import * as m from '@/paraglide/messages.js';
 import { getLocale } from '@/paraglide/runtime.js';
+import { Broken } from '@/shell/Broken.tsx';
 import { Entry } from '@/shell/Entry.tsx';
 import { loadMenu } from '@/shell/menu.ts';
 import { VIEW_BOOT_SCRIPT } from '@/shell/view.ts';
@@ -53,6 +54,11 @@ export const Route = createRootRoute({
     </Document>
   ),
   notFoundComponent: Missing,
+  errorComponent: () => (
+    <Document>
+      <Broken />
+    </Document>
+  ),
 });
 
 /** An address that leads nowhere, or to something the person may no longer see: never say which. */

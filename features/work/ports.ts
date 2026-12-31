@@ -266,7 +266,7 @@ export interface Camera {
    */
   journey?(
     steps: readonly CameraStep[],
-    options: { max: number; language?: 'fr' | 'en' },
+    options: { max: number; language?: 'fr' | 'en'; phone?: boolean },
   ): Promise<{
     shots: { step: number; bytes: Buffer; mime: string }[];
     failed: { step: number; reason: string } | null;
