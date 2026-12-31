@@ -131,6 +131,8 @@ export interface SpecsWork {
       slug: string;
       specId: string;
       criteria: readonly string[];
+      /** What the person asked, to compare the captures with (spec 076). */
+      asked?: string;
       /** False: only the builder's agent, even at its limit (spec 035). */
       fallback: boolean;
     },

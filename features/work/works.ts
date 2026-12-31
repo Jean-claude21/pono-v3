@@ -1648,7 +1648,13 @@ export async function continueWork(
 export async function startVerify(
   deps: WorkDeps,
   person: Person,
-  input: { slug: string; specId: string; criteria: readonly string[]; fallback?: boolean },
+  input: {
+    slug: string;
+    specId: string;
+    criteria: readonly string[];
+    asked?: string;
+    fallback?: boolean;
+  },
 ): Promise<{ workId: string } | null> {
   if (!input.criteria.length) return null;
   const project = await findProject(deps.db, person.id, input.slug);
@@ -1659,7 +1665,13 @@ async function launchVerify(
   deps: WorkDeps,
   person: Person,
   project: Project,
-  input: { slug: string; specId: string; criteria: readonly string[]; fallback?: boolean },
+  input: {
+    slug: string;
+    specId: string;
+    criteria: readonly string[];
+    asked?: string;
+    fallback?: boolean;
+  },
 ): Promise<{ workId: string } | null> {
   const last = await withAccount(deps.db, person.id, async (c) => {
     const found = await c.query<{
@@ -1826,6 +1838,7 @@ async function launchVerify(
         text: verifierPrompt(
           input.criteria,
           captures.map((shot) => shot.label),
+          input.asked,
         ),
       },
       ...captures.flatMap((shot, i) => [

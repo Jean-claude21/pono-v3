@@ -6,12 +6,13 @@ import type {
   SpecResponse,
 } from '@pono/contracts';
 import { requireSession, sameOrigin, type AccountEnv } from '@pono/accounts';
-import { AppError, type Database } from '@pono/platform';
+import { AppError, streamMoves, type Database } from '@pono/platform';
 import { findProject } from '@pono/projects';
 import {
   agentsFor,
   decideSpec,
   filesOf,
+  followSpec,
   listSpecs,
   moveFirst,
   proposeSpec,
@@ -137,6 +138,10 @@ export function specsRoutes({ db, deps, publicUrl }: SpecsRoutesOptions): Hono<A
   app.post('/v1/specs/:id/first', async (c) =>
     c.json<SpecResponse>(specView(await moveFirst(ready(), c.get('account'), c.req.param('id')))),
   );
+  app.get('/v1/specs/:id/events', async (c) => {
+    const { spec } = await specOf(ready(), c.get('account'), c.req.param('id'), false);
+    return streamMoves(c, (tell) => followSpec(spec.id, tell));
+  });
   app.get('/v1/specs/:id/files', async (c) =>
     c.json<SpecFilesResponse>(await filesOf(ready(), c.get('account'), c.req.param('id'))),
   );

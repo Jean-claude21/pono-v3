@@ -8,7 +8,14 @@ import {
   type StepFinding,
 } from '@pono/contracts';
 import { findProject } from '@pono/projects';
-import { AppError, recordJournal, withAccount, withSystem, type Database } from '@pono/platform';
+import {
+  AppError,
+  createFollowers,
+  recordJournal,
+  withAccount,
+  withSystem,
+  type Database,
+} from '@pono/platform';
 import {
   catchUpPrompt,
   Decision,
@@ -38,6 +45,7 @@ import type {
   SpecsWork,
   SpecWork,
 } from './ports.ts';
+import { sentBack } from './domain-passes.ts';
 import { keepPass, passesOf } from './passes.ts';
 
 export interface SpecsDeps {
@@ -336,7 +344,10 @@ async function toSpec(deps: SpecsDeps, row: SpecRow): Promise<Spec> {
   const works = await deps.work.works(row.id);
   const lastWork = works[0] ?? null;
   const verdict = await verdictOf(deps.db, row.id, works);
-  const ended = Boolean(lastWork && !['starting', 'running'].includes(lastWork.state));
+  const passes = await passesOf(deps.db, row.id);
+  const ended =
+    Boolean(lastWork && !['starting', 'running'].includes(lastWork.state)) &&
+    !sentBack(passes.at(-1), lastWork?.endedAt ?? null);
   return {
     id: row.id,
     projectSlug: row.slug,
@@ -364,7 +375,7 @@ async function toSpec(deps: SpecsDeps, row: SpecRow): Promise<Spec> {
         : null,
     verdict,
     steps: await stepsOf(deps.db, row.id, works),
-    passes: await passesOf(deps.db, row.id),
+    passes,
     review: row.state === 'on_staging' ? await reviewOf(deps.db, row.id) : null,
     proposedBy: row.proposed_by,
     proposer: row.proposed_member ? ((await loginOf(deps.db, row.proposed_member)) ?? null) : null,
@@ -444,6 +455,10 @@ async function linkedAgent(
   return agent;
 }
 
+/** Who looks at a spec: told in memory, the page reads again (076). */
+const followers = createFollowers();
+export const followSpec = followers.follow;
+
 async function setState(
   db: Database,
   id: string,
@@ -457,6 +472,7 @@ async function setState(
       [id, patch.state ?? null, patch.failure ?? null, patch.prNumber ?? null, patch.prUrl ?? null],
     ),
   );
+  followers.moved(id);
 }
 
 async function journal(
@@ -475,6 +491,7 @@ async function journal(
       data: { spec: row.id, number: row.number, ...data },
     }),
   );
+  followers.moved(row.id);
 }
 
 /**
@@ -1645,6 +1662,7 @@ async function verifySpec(deps: SpecsDeps, row: SpecRow, login: string): Promise
         slug: row.slug,
         specId: row.id,
         criteria: row.criteria,
+        asked: row.request,
         fallback: (await rulesOf(deps, row.project_id)).fallback,
       },
     )
@@ -1657,6 +1675,7 @@ async function verifySpec(deps: SpecsDeps, row: SpecRow, login: string): Promise
       started.workId,
     ]),
   );
+  followers.moved(row.id);
   return 'running';
 }
 

@@ -1,12 +1,11 @@
 import { Hono } from 'hono';
-import { streamSSE } from 'hono/streaming';
 import type {
   LiveChecksResponse,
   LiveReleasesResponse,
   ProjectReleasesResponse,
 } from '@pono/contracts';
 import { requireSession, sameOrigin, type AccountEnv } from '@pono/accounts';
-import { AppError } from '@pono/platform';
+import { AppError, streamMoves } from '@pono/platform';
 import { findProject } from '@pono/projects';
 import {
   askForFix,
@@ -26,9 +25,6 @@ export interface ReleasesRoutesOptions {
   deps: ReleasesDeps;
   publicUrl: string;
 }
-
-/** Open pages are told for this long, then connect again. */
-const STREAM_MS = 30 * 60_000;
 
 /** The console's releases (spec 025). */
 export function releasesRoutes({ deps, publicUrl }: ReleasesRoutesOptions): Hono<AccountEnv> {
@@ -119,37 +115,7 @@ export function releasesRoutes({ deps, publicUrl }: ReleasesRoutesOptions): Hono
   });
   app.get(`${base}/events`, async (c) => {
     const project = await findProject(deps.db, c.get('account').id, slug(c));
-    return streamSSE(c, async (stream) => {
-      let wake: (() => void) | undefined;
-      let changed = false;
-      let open = true;
-      const stop = followReleases(project.id, () => {
-        changed = true;
-        wake?.();
-      });
-      stream.onAbort(() => {
-        open = false;
-        wake?.();
-      });
-      const until = Date.now() + STREAM_MS;
-      while (open && Date.now() < until) {
-        if (!changed) {
-          let timer: NodeJS.Timeout | undefined;
-          await new Promise<void>((resolve) => {
-            wake = resolve;
-            timer = setTimeout(resolve, 15_000);
-          });
-          clearTimeout(timer);
-        }
-        if (!open) break;
-        // An empty line keeps the connection; the page reads again only when something moved.
-        await stream.writeSSE(
-          changed ? { event: 'moved', data: '1' } : { event: 'still', data: '1' },
-        );
-        changed = false;
-      }
-      stop();
-    });
+    return streamMoves(c, (tell) => followReleases(project.id, tell));
   });
   app.get(`${base}/:id/image`, async (c) => {
     const image = await releaseImage(deps, c.get('account'), slug(c), c.req.param('id'));

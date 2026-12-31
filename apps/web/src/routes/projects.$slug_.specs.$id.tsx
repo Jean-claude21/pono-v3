@@ -17,6 +17,7 @@ import { LoopNote, Passes } from '@/specs/Passes.tsx';
 import { seriousOf, StepResults } from '@/specs/Steps.tsx';
 import { Review } from '@/specs/Review.tsx';
 import { answersOf, notedText, useDecision, type Answer } from '@/specs/useDecision.ts';
+import { useSpecMoves } from '@/specs/useSpecMoves.ts';
 import { usePreview } from '@/specs/usePreview.ts';
 import { FeedLine, linesOf } from '@/works/Feed.tsx';
 import { Shots } from '@/works/Shots.tsx';
@@ -88,6 +89,9 @@ function SpecPage() {
   const preview = usePreview(slug);
   const word = useDecision(spec.id, () => router.invalidate());
   const { act, busy, problem, setProblem } = word;
+  useSpecMoves(spec.id, spec.state === 'in_progress' || spec.state === 'to_review', () =>
+    router.invalidate(),
+  );
   const [changing, setChanging] = useState(false);
   const [change, setChange] = useState('');
   const [confirmAbandon, setConfirmAbandon] = useState(false);
