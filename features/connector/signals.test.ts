@@ -8,6 +8,7 @@ const read = (patch: Partial<SignalsResponse> = {}): SignalsResponse => ({
   live: true,
   lookedAt: null,
   reports: true,
+  packages: null,
   tracker: null,
   setupSpec: null,
   signals: [],
