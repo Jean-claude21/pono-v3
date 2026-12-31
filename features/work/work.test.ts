@@ -1907,7 +1907,6 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
         sessionUpdate: 'agent_message_chunk',
         content: { type: 'text', text: '[{"title":"Leak"}]' },
       });
-      goesOn();
       agents.finishPrompt('end_turn');
       expect(await resumeWorks(deps)).toEqual({ reattached: 1, interrupted: 0 });
       await until(async () => answers.length === 2, 'check after a restart');
