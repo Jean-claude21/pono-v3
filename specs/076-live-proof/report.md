@@ -19,6 +19,7 @@ Essai en cours. Chaque défaut trouvé est corrigé dans Pono, jamais dans l'app
 | La demande de fusion prenait pour titre la dernière remarque                                                                                        | Elle garde la première demande de sa branche                                                                           |
 | Une capture prise juste après le commit pouvait manquer : « Pas de capture pour ce travail »                                                        | Pono la redemande une fois, huit secondes plus tard                                                                    |
 | L'onglet Application affichait « Pas encore d'image » pendant la lecture                                                                            | Rien n'est affirmé tant que la lecture n'est pas finie                                                                 |
+| Une page cassée dans le navigateur était renvoyée à l'agent sans l'erreur : « la page affichée signale un problème »                                | L'agent reçoit l'étape où le parcours casse et ce que le navigateur a dit ; la personne n'en voit rien                 |
 
 ## Gestes de la personne pendant l'essai
 
