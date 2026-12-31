@@ -471,6 +471,8 @@ export type JourneyStep = z.infer<typeof JourneyStep>;
 
 export const Journey = z.object({
   name: z.string().trim().min(1).max(80),
+  /** The screen it is played on (spec 076): what a criterion says of a phone is shown on a phone. */
+  device: z.enum(['desktop', 'phone']).optional(),
   criteria: z.array(z.number().int().min(1).max(20)).max(8).default([]),
   steps: z.array(JourneyStep).min(1).max(15),
 });
@@ -564,8 +566,9 @@ export function stepText(step: JourneyStep): string {
 export function journeysNote(branch: string): string {
   return [
     `When a criterion needs a person's actions (a form sent, signing in, a refusal) or a page that only a signed-in person sees, write ${journeysPath(branch)}: Pono plays it in a browser on your preview for the separate verifier, who sees a capture after each click.`,
-    `Write one journey per criterion that needs actions, so each such criterion is shown on its own. Format: "lang: fr" or "lang: en" on the first line (the site is opened in that language: write every text as it reads in it), "journeys:" then up to ${JOURNEYS_MAX} items, each with "name", "criteria" (the numbers it shows) and "steps" (15 at most), one step per line starting with "- ": goto: /path · click: <button or link text> · check: <checkbox label> · see: <text that must appear, 500 characters at most> · press: <${JOURNEY_KEYS.join(', ')}> · type: <text typed where the focus is> · shot: <capture name>; a field takes two lines, "- fill: <field label>" then "with: <value, 2000 characters at most>" indented under it (for a list, the choice as it reads). Put every text in double quotes. Example:`,
+    `Write one journey per criterion that needs actions, so each such criterion is shown on its own. Format: "lang: fr" or "lang: en" on the first line (the site is opened in that language: write every text as it reads in it), "journeys:" then up to ${JOURNEYS_MAX} items, each with "name", "criteria" (the numbers it shows), "device: phone" to play it on a phone (a computer otherwise) and "steps" (15 at most), one step per line starting with "- ": goto: /path · click: <button or link text> · check: <checkbox label> · see: <text that must appear, 500 characters at most> · press: <${JOURNEY_KEYS.join(', ')}> · type: <text typed where the focus is> · shot: <capture name>; a field takes two lines, "- fill: <field label>" then "with: <value, 2000 characters at most>" indented under it (for a list, the choice as it reads). Put every text in double quotes. Example:`,
     '```yaml\nlang: en\njourneys:\n  - name: "Sign up"\n    criteria: [1]\n    steps:\n      - goto: /sign-up\n      - fill: "E-mail"\n        with: "ana@example.test"\n      - click: "Create my account"\n      - see: "Welcome"\n```',
+    'A criterion that speaks of a phone needs a journey with "device: phone"; one that speaks of both needs two journeys, one on each.',
     'To show that something works at the keyboard alone, use press and type only, never click or fill.',
     'Each journey starts in a new browser that has kept nothing: never begin by undoing or emptying what another one did. A button that is switched off cannot be clicked, and trying stops the journey: show it with shot instead.',
     'Find fields and buttons by the exact words a person reads on screen, complete: a size is "M", a button is "Add to cart". Use made-up test data (a new e-mail each time, such as one with the date). Never put a secret in it.',

@@ -39,6 +39,9 @@ async function hideKeys(page: Page, keys: readonly string[]): Promise<void> {
   );
 }
 
+/** A phone's screen, as wide as the captures of the pages on a phone. */
+const PHONE = { width: 390, height: 844 };
+
 /** The browser's own error page: it writes the whole address, key included. */
 const onErrorPage = (page: Page) => page.url().startsWith('chrome-error:');
 
@@ -201,15 +204,17 @@ export function browserCamera(options: {
     },
     async journey(
       steps: readonly Step[],
-      limits: { max: number; language?: Language },
+      limits: { max: number; language?: Language; phone?: boolean },
     ): Promise<{
       shots: { step: number; bytes: Buffer; mime: string }[];
       failed: { step: number; reason: string } | null;
     }> {
       const shots: { step: number; bytes: Buffer; mime: string }[] = [];
       const chrome = await open();
+      const size = limits.phone ? PHONE : { width, height };
       const page = await chrome.newPage({
-        viewport: { width, height },
+        viewport: size,
+        ...(limits.phone ? { isMobile: true, hasTouch: true } : {}),
         locale: LOCALE[limits.language ?? 'en'],
       });
       const asked: { url: string; status: number | null } = { url: '', status: null };
@@ -232,7 +237,7 @@ export function browserCamera(options: {
           // The error page may have come meanwhile: that image is not kept.
           if (!closed()) return bytes;
         }
-        return closedPage(chrome, { width, height }, asked);
+        return closedPage(chrome, size, asked);
       };
       const take = async (step: number) => {
         if (shots.length >= limits.max) return;

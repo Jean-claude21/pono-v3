@@ -467,6 +467,16 @@ describe('journeys the verifier sees played (024c: C1, C2)', () => {
     expect(note).toContain('2000 characters at most');
     expect(note).toContain('press: <Tab, Shift+Tab, Enter');
     expect(note).toContain('keyboard alone');
+    // The live proof: a criterion that speaks of a phone could never be shown (076).
+    expect(note).toContain('"device: phone"');
+    const played = (device?: string) =>
+      checkJourneys({
+        ok: true,
+        value: { journeys: [{ name: 'A', device, steps: [{ shot: 'x' }] }] },
+      });
+    expect(played('phone').journeys[0]?.device).toBe('phone');
+    expect(played().journeys[0]?.device).toBeUndefined();
+    expect(played('watch').problems[0]).toMatch(/^journeys\.0\.device/);
     // The first project in production: journeys began by undoing what was never there (067: C4).
     expect(note).toContain('a new browser that has kept nothing');
     expect(note).toContain('switched off cannot be clicked');
