@@ -17,9 +17,15 @@ export function usePageSearch(search: PageSearch) {
       }),
     [search.tab, search.view],
   );
-  function go(next: PageSearch, replace = false) {
+  function go(next: PageSearch, replace = false, hash?: string) {
     setAt(next);
-    void navigate({ to: '.', search: next as never, replace, resetScroll: false });
+    void navigate({
+      to: '.',
+      search: next as never,
+      replace,
+      resetScroll: false,
+      ...(hash ? { hash } : {}),
+    });
   }
   return { ...at, go };
 }

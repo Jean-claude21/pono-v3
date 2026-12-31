@@ -137,7 +137,8 @@ function ProjectSheet() {
     if (!ready) return;
     const target = anchorOf(window.location.hash) ?? now;
     // An address of before leads to its place now, and the bar shows the new one (071).
-    if (target.tab !== at.tab || target.view !== at.view) at.go(target, true);
+    if (target.tab !== at.tab || target.view !== at.view)
+      at.go(target, true, window.location.hash.slice(1));
     // Once, on arrival: the anchor is an address, not a state.
   }, []);
 

@@ -1670,3 +1670,13 @@ demande. La maquette validée les dessine sur un seul écran.
 4. Les critères appartiennent à la personne. Pono juge ceux qu'il garde, jamais ceux du dépôt ; l'agent ne peut ni les retirer ni les
    affaiblir.
 5. Un mot de la personne ouvre un nouveau tour de passages. À l'arrêt, Pono dit pourquoi, et ce qui bloque.
+
+## D-097 — Cinq onglets, le but d'abord (2026-12-31, spec 071)
+
+1. Un projet a cinq onglets : Objectif, Travail, Application, Outils, Réglages. L'usine se règle dans Réglages, vue « Ton usine ». Rien
+   n'est retiré, et une ancienne adresse mène à la nouvelle place.
+2. Le tableau a quatre colonnes, lues par la personne : à décider, en cours, à valider, on mesure. Un arrêt est un choix, pas une
+   validation.
+3. Noir et blanc, police Geist. Une couleur désigne un projet ou un état, et un état a toujours un mot. Cela remplace l'accent indigo et
+   les rayons de D-010.
+4. Simple et Technique montrent les mêmes données. Technique ajoute les numéros, les branches et le code.

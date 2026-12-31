@@ -15,33 +15,33 @@ son but, ce qui se fait et ce qui l'attend. La maquette validée le 31 décembre
 
 ## Où va chaque chose
 
-| Avant | Maintenant |
-| --- | --- |
-| Vue d'ensemble | Objectif ; les images de l'application passent dans Application |
-| Améliorer (but, boucles, chiffres) | Objectif |
-| Plan (phases, calendrier, jalons, texte) | Travail, vue « Feuille de route » |
-| Specs (tableau, listes, travaux) | Travail, vues « Tableau » et « Liste » |
-| Usine | Réglages, vue « Ton usine » |
-| Publier | Application |
-| Outils et skills | Outils |
-| Réglages | Réglages, vue « Le projet » |
+| Avant                                    | Maintenant                                                      |
+| ---------------------------------------- | --------------------------------------------------------------- |
+| Vue d'ensemble                           | Objectif ; les images de l'application passent dans Application |
+| Améliorer (but, boucles, chiffres)       | Objectif                                                        |
+| Plan (phases, calendrier, jalons, texte) | Travail, vue « Feuille de route »                               |
+| Specs (tableau, listes, travaux)         | Travail, vues « Tableau » et « Liste »                          |
+| Usine                                    | Réglages, vue « Ton usine »                                     |
+| Publier                                  | Application                                                     |
+| Outils et skills                         | Outils                                                          |
+| Réglages                                 | Réglages, vue « Le projet »                                     |
 
 ## Critères, écrits avant le travail
 
-| N° | Critère |
-| --- | --- |
-| C1 | Cinq onglets ; chaque écran et chaque action des huit anciens onglets reste atteignable (liste ci-dessus, vérifiée une par une) |
-| C2 | Une ancienne adresse (`?tab=plan`, `?tab=improve&view=figures`, `#secrets`…) ouvre le bon endroit |
-| C3 | Le menu se ferme et s'ouvre par le bouton et par Ctrl+B ; le choix est gardé sans clignoter au chargement |
-| C4 | Ctrl+K ouvre la recherche ; tout se fait au clavier ; Échap ferme et rend la main là où elle était |
-| C5 | Simple et Technique montrent les mêmes données ; le choix est gardé ; Simple n'affiche ni numéro, ni branche, ni code |
-| C6 | Chaque carte est dans une seule colonne ; rien de ce que montraient les cinq anciennes colonnes ne disparaît |
-| C7 | Un élément s'ouvre à côté du tableau ; Échap ferme et rend le focus à sa carte |
-| C8 | Une couleur désigne un projet ou un état, et un état a toujours un mot |
-| C9 | Contraste du texte d'au moins 4,5, en clair et en sombre |
-| C10 | Aucun débordement à 390, 768, 1024 et 1440 pixels, en français et en anglais |
-| C11 | Les blocs de l'onglet Objectif et des réglages se replient ; le choix est gardé |
-| C12 | Sans but, l'onglet Objectif dit où en est le projet et quoi faire ensuite ; jamais une page vide |
+| N°  | Critère                                                                                                                         |
+| --- | ------------------------------------------------------------------------------------------------------------------------------- |
+| C1  | Cinq onglets ; chaque écran et chaque action des huit anciens onglets reste atteignable (liste ci-dessus, vérifiée une par une) |
+| C2  | Une ancienne adresse (`?tab=plan`, `?tab=improve&view=figures`, `#secrets`…) ouvre le bon endroit                               |
+| C3  | Le menu se ferme et s'ouvre par le bouton et par Ctrl+B ; le choix est gardé sans clignoter au chargement                       |
+| C4  | Ctrl+K ouvre la recherche ; tout se fait au clavier ; Échap ferme et rend la main là où elle était                              |
+| C5  | Simple et Technique montrent les mêmes données ; le choix est gardé ; Simple n'affiche ni numéro, ni branche, ni code           |
+| C6  | Chaque carte est dans une seule colonne ; rien de ce que montraient les cinq anciennes colonnes ne disparaît                    |
+| C7  | Un élément s'ouvre à côté du tableau ; Échap ferme et rend le focus à sa carte                                                  |
+| C8  | Une couleur désigne un projet ou un état, et un état a toujours un mot                                                          |
+| C9  | Contraste du texte d'au moins 4,5, en clair et en sombre                                                                        |
+| C10 | Aucun débordement à 390, 768, 1024 et 1440 pixels, en français et en anglais                                                    |
+| C11 | Les blocs de l'onglet Objectif et des réglages se replient ; le choix est gardé                                                 |
+| C12 | Sans but, l'onglet Objectif dit où en est le projet et quoi faire ensuite ; jamais une page vide                                |
 
 ## Hors du champ
 

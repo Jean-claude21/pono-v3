@@ -113,7 +113,9 @@ export function Shell({
               <div className="crumb">
                 {crumb ? (
                   <>
-                    <a href={crumb.href}>{crumb.label}</a>
+                    <a href={crumb.href}>
+                      {(!head && projects.find((p) => p.slug === slug)?.name) || crumb.label}
+                    </a>
                     <span aria-hidden="true">/</span>
                   </>
                 ) : null}
@@ -125,7 +127,7 @@ export function Shell({
               <button type="button" className="find" aria-label={m.find_label()} onClick={find}>
                 <Icon name="i-search" />
                 <span>{m.find_label()}</span>
-                <kbd>Ctrl K</kbd>
+                <kbd>{m.find_keys()}</kbd>
               </button>
               <Preferences />
               <a

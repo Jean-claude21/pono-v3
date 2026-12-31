@@ -351,7 +351,7 @@ svg{display:block;flex:none}
 .code-l span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:1100px){.conn{grid-template-columns:1fr}}
 @media (max-width:760px){.tab-x,.tab-add{display:none}.tab{padding:0}.tabs-l{overflow:visible}.np{padding:20px 14px 96px}}
-.tab-x,.tab-add,.tab-th,.ed-del,.in-t,.code-l,.conn>div,.conn .lg,.np-g :is(button,a){border-radius:3px!important}
+.tab-x,.tab-add,.tab-th,.ed-del,.in-t,.code-l,.conn>div,.conn .lg,.np-g :is(button,a){border-radius:3px}
 .st-wrap.wide{grid-template-columns:minmax(0,1010px)}
 #st-scroll{container-type:inline-size}
 @container (max-width:1060px){.st-wrap.with-pv{grid-template-columns:minmax(0,720px)!important}.st-wrap.with-pv .pv{position:static}}

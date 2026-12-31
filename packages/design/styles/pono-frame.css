@@ -444,6 +444,15 @@ kbd {
     font-size: 14px;
     font-weight: 600;
   }
+  /* The page's own act: its sign, its name for whoever listens. */
+  .vh > .btn {
+    justify-content: center;
+    gap: 0;
+    width: 40px;
+    min-height: 40px;
+    padding: 0;
+    font-size: 0;
+  }
   .find {
     justify-content: center;
     min-width: 40px;

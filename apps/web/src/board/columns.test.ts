@@ -1,6 +1,6 @@
 import { BOARD_LANES } from '@pono/contracts';
 import { describe, expect, it } from 'vitest';
-import { COLUMNS, placeOfCard } from './labels.ts';
+import { COLUMNS, placeOfCard } from './columns.ts';
 
 const card = { waiting: null, start: null, measuring: false };
 const waits = (kind: 'review' | 'validate' | 'stuck' | 'signal') => ({

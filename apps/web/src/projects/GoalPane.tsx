@@ -207,7 +207,7 @@ export function GoalPane({
     came.current = detailed;
   }, [detailed]);
 
-  if (detailed && releases.signals?.live)
+  if (detailed && releases.signals?.live !== false)
     return (
       <FiguresDetail slug={slug} on={on} releases={releases} onBack={() => onView(undefined)} />
     );
@@ -223,7 +223,7 @@ export function GoalPane({
               <h2 id="mine-h">{m.overview_decide()}</h2>
               <span className="sp" />
               {next ? (
-                <span className={specStateClass(next.state)}>
+                <span className={next.gate === 'stuck' ? 'state bad' : specStateClass(next.state)}>
                   <i aria-hidden="true" />
                   {next.gate === 'stuck' ? m.inbox_kind_stuck() : SPEC_STATE_LABEL[next.state]()}
                 </span>
@@ -252,7 +252,7 @@ export function GoalPane({
                     </a>
                   </div>
                   {mine.length > 1 ? (
-                    <p className="st-note">
+                    <p className="st-note tech">
                       {m.overview_then({
                         numbers: mine
                           .slice(1, 6)

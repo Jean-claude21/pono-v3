@@ -103,7 +103,9 @@
 }
 .chart {
   display: block;
+  justify-self: end;
   width: 100%;
+  max-width: 580px;
   height: auto;
 }
 .chart text {
@@ -298,7 +300,7 @@
   letter-spacing: 0;
 }
 .prj > a {
-  grid-template-columns: 28px minmax(0, 1.1fr) minmax(0, 1.2fr) max-content;
+  grid-template-columns: 28px minmax(0, 1.1fr) minmax(0, 1.2fr) 150px;
 }
 .prj .fig {
   display: grid;
@@ -321,6 +323,9 @@
   }
 }
 @media (max-width: 760px) {
+  .chart text {
+    font-size: 17px;
+  }
   .pal {
     padding-top: 16px;
   }

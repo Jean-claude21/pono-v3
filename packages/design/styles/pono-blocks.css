@@ -52,6 +52,23 @@
   transform: rotate(-90deg);
 }
 
+/* The lists and cards of before, in the same frame. */
+:is(.projects, .pc, .wt, .agents) {
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--card);
+}
+.agents.g-2 {
+  overflow: visible;
+  background: none;
+}
+:is(.projects a, .wt li a):hover {
+  background: var(--section);
+}
+:is(.imp-r, .rl-c label).on {
+  background: var(--section);
+}
+
 /* Controls */
 .btn {
   height: 32px;

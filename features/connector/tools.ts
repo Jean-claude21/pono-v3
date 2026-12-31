@@ -1519,9 +1519,7 @@ export async function callTool(
         const project = await projectOf(deps, person, args.project);
         const signals = need(deps.signals, 'sandbox_unconfigured');
         const base = (deps.publicUrl ?? '').replace(/\/$/, '');
-        const link = base
-          ? `${base}/projects/${project.slug}?tab=app#signals`
-          : 'the project page';
+        const link = base ? `${base}/projects/${project.slug}?tab=app#signals` : 'the project page';
         const lang = args.language === 'en' ? 'en' : 'fr';
         const id = String(args.signal ?? '');
         const said = async (first?: string) =>

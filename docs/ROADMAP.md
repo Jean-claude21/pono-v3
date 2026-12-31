@@ -208,6 +208,7 @@ outils rangés par rôle. Schéma : `pono-strategie/v3/usine-pono.html`. Les éc
 | 068 image-library-update | la bibliothèque d'images sans alerte grave                                                              | 🔨   |
 | 069 agents-as-data       | les agents déclarés en données ; aucun nom d'agent dans le moteur                                       | 🔨   |
 | 070 quality-loop         | l'agent corrige seul tant qu'il progresse, et Pono dit pourquoi il s'arrête                             | 🔨   |
+| 071 new-interface        | cinq onglets, le but en tête, le travail en quatre colonnes, Simple ou Technique                        | 🔨   |
 
 Fin de P5 : une usine partie d'un modèle, réglée par la personne, fait progresser une vraie application vers son but.
 

@@ -8,19 +8,17 @@ import { figure } from '@/improve/figures.ts';
 import { Views } from '@/shell/Tabs.tsx';
 import { hueOf } from '@/shell/Tile.tsx';
 import { captureUrl } from '@/works/Shots.tsx';
+import { COLUMNS, placeOfCard, type Column } from './columns.ts';
 import {
   COLUMN_LABEL,
   COLUMN_NOTE,
   COLUMN_TONE,
-  COLUMNS,
-  placeOfCard,
   shortDate,
   startText,
   stepText,
   UNDER_LABEL,
   WAIT_LABEL,
   type Card,
-  type Column,
 } from './labels.ts';
 import { Panel } from './Panel.tsx';
 import type { BoardRead } from './useBoard.ts';

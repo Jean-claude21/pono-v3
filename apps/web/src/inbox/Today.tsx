@@ -12,6 +12,18 @@ type Project = ProjectsResponse['projects'][number];
 /** Broken now: something the person has to look at. */
 const BROKEN: readonly Decision['kind'][] = ['stuck', 'release', 'signal'];
 
+/** « 005 “Its title” » as the title alone: the number is a detail for whoever asks for it. */
+function Title({ of }: Readonly<{ of: Decision }>) {
+  const text = decisionTitle(of);
+  const [, number, title] = /^(\d{3,}) [«“][\s\u00a0]?(.+?)[\s\u00a0]?[»”]$/.exec(text) ?? [];
+  return (
+    <b>
+      {number ? <span className="num tech">{number} </span> : null}
+      {title ?? text}
+    </b>
+  );
+}
+
 function Stat({
   icon,
   tone,
@@ -173,7 +185,7 @@ export function Today({
             {first.slice(0, FEW).map((d) => (
               <li key={`${d.kind}-${d.path}-${d.subject}`}>
                 <div>
-                  <b>{decisionTitle(d)}</b>
+                  <Title of={d} />
                   <span className={`kp ${hueOf(d.project.slug)}`}>
                     <i aria-hidden="true" />
                     {d.project.name}

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Icon } from '@pono/design';
 import type { SignalsResponse } from '@pono/contracts';
 import { getLocale } from '@/paraglide/runtime.js';
@@ -18,6 +18,11 @@ export function Signals({
 }: Readonly<{ slug: string; read: SignalsResponse; load: () => Promise<void> }>) {
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  // The list is read after the page: a link to it scrolls once it is there.
+  useEffect(() => {
+    if (window.location.hash === '#signals')
+      document.getElementById('signals')?.scrollIntoView({ block: 'start' });
+  }, []);
   const current = read.signals.filter((s) => s.state === 'open' || s.state === 'fixing');
   const past = read.signals.filter((s) => s.state === 'fixed' || s.state === 'ignored');
   const open = current.some((s) => s.state === 'open');
