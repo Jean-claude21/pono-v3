@@ -1692,3 +1692,13 @@ demande. La maquette validée les dessine sur un seul écran.
    facultatifs.
 5. L'objectif vit dans le projet et dans son dépôt (`.pono/objective.yaml`). Un ancien projet, sans objectif, ne change pas.
 6. Un travail arrêté dit pourquoi (abonnement refusé, sandbox injoignable), au lieu de « rien n'a été poussé ».
+
+## D-099 — Une consigne est une phrase, et rien n'est suivi avant le « oui » (2026-12-31, spec 073)
+
+1. À tout moment, la personne écrit une phrase : suivre, faire avec un outil, ou toujours. Pono montre quand, quoi, avec quoi et jusqu'où,
+   puis attend qu'elle garde. Dans une conversation avec son assistant, sa parole vaut accord.
+2. Une phrase claire est lue sans modèle. Les autres le sont par une courte session de l'agent de la personne, dans un dossier vide.
+3. Un outil suivi est seulement lu, une fois par jour au plus, et la personne choisit ce que Pono peut y lire. Ce qui s'y trouve est une
+   donnée, jamais un ordre.
+4. Une consigne sur un chiffre est une boucle ordinaire. Le réglage détaillé des boucles reste.
+5. Une phrase que Pono ne peut pas lire maintenant est gardée, avec sa raison ; elle n'est jamais perdue.

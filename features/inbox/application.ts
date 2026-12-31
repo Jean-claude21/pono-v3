@@ -205,6 +205,7 @@ export async function notifyWaiting(
     releaseId?: string;
     signalId?: string;
     loopId?: string;
+    instructionId?: string;
     goalId?: string;
     askId?: string;
     arrivalId?: string;
@@ -224,13 +225,15 @@ export async function notifyWaiting(
             ? `signal:${event.signalId}:`
             : event.loopId
               ? `loop:${event.loopId}:`
-              : event.goalId
-                ? `goal:${event.goalId}:`
-                : event.askId
-                  ? askKey(event.askId)
-                  : event.arrivalId
-                    ? `ring:${event.arrivalId}:`
-                    : null;
+              : event.instructionId
+                ? `instruction:${event.instructionId}:`
+                : event.goalId
+                  ? `goal:${event.goalId}:`
+                  : event.askId
+                    ? askKey(event.askId)
+                    : event.arrivalId
+                      ? `ring:${event.arrivalId}:`
+                      : null;
     if (!prefix) return 'skipped';
     const item = (await waitingFor(deps, event.accountId)).find((w) => w.key.startsWith(prefix));
     if (!item) return 'skipped';

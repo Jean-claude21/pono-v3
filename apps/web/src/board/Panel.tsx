@@ -494,6 +494,7 @@ function OtherPanel({ card, onClose, onChanged }: Readonly<PanelProps>) {
     release: m.board_release_text(),
     signal: m.board_signal_text(),
     loop: m.board_loop_text(),
+    instruction: m.board_instruction_text(),
     goal: m.board_goal_text(),
     ring: m.board_ring_text(),
   };

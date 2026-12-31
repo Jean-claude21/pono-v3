@@ -28,6 +28,7 @@ const WAITS: Record<NonNullable<BoardCard['waiting']>['kind'], string> = {
   secret: 'a key to give, in the console',
   release: 'a release that failed',
   signal: 'a problem online',
+  instruction: 'news for an instruction',
   loop: 'a figure to look at',
   goal: 'news of a goal',
   ask: 'a request of the agent (agent_requests)',

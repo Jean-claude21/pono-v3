@@ -92,10 +92,14 @@ type ProposedFrom =
   | 'production'
   | 'member'
   | 'loop'
+  | 'instruction'
   | 'goal'
   | 'issue'
   | 'bell'
   | 'check';
+
+/** What the person wrote themselves says how far Pono goes with its specs. */
+const HAS_LEVEL: readonly string[] = ['loop', 'instruction', 'goal', 'bell'];
 
 export interface Spec {
   id: string;
@@ -142,6 +146,7 @@ export interface Spec {
     | 'production'
     | 'member'
     | 'loop'
+    | 'instruction'
     | 'goal'
     | 'issue'
     | 'bell'
@@ -204,6 +209,7 @@ interface SpecRow {
     | 'production'
     | 'member'
     | 'loop'
+    | 'instruction'
     | 'goal'
     | 'issue'
     | 'bell'
@@ -555,9 +561,7 @@ export async function proposeSpec(
         own ? source : 'person',
         spec.independent,
         member ?? null,
-        source === 'loop' || source === 'goal' || source === 'bell'
-          ? (loopLevel ?? 'propose')
-          : null,
+        HAS_LEVEL.includes(source) ? (loopLevel ?? 'propose') : null,
       ],
     );
     const specId = inserted.rows[0]!.id;
@@ -1282,7 +1286,7 @@ const levelFor = (
   rules: Pick<Rules, 'level' | 'production'>,
   row: Pick<SpecRow, 'proposed_by' | 'loop_level'>,
 ) =>
-  row.proposed_by === 'loop' || row.proposed_by === 'goal' || row.proposed_by === 'bell'
+  HAS_LEVEL.includes(row.proposed_by)
     ? row.loop_level
     : row.proposed_by === 'production'
       ? (rules.production ?? 'propose')

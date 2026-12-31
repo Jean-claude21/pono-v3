@@ -243,6 +243,8 @@ interface Duty {
   judge?: { specId: string };
   /** A review (spec 019). */
   review?: { specId: string; propose: boolean };
+  /** A sentence of the person to read (spec 073); `reads`: the only server it may read. */
+  ask?: { ref: string; reads?: string };
 }
 
 class Session {
@@ -595,7 +597,13 @@ class Session {
     // The agent's commits go back to the repository before the work is said to be over.
     // An agent that died leaves its sandbox, and its commits, in place: they are taken back too.
     if (
-      !(this.work.verify || this.work.review || this.work.step || this.work.judge) &&
+      !(
+        this.work.verify ||
+        this.work.review ||
+        this.work.step ||
+        this.work.judge ||
+        this.work.ask
+      ) &&
       (DELIVERED_STATES.includes(state) ||
         detail.failure === 'agent_exited' ||
         detail.failure === 'agent_silent' ||
@@ -678,6 +686,14 @@ class Session {
           text: state === 'done' ? summary : null,
         })
         .catch((error) => this.deps.onFailure?.('step_hook', error));
+    } else if (row && this.work.ask) {
+      await this.deps
+        .onAsked?.({
+          ref: this.work.ask.ref,
+          text: state === 'done' ? summary : null,
+          failure: detail.failure ?? (state === 'done' ? null : state),
+        })
+        .catch((error) => this.deps.onFailure?.('ask_hook', error));
     } else if (row && this.work.review) {
       const { specId, propose } = this.work.review;
       await this.deps
@@ -695,6 +711,10 @@ class Session {
         .onWorkEnded?.({ id: ended.id, specId: ended.specId })
         .catch((error) => this.deps.onFailure?.('work_ended_hook', error));
     }
+    if (row)
+      await this.deps
+        .onFree?.(this.work.projectId)
+        .catch((error) => this.deps.onFailure?.('free_hook', error));
   }
 
   private async closeTrial() {
@@ -1322,6 +1342,16 @@ export async function startWork(
   return oneAtATime(project.id, () => launchWork(deps, person, project, runtime, prompt, options));
 }
 
+/** An agent added after the sandbox was built is installed now. */
+async function installAgent(deps: WorkDeps, externalId: string, runtime: AgentRuntime) {
+  const installed = await deps.host.run(
+    externalId,
+    `cd ~/pono && ([ -x node_modules/.bin/${runtime.adapter} ] || npm install --no-audit --no-fund --silent --save-exact ${runtime.packages.join(' ')}) && echo agent-ready`,
+    300_000,
+  );
+  if (!installed.stdout.includes('agent-ready')) throw new AppError('environment_failed', 502);
+}
+
 async function launchWork(
   deps: WorkDeps,
   person: Person,
@@ -1340,13 +1370,7 @@ async function launchWork(
     throw new AppError(sandbox.failure ?? 'sandbox_not_running', 409);
   }
   const bridge = await ensureBridge(deps, project, sandbox.externalId);
-  // An agent added after the sandbox was built is installed now.
-  const installed = await deps.host.run(
-    sandbox.externalId,
-    `cd ~/pono && ([ -x node_modules/.bin/${runtime.adapter} ] || npm install --no-audit --no-fund --silent --save-exact ${runtime.packages.join(' ')}) && echo agent-ready`,
-    300_000,
-  );
-  if (!installed.stdout.includes('agent-ready')) throw new AppError('environment_failed', 502);
+  await installAgent(deps, sandbox.externalId, runtime);
   const { dir, branch, baseSha, database, quality, app } = await prepareFolder(
     deps,
     person,
@@ -1355,6 +1379,7 @@ async function launchWork(
     options.branch ? { branch: options.branch } : { prompt },
   );
   const outside = (await deps.outside?.list(project.id)) ?? [];
+  const standing = (await deps.instructions?.(project.id)) ?? null;
   const skills = deps.skills
     ? await deps.skills(person.id, project.id, quality.skills)
     : proposedSkills(quality.skills);
@@ -1447,6 +1472,7 @@ async function launchWork(
       ...(branch
         ? [`You are on the git branch ${branch}. Commit there; do not switch branches.`]
         : []),
+      ...(standing ? [standing] : []),
       ...(database && deps.changes?.databases ? [deps.changes.databases.agentHint] : []),
       ...(deps.secrets ? [secretsNote(Object.keys(app.variables), APP_ENV_FILE)] : []),
       ...(skills.length ? [skillsNote(skills, deps.host.base.home)] : []),
@@ -2374,6 +2400,78 @@ async function launchStep(
   });
   return { workId: id, dependencies };
 }
+
+/**
+ * One short reading for the person (spec 073), in an empty folder: a sentence to understand, or what
+ * is new at one server they linked, which it can only read. It delivers nothing; its answer goes to
+ * `onAsked`. What stops it is thrown with its code: the caller keeps the sentence and tries later.
+ */
+export async function startAsk(
+  deps: WorkDeps,
+  person: Person,
+  slug: string,
+  input: { ref: string; prompt: string; reads?: string },
+): Promise<{ workId: string }> {
+  const project = await findProject(deps.db, person.id, slug);
+  return oneAtATime(project.id, async () => {
+    if (await projectBusy(deps, project.id)) throw new AppError('work_busy', 409);
+    const [agent] = await launchableAgents(deps, person.id);
+    const runtime = deps.runtimes.find((r) => r.agent === agent);
+    if (!agent || !runtime) throw new AppError('agent_not_connected', 409);
+    let sandbox = await sandboxOf(deps, person, slug);
+    if (sandbox.state !== 'running') sandbox = await openSandbox(deps, person, slug);
+    if (sandbox.state !== 'running' || !sandbox.externalId)
+      throw new AppError(sandbox.failure ?? 'sandbox_not_running', 409);
+    const { externalId } = sandbox;
+    const bridge = await ensureBridge(deps, project, externalId);
+    await installAgent(deps, externalId, runtime);
+    const dir = `${deps.host.base.home}/ask`;
+    await deps.host.run(externalId, `rm -rf ${dir} && mkdir -p ${dir}`, 20_000);
+    const { pass, environment } = await agentAccess(deps, person, slug, agent, externalId);
+    const since = (await deps.bridge.health(bridge.url))?.seq ?? 0;
+    const ask = { ref: input.ref, ...(input.reads ? { reads: input.reads } : {}) };
+    const id = await withAccount(deps.db, person.id, async (c) => {
+      const inserted = await c.query<{ id: string }>(
+        `insert into works (project_id, account_id, agent, request, state, base_seq, last_seq, kind, duty)
+         values ($1, $2, $3, 'Read an instruction', 'starting', $4, $4, 'ask', $5) returning id`,
+        [project.id, person.id, agent, since, JSON.stringify({ ask } satisfies Duty)],
+      );
+      await recordJournal(c, {
+        accountId: person.id,
+        actor: 'pono',
+        kind: 'work.ask_started',
+        subject: slug,
+        data: { work: inserted.rows[0]!.id },
+      });
+      return inserted.rows[0]!.id;
+    });
+    const session = new Session(
+      deps,
+      { id, accountId: person.id, projectId: project.id, slug, agent, externalId, ask },
+      runtime,
+      bridge,
+      since,
+    );
+    active.set(id, session);
+    void drive(session, {
+      env: agentEnvironment(deps.host.base, environment),
+      files: runtime.files(deps.relayUrl),
+      dir,
+      prompt: '',
+      notes: [],
+      tools: input.reads ? { url: deps.relayUrl.replace(/\/model\/?$/, '/mcp'), pass } : null,
+      blocks: [{ type: 'text', text: input.prompt }],
+    }).catch(async (error) => {
+      deps.onFailure?.('ask_failed', error);
+      await session.finish('failed', { failure: 'agent_error' });
+    });
+    return { workId: id };
+  });
+}
+
+/** What the session at work in a project was asked to read, and nothing else is open to it then. */
+export const askAtWork = (projectId: string): { reads?: string } | null =>
+  [...active.values()].find((s) => s.work.projectId === projectId && s.work.ask)?.work.ask ?? null;
 
 /** How many times the method of a branch lets a failed check go back to the agent (specs 018, 050). */
 export async function correctionsAllowed(

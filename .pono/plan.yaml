@@ -324,3 +324,6 @@ phases:
       - id: '072'
         name: 'objective-sheets'
         state: in_progress
+      - id: '073'
+        name: 'instructions'
+        state: in_progress

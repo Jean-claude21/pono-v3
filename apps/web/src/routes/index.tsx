@@ -119,6 +119,7 @@ const KIND: Record<Decision['kind'], { label: () => string; tone: string }> = {
   release: { label: m.inbox_kind_release, tone: 'state bad' },
   signal: { label: m.inbox_kind_signal, tone: 'state bad' },
   loop: { label: m.inbox_kind_loop, tone: 'state wait' },
+  instruction: { label: m.inbox_kind_instruction, tone: 'state wait' },
   goal: { label: m.inbox_kind_goal, tone: 'state wait' },
   ask: { label: m.inbox_kind_ask, tone: 'state wait' },
   ring: { label: m.inbox_kind_ring, tone: 'state wait' },

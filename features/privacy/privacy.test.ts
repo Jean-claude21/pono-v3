@@ -31,6 +31,7 @@ import { WORK_MIGRATIONS } from '@pono/work';
 import { RELEASES_MIGRATIONS } from '@pono/releases';
 import { GOALS_MIGRATIONS } from '@pono/goals';
 import { BELLS_MIGRATIONS } from '@pono/bells';
+import { INSTRUCTIONS_MIGRATIONS } from '@pono/instructions';
 import { LOOPS_MIGRATIONS } from '@pono/loops';
 import { MEASURES_MIGRATIONS } from '@pono/measures';
 import { SIGNALS_MIGRATIONS } from '@pono/signals';
@@ -100,6 +101,7 @@ describe.skipIf(!adminUrl)('the person’s rights on a real Postgres (031)', () 
       SIGNALS_MIGRATIONS,
       MEASURES_MIGRATIONS,
       LOOPS_MIGRATIONS,
+      INSTRUCTIONS_MIGRATIONS,
       BELLS_MIGRATIONS,
       GOALS_MIGRATIONS,
       MEMBERS_MIGRATIONS,

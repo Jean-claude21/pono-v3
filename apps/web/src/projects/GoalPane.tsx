@@ -10,6 +10,9 @@ import type {
 import { longDay } from '@/board/labels.ts';
 import { GoalHead } from '@/improve/GoalHead.tsx';
 import { FIGURES, Figures, FiguresDetail, GoalWork, useGoals } from '@/improve/ImprovePane.tsx';
+import { InstructionList } from '@/instructions/InstructionList.tsx';
+import { SayBar } from '@/instructions/SayBar.tsx';
+import { useInstructions } from '@/instructions/useInstructions.ts';
 import { keyName } from '@/inbox/waiting.ts';
 import * as m from '@/paraglide/messages.js';
 import { getLocale } from '@/paraglide/runtime.js';
@@ -194,6 +197,8 @@ export function GoalPane({
   const next = mine[0] ?? null;
   const asked = useAsked(slug, detail?.items.length ?? 0);
   const goals = useGoals(slug, on, releases);
+  const instructions = useInstructions(slug, on, releases.read);
+  const [said, setSaid] = useState<string | null>(null);
   const live = detail ? isLive(detail.work.state) : false;
   const lines = useMemo(
     () =>
@@ -319,6 +324,7 @@ export function GoalPane({
           ) : null}
 
           <GoalWork slug={slug} on={on} goals={goals} releases={releases} />
+          <InstructionList slug={slug} all={instructions} onOpen={setSaid} />
         </div>
 
         <div className="stack">
@@ -335,6 +341,12 @@ export function GoalPane({
           <RoadmapCard slug={slug} read={read} />
         </div>
       </div>
+      <SayBar
+        slug={slug}
+        all={instructions}
+        open={instructions.list?.find((i) => i.id === said) ?? null}
+        onOpen={setSaid}
+      />
     </>
   );
 }

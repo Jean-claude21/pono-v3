@@ -12,6 +12,7 @@ import { type Person, type ToolRow, type ToolsDeps } from './application.ts';
 import {
   canonical,
   levelOf,
+  FIRST_RULES,
   type Exceptions,
   type Gesture,
   type GestureRules,
@@ -46,6 +47,34 @@ interface OpenServer extends ToolRow {
   rules: GestureRules;
   exceptions: Exceptions;
 }
+/** One server the person linked, to be read only, for one sentence of theirs (spec 073). */
+async function readServer(db: Database, projectId: string, toolId: string): Promise<OpenServer[]> {
+  return withSystem(db, async (c) => {
+    const found = await c.query<ToolRow & Partial<Pick<OpenServer, 'rules' | 'exceptions'>>>(
+      `select t.*, s.rules, s.exceptions from tool_accounts t
+       join projects p on p.account_id = t.account_id
+       left join project_servers s on s.tool_id = t.id and s.project_id = p.id
+       where p.id = $1 and t.id = $2`,
+      [projectId, toolId],
+    );
+    return found.rows.map((row) => {
+      // Opened by the person's own instruction; what they closed, or keep to ask, stays out of reach.
+      const rules = row.rules ?? { ...FIRST_RULES, read: 'open' as const };
+      const readable = (row.gestures ?? []).filter(
+        (g) => g.kind === 'read' && levelOf(g, rules, row.exceptions ?? {}) === 'open',
+      );
+      return {
+        ...row,
+        gestures: readable,
+        rules: { read: 'open', write: 'closed', delete: 'closed' },
+        exceptions: {},
+      };
+    });
+  });
+}
+const serversOf = (db: Database, projectId: string, reads?: string) =>
+  reads ? readServer(db, projectId, reads) : openServers(db, projectId);
+
 async function openServers(db: Database, projectId: string): Promise<OpenServer[]> {
   return withSystem(db, async (c) => {
     const found = await c.query<OpenServer>(
@@ -64,8 +93,8 @@ const offered = (server: OpenServer) =>
   });
 
 /** Two tools for the agent, however many servers and gestures there are. */
-export async function serverTools(deps: Pick<ToolsDeps, 'db'>, projectId: string) {
-  const servers = await openServers(deps.db, projectId);
+export async function serverTools(deps: Pick<ToolsDeps, 'db'>, projectId: string, reads?: string) {
+  const servers = await serversOf(deps.db, projectId, reads);
   if (!servers.length) return [];
   const names = servers.map((s) => `« ${s.label} »`).join(', ');
   return [
@@ -148,8 +177,9 @@ async function listGestures(
   deps: AskDeps,
   projectId: string,
   args: Record<string, unknown>,
+  reads?: string,
 ): Promise<Said> {
-  const servers = await openServers(deps.db, projectId);
+  const servers = await serversOf(deps.db, projectId, reads);
   const wanted = typeof args.server === 'string' ? args.server : '';
   const chosen = wanted ? servers.filter((s) => same(s.label, wanted)) : servers;
   if (!chosen.length)
@@ -182,7 +212,7 @@ async function listGestures(
       ? `${head}: ${g.description}\n  values: ${JSON.stringify(g.inputSchema)}`
       : `${head}: ${(g.description.split('\n')[0] ?? '').slice(0, 100)}`;
   });
-  const asked = wanted || search.length ? [] : await untold(deps.db, projectId);
+  const asked = reads || wanted || search.length ? [] : await untold(deps.db, projectId);
   return {
     text: cutText(
       [
@@ -238,8 +268,9 @@ async function doGesture(
   deps: AskDeps,
   projectId: string,
   input: Record<string, unknown>,
+  reads?: string,
 ): Promise<Said> {
-  const servers = await openServers(deps.db, projectId);
+  const servers = await serversOf(deps.db, projectId, reads);
   const row = servers.find((s) => same(s.label, String(input.server ?? '')));
   const gesture = row && offered(row).find((g) => g.name === String(input.gesture ?? '').trim());
   if (!row || !gesture)
@@ -351,9 +382,10 @@ export async function callServerTool(
   projectId: string,
   name: string,
   args: Record<string, unknown>,
+  reads?: string,
 ): Promise<Said | null> {
-  if (name === LIST_GESTURES) return listGestures(deps, projectId, args);
-  if (name === DO_GESTURE) return doGesture(deps, projectId, args);
+  if (name === LIST_GESTURES) return listGestures(deps, projectId, args, reads);
+  if (name === DO_GESTURE) return doGesture(deps, projectId, args, reads);
   return null;
 }
 

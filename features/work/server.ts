@@ -37,6 +37,7 @@ import {
   branchClosed,
   captureKeys,
   captureOf,
+  askAtWork,
   proofOf,
   checksFailed,
   findImagesFor,
@@ -418,6 +419,20 @@ export function relayRoutes({ deps }: { deps: WorkDeps | undefined }): Hono {
         capabilities: { tools: {} },
         serverInfo: { name: 'pono', version: '1' },
       });
+    // A session that only reads has the readings of one server, and nothing else of Pono's.
+    const ask = askAtWork(granted.projectId);
+    if (ask && msg.method === 'tools/list')
+      return answer({
+        tools: ask.reads ? ((await deps?.outside?.list(granted.projectId, ask.reads)) ?? []) : [],
+      });
+    if (ask && msg.method === 'tools/call') {
+      const name = String(msg.params?.name ?? '');
+      const said =
+        ask.reads && deps?.outside
+          ? await deps.outside.call(granted.projectId, name, msg.params?.arguments ?? {}, ask.reads)
+          : { text: 'This is not open to you here.', failed: true };
+      return answer({ content: [{ type: 'text', text: said.text }], isError: said.failed });
+    }
     if (msg.method === 'tools/list')
       return answer({
         tools: [
