@@ -72,9 +72,8 @@ const view = (sandbox: Sandbox, deps: WorkDeps): SandboxResponse => {
   const network = sandbox.network.length ? sandbox.network : networkAllowList(deps.relayUrl);
   const relay = new URL(deps.relayUrl).hostname.toLowerCase();
   const registries = new Set<string>(PACKAGE_REGISTRIES);
-  const providers = new Set(
-    deps.runtimes.flatMap((r) => [...(r.signIn?.network ?? []), ...(r.included?.network ?? [])]),
-  );
+  const providers = new Set(deps.runtimes.flatMap((r) => [...(r.signIn?.network ?? [])]));
+  const included = new Set(deps.runtimes.flatMap((r) => [...(r.included?.network ?? [])]));
   return {
     state: sandbox.state,
     failure: sandbox.failure,
@@ -88,7 +87,9 @@ const view = (sandbox: Sandbox, deps: WorkDeps): SandboxResponse => {
             ? 'registry'
             : providers.has(host)
               ? 'agent'
-              : 'database',
+              : included.has(host)
+                ? 'included'
+                : 'database',
       ]),
     ),
     idleMinutes: IDLE_MINUTES,

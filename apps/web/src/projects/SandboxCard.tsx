@@ -193,7 +193,11 @@ export function SandboxCard({
               <ul className="net-list">
                 {sandbox.network.map((host) => (
                   <li key={host}>
-                    <span className="mono">{host}</span>
+                    {sandbox.roles[host] === 'included' ? (
+                      <span>{m.sandbox_host_included()}</span>
+                    ) : (
+                      <span className="mono">{host}</span>
+                    )}
                     <span>
                       {sandbox.roles[host] === 'registry'
                         ? m.sandbox_host_registry()
@@ -201,7 +205,9 @@ export function SandboxCard({
                           ? m.sandbox_host_database()
                           : sandbox.roles[host] === 'agent'
                             ? m.sandbox_host_agent()
-                            : m.sandbox_host_relay()}
+                            : sandbox.roles[host] === 'included'
+                              ? m.sandbox_host_included_role()
+                              : m.sandbox_host_relay()}
                     </span>
                   </li>
                 ))}

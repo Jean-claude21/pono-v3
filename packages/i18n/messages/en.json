@@ -186,6 +186,8 @@
   "signin_error_expired": "This sign-in has expired. Start again to get a new link.",
   "signin_error_failed": "The sign-in link could not be prepared. Try again in a moment.",
   "signin_error_out": "Signing out did not work. Try again, or stop the sandbox: the sign-in goes with it.",
+  "sandbox_host_included": "The sandbox",
+  "sandbox_host_included_role": "Model included in the free trial",
   "sandbox_host_agent": "Your agent’s provider, with your sign-in",
   "sandbox_network_note_own": "Everything else is blocked, GitHub included: Pono pushes the code itself.",
   "sandbox_token_own": "A sign-in made in this project stays in this sandbox. It goes away when you sign out or stop the sandbox.",

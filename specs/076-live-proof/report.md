@@ -23,6 +23,8 @@ Essai en cours. Chaque défaut trouvé est corrigé dans Pono, jamais dans l'app
 | Pendant que l'agent repartait sur une demande, la page disait « le dernier travail n'a rien poussé »                                                | Rien n'est demandé tant qu'il démarre                                                                                  |
 | Un travail dont la capture manque n'avait aucune image                                                                                              | Celle de la vérification est montrée                                                                                   |
 | L'essai offert s'est terminé en plein travail et la spec est restée arrêtée, alors qu'un agent de la personne était relié                           | L'agent relié continue sur la même branche ; les fichiers en cours sont gardés                                         |
+| Un agent sans connexion valable donnait « L'agent a répondu par une erreur. Relance le travail. »                                                   | Pono reconnaît le refus de connexion du protocole, quel que soit l'agent, et dit de refaire la connexion               |
+| Le modèle de l'essai offert était montré avec une adresse technique, comme « ton fournisseur, avec ta connexion »                                   | « Le sandbox : modèle inclus de l'essai offert »                                                                       |
 
 ## Gestes de la personne pendant l'essai
 

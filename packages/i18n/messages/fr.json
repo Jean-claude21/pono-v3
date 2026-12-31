@@ -186,6 +186,8 @@
   "signin_error_expired": "Cette connexion a expiré. Recommence pour recevoir un nouveau lien.",
   "signin_error_failed": "Le lien de connexion n’a pas pu être préparé. Réessaie dans un instant.",
   "signin_error_out": "La déconnexion n’a pas abouti. Réessaie, ou arrête le sandbox : la connexion part avec lui.",
+  "sandbox_host_included": "Le sandbox",
+  "sandbox_host_included_role": "Modèle inclus de l’essai offert",
   "sandbox_host_agent": "Le fournisseur de ton agent, avec ta connexion",
   "sandbox_network_note_own": "Tout le reste est bloqué, GitHub compris : Pono pousse le code lui-même.",
   "sandbox_token_own": "Une connexion faite dans ce projet reste dans ce sandbox. Elle disparaît si tu te déconnectes ou si tu l’arrêtes.",
