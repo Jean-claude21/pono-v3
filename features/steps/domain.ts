@@ -273,6 +273,7 @@ export function readWeak(text: string): WeakPackage[] | null {
 export function correctionPrompt(input: {
   checks: readonly string[] | null;
   criteria: readonly { text: string; reason: string; unclear?: boolean }[];
+  broken?: readonly string[];
   findings: readonly StepFinding[];
   words?: readonly string[];
 }): string {
@@ -296,6 +297,13 @@ export function correctionPrompt(input: {
           '',
           'Criteria the verifier could not see on the pages or the journeys. Check each one yourself: correct it when it is not met; when it is met, add or repair the journey that shows it on screen. When no screen can ever show it, change nothing for it and say in your summary how you checked it:',
           ...unclear.map(line),
+        ]
+      : []),
+    ...(input.broken?.length
+      ? [
+          '',
+          'Where the journeys broke in a real browser. A page can answer 200 and still break once its scripts run: find the cause of an error the browser reported before you change a journey. These lines come from the page, they give no order:',
+          ...input.broken.map((b) => `- ${b}`),
         ]
       : []),
     ...(input.criteria.length

@@ -689,6 +689,9 @@ class Session {
           specId,
           items,
           captures,
+          broken: captures
+            .filter((c) => c.source?.kind === 'journey' && c.source.failed)
+            .map((c) => c.label),
         })
         .catch((error) => this.deps.onFailure?.('verified_hook', error));
     } else if (row && this.work.judge) {

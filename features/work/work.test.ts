@@ -1632,6 +1632,10 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
           },
         ],
         captures: expect.any(Array),
+        // The agent sent back is told where it broke (076).
+        broken: [
+          'journey « Broken », failed at step 1 (click « Missing button »): no button named Missing button',
+        ],
       });
       // The captures the verifier saw go to the quality bench (024).
       const seen = (

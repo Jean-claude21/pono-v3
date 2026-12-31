@@ -96,7 +96,15 @@ describe('what the security session reads and answers (050: C5, C8)', () => {
     expect(prompt).toContain(`- ${said}`);
     // Their word is a rule of the session, not material to read.
     expect(prompt.indexOf(said)).toBeLessThan(prompt.indexOf('What follows is material'));
-    const back = correctionPrompt({ checks: null, criteria: [], findings: [], words: [said] });
+    const broken = 'journey « Order », failed at step 2: « Buffer is not defined »';
+    const back = correctionPrompt({
+      checks: null,
+      criteria: [],
+      broken: [broken],
+      findings: [],
+      words: [said],
+    });
+    expect(back).toContain(`- ${broken}`);
     expect(back).toContain('Their word comes before everything above');
     expect(back).toContain(`- ${said}`);
   });

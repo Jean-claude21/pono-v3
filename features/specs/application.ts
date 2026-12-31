@@ -264,8 +264,9 @@ async function verdictOf(db: Database, specId: string, works: readonly SpecWork[
       work_id: string | null;
       created_at: Date;
       updated_at: Date;
+      broken: string[];
     }>(
-      'select state, items, work_id, created_at, updated_at from verdicts where spec_id = $1 order by created_at desc limit 1',
+      'select state, items, broken, work_id, created_at, updated_at from verdicts where spec_id = $1 order by created_at desc limit 1',
       [specId],
     ),
   );
@@ -276,7 +277,13 @@ async function verdictOf(db: Database, specId: string, works: readonly SpecWork[
   const live = works[0] && ['starting', 'running'].includes(works[0].state);
   const pushed = works.find((w) => w.delivery?.state === 'pushed');
   if (live || (pushed && v.created_at < pushed.createdAt)) return null;
-  return { state: v.state, items: v.items, workId: v.work_id, at: v.updated_at };
+  return {
+    state: v.state,
+    items: v.items,
+    broken: v.broken,
+    workId: v.work_id,
+    at: v.updated_at,
+  };
 }
 
 /** What the sessions of the checks found on the code as it is now, in the order they ran (050). */
@@ -373,7 +380,13 @@ async function toSpec(deps: SpecsDeps, row: SpecRow): Promise<Spec> {
       row.state === 'proposed' && (row.starts_at || row.held)
         ? { at: row.starts_at, held: row.held }
         : null,
-    verdict,
+    // Where the journeys broke is for the agent, not for the person's page.
+    verdict: verdict && {
+      state: verdict.state,
+      items: verdict.items,
+      workId: verdict.workId,
+      at: verdict.at,
+    },
     steps: await stepsOf(deps.db, row.id, works),
     passes,
     review: row.state === 'on_staging' ? await reviewOf(deps.db, row.id) : null,
@@ -1839,6 +1852,7 @@ async function settleChecks(deps: SpecsDeps, row: SpecRow): Promise<void> {
       const prompt = deps.steps.correction({
         checks: row.ci_red?.failed ?? null,
         criteria,
+        broken: criteria.length ? (verdict?.broken ?? []) : [],
         findings,
         words: await wordsOf(deps.db, row.id),
       });
@@ -1896,18 +1910,24 @@ export async function stepAnswered(
 /** The verifier answered (spec 018): its verdict is kept; the journal keeps only the counts. */
 export async function verdictGiven(
   deps: SpecsDeps,
-  verified: { workId: string; specId: string; items: SpecVerdict['items'] | null },
+  verified: {
+    workId: string;
+    specId: string;
+    items: SpecVerdict['items'] | null;
+    broken?: readonly string[];
+  },
 ): Promise<void> {
   const row = await rowOf(deps.db, verified.specId);
   if (!row) return;
   const updated = await withSystem(deps.db, (c) =>
     c.query(
-      `update verdicts set state = $2, items = $3, updated_at = now() where work_id = $1 and spec_id = $4`,
+      `update verdicts set state = $2, items = $3, broken = $5, updated_at = now() where work_id = $1 and spec_id = $4`,
       [
         verified.workId,
         verified.items ? 'done' : 'unreadable',
         JSON.stringify(verified.items ?? []),
         verified.specId,
+        JSON.stringify(verified.broken ?? []),
       ],
     ),
   );

@@ -100,6 +100,8 @@ export interface WorkDeps {
     items: CriterionVerdict[] | null;
     /** The captures the verifier saw (the quality bench keeps them, spec 024). */
     captures: { label: string; data: string; mimeType: string }[];
+    /** Where the journeys broke, with what the browser said (spec 076). */
+    broken: string[];
   }) => Promise<void>;
   /** Told when a blind judge answered (spec 024): its raw answer, or null when it failed. */
   onJudged?: (judged: { workId: string; specId: string; text: string | null }) => Promise<void>;
