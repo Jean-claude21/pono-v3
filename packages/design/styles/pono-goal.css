@@ -9,12 +9,18 @@
 }
 .turn text {
   fill: var(--text-2);
-  font: 12px var(--sans);
+  font: 15px var(--sans);
 }
 .turn .t {
   fill: var(--text);
-  font-size: 13.5px;
+  font-size: 17px;
   font-weight: 550;
+}
+.turn.tall text {
+  font-size: 12px;
+}
+.turn.tall .t {
+  font-size: 13.5px;
 }
 .turn .inner {
   fill: var(--section);
@@ -36,6 +42,16 @@
 }
 .turn .hd {
   fill: var(--text-3);
+}
+.turn-b {
+  container: turn / inline-size;
+}
+.choice:not(:last-child) {
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--b1);
+}
+.box-h > .state {
+  flex: none;
 }
 .turn-r {
   display: grid;
@@ -68,7 +84,7 @@
   font-size: 16px;
   font-weight: 600;
 }
-@media (max-width: 1180px) {
+@container turn (max-width: 700px) {
   .turn.wide {
     display: none;
   }

@@ -211,6 +211,7 @@ outils rangés par rôle. Schéma : `pono-strategie/v3/usine-pono.html`. Les éc
 | 071 new-interface        | cinq onglets, le but en tête, le travail en quatre colonnes, Simple ou Technique                        | 🔨   |
 | 072 objective-sheets     | on raconte son projet, Pono en déduit le but, ce qui le compte, les outils et la maquette               | 🔨   |
 | 073 instructions         | on dit en une phrase quoi suivre, quoi faire, avec quel outil ; Pono montre ce qu'il a compris          | 🔨   |
+| 074 result-loop          | le but démarre seul, un changement à la fois, garder ou retirer, panne d'abord, avis et visites         | 🔨   |
 
 Fin de P5 : une usine partie d'un modèle, réglée par la personne, fait progresser une vraie application vers son but.
 

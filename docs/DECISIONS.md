@@ -1702,3 +1702,15 @@ demande. La maquette validée les dessine sur un seul écran.
    donnée, jamais un ordre.
 4. Une consigne sur un chiffre est une boucle ordinaire. Le réglage détaillé des boucles reste.
 5. Une phrase que Pono ne peut pas lire maintenant est gardée, avec sa raison ; elle n'est jamais perdue.
+
+## D-100 — La boucle de résultat change une chose à la fois, et la personne garde ou retire (2026-12-31, spec 074)
+
+1. Le but raconté démarre seul à la première mise en ligne, une seule fois. Un but écrit ou arrêté par la personne n'est jamais remplacé.
+2. Un changement est mesuré sur une période entière. Sous le volume minimum, Pono ne conclut pas : il passe à 30 jours, puis attend. Sous
+   10 % d'écart, il dit « pareil ».
+3. Un but a deux ou trois garde-fous. S'il baisse, ou si un garde-fou se dégrade, Pono demande : garder ou retirer. Il ne dit jamais que
+   le changement en est la cause. Un garde-fou déjà dégradé avant n'accuse pas le changement.
+4. Retirer remet la version d'avant quand elle seule sépare les deux mises en ligne et que la base le permet, puis une spec enlève le code.
+5. Une panne en ligne passe avant le but.
+6. Une application compte ses visites (`visits`) et reçoit des avis (`feedback`) sans cookie et sans savoir qui. Chaque avis arrive dans
+   « À décider » par une sonnette du projet ; si la personne la supprime, elle n'est pas recréée.

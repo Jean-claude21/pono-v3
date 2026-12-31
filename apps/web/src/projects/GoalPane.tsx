@@ -244,7 +244,7 @@ export function GoalPane({
             <header className="box-h">
               <h2 id="mine-h">{m.overview_decide()}</h2>
               <span className="sp" />
-              {next ? (
+              {next && !choice ? (
                 <span className={next.gate === 'stuck' ? 'state bad' : specStateClass(next.state)}>
                   <i aria-hidden="true" />
                   {next.gate === 'stuck' ? m.inbox_kind_stuck() : SPEC_STATE_LABEL[next.state]()}
@@ -270,7 +270,10 @@ export function GoalPane({
                   <Score spec={next} />
                   <p className="msg">{gateNote(next)}</p>
                   <div className="acts">
-                    <a className="btn pri" href={`/projects/${slug}/specs/${next.id}`}>
+                    <a
+                      className={choice ? 'btn' : 'btn pri'}
+                      href={`/projects/${slug}/specs/${next.id}`}
+                    >
                       {next.gate === 'validate' ? m.overview_read() : m.overview_review()}
                     </a>
                   </div>

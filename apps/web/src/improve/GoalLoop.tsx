@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Icon } from '@pono/design';
 import type { GoalsResponse } from '@pono/contracts';
+import { longDay } from '@/board/labels.ts';
 import { getLocale } from '@/paraglide/runtime.js';
 import * as m from '@/paraglide/messages.js';
 import { goalProblem } from '@/releases/labels.ts';
-import { dateOf } from '@/releases/parts.tsx';
 import { Fold } from '@/shell/Fold.tsx';
 import { send } from '@/tools/useTools.ts';
 import type { Goal } from './Goals.tsx';
@@ -49,7 +49,8 @@ const SHAPES = {
       measure: [70, 430, 190, 56],
     } satisfies Record<Stage, Box>,
     inner: [40, 168, 250, 150] satisfies Box,
-    alone: [165, 190],
+    // Under the two boxes: the arrow that comes in crosses the top.
+    alone: [165, 310],
     again: [165, 510],
     arrows: [
       'M165 60V86',
@@ -148,7 +149,7 @@ export function GoalLoop({ goal }: Readonly<{ goal: Goal }>) {
         <span className="st-note">{m.loop_turn(turn)}</span>
         <Fold id="goal.turn" title={m.loop_title()} />
       </header>
-      <div className="box-b stack">
+      <div className="box-b stack turn-b">
         <Drawing shape="wide" at={at} label={label} />
         <Drawing shape="tall" at={at} label={label} />
         <dl className="turn-r">
@@ -167,7 +168,7 @@ export function GoalLoop({ goal }: Readonly<{ goal: Goal }>) {
           <div>
             <dt>{m.loop_rule_stop()}</dt>
             <dd>
-              {m.loop_rule_stop_when({ tries: String(goal.tries), date: dateOf(goal.until) })}
+              {m.loop_rule_stop_when({ tries: String(goal.tries), date: longDay(goal.until) })}
             </dd>
           </div>
         </dl>
@@ -213,7 +214,9 @@ export function Guards({ goal }: Readonly<{ goal: Goal }>) {
             <div>
               <b>{m.least_title({ value: String(least.value), name: least.name[lang] })}</b>
               <small>
-                {m.guard_now({ value: least.seen === null ? '–' : String(least.seen) })}
+                {m.guard_now({
+                  value: least.seen === null ? m.guard_unknown() : String(least.seen),
+                })}
               </small>
             </div>
             <span className={few ? 'state wait' : 'state ok'}>
@@ -302,7 +305,7 @@ export function TryChoice({
     setBusy(null);
   };
   return (
-    <div className="stack">
+    <div className="stack choice">
       <h3>{m.choice_title({ title: one.title })}</h3>
       {one.guard ? (
         <p className="msg">
