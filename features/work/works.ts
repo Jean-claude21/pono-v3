@@ -636,7 +636,8 @@ class Session {
         this.work.id,
         summary,
         (work) => this.emit({ work }),
-        state === 'waiting_quota',
+        // Cut in the middle by a limit or the end of the trial: its files are saved for who goes on.
+        state === 'waiting_quota' || detail.failure === 'trial_spent',
       ).catch((error) => this.deps.onFailure?.('delivery_failed', error));
     }
     // Before the next session of the spec opens it again (spec 064).

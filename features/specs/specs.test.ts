@@ -158,9 +158,11 @@ function fakeWork() {
   const continued: { workId: string; agent?: string }[] = [];
   /** Each connected agent and when its limit lifts (037). */
   const limits: AgentLimit[] = [{ agent: 'claude', until: null }];
+  const linked: AgentLimit['agent'][] = ['claude'];
   return {
     continued,
     limits,
+    linked,
     released,
     sessions,
     checks,
@@ -178,7 +180,7 @@ function fakeWork() {
     port: {
       nextBranch: async (_p: string, request: string, taken: readonly string[]) =>
         `${String(taken.length + 1).padStart(3, '0')}-${request.toLowerCase().split(' ')[0]}`,
-      agents: async () => ['claude' as const],
+      agents: async () => linked,
       limits: async () => limits,
       busy: async (projectId: string) => busy.has(projectId),
       start: async (
@@ -290,8 +292,8 @@ function fakeWork() {
       busy.delete(w.projectBusy);
       return { id, specId: w.specId };
     },
-    cut(id: string, failure: string) {
-      Object.assign(works.get(id)!, { state: 'failed', failure });
+    cut(id: string, failure: string, agent = works.get(id)!.agent) {
+      Object.assign(works.get(id)!, { state: 'failed', failure, agent });
     },
     /** The agent ends: optionally its commits became pull request `pr`. */
     end(id: string, pr?: number, criteria?: string[]) {
@@ -928,7 +930,10 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
       const ran = work.verifies.length;
       const again = work.end((await s.read()).lastWork!.id, 50);
       work.cut(again.id, 'trial_spent');
+      // Only the trial's agent: nobody else can go on (076).
+      work.linked.splice(0, 1, 'opencode');
       await workEnded(deps, again);
+      work.linked.splice(0, 1, 'claude');
       expect(await s.read()).toMatchObject({
         state: 'to_review',
         gate: 'review',
@@ -1379,6 +1384,24 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
     await workEnded(deps, work.end(now.lastWork!.id, 41));
     expect(await s.read()).toMatchObject({ state: 'to_review', resumes: 0 });
     setLimits({ agent: 'claude', until: null });
+  });
+
+  it('when the trial ends in the middle, the agent the person linked goes on (076)', async () => {
+    const s = await building('nil', 'supper');
+    const first = (await s.read()).lastWork!;
+    const told = waitingCalls.length;
+    const cut = work.limit(first.id, null, 43);
+    work.cut(first.id, 'trial_spent', 'opencode');
+    await workEnded(deps, cut);
+    expect(await s.read()).toMatchObject({
+      state: 'in_progress',
+      agent: 'claude',
+      prNumber: 43,
+      gate: null,
+      resumes: 1,
+    });
+    expect(work.continued.at(-1)).toEqual({ workId: first.id, agent: 'claude' });
+    expect(waitingCalls).toHaveLength(told);
   });
 
   it('with no free agent, waits for the full hour and starts again once (037: C2, C4, C5)', async () => {
