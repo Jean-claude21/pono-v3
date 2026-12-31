@@ -53,7 +53,10 @@ const Env = z.object({
   /** `auto`: a server starting on skills no bench pass was made on starts one (spec 024). */
   PONO_BENCH: z.enum(['off', 'auto']).default('off'),
   /** The agent the bench always builds with, so that two passes compare (spec 024). */
-  PONO_BENCH_AGENT: z.enum(['claude', 'codex']).default('codex'),
+  PONO_BENCH_AGENT: z
+    .string()
+    .regex(/^[a-z][a-z0-9-]*$/)
+    .default('codex'),
   // Image generation for the agents (spec 018b): the account and a token limited to it; empty: none.
   // Pono's own « À décider » e-mails (spec 027): without them, the screen alone tells.
   PONO_MAIL_KEY: optional,

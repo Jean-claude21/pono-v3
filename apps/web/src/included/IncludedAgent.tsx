@@ -1,10 +1,11 @@
+import { INCLUDED_AGENT } from '@pono/contracts';
 import { useEffect, useState } from 'react';
 import { BRANDS, Icon } from '@pono/design';
 import type { IncludedResponse } from '@pono/contracts';
 import * as m from '@/paraglide/messages.js';
 
 /** The agent included with Pono, for a limited trial (spec 064). */
-export const INCLUDED = 'opencode';
+export const INCLUDED = INCLUDED_AGENT;
 
 /** What is left of the person's trial; null until read, or when this server includes no agent. */
 export function useIncluded(on = true): IncludedResponse | null {

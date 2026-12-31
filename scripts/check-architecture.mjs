@@ -4,6 +4,7 @@
 //  3. a provider's name appears outside packages/adapters/, apps/server/src/main.ts the logos of packages/design/icons/ and the legal pages;
 //  4. an adapter imports a feature;
 //  5. a feature lacks README.md (under 40 lines), index.ts, domain.ts or a package.json exposing only index.ts;
+//  7. an agent's id is written in the code of the engine: its card (packages/contracts/agents.ts) and its adapter hold it (069);
 //  6. a migration creates a table without enabling and forcing row level security in the same file.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
@@ -148,6 +149,27 @@ export function checkArchitecture(root) {
           problems.push(`${path}: domain.ts must stay pure, imports ${specifier}`);
         }
       }
+    }
+
+    // 7. The agents are data: only their cards, their adapters and their words in the console name one.
+    const namesAgents = [
+      'packages/contracts/agents.ts',
+      'apps/web/src/agents/words.ts',
+      'packages/platform/config.ts',
+    ].includes(path);
+    if (
+      !isAdapter &&
+      !isCompositionRoot &&
+      !isLogo &&
+      !isLegal &&
+      !namesAgents &&
+      !/\.test\.tsx?$/.test(path) &&
+      !path.startsWith('packages/i18n/')
+    ) {
+      const named =
+        /['"`](claude|codex|opencode)['"`]/.exec(code) ??
+        /\b(claude|codex|opencode)\s*:/.exec(code);
+      if (named) problems.push(`${path}: names the agent "${named[1]}" outside its card`);
     }
 
     // 3. Provider names live only in adapters and the composition root.

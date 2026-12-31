@@ -4,7 +4,8 @@ import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequestHeader } from '@tanstack/react-start/server';
 import { BRANDS, Icon } from '@pono/design';
-import type { AgentsResponse } from '@pono/contracts';
+import { cardOf, type AgentsResponse } from '@pono/contracts';
+import { AGENT_WORDS } from '@/agents/words.ts';
 import { requireMember } from '@/account/guards.ts';
 import { sendJson } from '@/account/viewer.ts';
 import { IncludedCard } from '@/included/IncludedAgent.tsx';
@@ -50,38 +51,6 @@ export const Route = createFileRoute('/connections')({
 });
 
 type AgentStatus = AgentsResponse['agents'][number];
-type AgentId = AgentStatus['agent'];
-
-/** What each agent needs from the person: the command that produces the value, and the field. */
-const AGENT: Record<
-  AgentId,
-  {
-    command: string;
-    step1: () => string;
-    step2: () => string;
-    /** When the command is not found: install the agent first (official guide). */
-    missing: () => string;
-    installUrl: () => string;
-    multiline: boolean;
-  }
-> = {
-  claude: {
-    command: 'claude setup-token',
-    step1: m.agents_claude_step1,
-    step2: m.agents_claude_step2,
-    missing: m.agents_claude_missing,
-    installUrl: m.agents_claude_install_url,
-    multiline: false,
-  },
-  codex: {
-    command: 'codex login',
-    step1: m.agents_codex_step1,
-    step2: m.agents_codex_step2,
-    missing: m.agents_codex_missing,
-    installUrl: m.agents_codex_install_url,
-    multiline: true,
-  },
-};
 
 /** Problem codes the API answers with, in the person's words. */
 const PROBLEM: Record<string, () => string> = {
@@ -167,7 +136,8 @@ function Connections() {
 
 function AgentCard({ status }: Readonly<{ status: AgentStatus }>) {
   const router = useRouter();
-  const agent = AGENT[status.agent];
+  const agent = AGENT_WORDS[status.agent];
+  const link = cardOf(status.agent).link!;
   const brand = BRANDS[status.agent]!;
   const connected = status.connectedAt !== null;
   const [editing, setEditing] = useState(!connected);
@@ -236,7 +206,7 @@ function AgentCard({ status }: Readonly<{ status: AgentStatus }>) {
             <ol className="agent-steps">
               <li>
                 <span>{agent.step1()}</span>
-                <CopyLine text={agent.command} />
+                <CopyLine text={link.command} />
                 <p className="st-note">
                   {agent.missing()}{' '}
                   <a href={agent.installUrl()} target="_blank" rel="noreferrer">
@@ -246,7 +216,7 @@ function AgentCard({ status }: Readonly<{ status: AgentStatus }>) {
               </li>
               <li>
                 <label htmlFor={fieldId}>{agent.step2()}</label>
-                {agent.multiline ? (
+                {link.secret.kind === 'file' ? (
                   <textarea
                     id={fieldId}
                     className="in-ta mono"

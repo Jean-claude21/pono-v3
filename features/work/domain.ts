@@ -421,9 +421,6 @@ export function afterSilence(): string {
   ].join('\n');
 }
 
-/** The agent included with Pono, for a limited trial (spec 064). */
-export const INCLUDED_AGENT = 'opencode' satisfies CodingAgent;
-
 /** Why a work stopped early, as the person can act on it. */
 export type ModelRefusal =
   | { kind: 'quota'; resetsAt: Date | null }

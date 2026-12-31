@@ -1,4 +1,7 @@
 import {
+  cardOf,
+  CodingAgent,
+  INCLUDED_AGENT,
   mainProof,
   GESTURE_KINDS,
   GESTURE_LEVELS,
@@ -137,9 +140,8 @@ const SPEC_FIELDS = {
   },
   agent: {
     type: 'string',
-    enum: ['claude', 'codex', 'opencode'],
-    description:
-      'The coding agent that builds it, only when the person names one; otherwise the first agent they connected, or opencode, included with Pono for a limited trial, when they connected none.',
+    enum: CodingAgent.options,
+    description: `The coding agent that builds it, only when the person names one; otherwise the first agent they connected, or ${INCLUDED_AGENT}, included with Pono for a limited trial, when they connected none.`,
   },
   independent: {
     type: 'boolean',
@@ -382,11 +384,9 @@ export function autonomyText(name: string, read: AutonomyResponse): string {
       ? 'At a usage limit, the other connected agent may go on.'
       : 'At a usage limit, Pono waits for the same agent.',
     `The dates of the plan ${listens.plan ? 'start their specs' : 'start nothing: the person cut them'}. Goals and loops ${listens.figure ? 'may propose a spec when a figure asks for it' : 'read their figures and propose nothing: the person cut them'}.`,
-    ...(first ? [`${AGENT_NAME[first]} starts, when it can.`] : []),
+    ...(first ? [`${cardOf(first).name} starts, when it can.`] : []),
   ].join('\n');
 }
-
-const AGENT_NAME = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode' } as const;
 
 /** The tools, as listed to the assistant. */
 export const TOOLS = [
@@ -1273,7 +1273,7 @@ export const TOOLS = [
         },
         first_agent: {
           type: 'string',
-          enum: ['claude', 'codex', 'opencode'],
+          enum: CodingAgent.options,
           description: 'The connected agent that starts the next specs of this project.',
         },
       },

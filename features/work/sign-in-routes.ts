@@ -1,6 +1,10 @@
 import type { Hono } from 'hono';
 import type { AccountEnv } from '@pono/accounts';
-import type { SandboxAgentsResponse, SandboxSignInResponse } from '@pono/contracts';
+import {
+  LinkedAgent,
+  type SandboxAgentsResponse,
+  type SandboxSignInResponse,
+} from '@pono/contracts';
 import { AppError } from '@pono/platform';
 import {
   endAgentSignIn,
@@ -23,8 +27,9 @@ const shown = (s: ProjectSignIn) => ({
  */
 export function signInRoutes(app: Hono<AccountEnv>, ready: () => WorkDeps): void {
   const agentOf = (value: string) => {
-    if (value !== 'claude' && value !== 'codex') throw new AppError('not_found', 404);
-    return value;
+    const agent = LinkedAgent.safeParse(value);
+    if (!agent.success) throw new AppError('not_found', 404);
+    return agent.data;
   };
   app.get('/v1/projects/:slug/sandbox/agents', async (c) =>
     c.json<SandboxAgentsResponse>({

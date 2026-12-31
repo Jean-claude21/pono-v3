@@ -41,6 +41,27 @@ describe.skipIf(!adminUrl)('keys on a real Postgres', () => {
     await test?.drop();
   });
 
+  it('the database keeps any well-formed agent, and refuses a malformed name (069, C2)', async () => {
+    const { account } = await signIn(
+      db,
+      { provider: 'fake', subject: 'later', login: 'later', name: null, email: null },
+      { adminLogins: [] },
+    );
+    const keep = (agent: string) =>
+      withAccount(db, account.id, (c) =>
+        c.query('insert into agent_connections (account_id, agent, sealed) values ($1, $2, $3)', [
+          account.id,
+          agent,
+          'x',
+        ]),
+      );
+    await keep('gemini-cli');
+    await expect(keep('Not An Agent')).rejects.toThrow(/agent_check/);
+    await withAccount(db, account.id, (c) =>
+      c.query('delete from agent_connections where account_id = $1', [account.id]),
+    );
+  });
+
   async function person(login: string, accept = true) {
     const { token, account } = await signIn(
       db,
