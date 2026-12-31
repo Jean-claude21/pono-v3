@@ -176,7 +176,7 @@ phases:
         state: done
       - id: '034'
         name: 'switchover'
-        state: in_progress
+        state: done
   - id: p3
     title: 'P3 · Autonomie'
     exit: 'Une plage de travail autonome réelle livre des specs qui attendent le « oui ».'
@@ -308,4 +308,7 @@ phases:
         state: done
       - id: '067'
         name: 'production-trial'
+        state: done
+      - id: '068'
+        name: 'image-library-update'
         state: in_progress
