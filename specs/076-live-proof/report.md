@@ -20,6 +20,9 @@ Essai en cours. Chaque défaut trouvé est corrigé dans Pono, jamais dans l'app
 | Une capture prise juste après le commit pouvait manquer : « Pas de capture pour ce travail »                                                        | Pono la redemande une fois, huit secondes plus tard                                                                    |
 | L'onglet Application affichait « Pas encore d'image » pendant la lecture                                                                            | Rien n'est affirmé tant que la lecture n'est pas finie                                                                 |
 | Une page cassée dans le navigateur était renvoyée à l'agent sans l'erreur : « la page affichée signale un problème »                                | L'agent reçoit l'étape où le parcours casse et ce que le navigateur a dit ; la personne n'en voit rien                 |
+| Pendant que l'agent repartait sur une demande, la page disait « le dernier travail n'a rien poussé »                                                | Rien n'est demandé tant qu'il démarre                                                                                  |
+| Un travail dont la capture manque n'avait aucune image                                                                                              | Celle de la vérification est montrée                                                                                   |
+| L'essai offert s'est terminé en plein travail et la spec est restée arrêtée, alors qu'un agent de la personne était relié                           | L'agent relié continue sur la même branche ; les fichiers en cours sont gardés                                         |
 
 ## Gestes de la personne pendant l'essai
 
@@ -28,13 +31,22 @@ Essai en cours. Chaque défaut trouvé est corrigé dans Pono, jamais dans l'app
 - « Continue là où tu t'es arrêté et termine les pages. » : nécessaire à cause du refus ci-dessus, avant sa correction.
 - Sur la spec 003, qui attendait une adresse d'envoi : « N'envoie pas d'e-mail : garde les adresses dans la base de données du projet, et dis au visiteur que sa place est réservée. »
 - La même réponse sur la spec 004 (formulaire de contact).
+- Quand la boucle s'est arrêtée sur la spec 004 : « La page de contact est cassée : quand je l'ouvre, je ne vois pas le formulaire. Répare-la. »
+- Le choix de l'hébergeur déjà relié, puis « Publier la version de test ».
 
 ## Passages
 
-| Spec                          | Passages | Résultat                                                                                   |
-| ----------------------------- | -------- | ------------------------------------------------------------------------------------------ |
-| 001 Maquette à toucher        | 4        | Renvoyée seule à l'agent ; doutes impossibles à lever avant les corrections, puis gardée   |
-| 002 Accueil et pages          | 1        | 4 critères sur 4, parcours au téléphone compris                                            |
-| 003 Formulaire de réservation | 1        | 3 critères sur 3 ; la remarque de la personne l'emporte sur le critère qui la contredisait |
+| Spec                          | Passages  | Résultat                                                                                                                |
+| ----------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------- |
+| 001 Maquette à toucher        | 4         | Renvoyée seule à l'agent ; doutes impossibles à lever avant les corrections, puis gardée                                |
+| 002 Accueil et pages          | 1         | 4 critères sur 4, parcours au téléphone compris                                                                         |
+| 003 Formulaire de réservation | 1         | 3 critères sur 3 ; la remarque de la personne l'emporte sur le critère qui la contredisait                              |
+| 004 Formulaire de contact     | 3, puis 3 | Arrêtée sans progrès au troisième ; après une phrase de la personne, trois passages seuls : 6, 4, puis 4 critères sur 4 |
 
 L'API locale a été arrêtée puis relancée pendant que l'agent construisait la spec 003 : le travail a été repris là où il en était, et la console a continué de répondre.
+
+La spec 004 montre pourquoi l'erreur du navigateur compte. Au deuxième passage, la correction de l'agent cassait la page, alors que ses 36 tests réussissaient. Sans l'erreur, il a changé les parcours, puis accusé un ancien serveur : deux passages sans progrès, et Pono s'est arrêté en le disant. Avec « ReferenceError: Buffer is not defined », il a trouvé la cause au premier essai : le pilote de la base de données partait dans la page du visiteur.
+
+## Version de test
+
+Publiée en 32 secondes chez l'hébergeur de la personne. Une réservation complète y a été faite avec une adresse inventée, au format téléphone, sans erreur. Garder la spec 004 l'a mise à jour toute seule.

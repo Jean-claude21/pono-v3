@@ -205,14 +205,14 @@ outils rangés par rôle. Schéma : `pono-strategie/v3/usine-pono.html`. Les éc
 | 065 journeys-kept        | un parcours illisible n'efface plus les autres ; usage au clavier montré                                  | ✅   |
 | 066 landing              | la page publique, dans les deux langues, avec un contrôle réel comme preuve                               | ✅   |
 | 067 production-trial     | ce que le premier projet en production a montré : critères lisibles au téléphone, consigne des parcours   | ✅   |
-| 068 image-library-update | la bibliothèque d'images sans alerte grave                                                                | 🔨   |
-| 069 agents-as-data       | les agents déclarés en données ; aucun nom d'agent dans le moteur                                         | 🔨   |
-| 070 quality-loop         | l'agent corrige seul tant qu'il progresse, et Pono dit pourquoi il s'arrête                               | 🔨   |
-| 071 new-interface        | cinq onglets, le but en tête, le travail en quatre colonnes, Simple ou Technique                          | 🔨   |
-| 072 objective-sheets     | on raconte son projet, Pono en déduit le but, ce qui le compte, les outils et la maquette                 | 🔨   |
+| 068 image-library-update | la bibliothèque d'images sans alerte grave                                                                | ✅   |
+| 069 agents-as-data       | les agents déclarés en données ; aucun nom d'agent dans le moteur                                         | ✅   |
+| 070 quality-loop         | l'agent corrige seul tant qu'il progresse, et Pono dit pourquoi il s'arrête                               | ✅   |
+| 071 new-interface        | cinq onglets, le but en tête, le travail en quatre colonnes, Simple ou Technique                          | ✅   |
+| 072 objective-sheets     | on raconte son projet, Pono en déduit le but, ce qui le compte, les outils et la maquette                 | ✅   |
 | 073 instructions         | on dit en une phrase quoi suivre, quoi faire, avec quel outil ; Pono montre ce qu'il a compris            | 🔨   |
-| 074 result-loop          | le but démarre seul, un changement à la fois, garder ou retirer, panne d'abord, avis et visites           | 🔨   |
-| 075 upkeep               | failles lues chaque jour, un lot de paquets par mois, feuille de route avec attentes, outils et entretien | 🔨   |
+| 074 result-loop          | le but démarre seul, un changement à la fois, garder ou retirer, panne d'abord, avis et visites           | ✅   |
+| 075 upkeep               | failles lues chaque jour, un lot de paquets par mois, feuille de route avec attentes, outils et entretien | ✅   |
 | 076 live-proof           | une vraie application construite d'une phrase, puis améliorée ; tout défaut est corrigé dans Pono         | 🔨   |
 
 Fin de P5 : une usine partie d'un modèle, réglée par la personne, fait progresser une vraie application vers son but.
