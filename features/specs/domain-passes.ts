@@ -22,12 +22,10 @@ export function afterPass(weights: readonly number[], limit: number): PassEnd {
 /** How long the agent sent back may take to begin: past it, its start failed and the person is told. */
 const START_MS = 2 * 60_000;
 
-/** The last pass sent the agent back and its new work is not there yet: nobody waits for the person. */
+/** The agent was sent back and its new work is not there yet: nobody waits for the person. */
 export const sentBack = (
-  last: { ended: PassEnd; at: string } | undefined,
-  workEndedAt: Date | null,
+  at: string | null,
+  workEndedAt: Date | null | undefined,
   now = Date.now(),
 ): boolean =>
-  last?.ended === 'correct' &&
-  now - Date.parse(last.at) < START_MS &&
-  (!workEndedAt || Date.parse(last.at) > +workEndedAt);
+  at !== null && now - Date.parse(at) < START_MS && (!workEndedAt || Date.parse(at) > +workEndedAt);

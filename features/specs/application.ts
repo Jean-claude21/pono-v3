@@ -354,7 +354,9 @@ async function toSpec(deps: SpecsDeps, row: SpecRow): Promise<Spec> {
   const passes = await passesOf(deps.db, row.id);
   const ended =
     Boolean(lastWork && !['starting', 'running'].includes(lastWork.state)) &&
-    !sentBack(passes.at(-1), lastWork?.endedAt ?? null);
+    !sentBack(passes.at(-1)?.ended === 'correct' ? passes.at(-1)!.at : null, lastWork?.endedAt) &&
+    // Asked for a change, the agent takes a moment to begin again (076).
+    !(row.failure === null && sentBack(await askedAt(deps.db, row.id), lastWork?.endedAt));
   return {
     id: row.id,
     projectSlug: row.slug,
@@ -440,6 +442,17 @@ const briefOf = (row: SpecRow): SpecBrief => ({
   criteria: row.criteria,
   tasks: row.tasks,
 });
+
+/** When the person last asked for a change on a spec. */
+async function askedAt(db: Database, id: string): Promise<string | null> {
+  return withSystem(db, async (c) => {
+    const found = await c.query<{ at: Date | null }>(
+      "select max(at) as at from decisions where spec_id = $1 and answer = 'change'",
+      [id],
+    );
+    return found.rows[0]?.at?.toISOString() ?? null;
+  });
+}
 
 /** What the person said when deciding on a spec, oldest first: it settles what the checks find. */
 async function wordsOf(db: Database, id: string): Promise<string[]> {

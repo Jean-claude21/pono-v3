@@ -1713,8 +1713,10 @@ async function launchVerify(
       busy: boolean;
       pages: string[];
       branch: string | null;
+      id: string;
+      sha: string | null;
     }>(
-      `select w.agent, w.branch,
+      `select w.agent, w.branch, w.id, w.delivery ->> 'sha' as sha,
          (select coalesce(array_agg(distinct p), '{}') from works b, unnest(b.pages) p
           where b.spec_id = $2 and b.kind = 'build') as pages,
          exists (select 1 from works b where b.project_id = $1 and b.state in ('starting', 'running')) as busy
@@ -1784,6 +1786,16 @@ async function launchVerify(
     { projectId: project.id, accountId: person.id, specId: input.specId },
     looks,
   );
+  // The build's own capture did not come: the person sees this one instead of nothing (076).
+  const shown = looks.find((look) => look.device === 'desktop');
+  if (shown && last.sha)
+    await withSystem(deps.db, (c) =>
+      c.query(
+        `insert into captures (work_id, account_id, key, mime, bytes)
+         select $1, $2, $3, $4, $5 where not exists (select 1 from captures where work_id = $1)`,
+        [last.id, person.id, last.sha, shown.mime, shown.bytes],
+      ),
+    );
   // The journeys the agent wrote for the criteria that need actions (spec 024c): played, never
   // blocking; a wrong file is said in the journal and the pages alone are judged.
   const journeysFile = await deps.host

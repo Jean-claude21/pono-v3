@@ -908,7 +908,13 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
       await s.verdict('fail', [broken]);
       await s.answer('[]');
       expect((await s.read()).state).toBe('to_review');
-      await json(call(s.cookie, `/v1/specs/${s.id}/decide`, { answer: 'change', comment: 'Fix' }));
+      const asked = json(
+        call(s.cookie, `/v1/specs/${s.id}/decide`, { answer: 'change', comment: 'Fix' }),
+      );
+      // While the agent begins again, the page never says it pushed nothing (076).
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      expect(await s.read()).toMatchObject({ state: 'in_progress', gate: null });
+      await asked;
       expect(work.briefs.at(-1)).toMatchObject({ broken: [broken] });
       expect(work.started.at(-1)!.prompt).toBe('Fix');
     });
