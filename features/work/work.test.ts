@@ -1120,6 +1120,14 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
       );
       return { ...who, projectId: p.rows[0].id as string };
     }
+    /** The agent works on after the refused push, as a real one says it (076). */
+    const goesOn = () =>
+      agents.update({
+        sessionUpdate: 'tool_call',
+        toolCallId: 't2',
+        title: 'Check the work',
+        status: 'pending',
+      });
     const lastStart = () => [...agents.received].reverse().find((m) => m.type === 'start')!;
     /** The start reaches the agent a moment after the launch answers. */
     const startAfter = async (before: number) => {
@@ -1133,6 +1141,7 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
         'agent',
       );
       if (cmd) await inBox(cmd);
+      goesOn();
       agents.finishPrompt('end_turn');
       await until(async () => (await workState(who.cookie, id)).work.state === 'done', 'done');
       return (await workState(who.cookie, id)).work as WorkAnswer & {
@@ -1286,9 +1295,13 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
 
     it('shows each commit and shared step with a capture, never holding the agent (010: C3, C4, C5, C7)', async () => {
       const shots: string[] = [];
+      let missed = false;
+      deps.retakeMs = 1;
       deps.camera = {
         capture: async (url, options) => {
           await new Promise((resolve) => setTimeout(resolve, 300));
+          // The first one does not come, as right after a commit: Pono asks once more (076).
+          if (!missed) return ((missed = true), null);
           shots.push(options?.width ? `${url} @${options.width}` : url);
           return { bytes: Buffer.from('jpeg-bytes'), mime: 'image/jpeg' };
         },
@@ -1533,6 +1546,7 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
       expect((await latest('')).status).toBe(401);
 
       // Delivered with the facts Pono counted itself (C5).
+      goesOn();
       agents.finishPrompt('end_turn');
       await until(async () => (await workState(pia.cookie, work.id)).work.state === 'done', 'done');
       const done = (await workState(pia.cookie, work.id)).work as WorkAnswer & {
@@ -1893,6 +1907,7 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
         sessionUpdate: 'agent_message_chunk',
         content: { type: 'text', text: '[{"title":"Leak"}]' },
       });
+      goesOn();
       agents.finishPrompt('end_turn');
       expect(await resumeWorks(deps)).toEqual({ reattached: 1, interrupted: 0 });
       await until(async () => answers.length === 2, 'check after a restart');

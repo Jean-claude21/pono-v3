@@ -408,7 +408,11 @@ class Session {
     if (!this.guard.accept(entry.seq)) return; // replay ignored
     if (!this.wentSilent) this.watch();
     const item = feedItem(entry);
-    if (item?.kind === 'message' || (item?.kind === 'tool' && item.status === 'pending'))
+    if (
+      item?.kind === 'message' ||
+      item?.kind === 'step' ||
+      (item?.kind === 'tool' && item.status === 'pending')
+    )
       this.wentOn = true;
     if (item?.kind === 'message' || item?.kind === 'thought') {
       if (this.words && (this.words.kind !== item.kind || this.words.text.length >= WORDS_MAX))
@@ -504,11 +508,18 @@ class Session {
     if (!this.deps.camera || !externalId) return Promise.resolve();
     this.shots = this.shots
       .then(async () => {
-        const shot = await photograph(this.deps, {
-          externalId,
-          dir: workDir(this.deps.host.base.home, this.work.slug),
-          ...(this.work.language ? { language: this.work.language } : {}),
-        });
+        const take = () =>
+          photograph(this.deps, {
+            externalId,
+            dir: workDir(this.deps.host.base.home, this.work.slug),
+            ...(this.work.language ? { language: this.work.language } : {}),
+          });
+        // Right after a commit the application may still be starting again: asked once more (076).
+        let shot = await take();
+        if (!shot) {
+          await new Promise((resolve) => setTimeout(resolve, this.deps.retakeMs ?? RETAKE_MS));
+          shot = await take();
+        }
         if (!shot) return;
         await withSystem(this.deps.db, (c) =>
           c.query(
@@ -1058,6 +1069,8 @@ export async function releaseBranch(
   return branchClosed(deps, { fullName, branch });
 }
 const MAX_CONTINUATIONS = 3;
+/** Before a second try at a capture that did not come. */
+const RETAKE_MS = 8000;
 /** An agent that says nothing for this long is stuck: less than what puts its sandbox to sleep. */
 const SILENCE_MS = 10 * 60_000;
 /** What a stuck agent has to end its turn once asked to. */

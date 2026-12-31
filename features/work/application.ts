@@ -145,6 +145,8 @@ export interface WorkDeps {
   pause?: (ms: number) => Promise<void>;
   /** How long an agent may say nothing before its turn is interrupted; ten minutes without it. */
   silenceMs?: number;
+  /** Before a second try at a capture that did not come (076). */
+  retakeMs?: number;
 }
 
 interface Person {

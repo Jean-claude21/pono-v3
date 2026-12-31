@@ -9,16 +9,16 @@ import { isLive } from '@/works/labels.ts';
 import { Shots } from '@/works/Shots.tsx';
 import { shotsOf } from '@/works/useWork.ts';
 
-/** The project's latest image, when the work followed has none of its own. */
-function useLatestShot(slug: string): LatestShot | undefined {
-  const [shot, setShot] = useState<LatestShot>();
+/** The project's latest image, when the work followed has none of its own; undefined while read. */
+function useLatestShot(slug: string): LatestShot | null | undefined {
+  const [shot, setShot] = useState<LatestShot | null>();
   useEffect(() => {
     let alive = true;
     fetch('/v1/me/shots', { credentials: 'same-origin' })
       .then((r) => (r.ok ? (r.json() as Promise<ShotsResponse>) : null))
       .catch(() => null)
       .then((read) => {
-        if (alive) setShot(read?.shots.find((s) => s.slug === slug));
+        if (alive) setShot(read?.shots.find((s) => s.slug === slug) ?? null);
       });
     return () => {
       alive = false;
@@ -77,7 +77,7 @@ export function AppImages({
             <span>{preview.problem}</span>
           </p>
         ) : null}
-        {shots.length || !latest ? (
+        {!shots.length && latest === undefined ? null : shots.length || !latest ? (
           <Shots
             workId={detail?.work.id ?? null}
             shots={shots}
