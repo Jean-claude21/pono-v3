@@ -35,11 +35,12 @@ Essai en cours. Chaque défaut trouvé est corrigé dans Pono, jamais dans l'app
 
 ## Passages
 
-| Spec                          | Passages | Résultat                                                                                   |
-| ----------------------------- | -------- | ------------------------------------------------------------------------------------------ |
-| 001 Maquette à toucher        | 4        | Renvoyée seule à l'agent ; doutes impossibles à lever avant les corrections, puis gardée   |
-| 002 Accueil et pages          | 1        | 4 critères sur 4, parcours au téléphone compris                                            |
-| 003 Formulaire de réservation | 1        | 3 critères sur 3 ; la remarque de la personne l'emporte sur le critère qui la contredisait |
+| Spec                          | Passages  | Résultat                                                                                                                |
+| ----------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------- |
+| 001 Maquette à toucher        | 4         | Renvoyée seule à l'agent ; doutes impossibles à lever avant les corrections, puis gardée                                |
+| 002 Accueil et pages          | 1         | 4 critères sur 4, parcours au téléphone compris                                                                         |
+| 003 Formulaire de réservation | 1         | 3 critères sur 3 ; la remarque de la personne l'emporte sur le critère qui la contredisait                              |
+| 004 Formulaire de contact     | 3, puis 3 | Arrêtée sans progrès au troisième ; après une phrase de la personne, trois passages seuls : 6, 4, puis 4 critères sur 4 |
 
 L'API locale a été arrêtée puis relancée pendant que l'agent construisait la spec 003 : le travail a été repris là où il en était, et la console a continué de répondre.
 
@@ -47,4 +48,4 @@ La spec 004 montre pourquoi l'erreur du navigateur compte. Au deuxième passage,
 
 ## Version de test
 
-Publiée en 32 secondes chez l'hébergeur de la personne. Une réservation complète y a été faite avec une adresse inventée, au format téléphone, sans erreur.
+Publiée en 32 secondes chez l'hébergeur de la personne. Une réservation complète y a été faite avec une adresse inventée, au format téléphone, sans erreur. Garder la spec 004 l'a mise à jour toute seule.
