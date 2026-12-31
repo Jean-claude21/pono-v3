@@ -42,7 +42,7 @@ export function Passes({ spec }: Readonly<{ spec: WithPasses }>) {
         {passes.map((pass) => (
           <li key={pass.n}>
             <p>
-              <b>{m.pass_n({ n: String(pass.n) })}</b> <span>{left(pass)}</span>
+              <b>{m.pass_n({ n: String(pass.n) })}</b> <span>· {left(pass)}</span>
               <small>{ENDED[pass.ended]()}</small>
             </p>
             {pass.points.length ? (
