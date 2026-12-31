@@ -13,6 +13,7 @@ import { usePageSearch } from '@/shell/usePageSearch.ts';
 import { Markdown } from '@/works/Markdown.tsx';
 import { Facts } from '@/works/Facts.tsx';
 import { Criteria, Score } from '@/specs/Criteria.tsx';
+import { LoopNote, Passes } from '@/specs/Passes.tsx';
 import { seriousOf, StepResults } from '@/specs/Steps.tsx';
 import { Review } from '@/specs/Review.tsx';
 import { answersOf, notedText, useDecision, type Answer } from '@/specs/useDecision.ts';
@@ -226,6 +227,7 @@ function SpecPage() {
         ) : (
           <>
             <Score spec={spec} />
+            <LoopNote spec={spec} />
             {failing ? (
               <ul className="see">
                 {serious.slice(0, 3).map((finding) => (
@@ -437,6 +439,7 @@ function SpecPage() {
               <Pane on={tab === 'checks'}>
                 {criteria}
                 <StepResults spec={spec} />
+                <Passes spec={spec} />
               </Pane>
               <Pane on={tab === 'request'}>{request}</Pane>
               <Pane on={tab === 'report'}>

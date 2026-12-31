@@ -1660,3 +1660,13 @@ demande. La maquette validée les dessine sur un seul écran.
    connecteur et la console la lisent. Ajouter un agent demande sa fiche et son adaptateur, dans `packages/adapters/`.
 2. Le protocole reste le même pour tous : ACP, dans le sandbox du projet.
 3. La base vérifie la forme du nom, plus la liste. La CI refuse un nom d'agent écrit dans le moteur.
+
+## D-096 — La boucle de qualité continue tant qu'elle progresse (2026-12-31, spec 070)
+
+1. Ce qui reste ouvert après un passage repart à l'agent sans clic : critère échoué, critère incertain, défaut grave, contrôle rouge.
+2. Cinq corrections au plus, ou le nombre écrit dans la méthode (`passes`). Deux passages de suite sans progrès l'arrêtent plus tôt. Un
+   échec pèse deux, un doute pèse un : passer d'un échec à un doute est un progrès.
+3. Un doute n'est plus laissé à la personne du premier coup : l'agent doit d'abord le rendre visible par un parcours.
+4. Les critères appartiennent à la personne. Pono juge ceux qu'il garde, jamais ceux du dépôt ; l'agent ne peut ni les retirer ni les
+   affaiblir.
+5. Un mot de la personne ouvre un nouveau tour de passages. À l'arrêt, Pono dit pourquoi, et ce qui bloque.

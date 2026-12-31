@@ -2262,5 +2262,19 @@
   "land_q6": "Can Pono be wrong?",
   "land_a6": "Yes. A check is an opinion, backed by images. When Pono could not prove a criterion, it says so instead of counting it as passed.",
   "land_end_title": "Which application do you want to see working?",
-  "land_signature": "Set it down. It holds."
+  "land_signature": "Set it down. It holds.",
+  "pass_title": "The passes",
+  "pass_intro": "Pono checks, sends what is left back to the agent, then checks again. It stops when everything passes, or when it no longer moves forward.",
+  "pass_n": "Pass {n}",
+  "pass_left_none": "nothing left",
+  "pass_left_one": "1 point left",
+  "pass_left_many": "{count} points left",
+  "pass_kind_criterion": "Failed",
+  "pass_kind_unclear": "To look at again",
+  "pass_kind_finding": "Serious problem",
+  "pass_kind_tests": "Red checks",
+  "pass_ended_correct": "Sent back to the agent by itself.",
+  "pass_ended_done": "Everything passes.",
+  "pass_ended_stalled": "Pono stopped: two passes in a row made nothing better. Say what you want changed, or accept it as it is.",
+  "pass_ended_limit": "Pono stopped: it made as many corrections as planned. Say what you want changed, or accept it as it is."
 }

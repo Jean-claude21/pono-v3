@@ -55,7 +55,7 @@ quality:
   skills: [impeccable, honest-copy, accounts, emails, legal-pages]
   pages: ['/']
   verify: true
-  ci_retries: 2
+  passes: 5
   images: [photos, library, generate]
 review:
   points:

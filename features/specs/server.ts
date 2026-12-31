@@ -71,6 +71,7 @@ export const specView = (spec: Spec): SpecResponse => ({
   accepting: spec.accepting,
   verdict: spec.verdict ? { ...spec.verdict, at: spec.verdict.at.toISOString() } : null,
   steps: spec.steps,
+  passes: spec.passes,
   review: spec.review ? { ...spec.review, at: spec.review.at.toISOString() } : null,
   proposedBy: spec.proposedBy,
   proposer: spec.proposer,

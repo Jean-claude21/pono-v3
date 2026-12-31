@@ -47,7 +47,7 @@ quality:
   skills: [impeccable, honest-copy]
   pages: ['/']
   verify: true
-  ci_retries: 2
+  passes: 5
   images: [photos, library, generate]
 review:
   points:

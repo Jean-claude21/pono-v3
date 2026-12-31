@@ -66,6 +66,12 @@ export const COPIED: readonly CopiedTable[] = [
     columns: ['id', 'spec_id', 'work_id', 'state', 'items', 'created_at', 'updated_at'],
   },
   {
+    table: 'spec_passes',
+    key: 'spec_passes',
+    order: 'created_at',
+    columns: ['spec_id', 'round', 'n', 'points', 'weight', 'ended', 'created_at'],
+  },
+  {
     table: 'step_runs',
     key: 'step_runs',
     order: 'created_at',

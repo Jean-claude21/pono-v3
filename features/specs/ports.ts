@@ -64,7 +64,8 @@ export interface SpecsSteps {
   redGoesBack(projectId: string, failed: readonly string[]): Promise<boolean>;
   correction(failures: {
     checks: readonly string[] | null;
-    criteria: readonly { text: string; reason: string }[];
+    /** `unclear`: the verifier could not see it (spec 070). */
+    criteria: readonly { text: string; reason: string; unclear?: boolean }[];
     findings: readonly StepFinding[];
     /** What the person said on this spec, oldest first. */
     words: readonly string[];
