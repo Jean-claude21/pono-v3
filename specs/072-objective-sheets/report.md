@@ -15,7 +15,7 @@
 | C11 | réussi  | Une fiche mal écrite est refusée, avec sa ligne                                                                                  |
 | C12 | réussi  | « Réglages » dans le résumé, et l'onglet « Importer un dépôt »                                                                   |
 | C13 | réussi  | Essai au clavier à 1440 en français et à 390 en anglais, avec rechargement ; aucun débordement, aucune erreur                    |
-| C14 | à faire | Demande un agent relié : le fournisseur refuse l'abonnement utilisé pour les essais (paiement en retard, dit-il)                 |
+| C14 | réussi  | Essai de la spec 076, en local : de la phrase à une maquette cliquable, avant le code, gardée par un « oui »                     |
 
 **Trouvé et corrigé pendant les essais**
 
