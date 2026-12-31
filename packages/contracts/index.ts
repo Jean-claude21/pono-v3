@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import { CodingAgent, LinkedAgent } from './agents.ts';
+import { ProjectObjective } from './objectives.ts';
 
 export * from './agents.ts';
+export * from './objectives.ts';
 
 /** `GET /health`: the process is up. Never touches the database. */
 export const HealthResponse = z.object({ status: z.literal('ok') });
@@ -120,6 +122,10 @@ export type ImportableResponse = z.infer<typeof ImportableResponse>;
 /** The project sheet: what the project owns. Database addresses are never part of it. */
 export const ProjectSheetResponse = z.object({
   project: ProjectSummary,
+  /** What the person agreed when they told the project (spec 072); null for one made otherwise. */
+  objective: ProjectObjective.nullable().default(null),
+  /** Its goal as the person reads it: the sheet's name for it, or their own words. */
+  aim: z.object({ fr: z.string(), en: z.string() }).nullable().default(null),
   steps: z.array(
     z.object({
       step: ProjectStep,
@@ -281,6 +287,8 @@ export type ShotsResponse = z.infer<typeof ShotsResponse>;
 
 /** A spec: one branch, one pull request, one path (spec 009). */
 const SpecWorkResponse = z.object({
+  /** Why it did not end well, in the words of `WORK_FAILURE`. */
+  failure: z.string().nullable().default(null),
   id: z.string(),
   state: z.string(),
   /** When the agent's usage limit lifts, for a work stopped by it (spec 017). */

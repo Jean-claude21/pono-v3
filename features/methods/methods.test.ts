@@ -9,6 +9,7 @@ import {
   baseMethods,
   effectiveMethod,
   findMethod,
+  inFrench,
   levelOf,
   listMethods,
   METHODS_MIGRATIONS,
@@ -61,6 +62,18 @@ describe('methods as data (015)', () => {
     expect(readMethod('version: 1\nid: a\nlabel: A\nreview: { next: code }\n').problems).toEqual([
       'field review, field next: propose or signal',
     ]);
+  });
+
+  it('has every phase of the base methods in French (072)', () => {
+    const texts = baseMethods().flatMap(({ method }) =>
+      (['trial', 'launch', 'full'] as const).flatMap((id) => {
+        const { for: aim, leavesOut, phases } = levelOf(method, id);
+        return [aim, leavesOut, ...phases.flatMap((p) => [p.title, p.exit, ...p.specs])];
+      }),
+    );
+    const same = new Set(['Promotions', 'Invitations', 'Administration', 'Import', 'Exports']);
+    for (const text of texts)
+      if (text && !same.has(text)) expect(inFrench(text), text).not.toBe(text);
   });
 
   it('holds no question or phase in code: the engine only reads data (C3)', () => {

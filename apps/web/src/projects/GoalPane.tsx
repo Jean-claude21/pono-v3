@@ -12,8 +12,10 @@ import { GoalHead } from '@/improve/GoalHead.tsx';
 import { FIGURES, Figures, FiguresDetail, GoalWork, useGoals } from '@/improve/ImprovePane.tsx';
 import { keyName } from '@/inbox/waiting.ts';
 import * as m from '@/paraglide/messages.js';
+import { getLocale } from '@/paraglide/runtime.js';
 import type { Releases } from '@/releases/useReleases.ts';
 import { Fold } from '@/shell/Fold.tsx';
+import { StyleCard } from '@/start/StyleCard.tsx';
 import { stepsOf, type StepKey } from './steps.ts';
 import { RoadmapCard } from '@/roadmap/RoadmapCard.tsx';
 import type { RoadmapRead } from '@/roadmap/useRoadmap.ts';
@@ -153,6 +155,8 @@ function Steps({
  */
 export function GoalPane({
   project,
+  told,
+  aim,
   list,
   read,
   draft,
@@ -166,6 +170,10 @@ export function GoalPane({
   onView,
 }: Readonly<{
   project: ProjectSummary;
+  /** Told in the conversation (spec 072): a mockup comes first. */
+  told: boolean;
+  /** The goal planned, before the application is online. */
+  aim: { fr: string; en: string } | null;
   list: SpecListResponse;
   read: RoadmapRead;
   draft: RequestDraft;
@@ -214,8 +222,14 @@ export function GoalPane({
   return (
     <>
       <GoalHead read={goals.read} />
+      {aim && !goals.read?.goals.some((g) => !g.outcome) ? (
+        <p className="msg">
+          <b>{m.start_expected({ name: aim[getLocale()] })}</b> {m.start_expected_note()}
+        </p>
+      ) : null}
       {project.idea ? <p className="msg">{project.idea}</p> : null}
       <Steps project={project} specs={list.specs} read={read} live={releases.live} test={test} />
+      {told && !list.specs.length ? <StyleCard slug={slug} /> : null}
       <div className="g-main">
         <div className="stack">
           <section className="box" aria-labelledby="mine-h">

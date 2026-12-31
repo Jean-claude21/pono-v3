@@ -143,6 +143,9 @@ importers:
       '@pono/monitoring':
         specifier: workspace:*
         version: link:../../features/monitoring
+      '@pono/objectives':
+        specifier: workspace:*
+        version: link:../../features/objectives
       '@pono/platform':
         specifier: workspace:*
         version: link:../../packages/platform
@@ -395,6 +398,9 @@ importers:
       '@pono/methods':
         specifier: workspace:*
         version: link:../methods
+      '@pono/objectives':
+        specifier: workspace:*
+        version: link:../objectives
       '@pono/plan':
         specifier: workspace:*
         version: link:../plan
@@ -866,6 +872,28 @@ importers:
         specifier: workspace:*
         version: link:../work
 
+  features/objectives:
+    dependencies:
+      '@pono/accounts':
+        specifier: workspace:*
+        version: link:../accounts
+      '@pono/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@pono/platform':
+        specifier: workspace:*
+        version: link:../../packages/platform
+      hono:
+        specifier: ^4.13.12
+        version: 4.13.27
+      yaml:
+        specifier: ^2.9.1
+        version: 2.9.1
+    devDependencies:
+      '@pono/methods':
+        specifier: workspace:*
+        version: link:../methods
+
   features/plan:
     dependencies:
       '@pono/contracts':
@@ -983,6 +1011,9 @@ importers:
       '@pono/methods':
         specifier: workspace:*
         version: link:../methods
+      '@pono/objectives':
+        specifier: workspace:*
+        version: link:../objectives
       '@pono/platform':
         specifier: workspace:*
         version: link:../../packages/platform

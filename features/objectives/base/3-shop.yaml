@@ -1,0 +1,266 @@
+# An objective sheet of Pono (spec 072). Data only: adding one is adding a file here.
+version: 1
+id: shop
+label: { fr: 'Vendre des produits', en: 'Sell products' }
+build: { fr: 'Une boutique en ligne', en: 'An online shop' }
+words:
+  fr:
+    [
+      'boutique',
+      'e commerce',
+      'ecommerce',
+      'magasin',
+      'produits',
+      'catalogue',
+      'panier',
+      'commande',
+      'livraison',
+      'vendre des',
+      'vends des',
+    ]
+  en:
+    [
+      'shop',
+      'store',
+      'ecommerce',
+      'e commerce',
+      'products',
+      'catalogue',
+      'catalog',
+      'cart',
+      'orders',
+      'delivery',
+      'sell products',
+    ]
+method: shop
+questions:
+  - id: audience
+    ask: { fr: 'Combien de produits vends-tu ?', en: 'How many products do you sell?' }
+    why:
+      {
+        fr: 'Peu de produits : chacun a une vraie page.',
+        en: 'Few products: each one has a real page.',
+      }
+    options:
+      - label: { fr: 'Moins de 20', en: 'Fewer than 20' }
+      - label: { fr: 'Entre 20 et 200', en: 'Between 20 and 200' }
+        criteria:
+          - {
+              fr: 'Un produit se trouve par son nom et par sa catégorie',
+              en: 'A product is found by its name and by its category',
+            }
+      - label: { fr: 'Plus de 200', en: 'More than 200' }
+        criteria:
+          - {
+              fr: 'Un produit se trouve en moins de trois gestes parmi 200',
+              en: 'A product is found in fewer than three gestures among 200',
+            }
+  - id: action
+    ask: { fr: 'Comment les clients paient-ils ?', en: 'How do customers pay?' }
+    why:
+      {
+        fr: 'Tu peux vendre dès le premier jour, puis ajouter le paiement en ligne.',
+        en: 'You can sell from the first day, then add online payment.',
+      }
+    options:
+      - label: { fr: 'À la livraison ou au retrait', en: 'On delivery or pickup' }
+        criteria:
+          - {
+              fr: 'Une commande arrive, et le client en reçoit le numéro et le montant',
+              en: 'An order arrives, and the customer gets its number and amount',
+            }
+      - label: { fr: 'En ligne, tout de suite', en: 'Online, right away' }
+        needs: [payment]
+        criteria:
+          - {
+              fr: 'Une commande n’est notée payée qu’après la confirmation du paiement',
+              en: 'An order is marked paid only after the payment is confirmed',
+            }
+  - id: success
+    ask: { fr: 'Qu’est-ce qui te dira que ça marche ?', en: 'What will tell you that it works?' }
+    why:
+      {
+        fr: 'Une commande est ce que tu attends vraiment d’une visite.',
+        en: 'An order is what you really expect from a visit.',
+      }
+    options:
+      - label: { fr: 'Plus de commandes', en: 'More orders' }
+        goal: orders
+      - label: { fr: 'Moins de paniers abandonnés', en: 'Fewer abandoned carts' }
+        goal: carts
+      - label: { fr: 'De bons retours, peu de problèmes', en: 'Good feedback, few problems' }
+        goal: feedback
+      - label: { fr: 'Aucune panne', en: 'No failure' }
+        goal: fault
+goals:
+  - id: orders
+    kind: figure
+    measure: app:order_rate
+    name: { fr: 'Commandes pour 100 visites', en: 'Orders per 100 visits' }
+    better: up
+    unit: share
+    target: 2
+    days: 7
+    guards: [no-fault, few-problems, same-visits]
+  - id: carts
+    kind: figure
+    measure: app:cart_rate
+    name: { fr: 'Paniers commandés sur 100 commencés', en: 'Carts ordered out of 100 started' }
+    better: up
+    unit: share
+    target: 40
+    days: 30
+    guards: [no-fault, few-problems]
+  - id: feedback
+    kind: feedback
+    measure: app:problems
+    name: { fr: 'Problèmes signalés par les gens', en: 'Problems people report' }
+    better: down
+    unit: count
+    target: 0
+    days: 30
+    guards: [no-fault]
+  - id: fault
+    kind: fault
+    measure: pono:faults
+    name: { fr: 'Pannes de l’application', en: 'Failures of the application' }
+    better: down
+    unit: count
+    target: 0
+    days: 30
+    guards: [few-problems]
+guards:
+  - id: no-fault
+    measure: pono:faults
+    test: above
+    value: 0
+    says:
+      {
+        fr: 'Aucune nouvelle panne sur l’application en ligne',
+        en: 'No new failure in the application online',
+      }
+  - id: few-problems
+    measure: app:problems
+    test: above
+    value: 2
+    says:
+      {
+        fr: 'Pas plus de 2 problèmes signalés sur la période',
+        en: 'No more than 2 problems reported over the period',
+      }
+  - id: same-visits
+    measure: app:visits
+    test: falls
+    value: 40
+    says:
+      {
+        fr: 'Les visites ne baissent pas de plus de 40 %',
+        en: 'Visits do not fall by more than 40%',
+      }
+hints: [app:visits, app:orders, app:cart_rate]
+counts:
+  - key: visits
+    name: { fr: 'Visites', en: 'Visits' }
+    unit: count
+    better: up
+    how:
+      {
+        fr: 'Un total de pages vues par jour, sans cookie, sans adresse et sans rien garder d’une personne ; les robots connus ne comptent pas.',
+        en: 'A daily total of pages seen, without a cookie, an address or anything kept about a person; known robots do not count.',
+      }
+  - key: orders
+    name: { fr: 'Commandes', en: 'Orders' }
+    unit: count
+    better: up
+    how:
+      {
+        fr: 'Les commandes passées dans la période, sans les annulées.',
+        en: 'Orders placed over the period, without cancelled ones.',
+      }
+  - key: order_rate
+    name: { fr: 'Commandes pour 100 visites', en: 'Orders per 100 visits' }
+    unit: share
+    better: up
+    how:
+      {
+        fr: 'Les commandes divisées par les visites de la même période ; pas de chiffre sans visite.',
+        en: 'Orders divided by the visits of the same period; no figure without a visit.',
+      }
+  - key: cart_rate
+    name: { fr: 'Paniers commandés sur 100 commencés', en: 'Carts ordered out of 100 started' }
+    unit: share
+    better: up
+    how:
+      {
+        fr: 'Les commandes divisées par les paniers où un produit a été mis ; pas de chiffre sans panier.',
+        en: 'Orders divided by the carts where a product was put; no figure without a cart.',
+      }
+  - key: problems
+    name: { fr: 'Problèmes signalés', en: 'Problems reported' }
+    unit: count
+    better: down
+    how:
+      {
+        fr: 'Les messages envoyés par « Donner mon avis » où la personne a choisi « un problème ».',
+        en: 'Messages sent through “Give feedback” where the person chose “a problem”.',
+      }
+tools:
+  - id: hosting
+    category: hosting
+    for: { fr: 'Mettre en ligne', en: 'Go online' }
+    when: { fr: 'Avant la première mise en ligne.', en: 'Before it first goes online.' }
+    always: true
+  - id: payment
+    category: payment
+    for: { fr: 'Encaisser', en: 'Take payments' }
+    when:
+      {
+        fr: 'Avant la première vente en ligne. La boutique se construit sans attendre.',
+        en: 'Before the first online sale. The shop is built without waiting.',
+      }
+    always: false
+  - id: email
+    category: email
+    for: { fr: 'Envoyer les e-mails', en: 'Send e-mails' }
+    when:
+      {
+        fr: 'Avant la mise en ligne, pour confirmer les commandes.',
+        en: 'Before it goes online, to confirm orders.',
+      }
+    always: true
+  - id: audience
+    category: audience
+    for: { fr: 'Savoir d’où viennent les visiteurs', en: 'Know where visitors come from' }
+    when:
+      {
+        fr: 'Facultatif : l’application compte déjà ses visites seule.',
+        en: 'Optional: the application already counts its visits by itself.',
+      }
+    always: true
+rhythm:
+  days: 7
+  tries: 6
+  least: { measure: app:visits, value: 100 }
+criteria:
+  - {
+      fr: 'Le prix, la livraison et le délai se lisent avant de commander',
+      en: 'The price, the delivery and the delay read before ordering',
+    }
+  - {
+      fr: 'Le total est calculé par le serveur, jamais par la page',
+      en: 'The total is computed by the server, never by the page',
+    }
+  - { fr: 'Tout se lit et s’utilise sur téléphone', en: 'Everything reads and works on a phone' }
+  - {
+      fr: 'Tout s’utilise au clavier et se lit bien',
+      en: 'Everything works with a keyboard and reads well',
+    }
+  - {
+      fr: 'Aucune promesse, aucun avis et aucun chiffre inventés',
+      en: 'No invented promise, review or figure',
+    }
+levers:
+  - { fr: 'La page d’un produit', en: 'The page of a product' }
+  - { fr: 'Le chemin jusqu’à la commande', en: 'The way to the order' }
+  - { fr: 'Les frais montrés plus tôt', en: 'Costs shown earlier' }
+  - { fr: 'L’ordre des produits', en: 'The order of the products' }

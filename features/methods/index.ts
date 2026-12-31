@@ -9,7 +9,14 @@ export {
   type LevelPlan,
   type MethodCheck,
 } from './domain.ts';
-export { baseMethods, effectiveMethod, methodText, readMethod, type KnownMethod } from './read.ts';
+export {
+  baseMethods,
+  effectiveMethod,
+  inFrench,
+  methodText,
+  readMethod,
+  type KnownMethod,
+} from './read.ts';
 export { findMethod, listMethods, saveMethod, type SaveResult } from './application.ts';
 export const METHODS_MIGRATIONS: MigrationSource = {
   scope: 'methods',

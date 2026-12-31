@@ -444,6 +444,11 @@ export const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
+        idea: {
+          type: 'string',
+          description:
+            'What the person wants to obtain, in their own words: gives the questions, the goal, what must not get worse, the tools and the criteria to agree on. The best start for a new project.',
+        },
         method: { type: 'string', description: 'The id of the method that fits the idea.' },
       },
     },
@@ -538,6 +543,11 @@ export const TOOLS = [
             tone: { type: 'string', description: 'Tone and style.' },
             avoid: { type: 'string', description: 'What to avoid.' },
           },
+        },
+        objective: {
+          type: 'object',
+          description:
+            'What the person agreed after frame_project with their idea: { lang, sheet, goal, wish, target, answers, criteria, guards, tools }. The goal is kept and the first spec is a mockup to touch.',
         },
         phases: {
           type: 'array',

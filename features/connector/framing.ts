@@ -35,6 +35,7 @@ export function methodsText(methods: readonly KnownMethod[]): string {
       (m) =>
         `- ${m.method.id}: ${m.method.label}${m.mine ? " (the person's own)" : ''}. ${m.method.when}`,
     ),
+    'Better for a new idea: call frame_project with idea (the person’s own sentence); Pono gives the three questions, the goal, what must not get worse and the first criteria.',
     'The person may also write their own method: save_method.',
   ].join('\n');
 }

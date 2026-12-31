@@ -5,7 +5,10 @@ import { REGION_LABEL } from '@/projects/labels.ts';
 type Row = ProjectSheetResponse['steps'][number];
 
 /** What the project owns: repository, branches, checks, protection and databases (spec 005). */
-export function OwnsCard({ project, steps }: Readonly<ProjectSheetResponse>) {
+export function OwnsCard({
+  project,
+  steps,
+}: Readonly<Pick<ProjectSheetResponse, 'project' | 'steps'>>) {
   const step = (name: Row['step']) => steps.find((s) => s.step === name)!;
   const repository = step('repository');
   const protection = step('protection');

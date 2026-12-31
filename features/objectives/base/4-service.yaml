@@ -1,0 +1,254 @@
+# An objective sheet of Pono (spec 072). Data only: adding one is adding a file here.
+version: 1
+id: service
+label: { fr: 'Un service avec des comptes', en: 'A service with accounts' }
+build:
+  {
+    fr: 'Une application où chacun a son compte',
+    en: 'An application where each person has an account',
+  }
+words:
+  fr:
+    [
+      'saas',
+      'logiciel',
+      'plateforme',
+      'application web',
+      'espace membre',
+      'abonnement',
+      'comptes',
+      'utilisateurs',
+      'communaute',
+      'service en ligne',
+      'reseau',
+    ]
+  en:
+    [
+      'saas',
+      'software',
+      'platform',
+      'web app',
+      'member area',
+      'subscription',
+      'accounts',
+      'users',
+      'community',
+      'online service',
+      'network',
+    ]
+method: accounts
+questions:
+  - id: audience
+    ask: { fr: 'Qui se crée un compte ?', en: 'Who creates an account?' }
+    why:
+      {
+        fr: 'Une personne seule comprend et essaie plus vite.',
+        en: 'One person alone understands and tries faster.',
+      }
+    options:
+      - label: { fr: 'Des personnes, chacune pour soi', en: 'People, each for themselves' }
+        criteria:
+          - {
+              fr: 'Une personne ne voit jamais les données d’une autre',
+              en: 'A person never sees another’s data',
+            }
+      - label: { fr: 'Des équipes', en: 'Teams' }
+        criteria:
+          - {
+              fr: 'Une équipe ne voit jamais les données d’une autre',
+              en: 'A team never sees another’s data',
+            }
+  - id: action
+    ask: { fr: 'Est-ce payant ?', en: 'Is it paid?' }
+    why:
+      {
+        fr: 'Tu apprends plus vite ce qui sert quand essayer ne coûte rien.',
+        en: 'You learn faster what is useful when trying costs nothing.',
+      }
+    options:
+      - label: { fr: 'Gratuit au début', en: 'Free at first' }
+      - label: { fr: 'Payant après un essai', en: 'Paid after a trial' }
+        needs: [payment]
+        criteria:
+          - {
+              fr: 'La fin de l’essai est annoncée avant d’arriver',
+              en: 'The end of the trial is announced before it comes',
+            }
+  - id: success
+    ask: { fr: 'Qu’est-ce qui te dira que ça marche ?', en: 'What will tell you that it works?' }
+    why:
+      {
+        fr: 'Des gens qui reviennent prouvent plus que des gens qui s’inscrivent.',
+        en: 'People who come back prove more than people who sign up.',
+      }
+    options:
+      - label: { fr: 'Des gens qui reviennent', en: 'People who come back' }
+        goal: return
+      - label: { fr: 'Plus de nouveaux comptes', en: 'More new accounts' }
+        goal: accounts
+      - label: { fr: 'De bons retours, peu de problèmes', en: 'Good feedback, few problems' }
+        goal: feedback
+      - label: { fr: 'Aucune panne', en: 'No failure' }
+        goal: fault
+goals:
+  - id: return
+    kind: figure
+    measure: app:return_rate
+    name: { fr: 'Personnes qui reviennent, sur 100', en: 'People who come back, out of 100' }
+    better: up
+    unit: share
+    target: 30
+    days: 30
+    guards: [no-fault, few-problems, same-accounts]
+  - id: accounts
+    kind: figure
+    measure: app:new_accounts
+    name: { fr: 'Nouveaux comptes', en: 'New accounts' }
+    better: up
+    unit: count
+    target: 20
+    days: 7
+    guards: [no-fault, few-problems]
+  - id: feedback
+    kind: feedback
+    measure: app:problems
+    name: { fr: 'Problèmes signalés par les gens', en: 'Problems people report' }
+    better: down
+    unit: count
+    target: 0
+    days: 30
+    guards: [no-fault]
+  - id: fault
+    kind: fault
+    measure: pono:faults
+    name: { fr: 'Pannes de l’application', en: 'Failures of the application' }
+    better: down
+    unit: count
+    target: 0
+    days: 30
+    guards: [few-problems]
+guards:
+  - id: no-fault
+    measure: pono:faults
+    test: above
+    value: 0
+    says:
+      {
+        fr: 'Aucune nouvelle panne sur l’application en ligne',
+        en: 'No new failure in the application online',
+      }
+  - id: few-problems
+    measure: app:problems
+    test: above
+    value: 2
+    says:
+      {
+        fr: 'Pas plus de 2 problèmes signalés sur la période',
+        en: 'No more than 2 problems reported over the period',
+      }
+  - id: same-accounts
+    measure: app:new_accounts
+    test: falls
+    value: 40
+    says:
+      {
+        fr: 'Les nouveaux comptes ne baissent pas de plus de 40 %',
+        en: 'New accounts do not fall by more than 40%',
+      }
+hints: [app:visits, app:new_accounts]
+counts:
+  - key: visits
+    name: { fr: 'Visites', en: 'Visits' }
+    unit: count
+    better: up
+    how:
+      {
+        fr: 'Un total de pages vues par jour, sans cookie, sans adresse et sans rien garder d’une personne ; les robots connus ne comptent pas.',
+        en: 'A daily total of pages seen, without a cookie, an address or anything kept about a person; known robots do not count.',
+      }
+  - key: new_accounts
+    name: { fr: 'Nouveaux comptes', en: 'New accounts' }
+    unit: count
+    better: up
+    how:
+      {
+        fr: 'Les comptes créés dans la période, une fois leur adresse vérifiée.',
+        en: 'Accounts created over the period, once their address is verified.',
+      }
+  - key: return_rate
+    name: { fr: 'Personnes qui reviennent, sur 100', en: 'People who come back, out of 100' }
+    unit: share
+    better: up
+    how:
+      {
+        fr: 'Parmi les personnes venues dans la période, celles venues au moins deux jours différents ; pas de chiffre sans personne.',
+        en: 'Among the people who came over the period, those who came on at least two different days; no figure without anyone.',
+      }
+  - key: problems
+    name: { fr: 'Problèmes signalés', en: 'Problems reported' }
+    unit: count
+    better: down
+    how:
+      {
+        fr: 'Les messages envoyés par « Donner mon avis » où la personne a choisi « un problème ».',
+        en: 'Messages sent through “Give feedback” where the person chose “a problem”.',
+      }
+tools:
+  - id: hosting
+    category: hosting
+    for: { fr: 'Mettre en ligne', en: 'Go online' }
+    when: { fr: 'Avant la première mise en ligne.', en: 'Before it first goes online.' }
+    always: true
+  - id: email
+    category: email
+    for: { fr: 'Envoyer les e-mails', en: 'Send e-mails' }
+    when:
+      {
+        fr: 'Avant la mise en ligne, pour vérifier les adresses et changer un mot de passe.',
+        en: 'Before it goes online, to verify addresses and change a password.',
+      }
+    always: true
+  - id: payment
+    category: payment
+    for: { fr: 'Encaisser', en: 'Take payments' }
+    when: { fr: 'Avant la fin du premier essai.', en: 'Before the first trial ends.' }
+    always: false
+  - id: audience
+    category: audience
+    for: { fr: 'Savoir d’où viennent les visiteurs', en: 'Know where visitors come from' }
+    when:
+      {
+        fr: 'Facultatif : l’application compte déjà ses visites seule.',
+        en: 'Optional: the application already counts its visits by itself.',
+      }
+    always: true
+rhythm:
+  days: 30
+  tries: 6
+  least: { measure: app:new_accounts, value: 20 }
+criteria:
+  - {
+      fr: 'Une nouvelle personne obtient un premier résultat sans aide',
+      en: 'A new person gets a first result without help',
+    }
+  - {
+      fr: 'Mot de passe oublié, saisi deux fois et montrable',
+      en: 'Forgotten password, typed twice and showable',
+    }
+  - { fr: 'Tout se lit et s’utilise sur téléphone', en: 'Everything reads and works on a phone' }
+  - {
+      fr: 'Tout s’utilise au clavier et se lit bien',
+      en: 'Everything works with a keyboard and reads well',
+    }
+  - {
+      fr: 'Aucune promesse, aucun avis et aucun chiffre inventés',
+      en: 'No invented promise, review or figure',
+    }
+levers:
+  - { fr: 'Le premier écran après l’inscription', en: 'The first screen after signing up' }
+  - { fr: 'Ce qui est demandé pour commencer', en: 'What is asked to start' }
+  - { fr: 'Les écrans vides', en: 'The empty screens' }
+  - {
+      fr: 'Le rappel à ceux qui ne sont pas revenus',
+      en: 'The reminder to those who did not come back',
+    }

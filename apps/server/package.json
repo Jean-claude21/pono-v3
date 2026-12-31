@@ -46,6 +46,7 @@
     "@pono/measures": "workspace:*",
     "@pono/members": "workspace:*",
     "@pono/methods": "workspace:*",
+    "@pono/objectives": "workspace:*",
     "@pono/monitoring": "workspace:*",
     "@pono/platform": "workspace:*",
     "@pono/privacy": "workspace:*",

@@ -549,6 +549,19 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
     expect(again.state).toBe('in_progress');
   });
 
+  it('says why the agent stopped when its provider refused it (072)', async () => {
+    const una = await person('una', 'unas');
+    const s = await json<S>(
+      call(una.cookie, '/v1/projects/unas/specs', { request: 'Una page', launch: true }),
+    );
+    const ended = work.end(s.lastWork!.id);
+    work.cut(s.lastWork!.id, 'agent_token_rejected');
+    await workEnded(deps, ended);
+    expect(await json(call(una.cookie, `/v1/specs/${s.id}`))).toMatchObject({
+      spec: { gate: 'stuck', lastWork: { state: 'failed', failure: 'agent_token_rejected' } },
+    });
+  });
+
   it('keeps its tasks, gives them to the agent, and says when the usage limit stopped it (017)', async () => {
     const eve = await person('eve', 'eats');
     const s = await json<S & { tasks: string[] }>(
