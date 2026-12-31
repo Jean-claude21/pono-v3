@@ -70,6 +70,7 @@ import {
   taskCount,
   checkJourneys,
   mendJourneys,
+  brokenNote,
   journeysNote,
   languageOf,
   journeysPath,
@@ -689,6 +690,9 @@ class Session {
           specId,
           items,
           captures,
+          broken: captures
+            .filter((c) => c.source?.kind === 'journey' && c.source.failed)
+            .map((c) => c.label),
         })
         .catch((error) => this.deps.onFailure?.('verified_hook', error));
     } else if (row && this.work.judge) {
@@ -1343,6 +1347,8 @@ interface StartOptions {
     criteria: readonly string[];
     /** The spec's tasks (spec 017): the agent writes them down and ticks them. */
     tasks?: readonly string[];
+    /** Where its journeys last broke (spec 076). */
+    broken?: readonly string[];
   };
   /** A follow-up work keeps the spec of the work it continues. */
   specId?: string;
@@ -1491,6 +1497,7 @@ async function launchWork(
             ...(options.spec.tasks?.length
               ? [`Its tasks: ${options.spec.tasks.map((t, i) => `(${i + 1}) ${t}`).join(' ')}`]
               : []),
+            ...(options.spec.broken?.length ? [brokenNote(options.spec.broken)] : []),
             ...(branch ? [specFilesNote(branch)] : []),
             ...(branch ? [journeysNote(branch)] : []),
           ]
@@ -1645,6 +1652,7 @@ export async function continueWork(
     request: string;
     criteria: readonly string[];
     tasks?: readonly string[];
+    broken?: readonly string[];
   },
   /** Another agent takes over (spec 037); the ended work's by default. */
   agent?: CodingAgent,
@@ -1705,8 +1713,10 @@ async function launchVerify(
       busy: boolean;
       pages: string[];
       branch: string | null;
+      id: string;
+      sha: string | null;
     }>(
-      `select w.agent, w.branch,
+      `select w.agent, w.branch, w.id, w.delivery ->> 'sha' as sha,
          (select coalesce(array_agg(distinct p), '{}') from works b, unnest(b.pages) p
           where b.spec_id = $2 and b.kind = 'build') as pages,
          exists (select 1 from works b where b.project_id = $1 and b.state in ('starting', 'running')) as busy
@@ -1776,6 +1786,16 @@ async function launchVerify(
     { projectId: project.id, accountId: person.id, specId: input.specId },
     looks,
   );
+  // The build's own capture did not come: the person sees this one instead of nothing (076).
+  const shown = looks.find((look) => look.device === 'desktop');
+  if (shown && last.sha)
+    await withSystem(deps.db, (c) =>
+      c.query(
+        `insert into captures (work_id, account_id, key, mime, bytes)
+         select $1, $2, $3, $4, $5 where not exists (select 1 from captures where work_id = $1)`,
+        [last.id, person.id, last.sha, shown.mime, shown.bytes],
+      ),
+    );
   // The journeys the agent wrote for the criteria that need actions (spec 024c): played, never
   // blocking; a wrong file is said in the journal and the pages alone are judged.
   const journeysFile = await deps.host

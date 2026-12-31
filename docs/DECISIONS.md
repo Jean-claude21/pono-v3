@@ -1745,3 +1745,4 @@ Trouvé en construisant la même application.
 3. La dernière parole de la personne l'emporte sur un critère plus ancien ; le vérificateur le dit dans sa raison.
 4. La console répond même quand l'API se tait : une erreur 502 lisible, jamais un arrêt.
 5. Une capture absente est redemandée une seule fois.
+6. Quand un parcours casse, l'agent renvoyé reçoit l'étape et l'erreur dite par le navigateur : une page peut répondre 200 et casser dès que ses scripts s'exécutent.

@@ -1632,7 +1632,16 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
           },
         ],
         captures: expect.any(Array),
+        // The agent sent back is told where it broke (076).
+        broken: [
+          'journey « Broken », failed at step 1 (click « Missing button »): no button named Missing button',
+        ],
       });
+      // The build has an image to show, its own or the verifier's (076).
+      const kept = await db.query('select count(*)::int as n from captures where work_id = $1', [
+        work.id,
+      ]);
+      expect(kept.rows[0].n).toBeGreaterThan(0);
       // The captures the verifier saw go to the quality bench (024).
       const seen = (
         verdicts[0] as { captures: { label: string; data: string; mimeType: string }[] }

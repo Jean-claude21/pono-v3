@@ -1,4 +1,10 @@
-import { chromium, type Browser, type Locator, type Page } from 'playwright-core';
+import {
+  chromium,
+  type Browser,
+  type ConsoleMessage,
+  type Locator,
+  type Page,
+} from 'playwright-core';
 
 /** Longest capture kept: a page taller than this is cut (most of what changed is above). */
 const MAX_HEIGHT = 2400;
@@ -22,6 +28,26 @@ export const plainReason = (message: string): string =>
     .split('\n')[0]!
     .replace(/https?:\/\/[^\s"'»)]+/g, (url) => (URL.canParse(url) ? new URL(url).pathname : '…'))
     .slice(0, 160);
+
+/** What a console error says: its errors by their message, never the « %o » of its format (076). */
+async function writtenBy(message: ConsoleMessage): Promise<string> {
+  const parts = await Promise.all(
+    message
+      .args()
+      .map((arg) =>
+        arg
+          .evaluate((value: unknown) =>
+            value instanceof Error ? `${value.name}: ${value.message}` : String(value),
+          )
+          .catch(() => ''),
+      ),
+  );
+  const words = parts.map((part) => part.replace(/%[a-zA-Z]/g, '').trim()).filter(Boolean);
+  return words
+    .slice(0, 2)
+    .map((part) => part.split('\n')[0]!)
+    .join(' ');
+}
 
 /** The long values of an address's query: what opens it, never to be read in an image. */
 const keysOf = (url: string): string[] =>
@@ -228,6 +254,16 @@ export function browserCamera(options: {
         if (response.request().isNavigationRequest() && response.url() === asked.url)
           asked.status = response.status();
       });
+      // What the page itself said went wrong: the agent has no browser to read it in (076).
+      const said = new Set<string>();
+      const hearing: Promise<void>[] = [];
+      const hear = (text: string) => {
+        if (said.size < 2 && text.trim()) said.add(plainReason(text.trim()));
+      };
+      page.on('pageerror', (error) => hear(error.message));
+      page.on('console', (message) => {
+        if (message.type() === 'error') hearing.push(writtenBy(message).then(hear));
+      });
       const keys = steps.flatMap((step) => ('goto' in step ? keysOf(step.goto) : []));
       const photograph = async (): Promise<Buffer> => {
         const closed = () => unopened || onErrorPage(page);
@@ -252,7 +288,15 @@ export function browserCamera(options: {
             unopened ||= error instanceof Error && error.message.includes('net::ERR_');
             await take(index);
             const reason = error instanceof Error ? plainReason(error.message) : 'failed';
-            return { shots, failed: { step: index, reason } };
+            await Promise.all(hearing);
+            const heard = [...said].map((text) => `« ${text} »`).join(', ');
+            return {
+              shots,
+              failed: {
+                step: index,
+                reason: heard ? `${reason}; the browser reported ${heard}` : reason,
+              },
+            };
           }
           if ('click' in step || 'press' in step || 'shot' in step) await take(index);
         }

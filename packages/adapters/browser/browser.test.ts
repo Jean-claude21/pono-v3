@@ -43,6 +43,9 @@ describe('what a capture never shows (038c)', () => {
         if (url.pathname === '/wide')
           return void response.end(`<meta name="viewport" content="width=device-width"><title>t</title><p id="o"></p>
             <script>o.textContent='wide:'+innerWidth+(navigator.maxTouchPoints?' touch':'')</script>`);
+        if (url.pathname === '/crash')
+          return void response.end(`<title>t</title><p id="o">Form</p><script>
+            console.error('%o\\n\\n%s', new TypeError('The form crashed'), 'in Contact');o.textContent='A problem';Nope.start()</script>`);
         if (url.pathname === '/kept')
           return void response.end(`<title>t</title><button onclick="localStorage.n=1;o.textContent='kept'">Keep</button>
             <p id="o"></p><script>o.textContent=localStorage.n?'kept':'nothing kept'</script>`);
@@ -113,6 +116,19 @@ describe('what a capture never shows (038c)', () => {
         expect(phone.failed).toBeNull();
         const desktop = await camera.journey([open, { see: 'wide:1280' }], { max: 2 });
         expect(desktop.failed).toBeNull();
+      } finally {
+        await camera.close();
+      }
+    }, 60_000);
+
+    it('says what the browser reported when a journey breaks (076)', async () => {
+      const camera = browserCamera({ executablePath: path! });
+      try {
+        const { failed } = await camera.journey([{ goto: `${base}/crash` }, { see: 'Form' }], {
+          max: 2,
+        });
+        expect(failed!.reason).toContain('« TypeError: The form crashed in Contact »');
+        expect(failed!.reason).toContain('« Nope is not defined »');
       } finally {
         await camera.close();
       }
