@@ -264,8 +264,9 @@ async function verdictOf(db: Database, specId: string, works: readonly SpecWork[
       work_id: string | null;
       created_at: Date;
       updated_at: Date;
+      broken: string[];
     }>(
-      'select state, items, work_id, created_at, updated_at from verdicts where spec_id = $1 order by created_at desc limit 1',
+      'select state, items, broken, work_id, created_at, updated_at from verdicts where spec_id = $1 order by created_at desc limit 1',
       [specId],
     ),
   );
@@ -276,7 +277,13 @@ async function verdictOf(db: Database, specId: string, works: readonly SpecWork[
   const live = works[0] && ['starting', 'running'].includes(works[0].state);
   const pushed = works.find((w) => w.delivery?.state === 'pushed');
   if (live || (pushed && v.created_at < pushed.createdAt)) return null;
-  return { state: v.state, items: v.items, workId: v.work_id, at: v.updated_at };
+  return {
+    state: v.state,
+    items: v.items,
+    broken: v.broken,
+    workId: v.work_id,
+    at: v.updated_at,
+  };
 }
 
 /** What the sessions of the checks found on the code as it is now, in the order they ran (050). */
@@ -347,7 +354,9 @@ async function toSpec(deps: SpecsDeps, row: SpecRow): Promise<Spec> {
   const passes = await passesOf(deps.db, row.id);
   const ended =
     Boolean(lastWork && !['starting', 'running'].includes(lastWork.state)) &&
-    !sentBack(passes.at(-1), lastWork?.endedAt ?? null);
+    !sentBack(passes.at(-1)?.ended === 'correct' ? passes.at(-1)!.at : null, lastWork?.endedAt) &&
+    // Asked for a change, the agent takes a moment to begin again (076).
+    !(row.failure === null && sentBack(await askedAt(deps.db, row.id), lastWork?.endedAt));
   return {
     id: row.id,
     projectSlug: row.slug,
@@ -373,7 +382,13 @@ async function toSpec(deps: SpecsDeps, row: SpecRow): Promise<Spec> {
       row.state === 'proposed' && (row.starts_at || row.held)
         ? { at: row.starts_at, held: row.held }
         : null,
-    verdict,
+    // Where the journeys broke is for the agent, not for the person's page.
+    verdict: verdict && {
+      state: verdict.state,
+      items: verdict.items,
+      workId: verdict.workId,
+      at: verdict.at,
+    },
     steps: await stepsOf(deps.db, row.id, works),
     passes,
     review: row.state === 'on_staging' ? await reviewOf(deps.db, row.id) : null,
@@ -427,6 +442,17 @@ const briefOf = (row: SpecRow): SpecBrief => ({
   criteria: row.criteria,
   tasks: row.tasks,
 });
+
+/** When the person last asked for a change on a spec. */
+async function askedAt(db: Database, id: string): Promise<string | null> {
+  return withSystem(db, async (c) => {
+    const found = await c.query<{ at: Date | null }>(
+      "select max(at) as at from decisions where spec_id = $1 and answer = 'change'",
+      [id],
+    );
+    return found.rows[0]?.at?.toISOString() ?? null;
+  });
+}
 
 /** What the person said when deciding on a spec, oldest first: it settles what the checks find. */
 async function wordsOf(db: Database, id: string): Promise<string[]> {
@@ -1028,8 +1054,10 @@ async function runAsk(deps: SpecsDeps, id: string): Promise<Error | null> {
   });
   if (!claimed) return null;
   try {
-    const last = (await deps.work.works(id))[0];
+    const works = await deps.work.works(id);
+    const last = works[0];
     if (!last) throw new AppError('start_failed', 409);
+    const broken = (await verdictOf(deps.db, id, works))?.broken ?? [];
     // An agent still at its limit is not started again for nothing: a free one takes over (037).
     const agent =
       last.state === 'waiting_quota'
@@ -1047,7 +1075,7 @@ async function runAsk(deps: SpecsDeps, id: string): Promise<Error | null> {
       { id: row.account_id, login },
       last.id,
       ask,
-      briefOf(row),
+      { ...briefOf(row), ...(broken.length ? { broken } : {}) },
       agent ?? undefined,
     );
     if (agent && agent !== row.agent) await setAgent(deps.db, id, agent);
@@ -1839,6 +1867,7 @@ async function settleChecks(deps: SpecsDeps, row: SpecRow): Promise<void> {
       const prompt = deps.steps.correction({
         checks: row.ci_red?.failed ?? null,
         criteria,
+        broken: criteria.length ? (verdict?.broken ?? []) : [],
         findings,
         words: await wordsOf(deps.db, row.id),
       });
@@ -1896,18 +1925,24 @@ export async function stepAnswered(
 /** The verifier answered (spec 018): its verdict is kept; the journal keeps only the counts. */
 export async function verdictGiven(
   deps: SpecsDeps,
-  verified: { workId: string; specId: string; items: SpecVerdict['items'] | null },
+  verified: {
+    workId: string;
+    specId: string;
+    items: SpecVerdict['items'] | null;
+    broken?: readonly string[];
+  },
 ): Promise<void> {
   const row = await rowOf(deps.db, verified.specId);
   if (!row) return;
   const updated = await withSystem(deps.db, (c) =>
     c.query(
-      `update verdicts set state = $2, items = $3, updated_at = now() where work_id = $1 and spec_id = $4`,
+      `update verdicts set state = $2, items = $3, broken = $5, updated_at = now() where work_id = $1 and spec_id = $4`,
       [
         verified.workId,
         verified.items ? 'done' : 'unreadable',
         JSON.stringify(verified.items ?? []),
         verified.specId,
+        JSON.stringify(verified.broken ?? []),
       ],
     ),
   );

@@ -757,11 +757,12 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
       read: parse,
       together: (known, said) => [...known, ...said],
       redGoesBack: async (_p, failed) => levels.tests === 'block' || !failed.includes('tests'),
-      correction: ({ checks, criteria, findings, words }) =>
+      correction: ({ checks, criteria, broken, findings, words }) =>
         JSON.stringify({
           checks,
           criteria,
           findings: findings.map((f) => f.title),
+          ...(broken.length ? { broken } : {}),
           ...(words.length ? { words } : {}),
         }),
     };
@@ -795,8 +796,9 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
       );
       const read = async () =>
         (await json<{ spec: Full }>(call(who.cookie, `/v1/specs/${s.id}`))).spec;
-      const verdict = (second: 'pass' | 'fail' | 'unclear') =>
+      const verdict = (second: 'pass' | 'fail' | 'unclear', broken: string[] = []) =>
         verdictGiven(deps, {
+          broken,
           workId: work.verifies.at(-1)!.workId,
           specId: s.id,
           items: [
@@ -886,6 +888,35 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
       expect(work.sessions.at(-1)!.prompt).toBe(`safety of Orders page knowing ${said}`);
       await s.answer(JSON.stringify([grave]));
       expect(last()).toMatchObject({ findings: ['Leak'], words: [said] });
+    });
+
+    it('tells the agent sent back where a journey broke, and only the agent (076)', async () => {
+      const s = await delivered();
+      const broken =
+        'journey « Order », failed at step 2: the browser reported « x is not defined »';
+      await s.verdict('fail', [broken]);
+      await s.answer('[]');
+      expect(last()).toMatchObject({ broken: [broken] });
+      expect(JSON.stringify(await s.read())).not.toContain('x is not defined');
+    });
+
+    it('gives it too when the person asks for a change, their words untouched (076)', async () => {
+      work.checks.corrections = 0;
+      const s = await delivered();
+      const broken =
+        'journey « Order », failed at step 2: the browser reported « x is not defined »';
+      await s.verdict('fail', [broken]);
+      await s.answer('[]');
+      expect((await s.read()).state).toBe('to_review');
+      const asked = json(
+        call(s.cookie, `/v1/specs/${s.id}/decide`, { answer: 'change', comment: 'Fix' }),
+      );
+      // While the agent begins again, the page never says it pushed nothing (076).
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      expect(await s.read()).toMatchObject({ state: 'in_progress', gate: null });
+      await asked;
+      expect(work.briefs.at(-1)).toMatchObject({ broken: [broken] });
+      expect(work.started.at(-1)!.prompt).toBe('Fix');
     });
 
     it('a work cut before its end keeps what it pushed, and is not said finished (064)', async () => {

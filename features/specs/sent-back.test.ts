@@ -8,14 +8,13 @@ describe('a spec sent back to its agent (076)', () => {
   const before = new Date(now - 60_000);
 
   it('waits for nobody while the new work begins', () => {
-    expect(sentBack({ ended: 'correct', at }, before, now + 20_000)).toBe(true);
+    expect(sentBack(at, before, now + 20_000)).toBe(true);
   });
 
   it('waits for the person once the new work ended, when it never began, or when the loop stopped', () => {
-    expect(sentBack({ ended: 'correct', at }, new Date(now + 5_000), now + 20_000)).toBe(false);
-    expect(sentBack({ ended: 'correct', at }, before, now + 3 * 60_000)).toBe(false);
-    expect(sentBack({ ended: 'stalled', at }, before, now + 20_000)).toBe(false);
-    expect(sentBack(undefined, before, now)).toBe(false);
+    expect(sentBack(at, new Date(now + 5_000), now + 20_000)).toBe(false);
+    expect(sentBack(at, before, now + 3 * 60_000)).toBe(false);
+    expect(sentBack(null, before, now)).toBe(false);
   });
 
   it('tells only who looks at this spec, until they leave', () => {

@@ -6,6 +6,8 @@ export interface SpecBrief {
   request: string;
   criteria: readonly string[];
   tasks: readonly string[];
+  /** Where its journeys last broke, with what the browser said (spec 076). */
+  broken?: readonly string[];
 }
 
 import type { CodingAgent, StepFinding, StepLevel } from '@pono/contracts';
@@ -66,6 +68,8 @@ export interface SpecsSteps {
     checks: readonly string[] | null;
     /** `unclear`: the verifier could not see it (spec 070). */
     criteria: readonly { text: string; reason: string; unclear?: boolean }[];
+    /** Where the journeys broke, with what the browser said (spec 076). */
+    broken: readonly string[];
     findings: readonly StepFinding[];
     /** What the person said on this spec, oldest first. */
     words: readonly string[];
