@@ -1016,6 +1016,8 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
       remote: '',
       home: '',
       prs: [] as { head: string; base: string; title: string; body: string }[],
+      /** The title asked for at each delivery. */
+      titles: [] as string[],
       revoked: 0,
     };
     const dbs = { created: [] as string[], removed: [] as string[] };
@@ -1065,6 +1067,7 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
           gitUrl: () => git.remote,
           gitAuthHeader: () => 'X-Test: 1',
           pullRequest: async (_t, _f, input) => {
+            git.titles.push(input.title);
             const known = git.prs.findIndex((p) => p.head === input.head);
             if (known < 0) git.prs.push(input);
             return {
@@ -1210,6 +1213,7 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
       );
       expect(next.delivery).toMatchObject({ state: 'pushed', prNumber: 1, commits: 1 });
       expect(git.prs).toHaveLength(1);
+      expect(git.titles.at(-1)).toBe('Add a contact page');
 
       // Nothing new: nothing pushed.
       const idle = (await (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fetchesOutside } from './commands.ts';
+import { fetchesOutside } from './domain-commands.ts';
 
 const call = (command: string, description = '') => ({
   title: command,

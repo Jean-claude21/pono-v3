@@ -791,13 +791,16 @@ export async function deliver(
       project_id: string;
       account_id: string;
       slug: string;
-      request: string;
+      asked_first: string;
       branch: string | null;
       base_sha: string | null;
       external_id: string | null;
       sealed: string | null;
     }>(
-      `select w.project_id, w.account_id, p.slug, w.request, w.branch, w.base_sha, s.external_id, d.sealed
+      // The branch is named after what was asked first, not after the last remark (076).
+      `select w.project_id, w.account_id, p.slug, w.branch, w.base_sha, s.external_id, d.sealed,
+         coalesce((select f.request from works f where f.project_id = w.project_id
+           and f.branch = w.branch order by f.created_at limit 1), w.request) as asked_first
        from works w join projects p on p.id = w.project_id
        left join sandboxes s on s.project_id = w.project_id
        left join branch_databases d on d.project_id = w.project_id and d.branch = w.branch and d.removed_at is null
@@ -891,7 +894,7 @@ export async function deliver(
       const pr = await changes.code.pullRequest(token, fullName, {
         head: row.branch,
         base,
-        title: prTitle(row.request),
+        title: prTitle(row.asked_first),
         body: [
           summary ?? '',
           '',
