@@ -4,6 +4,7 @@ import { ProjectObjective } from './objectives.ts';
 
 export * from './agents.ts';
 export * from './objectives.ts';
+export * from './instructions.ts';
 
 /** `GET /health`: the process is up. Never touches the database. */
 export const HealthResponse = z.object({ status: z.literal('ok') });
