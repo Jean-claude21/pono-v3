@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import type { GoalsResponse } from '@pono/contracts';
 import { requireSession, sameOrigin, type AccountEnv } from '@pono/accounts';
 import { goalSeen, moveLimits, readGoals, removeGoal, stopGoal, writeGoal } from './application.ts';
+import { chooseTry } from './choice.ts';
 import type { GoalsDeps } from './ports.ts';
 
 export interface GoalsRoutesOptions {
@@ -37,6 +38,13 @@ export function goalsRoutes({ deps, publicUrl }: GoalsRoutesOptions): Hono<Accou
       await act(deps, c.get('account'), c.req.param('slug'), c.req.param('id'));
       return c.body(null, 204);
     });
+  app.post(`${base}/:id/choice`, async (c) => {
+    const body: unknown = await c.req.json().catch(() => null);
+    const { account } = c.var;
+    return c.json(
+      await chooseTry(deps, account, c.req.param('slug'), c.req.param('id'), body, 'console'),
+    );
+  });
   app.delete(`${base}/:id`, async (c) => {
     await removeGoal(deps, c.get('account'), c.req.param('slug'), c.req.param('id'));
     return c.body(null, 204);

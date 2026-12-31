@@ -15,10 +15,12 @@ import {
   readMeasuring,
   runGoals,
   type GoalsDeps,
+  startGoal,
 } from '@pono/goals';
 import {
   bellRoutes,
   bellsSettled,
+  feedbackAddress,
   codeArrived,
   createBellsMemory,
   openArrivals,
@@ -69,6 +71,7 @@ import {
   createProject,
   deleteProject,
   findProject,
+  frameOfProject,
   projectsRoutes,
   resumeProject,
   type ProjectsDeps,
@@ -138,6 +141,7 @@ import {
   signalMeasures,
   signalNoticeRoutes,
   signalsRoutes,
+  faultyNow,
   signalsSettled,
   signalVariables,
   siteGone,
@@ -146,6 +150,7 @@ import {
   type SignalsDeps,
 } from '@pono/signals';
 import {
+  goBackOn,
   callReleaseTool,
   failedReleases,
   forgetReleases,
@@ -251,6 +256,7 @@ import {
 } from '@pono/platform';
 import { alarm } from './alarm.ts';
 import { createApp } from './app.ts';
+import { toldGoals } from './goals.ts';
 import { instructionsOf } from './instructions.ts';
 
 const config = loadConfig(process.env);
@@ -636,6 +642,10 @@ const releases: ReleasesDeps | undefined =
             await testReleased(load, { accountId, projectId }).catch((error) =>
               incident('load', 'load_not_started', error),
             );
+          if (goals && stage === 'production')
+            await startGoal(goals, { accountId, projectId }).catch((error) =>
+              incident('goals', 'goal_not_started', error),
+            );
           await setBells(tools, accountId, projectId);
         },
         load: async (projectId) => (load ? loadFinding(load, projectId) : null),
@@ -651,13 +661,15 @@ const releases: ReleasesDeps | undefined =
           promote: (repository, input) =>
             onRepository(repository, (t) => codeHost.promote(t, repository, input)),
         },
-        secrets: (accountId, projectId, stage) =>
-          releaseSecrets(
+        secrets: async (accountId, projectId, stage) => ({
+          ...(await releaseSecrets(
             secrets,
             accountId,
             projectId,
             stage === 'production' ? 'production' : 'development',
-          ),
+          )),
+          ...(stage === 'production' ? await feedbackVariable(accountId, projectId) : {}),
+        }),
         changedKeys: (accountId, projectId, since) =>
           secretsChangedSince(secrets, accountId, projectId, 'production', since),
         databases: ownedSnapshots({ apiKey: config.PONO_DATABASE_HOST_TOKEN ?? '' }, (of) =>
@@ -676,6 +688,24 @@ const releases: ReleasesDeps | undefined =
         onFailure: (code, error) => incident('releases', code, error),
       }
     : undefined;
+/** Where the live site tells what people say of it (spec 074), when it has « Give feedback ». */
+async function feedbackVariable(
+  accountId: string,
+  projectId: string,
+): Promise<Record<string, string>> {
+  if (!bells || !work) return {};
+  const paths = await stagingPaths(work, projectId).catch(() => null);
+  if (!paths?.includes('src/features/feedback/server.ts')) return {};
+  const told = await frameOfProject(bells.db, accountId, projectId);
+  const url = await feedbackAddress(
+    bells,
+    { id: projectId, accountId },
+    told?.frame?.objective?.lang === 'en'
+      ? 'Feedback from the application'
+      : 'Avis laissés dans l’application',
+  );
+  return url ? { PONO_FEEDBACK_URL: url } : {};
+}
 // What breaks online (spec 028): told by the application, seen at the hour, or said by the checks.
 // Its own alarm: with nothing wrong, it never wakes the database.
 const signals: SignalsDeps | undefined =
@@ -764,6 +794,13 @@ const goals: GoalsDeps | undefined =
           return proposeSpec(specs, person, slug, input, 'goal', undefined, level);
         },
         onlineSince: (projectId, specIds) => onlineSince(releases, projectId, specIds),
+        ...toldGoals(loops.db),
+        faulty: (projectId) => faultyNow(loops, projectId),
+        withdraw: async (person, slug, input, source) => {
+          if (!specs) throw new AppError('sandbox_unconfigured', 503);
+          return proposeSpec(specs, person, slug, { ...input, launch: true }, source);
+        },
+        back: (person, slug, specId, source) => goBackOn(releases, person, slug, specId, source),
         onWaiting: async (event) => (inbox ? notifyWaiting(inbox, event) : undefined),
         onMoved: releaseMoved,
         wakeAt: (at) => goalsClock.wakeAt(at),

@@ -772,6 +772,21 @@ export async function findProject(db: Database, accountId: string, slug: string)
   return toProject(row.rows[0]!);
 }
 
+/** What was agreed at the start of a project, for what only knows its id. */
+export async function frameOfProject(
+  db: Database,
+  accountId: string,
+  projectId: string,
+): Promise<Pick<Project, 'slug' | 'frame'> | null> {
+  const found = await withAccount(db, accountId, (c) =>
+    c.query<ProjectRow>(`select ${COLUMNS} from projects where account_id = $1 and id = $2`, [
+      accountId,
+      projectId,
+    ]),
+  );
+  return found.rows[0] ? toProject(found.rows[0]) : null;
+}
+
 /** What was created; never the sealed addresses. */
 export async function resources(
   db: Database,

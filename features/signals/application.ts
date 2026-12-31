@@ -643,6 +643,18 @@ export async function askSetup(
   });
 }
 
+/** Whether something is broken online and nobody has repaired or set it aside (spec 074). */
+export async function faultyNow(deps: Pick<SignalsDeps, 'db'>, projectId: string) {
+  return withSystem(deps.db, async (c) => {
+    const found = await c.query(
+      `select 1 from signals where project_id = $1 and kind in ('down', 'error')
+         and state in ('open', 'fixing') limit 1`,
+      [projectId],
+    );
+    return found.rowCount! > 0;
+  });
+}
+
 /** The signals that wait for the person's word, for « À décider ». */
 export async function openSignals(deps: Pick<SignalsDeps, 'db'>, accountId: string) {
   return withAccount(deps.db, accountId, async (c) => {

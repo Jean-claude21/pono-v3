@@ -17,7 +17,7 @@ export {
   type Answer,
   type Readable,
 } from './application.ts';
-export { covers, lastReading, nextReading } from './domain.ts';
+export { covers, lastReading, nextReading, resultOf } from './domain.ts';
 export type { LoopsDeps, Person } from './ports.ts';
 export { loopsRoutes } from './server.ts';
 export const LOOPS_MIGRATIONS: MigrationSource = {

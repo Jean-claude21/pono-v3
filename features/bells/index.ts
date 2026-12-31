@@ -6,6 +6,7 @@ export {
   bellsSettled,
   cardOf,
   codeArrived,
+  feedbackAddress,
   listenTo,
   openArrivals,
   readWakeUps,

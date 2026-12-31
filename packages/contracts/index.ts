@@ -1637,9 +1637,20 @@ export const GOAL_WAITS = [
   'failure',
   /** The person cut the figures in the factory (spec 056). */
   'cut',
+  /** A change made something worse: the person keeps it or takes it back (spec 074). */
+  'choice',
+  /** The change is being taken out of the code. */
+  'undo',
+  /** Too few visits to conclude anything. */
+  'few',
+  /** A fault online goes before the goal. */
+  'fault',
   'next',
   'follow',
 ] as const;
+export const GOAL_VERDICTS = ['better', 'same', 'worse', 'small'] as const;
+export const GOAL_CHOICES = ['keep', 'undo'] as const;
+export const GoalChoice = z.object({ choice: z.enum(GOAL_CHOICES) });
 
 /** `GET /v1/projects/:slug/goals` (spec 043): the one that runs first. */
 export const GoalsResponse = z.object({
@@ -1649,7 +1660,7 @@ export const GoalsResponse = z.object({
     GoalSentence.extend({
       id: z.string(),
       phrase: InBoth,
-      writtenIn: z.enum(['console', 'assistant']),
+      writtenIn: z.enum(['console', 'assistant', 'pono']),
       unit: Measure.shape.unit,
       /** At the start, now (the last reading once ended), and the target, as they are read. */
       start: InBoth,
@@ -1669,6 +1680,17 @@ export const GoalsResponse = z.object({
       waits: z.enum(GOAL_WAITS).nullable(),
       /** For `effect` and `early`: when it can be read. */
       waitsUntil: z.string().nullable(),
+      /** What must not get worse (spec 074). */
+      guards: z.array(
+        z.object({
+          measure: z.string(),
+          says: InBoth,
+          now: InBoth,
+          state: z.enum(['ok', 'broken', 'unknown']),
+        }),
+      ),
+      /** Under this much over the period, nothing is concluded. */
+      least: z.object({ name: InBoth, value: z.number(), seen: z.number().nullable() }).nullable(),
       attempts: z.array(
         z.object({
           number: z.number(),
@@ -1680,6 +1702,21 @@ export const GoalsResponse = z.object({
           before: InBoth,
           after: InBoth,
           measured: z.boolean(),
+          /** Over how many days its effect is read: 30 when the first period had too few visits. */
+          days: z.number(),
+          verdict: z.enum(GOAL_VERDICTS).nullable(),
+          /** The guard that got worse once it was online. */
+          guard: z.object({ says: InBoth, before: InBoth, now: InBoth }).nullable(),
+          choice: z.enum(['kept', 'undone']).nullable(),
+          /** The person has to keep it or take it back. */
+          asks: z.boolean(),
+          undo: z
+            .object({
+              spec: z.object({ id: z.string(), number: z.string(), state: z.string() }).nullable(),
+              /** The version before is served again. */
+              wentBack: z.boolean(),
+            })
+            .nullable(),
         }),
       ),
       createdAt: z.string(),

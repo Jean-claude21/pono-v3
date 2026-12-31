@@ -327,3 +327,6 @@ phases:
       - id: '073'
         name: 'instructions'
         state: in_progress
+      - id: '074'
+        name: 'result-loop'
+        state: in_progress

@@ -159,8 +159,8 @@ counts:
     better: down
     how:
       {
-        fr: 'Les messages envoyés par « Donner mon avis » où la personne a choisi « un problème ».',
-        en: 'Messages sent through “Give feedback” where the person chose “a problem”.',
+        fr: 'Les messages envoyés par « Donner mon avis » où la personne a choisi « un problème ». La fonctionnalité prête « feedback » le fait.',
+        en: 'Messages sent through “Give feedback” where the person chose “a problem”. The ready feature “feedback” does it.',
       }
 tools:
   - id: hosting
