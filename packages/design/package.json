@@ -8,6 +8,7 @@
     "./pono.css": "./styles/pono.css",
     "./pono-shell.css": "./styles/pono-shell.css",
     "./pono-frame.css": "./styles/pono-frame.css",
+    "./pono-goal.css": "./styles/pono-goal.css",
     "./pono-start.css": "./styles/pono-start.css",
     "./pono-blocks.css": "./styles/pono-blocks.css",
     "./pono-work.css": "./styles/pono-work.css",

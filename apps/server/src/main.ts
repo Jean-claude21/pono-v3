@@ -20,6 +20,7 @@ import {
 import {
   bellRoutes,
   bellsSettled,
+  feedbackAddress,
   codeArrived,
   createBellsMemory,
   openArrivals,
@@ -70,6 +71,7 @@ import {
   createProject,
   deleteProject,
   findProject,
+  frameOfProject,
   projectsRoutes,
   resumeProject,
   type ProjectsDeps,
@@ -659,13 +661,15 @@ const releases: ReleasesDeps | undefined =
           promote: (repository, input) =>
             onRepository(repository, (t) => codeHost.promote(t, repository, input)),
         },
-        secrets: (accountId, projectId, stage) =>
-          releaseSecrets(
+        secrets: async (accountId, projectId, stage) => ({
+          ...(await releaseSecrets(
             secrets,
             accountId,
             projectId,
             stage === 'production' ? 'production' : 'development',
-          ),
+          )),
+          ...(stage === 'production' ? await feedbackVariable(accountId, projectId) : {}),
+        }),
         changedKeys: (accountId, projectId, since) =>
           secretsChangedSince(secrets, accountId, projectId, 'production', since),
         databases: ownedSnapshots({ apiKey: config.PONO_DATABASE_HOST_TOKEN ?? '' }, (of) =>
@@ -684,6 +688,24 @@ const releases: ReleasesDeps | undefined =
         onFailure: (code, error) => incident('releases', code, error),
       }
     : undefined;
+/** Where the live site tells what people say of it (spec 074), when it has « Give feedback ». */
+async function feedbackVariable(
+  accountId: string,
+  projectId: string,
+): Promise<Record<string, string>> {
+  if (!bells || !work) return {};
+  const paths = await stagingPaths(work, projectId).catch(() => null);
+  if (!paths?.includes('src/features/feedback/server.ts')) return {};
+  const told = await frameOfProject(bells.db, accountId, projectId);
+  const url = await feedbackAddress(
+    bells,
+    { id: projectId, accountId },
+    told?.frame?.objective?.lang === 'en'
+      ? 'Feedback from the application'
+      : 'Avis laissés dans l’application',
+  );
+  return url ? { PONO_FEEDBACK_URL: url } : {};
+}
 // What breaks online (spec 028): told by the application, seen at the hour, or said by the checks.
 // Its own alarm: with nothing wrong, it never wakes the database.
 const signals: SignalsDeps | undefined =

@@ -8,6 +8,7 @@ import type {
   WorkDetailResponse,
 } from '@pono/contracts';
 import { longDay } from '@/board/labels.ts';
+import { GoalLoop, Guards, runningGoal, TryChoice } from '@/improve/GoalLoop.tsx';
 import { GoalHead } from '@/improve/GoalHead.tsx';
 import { FIGURES, Figures, FiguresDetail, GoalWork, useGoals } from '@/improve/ImprovePane.tsx';
 import { InstructionList } from '@/instructions/InstructionList.tsx';
@@ -197,6 +198,8 @@ export function GoalPane({
   const next = mine[0] ?? null;
   const asked = useAsked(slug, detail?.items.length ?? 0);
   const goals = useGoals(slug, on, releases);
+  const goal = runningGoal(goals.read);
+  const choice = goal?.waits === 'choice' ? goal : null;
   const instructions = useInstructions(slug, on, releases.read);
   const [said, setSaid] = useState<string | null>(null);
   const live = detail ? isLive(detail.work.state) : false;
@@ -258,6 +261,7 @@ export function GoalPane({
                   </span>
                 </p>
               ) : null}
+              {choice ? <TryChoice slug={slug} goal={choice} load={goals.load} /> : null}
               {next ? (
                 <>
                   <h3>
@@ -281,7 +285,7 @@ export function GoalPane({
                     </p>
                   ) : null}
                 </>
-              ) : asked.length ? null : (
+              ) : asked.length || choice ? null : (
                 <p className="msg">{m.overview_none()}</p>
               )}
             </div>
@@ -323,6 +327,7 @@ export function GoalPane({
             </section>
           ) : null}
 
+          {goal && goal.level !== 'signal' ? <GoalLoop goal={goal} /> : null}
           <GoalWork slug={slug} on={on} goals={goals} releases={releases} />
           <InstructionList slug={slug} all={instructions} onOpen={setSaid} />
         </div>
@@ -335,6 +340,7 @@ export function GoalPane({
             draft={draft}
             onDraft={onDraft}
           />
+          {goal ? <Guards goal={goal} /> : null}
           {releases.signals?.live ? (
             <Figures ref={figures} read={goals.read} onDetail={() => onView(FIGURES)} />
           ) : null}

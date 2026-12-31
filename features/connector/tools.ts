@@ -163,6 +163,9 @@ const GOAL_REFUSALS: Record<string, string> = {
   goal_measure: 'this figure is not measured here',
   goal_target: 'this target makes no sense (more than zero to reach, a share up to 100 %)',
   goal_reached: 'the figure is there already: choose another target',
+  goal_choice: 'no change of this goal waits for a word: it was said already, or nothing got worse',
+  agent_not_connected:
+    'the spec that takes the change out needs a coding agent, linked in Connections; nothing was changed',
   goal_running: 'a goal runs already in this project: stop it first, or let it end',
   not_found: 'no such goal in that state; take its id from the list',
 };
@@ -256,7 +259,15 @@ import {
   type MeasuresDeps,
 } from '@pono/measures';
 import { readMap, type MapDeps } from '@pono/map';
-import { goalSeen, moveLimits, readGoals, stopGoal, writeGoal, type GoalsDeps } from '@pono/goals';
+import {
+  chooseTry,
+  goalSeen,
+  moveLimits,
+  readGoals,
+  stopGoal,
+  writeGoal,
+  type GoalsDeps,
+} from '@pono/goals';
 import {
   editLoop,
   feasible,
@@ -1915,6 +1926,21 @@ export async function callTool(
             case 'stop':
               await stopGoal(goals, person, project.slug, id);
               return await said('Stopped. A spec it proposed still waits for the person.');
+            case 'keep':
+            case 'undo':
+              await chooseTry(
+                goals,
+                person,
+                project.slug,
+                id,
+                { choice: args.action },
+                'assistant',
+              );
+              return await said(
+                args.action === 'keep'
+                  ? 'Kept: the goal goes on.'
+                  : 'Taken back: the version before is served again when it can be, and a spec takes the change out of the code.',
+              );
             case 'seen':
               await goalSeen(goals, person, project.slug, id);
               return await said('Seen: it no longer waits for the person.');

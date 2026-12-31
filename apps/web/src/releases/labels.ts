@@ -123,6 +123,8 @@ const GOAL_PROBLEM: Record<string, () => string> = {
   goal_day: m.goals_problem_day,
   goal_reached: m.goals_problem_reached,
   goal_running: m.goals_problem_running,
+  goal_choice: m.goals_problem_choice,
+  agent_not_connected: m.goals_problem_agent,
   not_found: m.goals_problem_gone,
 };
 /** Why a goal was not kept or changed (spec 043). */

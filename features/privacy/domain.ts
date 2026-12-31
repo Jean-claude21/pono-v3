@@ -613,6 +613,7 @@ export const COPIED: readonly CopiedTable[] = [
 
 /** Tables with an `account_id` that the copy leaves out, and why. */
 export const SKIPPED: Readonly<Record<string, string>> = {
+  feedback_doors: 'only which bell receives the feedback, listed in bells',
   goal_starts: 'only that a goal began once, on the day its goal says',
   account_grants: 'only the sealed code host authorisation',
   model_passes: 'only the hash of the pass given to the agent',

@@ -1191,12 +1191,12 @@ export const TOOLS = [
   {
     name: 'goals',
     description:
-      'The goal of a project: a figure to reach, one spec at a time, with two ways to stop (a number of tries and a last day). Alone, says where it stands, what it waits for, and each try with the figure before and after. With write, keeps one: measure, target, days, tries, until, ask and level. With limits, moves tries and until of the one of that id; with stop or seen, acts on it. One runs at a time in a project. A write is kept, or says what is missing: a tool to link, or that nothing measures it.',
+      'The goal of a project: a figure to reach, one spec at a time, with two ways to stop (a number of tries and a last day). Alone, says where it stands, what it waits for, and each try with the figure before and after. With write, keeps one: measure, target, days, tries, until, ask and level. With limits, moves tries and until of the one of that id; with stop or seen, acts on it. When a change made something worse, it waits for the person: on their word only, keep it, or undo to take it back. The first goal of a told project starts by itself at its first release. One runs at a time in a project. A write is kept, or says what is missing: a tool to link, or that nothing measures it.',
     inputSchema: {
       type: 'object',
       properties: {
         project: { type: 'string', description: "The project's name or slug." },
-        action: { type: 'string', enum: ['write', 'limits', 'stop', 'seen'] },
+        action: { type: 'string', enum: ['write', 'limits', 'stop', 'seen', 'keep', 'undo'] },
         id: { type: 'string', description: 'The id of a goal, from the list.' },
         measure: {
           type: 'string',
@@ -1759,6 +1759,11 @@ const GOAL_WAIT: Record<string, string> = {
   early: 'enough days measured to have a start to compare with',
   failure: 'a way to propose its next spec: the person links a coding agent in Connections',
   cut: 'the person to listen to the figures again (autonomy, figures): it reads and proposes nothing',
+  choice:
+    'the person: its last change made something worse. Tell them what, then keep or undo on their word',
+  undo: 'the spec that takes its last change out of the code',
+  few: 'more visits: there are too few to conclude anything',
+  fault: 'a fault online to be repaired: it goes before the goal',
   next: 'the next daily reading',
   follow: 'nothing: it only follows the figure',
 };
@@ -1768,6 +1773,32 @@ const GOAL_END: Record<string, string> = {
   date: 'ended without reaching it: past its last day',
   stopped: 'stopped by the person',
 };
+const VERDICT: Record<string, string> = {
+  better: 'better',
+  same: 'no clear change',
+  worse: 'worse, which does not prove the change is the cause',
+  small: 'too few visits to conclude',
+};
+type Try = GoalsResponse['goals'][number]['attempts'][number];
+/** What one change gave, what it harmed, and what the person said of it (spec 074). */
+function tryResult(a: Try, lang: 'fr' | 'en'): string {
+  return [
+    a.measured
+      ? `${a.before[lang]} before, ${a.after[lang]} after ${a.days} days${a.verdict ? ` (${VERDICT[a.verdict]})` : ''}`
+      : `effect not read yet${a.onlineAt ? `, read over ${a.days} days` : ''}`,
+    a.guard
+      ? `a guard got worse: ${JSON.stringify(a.guard.says[lang])}, ${a.guard.before[lang]} before, ${a.guard.now[lang]} now`
+      : '',
+    a.asks ? 'waits for the person: keep or undo' : '',
+    a.choice === 'kept' ? 'kept by the person' : '',
+    a.undo
+      ? `taken back by the person${a.undo.wentBack ? ', the version before is served again' : ''}${a.undo.spec ? `, spec ${a.undo.spec.number} takes it out of the code (${STATE[a.undo.spec.state] ?? a.undo.spec.state})` : ''}`
+      : '',
+  ]
+    .filter(Boolean)
+    .join('; ');
+}
+
 /** The goals of a project, for the chat (spec 043). */
 export function goalsText(
   name: string,
@@ -1783,12 +1814,18 @@ export function goalsText(
     }.`,
     ...goal.attempts.map(
       (a) =>
-        `  Try ${a.number} of ${goal.tries}: ${JSON.stringify(a.title)}${a.spec ? `, spec ${a.spec.number} (${STATE[a.spec.state] ?? a.spec.state}${a.onlineAt ? `, online since ${a.onlineAt.slice(0, 10)}` : ''})` : ''}: ${a.measured ? `${a.before[lang]} before, ${a.after[lang]} a period after` : 'effect not read yet'}.`,
+        `  Try ${a.number} of ${goal.tries}: ${JSON.stringify(a.title)}${a.spec ? `, spec ${a.spec.number} (${STATE[a.spec.state] ?? a.spec.state}${a.onlineAt ? `, online since ${a.onlineAt.slice(0, 10)}` : ''})` : ''}: ${tryResult(a, lang)}.`,
     ),
+    goal.guards.length && !goal.outcome
+      ? `  Must not get worse: ${goal.guards.map((g) => `${JSON.stringify(g.says[lang])}, ${g.now[lang]} now${g.state === 'broken' ? ' (worse)' : ''}`).join('; ')}.`
+      : '',
+    goal.least && !goal.outcome
+      ? `  Nothing is concluded under ${goal.least.value} (${goal.least.name[lang]}) over the period; ${goal.least.seen ?? 'unknown'} now.`
+      : '',
   ];
   return [
     read.goals.length ? `Goals of ${name}, the last one first:` : `${name} has no goal yet.`,
-    ...read.goals.slice(0, 3).flatMap(one),
+    ...read.goals.slice(0, 3).flatMap(one).filter(Boolean),
     read.measures.length
       ? `Figures a goal can aim at: ${read.measures.map((m) => namedMeasure(m, lang)).join(', ')}.`
       : 'Nothing can be aimed at: the project is not online yet.',

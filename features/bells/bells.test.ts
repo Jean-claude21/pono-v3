@@ -24,6 +24,7 @@ import {
   bellsSettled,
   codeArrived,
   createBellsMemory,
+  feedbackAddress,
   openArrivals,
   pruneArrivals,
   tally,
@@ -408,6 +409,28 @@ describe.skipIf(!adminUrl)('what wakes Pono, on Postgres (049)', () => {
     expect((await ana.read()).sources).toEqual({ issues: false, remarks: true });
     await ana.call('DELETE', `/bells/${moved.id}`);
     expect(await rings(moved.address, 'gone')).toBe(404);
+  });
+
+  it('gives an application one bell for its feedback, never again once removed (074)', async () => {
+    const ana = await person();
+    const ask = () => feedbackAddress(deps, { id: ana.project, accountId: ana.id }, 'Feedback');
+    const [first, second] = await Promise.all([ask(), ask()]);
+    expect(first).toBe(second);
+    expect(await rings(first!, { title: 'The video stops', kind: 'problem', page: '/a' })).toBe(
+      204,
+    );
+    const read = await ana.read();
+    expect(read.bells).toMatchObject([{ name: 'Feedback', level: 'signal' }]);
+    expect(read.arrivals).toMatchObject([{ title: 'The video stops', outcome: 'told' }]);
+    expect(told).toHaveLength(1);
+    expect(proposed).toEqual([]);
+    // Another address, the same door.
+    await ana.call('POST', `/bells/${read.bells[0]!.id}/address`);
+    const moved = await ask();
+    expect(moved).not.toBe(first);
+    await ana.call('DELETE', `/bells/${(await ana.read()).bells[0]!.id}`);
+    expect(await ask()).toBeNull();
+    expect((await ana.read()).bells).toEqual([]);
   });
 
   it('opens three cards at most; the next takes the place left (C10)', async () => {

@@ -184,8 +184,8 @@ counts:
     better: up
     how:
       {
-        fr: 'Un total de pages vues par jour, sans cookie, sans adresse et sans rien garder d’une personne ; les robots connus ne comptent pas.',
-        en: 'A daily total of pages seen, without a cookie, an address or anything kept about a person; known robots do not count.',
+        fr: 'Un total d’arrivées sur l’application : aller d’une page à l’autre ne compte qu’une fois. Sans cookie, sans adresse et sans rien garder d’une personne ; les robots connus ne comptent pas. La fonctionnalité prête « visits » le fait.',
+        en: 'A total of arrivals on the application: going from page to page counts once. Without a cookie, an address or anything kept about a person; known robots do not count. The ready feature “visits” does it.',
       }
   - key: signups
     name: { fr: 'Inscriptions', en: 'Sign-ups' }
@@ -229,8 +229,8 @@ counts:
     better: down
     how:
       {
-        fr: 'Les messages envoyés par « Donner mon avis » où la personne a choisi « un problème ».',
-        en: 'Messages sent through “Give feedback” where the person chose “a problem”.',
+        fr: 'Les messages envoyés par « Donner mon avis » où la personne a choisi « un problème ». La fonctionnalité prête « feedback » le fait.',
+        en: 'Messages sent through “Give feedback” where the person chose “a problem”. The ready feature “feedback” does it.',
       }
 tools:
   - id: hosting
