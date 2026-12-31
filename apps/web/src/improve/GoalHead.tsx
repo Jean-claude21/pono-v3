@@ -9,6 +9,15 @@ const HIGH = 190;
 const EDGE = { left: 14, right: 62, top: 22, bottom: 30 };
 
 /** The figure at the start, after each try and now, and the line it has to reach. */
+/** The goal in one line: what moves, how far, over how many days. */
+export function goalTitle(read: GoalsResponse, goal: Goal): string | null {
+  const unit = read.measures.find((one) => one.id === goal.measure);
+  if (!unit) return null;
+  const lang = getLocale();
+  const title = { name: unit.name[lang], aim: goal.aim[lang], days: String(goal.days) };
+  return unit.better === 'down' ? m.goals_title_down(title) : m.goals_title_up(title);
+}
+
 function Curve({ goal, unit }: Readonly<{ goal: Goal; unit: GoalsResponse['measures'][number] }>) {
   const lang = getLocale();
   const { start, tries, now, aim } = goal.curve;
@@ -83,13 +92,10 @@ export function GoalHead({ read }: Readonly<{ read: GoalsResponse | null }>) {
   if (!read || !goal || !unit) return null;
   const { start, now } = goal.curve;
   const words = { now: goal.now[lang], start: goal.start[lang] };
-  const title = { name: unit.name[lang], aim: goal.aim[lang], days: String(goal.days) };
   return (
     <section className="box aim" aria-labelledby="aim-h">
       <div>
-        <h2 id="aim-h">
-          {unit.better === 'down' ? m.goals_title_down(title) : m.goals_title_up(title)}
-        </h2>
+        <h2 id="aim-h">{goalTitle(read, goal)}</h2>
         <p className="say">
           {now === null
             ? m.goal_unread_now()

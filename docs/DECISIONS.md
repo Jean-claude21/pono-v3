@@ -1714,3 +1714,15 @@ demande. La maquette validée les dessine sur un seul écran.
 5. Une panne en ligne passe avant le but.
 6. Une application compte ses visites (`visits`) et reçoit des avis (`feedback`) sans cookie et sans savoir qui. Chaque avis arrive dans
    « À décider » par une sonnette du projet ; si la personne la supprime, elle n'est pas recréée.
+
+## D-101 — Une faille grave est une panne, le reste attend le lot du mois (2026-12-31, spec 075)
+
+1. Une fois par jour, Pono compare les paquets d'une application en ligne aux alertes publiques. Seuls les noms et versions des paquets
+   publics sortent ; un paquet privé n'est jamais nommé dehors.
+2. Une faille haute ou critique dans ce qu'un visiteur atteint suit le chemin d'une panne : une correction proposée, avant le but. Une
+   alerte dite une fois ne l'est plus, sauf si elle revient après une correction.
+3. Les failles légères, celles des outils de construction, les versions anciennes et les paquets abandonnés vont dans un seul lot, une fois
+   par mois au plus.
+4. Ce que Pono n'a pas pu lire n'est jamais dit « à jour ».
+5. Une spec du plan peut dire ce qu'elle attend (`after`) et l'outil à relier (`tool`). L'entretien est une phase toujours présente, montrée
+   par Pono et jamais écrite dans le plan.

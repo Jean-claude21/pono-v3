@@ -80,6 +80,9 @@ importers:
       '@pono/adapter-opencode':
         specifier: workspace:*
         version: link:../../packages/adapters/opencode
+      '@pono/adapter-package-registry':
+        specifier: workspace:*
+        version: link:../../packages/adapters/package-registry
       '@pono/adapter-payments':
         specifier: workspace:*
         version: link:../../packages/adapters/payments
@@ -1380,6 +1383,8 @@ importers:
   packages/adapters/openai: {}
 
   packages/adapters/opencode: {}
+
+  packages/adapters/package-registry: {}
 
   packages/adapters/payments: {}
 

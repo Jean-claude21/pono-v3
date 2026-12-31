@@ -8,6 +8,7 @@ const read = (patch: Partial<SignalsResponse> = {}): SignalsResponse => ({
   live: true,
   lookedAt: null,
   reports: true,
+  packages: null,
   tracker: null,
   setupSpec: null,
   signals: [],
@@ -60,5 +61,15 @@ describe('what the assistant reads of what broke online (028)', () => {
     expect(
       signalsText('Shop', read({ signals: [signal({ state: 'fixing', spec })] }), LINK),
     ).toContain('(spec 004 « Menu », accepted, not online yet)');
+  });
+
+  it('says the state of the packages, never « no flaw » of what was not read (075)', () => {
+    const said = (packages: unknown) =>
+      signalsText('Shop', read({ packages } as Parameters<typeof read>[0]), LINK);
+    const lookedAt = '2027-01-04T00:00:00.000Z';
+    expect(said({ followed: true, total: 180, flaws: 0, lookedAt })).toContain('no grave flaw');
+    expect(said({ followed: true, total: 180, flaws: 1, lookedAt })).toContain('1 grave flaw.');
+    expect(said({ followed: false, total: 0, flaws: 0, lookedAt })).toContain('not followed');
+    expect(said(null)).not.toMatch(/package|flaw/);
   });
 });

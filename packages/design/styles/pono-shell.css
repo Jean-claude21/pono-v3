@@ -1071,7 +1071,9 @@
   margin: 0;
   padding: 0;
   list-style: none;
+  overflow: hidden;
   border: 1px solid var(--b1);
+  border-radius: 10px;
 }
 .rm-strip li {
   padding: 10px 14px 12px;
@@ -1112,6 +1114,7 @@
   gap: 24px;
   padding: 18px 18px 18px 20px;
   border: 1px solid var(--b1);
+  border-radius: 10px;
   background: var(--section);
 }
 .rm-phase.now {
@@ -1177,6 +1180,9 @@
   gap: 4px 12px;
   padding: 9px 0;
   font-size: 13px;
+}
+.rm-list.rm-up li {
+  grid-template-columns: minmax(0, 1fr) 104px;
 }
 .rm-list li + li {
   border-top: 1px solid var(--b1);
@@ -1487,6 +1493,9 @@ a.rm-ev:hover {
   }
   .rm-list li .rm-pr {
     display: none;
+  }
+  .rm-list.rm-up li {
+    grid-template-columns: minmax(0, 1fr) auto;
   }
   .rm-cal {
     display: none;

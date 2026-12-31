@@ -19,6 +19,7 @@ import {
   type SignalKind,
   type SignalState,
 } from './domain.ts';
+import { lookPackages, packagesRead, rememberPackages } from './packages.ts';
 import type { Person, SignalsDeps, WatchedSite } from './ports.ts';
 
 interface SignalRow {
@@ -78,6 +79,7 @@ export async function watchSites(
       lookedAt: null,
       down: down.has(site.projectId),
     });
+  await rememberPackages(deps);
   await prune(deps);
   deps.wakeAt?.(nextHour(nowOf(deps)));
   return sites.length;
@@ -229,8 +231,13 @@ export async function look(deps: SignalsDeps): Promise<Date | null> {
   const sites = [...deps.memory.sites.values()];
   await Promise.all(
     Array.from({ length: 5 }, async () => {
-      for (let site = sites.shift(); site; site = sites.shift())
+      for (let site = sites.shift(); site; site = sites.shift()) {
         await lookAt(deps, site).catch((error) => deps.onFailure?.('signal_look', error));
+        await lookPackages(deps, site, nowOf(deps), {
+          note: (found) => note(deps, site, found, 1),
+          close: (print) => close(deps, site.projectId, print),
+        }).catch((error) => deps.onFailure?.('signal_packages', error));
+      }
     }),
   );
   return deps.memory.sites.size ? nextHour(nowOf(deps)) : null;
@@ -387,6 +394,8 @@ async function act(deps: SignalsDeps, row: SignalRow): Promise<void> {
     deps
       .onWaiting?.({ accountId: row.account_id, signalId: row.id })
       .catch((error: unknown) => deps.onFailure?.('signal_notice', error));
+  // Upkeep is no alarm: it waits on the screen.
+  if (row.kind === 'old' && (await deps.level(row.project_id)) === 'signal') return;
   if (row.kind === 'down' || (await deps.level(row.project_id)) === 'signal')
     return void (await tell());
   if (!(await placeLeft(deps, row.project_id))) return;
@@ -401,7 +410,7 @@ async function act(deps: SignalsDeps, row: SignalRow): Promise<void> {
   } catch (error) {
     // No agent connected, no repository to read: the person still hears of it.
     if (!(error instanceof AppError)) deps.onFailure?.('signal_propose', error);
-    await tell();
+    if (row.kind !== 'old') await tell();
   }
 }
 
@@ -474,7 +483,12 @@ async function prune(deps: SignalsDeps): Promise<void> {
   if (now - deps.memory.prunedAt < 24 * 3_600_000) return;
   deps.memory.prunedAt = now;
   await withSystem(deps.db, (c) =>
-    c.query('delete from signals where last_at < $1', [new Date(now - KEPT_DAYS * 86_400_000)]),
+    c.query(
+      // A flaw is told once: it is remembered as long as it is there, or set aside.
+      `delete from signals where last_at < $1
+         and not (kind = 'package' and state in ('open', 'fixing', 'ignored'))`,
+      [new Date(now - KEPT_DAYS * 86_400_000)],
+    ),
   );
 }
 
@@ -529,6 +543,7 @@ export async function readSignals(
   const tracker = (await deps.tracker?.(project.id)) ?? null;
   const paths = site && (!told || tracker) ? await deps.paths(project.id).catch(() => null) : null;
   return {
+    packages: await packagesRead(deps, person.id, project.id),
     live: Boolean(site),
     lookedAt: site?.lookedAt?.toISOString() ?? null,
     reports: told || paths === null || paths.includes(REPORTER),
@@ -643,11 +658,11 @@ export async function askSetup(
   });
 }
 
-/** Whether something is broken online and nobody has repaired or set it aside (spec 074). */
+/** Whether something is broken or unsafe online, and nobody has repaired or set it aside (074, 075). */
 export async function faultyNow(deps: Pick<SignalsDeps, 'db'>, projectId: string) {
   return withSystem(deps.db, async (c) => {
     const found = await c.query(
-      `select 1 from signals where project_id = $1 and kind in ('down', 'error')
+      `select 1 from signals where project_id = $1 and kind in ('down', 'error', 'package')
          and state in ('open', 'fixing') limit 1`,
       [projectId],
     );
@@ -663,7 +678,7 @@ export async function openSignals(deps: Pick<SignalsDeps, 'db'>, accountId: stri
     >(
       `select g.id, g.kind, g.message, g.path, g.since, p.slug, p.name
        from signals g join projects p on p.id = g.project_id
-       where g.account_id = $1 and g.state = 'open' order by g.since`,
+       where g.account_id = $1 and g.state = 'open' and g.kind <> 'old' order by g.since`,
       [accountId],
     );
     return found.rows;
@@ -689,7 +704,7 @@ export const signalMeasures = (deps: Pick<SignalsDeps, 'db' | 'now'>) => ({
       const found = await c.query<{ now: number; before: number }>(
         `select count(*) filter (where first_at >= $2 and first_at < $3)::int as now,
            count(*) filter (where first_at >= $4 and first_at < $2)::int as before
-         from signals where project_id = $1 and kind <> 'checks'`,
+         from signals where project_id = $1 and kind in ('down', 'error')`,
         [projectId, periods.now.from, periods.now.to, periods.before.from],
       );
       return found.rows[0]!;

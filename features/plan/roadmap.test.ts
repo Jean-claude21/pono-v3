@@ -71,6 +71,28 @@ describe('the roadmap (016)', () => {
     expect(nextReady({ phases: [] }, '2026-12-12')).toBeNull();
   });
 
+  it('says what a spec waits for and the tool it needs, and prepares none too early (075: C10)', () => {
+    const text = PLAN.replace(
+      'Encaisser en espèces, state: todo',
+      'Encaisser en espèces, state: todo, after: ["1", 3], tool: Une caisse',
+    );
+    const read = readPlan(text);
+    expect(read.problems).toEqual([]);
+    const at = (facts: SpecFact[]) => roadmap(read.plan!, facts, '2026-12-12');
+    expect(at([]).phases[0]!.specs[3]).toMatchObject({
+      after: ['États de la commande'],
+      tool: 'Une caisse',
+    });
+    expect(at([]).phases[0]!.specs[0]).toMatchObject({ after: [], tool: null });
+    expect(nextReady(at([]), '2026-12-12')?.id).toBe('p2.1');
+    // Once finished, it holds nothing back.
+    expect(nextReady(at([fact('3')]), '2026-12-12')?.id).toBe('004');
+    expect(readPlan(text.replace('["1", 3]', '["99", "004"]')).problems).toEqual([
+      'The spec « 004 » waits after « 99 », which is no other spec of the plan.',
+      'The spec « 004 » waits after « 004 », which is no other spec of the plan.',
+    ]);
+  });
+
   it('a proposal Pono starts by itself is no decision; a held one is (035)', () => {
     const plan = readPlan(PLAN).plan!;
     const of = (at: string | null, held: 'budget' | null) =>

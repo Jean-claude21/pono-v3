@@ -2894,6 +2894,24 @@ export async function stagingPaths(deps: WorkDeps, projectId: string): Promise<s
   }
 }
 
+/** One file of staging (spec 075): null when it is not there, throws when the code cannot be read. */
+export async function stagingFile(
+  deps: WorkDeps,
+  projectId: string,
+  path: string,
+): Promise<string | null> {
+  const changes = deps.changes;
+  const { fullName } = changes ? await resourcesOf(deps.db, projectId) : { fullName: null };
+  if (!changes || !fullName) throw new AppError('code_unreadable', 503);
+  const { token } = await changes.code.repositoryToken(fullName);
+  try {
+    const mirror = await refreshMirror({ ...changes, host: deps.host }, fullName, token);
+    return (await filesAt(mirror, 'staging', [path]))[path] ?? null;
+  } finally {
+    await changes.code.revoke(token).catch(() => undefined);
+  }
+}
+
 /** The works of a spec, most recent first. */
 export async function worksOfSpec(db: Database, specId: string): Promise<Work[]> {
   return withSystem(db, async (c) => {

@@ -45,6 +45,7 @@ export {
   projectAgents,
   projectBusy,
   projectFiles,
+  stagingFile,
   stagingPaths,
   refreshAppSecrets,
   pullRequestChecks,
