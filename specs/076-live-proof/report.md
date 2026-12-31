@@ -4,20 +4,36 @@ Essai en cours. Chaque défaut trouvé est corrigé dans Pono, jamais dans l'app
 
 ## Trouvé et corrigé
 
-| Défaut                                                                                                                   | Correction                                                                                           |
-| ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| La page d'une spec disait « dis à l'agent quoi faire » alors que Pono venait de le renvoyer au travail, et restait figée | L'état ne demande plus rien pendant le départ, et la page suit les mouvements par un flux en mémoire |
-| Un parcours ne se jouait qu'au format ordinateur : « sur téléphone » restait un doute à chaque passage                   | `device: phone` dans les parcours, expliqué à l'agent                                                |
-| Le vérificateur doutait du style et du prix, sans avoir lu ce que la personne avait demandé                              | Il lit la demande, comme une donnée                                                                  |
-| Un critère de la maquette portait sur l'organisation du code, invisible sur une capture                                  | Retiré des critères, gardé dans la demande                                                           |
-| Une vérification locale était refusée comme un accès extérieur : la règle coupait la commande sur un `                   | ` placé dans un nom de fichier                                                                       | La commande est lue comme un shell la lit, guillemets et sous-commandes compris ; au moindre doute, elle reste refusée |
-| Après ce refus, l'agent disait « fini » et le travail restait sans suite                                                 | Pono lui dit de continuer sans la commande, trois fois au plus                                       |
-| Un seul appel pendant que l'API ne répond pas arrêtait toute la console                                                  | L'appel reçoit une réponse 502, la console continue                                                  |
-| Une coupure montrait « Something went wrong! fetch failed »                                                              | Une page lisible, en français et en anglais, avec « Réessayer »                                      |
-| En affichage Simple, les notes internes de l'agent apparaissaient en anglais                                             | Elles sont dans l'affichage Technique, mises en forme                                                |
+| Défaut                                                                                                                                              | Correction                                                                                                             |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| La page d'une spec disait « dis à l'agent quoi faire » alors que Pono venait de le renvoyer au travail, et restait figée                            | L'état ne demande plus rien pendant le départ, et la page suit les mouvements par un flux en mémoire                   |
+| Un parcours ne se jouait qu'au format ordinateur : « sur téléphone » restait un doute à chaque passage                                              | `device: phone` dans les parcours, expliqué à l'agent                                                                  |
+| Le vérificateur doutait du style et du prix, sans avoir lu ce que la personne avait demandé                                                         | Il lit la demande, comme une donnée                                                                                    |
+| Un critère de la maquette portait sur l'organisation du code, invisible sur une capture                                                             | Retiré des critères, gardé dans la demande                                                                             |
+| Une vérification locale était refusée comme un accès extérieur : la règle coupait la commande sur une barre verticale placée dans un nom de fichier | La commande est lue comme un shell la lit, guillemets et sous-commandes compris ; au moindre doute, elle reste refusée |
+| Après ce refus, l'agent disait « fini » et le travail restait sans suite                                                                            | Pono lui dit de continuer sans la commande, trois fois au plus                                                         |
+| Un seul appel pendant que l'API ne répond pas arrêtait toute la console                                                                             | L'appel reçoit une réponse 502, la console continue                                                                    |
+| Une coupure montrait « Something went wrong! fetch failed »                                                                                         | Une page lisible, en français et en anglais, avec « Réessayer »                                                        |
+| En affichage Simple, les notes internes de l'agent apparaissaient en anglais                                                                        | Elles sont dans l'affichage Technique, mises en forme                                                                  |
+| Un ancien critère pouvait contredire la dernière remarque de la personne                                                                            | Le vérificateur suit la remarque la plus récente, et le dit                                                            |
+| La demande de fusion prenait pour titre la dernière remarque                                                                                        | Elle garde la première demande de sa branche                                                                           |
+| Une capture prise juste après le commit pouvait manquer : « Pas de capture pour ce travail »                                                        | Pono la redemande une fois, huit secondes plus tard                                                                    |
+| L'onglet Application affichait « Pas encore d'image » pendant la lecture                                                                            | Rien n'est affirmé tant que la lecture n'est pas finie                                                                 |
 
 ## Gestes de la personne pendant l'essai
 
 - « Oui, je garde » sur la maquette (spec 001).
 - « Oui, construis » sur la spec 002, proposée par Pono.
 - « Continue là où tu t'es arrêté et termine les pages. » : nécessaire à cause du refus ci-dessus, avant sa correction.
+- Sur la spec 003, qui attendait une adresse d'envoi : « N'envoie pas d'e-mail : garde les adresses dans la base de données du projet, et dis au visiteur que sa place est réservée. »
+- La même réponse sur la spec 004 (formulaire de contact).
+
+## Passages
+
+| Spec                          | Passages | Résultat                                                                                   |
+| ----------------------------- | -------- | ------------------------------------------------------------------------------------------ |
+| 001 Maquette à toucher        | 4        | Renvoyée seule à l'agent ; doutes impossibles à lever avant les corrections, puis gardée   |
+| 002 Accueil et pages          | 1        | 4 critères sur 4, parcours au téléphone compris                                            |
+| 003 Formulaire de réservation | 1        | 3 critères sur 3 ; la remarque de la personne l'emporte sur le critère qui la contredisait |
+
+L'API locale a été arrêtée puis relancée pendant que l'agent construisait la spec 003 : le travail a été repris là où il en était, et la console a continué de répondre.
