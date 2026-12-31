@@ -5,6 +5,7 @@ import { serve } from '@hono/node-server';
 import { accountsRoutes, providerAccessToken, type IdentityProvider } from '@pono/accounts';
 import { devIdentity } from '@pono/adapter-dev-identity';
 import { githubIdentity, publicArchives } from '@pono/adapter-github';
+import { publicPackageRegistry } from '@pono/adapter-package-registry';
 import { publicSkillDirectory } from '@pono/adapter-skills-directory';
 import { libraryRoutes, projectSkillSet, type LibraryDeps } from '@pono/library';
 import {
@@ -146,6 +147,7 @@ import {
   signalVariables,
   siteGone,
   siteLive,
+  LOCK_FILE,
   watchSites,
   type SignalsDeps,
 } from '@pono/signals';
@@ -200,6 +202,7 @@ import {
   type WorkDeps,
   refreshAppSecrets,
   projectFiles,
+  stagingFile,
   stagingPaths,
 } from '@pono/work';
 import {
@@ -732,6 +735,10 @@ const signals: SignalsDeps | undefined =
           return names.length || !unstarted.length ? names : null;
         },
         visit: releases.visit,
+        packages: {
+          ...publicPackageRegistry(),
+          lock: (projectId) => stagingFile(work, projectId, LOCK_FILE),
+        },
         onWaiting: async (event) => (inbox ? notifyWaiting(inbox, event) : undefined),
         onMoved: releaseMoved,
         wakeAt: (at) => watchClock.wakeAt(at),

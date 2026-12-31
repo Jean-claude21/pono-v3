@@ -147,13 +147,23 @@ function SpecRow({ home, spec }: Readonly<{ home: string; spec: RoadmapSpec }>) 
       <span className="rm-name">
         {href ? <a href={href}>{spec.name}</a> : spec.name}
         <SpecDates spec={spec} />
+        {spec.column !== 'done' && (spec.after.length || spec.tool) ? (
+          <span className="rm-dates">
+            {[
+              spec.after.length ? m.roadmap_after({ names: spec.after.join(', ') }) : null,
+              spec.tool ? m.roadmap_tool({ name: spec.tool }) : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </span>
+        ) : null}
       </span>
       {spec.pono?.prUrl ? (
         <a className="rm-pr num" href={spec.pono.prUrl} target="_blank" rel="noreferrer">
           {m.roadmap_pr({ number: spec.pono.prNumber ?? '' })}
         </a>
       ) : (
-        <span />
+        <span className="rm-pr" />
       )}
       <SpecTag spec={spec} />
     </li>

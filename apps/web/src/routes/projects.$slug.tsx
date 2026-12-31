@@ -125,7 +125,11 @@ function ProjectSheet() {
   const slug = project.slug;
   const read = useRoadmap(slug, ready);
   const now = placeOf(at);
-  const releases = useReleases(slug, ready, !now.tab || now.tab === 'goal' || now.tab === 'app');
+  const releases = useReleases(
+    slug,
+    ready,
+    !now.tab || now.tab === 'goal' || now.tab === 'app' || (now.tab === 'work' && isRoad(now.view)),
+  );
   const shown = specShown(specs?.specs ?? []);
   const detail = useWork(shown?.lastWork?.id ?? null);
   const [draft, setDraft] = useState<RequestDraft>({ text: '', agent: null, sent: [] });
@@ -246,7 +250,7 @@ function ProjectSheet() {
         {road ? (
           <>
             <WorkViews view={view} onView={setView} />
-            <PlanPane slug={slug} read={read} view={view} onView={setView} />
+            <PlanPane slug={slug} read={read} view={view} releases={releases} onView={setView} />
           </>
         ) : specs ? (
           <SpecsPane

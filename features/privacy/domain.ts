@@ -627,6 +627,7 @@ export const SKIPPED: Readonly<Record<string, string>> = {
   stack_misses: 'which default tool a new project could not take, until she chooses one',
   measure_readings: 'totals read at her own audience tool and application, an hour old at most',
   measure_setups: 'only which spec counts the visits or adds a figure, listed in specs',
+  package_checks: 'only when the packages were last read, the flaws are listed in signals',
   signal_setups: 'only which spec adds the reporting of errors, listed in specs',
 };
 

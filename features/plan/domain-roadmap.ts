@@ -42,17 +42,17 @@ export interface SpecFact {
 }
 
 /** « 016 », « 16 » and 16 name the same spec. */
-const key = (id: string) => (/^\d+$/.test(id) ? String(Number(id)) : id.toLowerCase());
+export const planKey = (id: string) => (/^\d+$/.test(id) ? String(Number(id)) : id.toLowerCase());
 const day = (value: string | undefined) => (value && isDay(value) ? value : null);
 const WAITING = new Set(['validate', 'review', 'stuck']);
 /** Not a decision: Pono starts it by itself, in a window (035) or once a usage limit lifts (037). */
-const planned = (fact: Pick<SpecFact, 'quota' | 'autostart'> | null) =>
+const startsAlone = (fact: Pick<SpecFact, 'quota' | 'autostart'> | null) =>
   Boolean(fact?.quota?.resumesAt ?? fact?.autostart?.at);
 
 /** Where a spec stands on the board: Pono's live state first, else what the plan says. */
 function columnOf(state: string, fact: SpecFact | undefined): RoadmapSpec['column'] {
   if (fact) {
-    if (fact.gate && WAITING.has(fact.gate) && !planned(fact)) return 'decide';
+    if (fact.gate && WAITING.has(fact.gate) && !startsAlone(fact)) return 'decide';
     if (fact.state === 'on_staging') return 'done';
     if (fact.state === 'abandoned') return 'abandoned';
     if (fact.state === 'in_progress' || fact.state === 'validated') return 'doing';
@@ -85,12 +85,12 @@ const ponoOf = (fact: SpecFact | undefined): RoadmapSpec['pono'] =>
  * is done or abandoned; a phase without specs is not finished.
  */
 export function roadmap(plan: PlanFile, facts: SpecFact[], today: string): Roadmap {
-  const byNumber = new Map(facts.map((f) => [key(f.number), f]));
+  const byNumber = new Map(facts.map((f) => [planKey(f.number), f]));
   const used = new Set<string>();
   const events: RoadmapEvent[] = [];
   const phases = plan.phases.map((phase, index) => {
     const specs = phase.specs.map((spec): RoadmapSpec => {
-      const fact = byNumber.get(key(spec.id));
+      const fact = byNumber.get(planKey(spec.id));
       if (fact) used.add(fact.id);
       const notBefore = day(spec.not_before);
       const due = day(spec.due);
@@ -111,6 +111,8 @@ export function roadmap(plan: PlanFile, facts: SpecFact[], today: string): Roadm
         column: columnOf(spec.state, fact),
         notBefore,
         due,
+        after: [],
+        tool: spec.tool || null,
         phase: index + 1,
         pono: ponoOf(fact),
       };
@@ -136,6 +138,16 @@ export function roadmap(plan: PlanFile, facts: SpecFact[], today: string): Roadm
         specs.length > 0 && specs.every((s) => s.column === 'done' || s.column === 'abandoned'),
     };
   });
+  // What each spec still waits for: the ones finished or dropped hold nothing back.
+  const planned = new Map(phases.flatMap((p) => p.specs).map((spec) => [planKey(spec.id), spec]));
+  plan.phases.forEach((phase, p) =>
+    phase.specs.forEach((spec, s) => {
+      phases[p]!.specs[s]!.after = spec.after.flatMap((id) => {
+        const other = planned.get(planKey(id));
+        return other && !['done', 'abandoned'].includes(other.column) ? [other.name] : [];
+      });
+    }),
+  );
   const currentIndex = phases.findIndex((p) => !p.finished);
   const outside = facts
     .filter((f) => !used.has(f.id))
@@ -145,6 +157,8 @@ export function roadmap(plan: PlanFile, facts: SpecFact[], today: string): Roadm
       column: columnOf('todo', fact),
       notBefore: null,
       due: null,
+      after: [],
+      tool: null,
       phase: null,
       pono: ponoOf(fact),
     }));
@@ -162,7 +176,7 @@ export function roadmap(plan: PlanFile, facts: SpecFact[], today: string): Roadm
   // The person's word is awaited: a finished pull request first, then a stuck spec, then a proposal.
   const decision =
     (['review', 'stuck', 'validate'] as const)
-      .map((gate) => all.find((s) => s.pono?.gate === gate && !planned(s.pono)))
+      .map((gate) => all.find((s) => s.pono?.gate === gate && !startsAlone(s.pono)))
       .find(Boolean) ?? null;
   const current = currentIndex >= 0 ? phases[currentIndex]! : null;
   const ahead = phases.find((p) => p.milestone && p.milestone >= today && !p.finished);
@@ -275,7 +289,12 @@ export function nextReady(
 ): { id: string; name: string; phase: string } | null {
   for (const phase of map.phases)
     for (const spec of phase.specs)
-      if (spec.column === 'todo' && !spec.pono && (!spec.notBefore || spec.notBefore <= today))
+      if (
+        spec.column === 'todo' &&
+        !spec.pono &&
+        !spec.after.length &&
+        (!spec.notBefore || spec.notBefore <= today)
+      )
         return { id: spec.id, name: spec.name, phase: phase.title };
   return null;
 }

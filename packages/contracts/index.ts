@@ -794,6 +794,13 @@ export const PlanSpec = z.looseObject({
   not_before: PlanDate,
   /** To finish by this day. */
   due: PlanDate,
+  /** The ids of the specs to finish before this one (spec 075). */
+  after: z
+    .array(z.union([z.string().min(1), z.number()]).transform(String))
+    .nullish()
+    .transform((ids) => ids ?? []),
+  /** The tool the person has to connect for it. */
+  tool: z.string().trim().max(80).nullish(),
 });
 export const PlanPhase = z.looseObject({
   id: z.union([z.string().min(1), z.number()]).transform(String),
@@ -977,6 +984,9 @@ export const RoadmapSpec = z.object({
   column: z.enum(ROADMAP_COLUMNS),
   notBefore: z.string().nullable(),
   due: z.string().nullable(),
+  /** What it still waits for, by name, and the tool to connect (spec 075). */
+  after: z.array(z.string()).default([]),
+  tool: z.string().nullable().default(null),
   /** The phase's number, 1-based; null for a spec of Pono the plan does not list. */
   phase: z.number().nullable(),
   pono: z
@@ -1372,6 +1382,17 @@ export const SignalsResponse = z.object({
   /** A release is online: Pono opens it every hour. */
   live: z.boolean(),
   lookedAt: z.string().nullable(),
+  /** The last reading of its packages (spec 075); null before the first one. */
+  packages: z
+    .object({
+      /** False without a list of packages Pono can read. */
+      followed: z.boolean(),
+      total: z.number(),
+      flaws: z.number(),
+      lookedAt: z.string(),
+    })
+    .nullable()
+    .default(null),
   /** The application tells its errors; false for one made before it could. */
   reports: z.boolean(),
   /** The person's own error tracker (spec 028b); `ready` when the application can speak to it. */
@@ -1381,7 +1402,7 @@ export const SignalsResponse = z.object({
   signals: z.array(
     z.object({
       id: z.string(),
-      kind: z.enum(['error', 'down', 'checks']),
+      kind: z.enum(['error', 'down', 'checks', 'package', 'old']),
       message: z.string(),
       path: z.string().nullable(),
       count: z.number(),

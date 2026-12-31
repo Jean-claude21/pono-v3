@@ -5,6 +5,7 @@ import { getLocale } from '@/paraglide/runtime.js';
 import * as m from '@/paraglide/messages.js';
 import { Fold } from '@/shell/Fold.tsx';
 import { send } from '@/tools/useTools.ts';
+import { packagesNote } from '@/roadmap/Upkeep.tsx';
 import { signalProblem } from './labels.ts';
 import { dateOf } from './parts.tsx';
 
@@ -76,6 +77,7 @@ export function Signals({
         ) : (
           <p className="st-note">{m.signals_not_live()}</p>
         )}
+        {read.live ? <p className="st-note">{packagesNote(read)}</p> : null}
         {read.setupSpec ? (
           <p className="otl-w">
             {m.signals_setup_doing()}{' '}
@@ -136,9 +138,13 @@ const titleOf = ({ kind, path }: Signal) =>
     ? m.signal_down()
     : kind === 'checks'
       ? m.signal_checks()
-      : path && path !== '/'
-        ? m.signal_error_on({ page: path })
-        : m.signal_error();
+      : kind === 'package'
+        ? m.signal_package()
+        : kind === 'old'
+          ? m.signal_old()
+          : path && path !== '/'
+            ? m.signal_error_on({ page: path })
+            : m.signal_error();
 
 function stateOf(signal: Signal): string {
   if (signal.state === 'fixed') return m.signal_fixed();

@@ -1,7 +1,12 @@
 import * as m from '@/paraglide/messages.js';
+import { runningGoal } from '@/improve/GoalLoop.tsx';
+import { useGoals } from '@/improve/ImprovePane.tsx';
+import type { Releases } from '@/releases/useReleases.ts';
+import { goalTitle } from '@/improve/GoalHead.tsx';
 import { FrameFirst } from './FrameFirst.tsx';
 import { asView, type View } from './labels.ts';
 import type { RoadmapRead } from './useRoadmap.ts';
+import { Upkeep } from './Upkeep.tsx';
 import {
   CalendarView,
   DecisionBanner,
@@ -20,13 +25,18 @@ export function PlanPane({
   slug,
   read,
   view: asked,
+  releases,
   onView,
 }: Readonly<{
   slug: string;
   read: RoadmapRead;
   view: string | undefined;
+  releases: Releases;
   onView: (view: View) => void;
 }>) {
+  const goals = useGoals(slug, true, releases).read;
+  const goal = runningGoal(goals);
+  const title = goals && goal ? goalTitle(goals, goal) : null;
   if (read === 'loading') return <p className="rm-note">{m.roadmap_loading()}</p>;
   if (read === 'failed' || !read.readable)
     return <p className="rm-empty">{m.roadmap_unreadable()}</p>;
@@ -42,6 +52,13 @@ export function PlanPane({
           {m.roadmap_source({ path: PLAN_PATH, ref: read.ref ?? 'staging' })}
         </p>
       </div>
+      {title ? (
+        <p className="msg">
+          <a className="lnk" href={`/projects/${slug}?tab=goal`}>
+            {m.roadmap_goal({ title })}
+          </a>
+        </p>
+      ) : null}
       {map ? <DecisionBanner slug={slug} map={map} /> : null}
       {!map ? <p className="rm-empty">{m.roadmap_broken()}</p> : null}
       {map && !map.phases.length ? <FrameFirst slug={slug} /> : null}
@@ -54,7 +71,10 @@ export function PlanPane({
         ) : view === 'milestones' ? (
           <MilestonesView map={map} />
         ) : (
-          <PhasesView home={`/projects/${slug}`} map={map} />
+          <>
+            <PhasesView home={`/projects/${slug}`} map={map} />
+            <Upkeep slug={slug} read={releases.signals} />
+          </>
         )}
       </div>
     </>
