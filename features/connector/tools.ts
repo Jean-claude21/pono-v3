@@ -1393,7 +1393,7 @@ export async function callTool(
         const project = await projectOf(deps, person, args.project);
         const releases = need(deps.releases, 'sandbox_unconfigured');
         const base = (deps.publicUrl ?? '').replace(/\/$/, '');
-        const link = base ? `${base}/projects/${project.slug}?tab=publish` : 'the project page';
+        const link = base ? `${base}/projects/${project.slug}?tab=app` : 'the project page';
         const lang = args.language === 'en' ? 'en' : 'fr';
         const said = async (first?: string) =>
           text(
@@ -1434,7 +1434,7 @@ export async function callTool(
         const project = await projectOf(deps, person, args.project);
         const releases = need(deps.releases, 'sandbox_unconfigured');
         const base = (deps.publicUrl ?? '').replace(/\/$/, '');
-        const link = base ? `${base}/projects/${project.slug}?tab=publish` : 'the project page';
+        const link = base ? `${base}/projects/${project.slug}?tab=app` : 'the project page';
         const said = async (first?: string, checks = false) => {
           const read = await liveReleases(releases, person, project.slug);
           const ready =
@@ -1519,9 +1519,7 @@ export async function callTool(
         const project = await projectOf(deps, person, args.project);
         const signals = need(deps.signals, 'sandbox_unconfigured');
         const base = (deps.publicUrl ?? '').replace(/\/$/, '');
-        const link = base
-          ? `${base}/projects/${project.slug}?tab=publish#signals`
-          : 'the project page';
+        const link = base ? `${base}/projects/${project.slug}?tab=app#signals` : 'the project page';
         const lang = args.language === 'en' ? 'en' : 'fr';
         const id = String(args.signal ?? '');
         const said = async (first?: string) =>

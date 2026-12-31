@@ -12,6 +12,7 @@ import {
   goalsRoutes,
   openGoals,
   readEffects,
+  readMeasuring,
   runGoals,
   type GoalsDeps,
 } from '@pono/goals';
@@ -358,7 +359,7 @@ const inbox: InboxDeps | undefined = db
           since: r.since,
           resumesAt: null,
           held: null,
-          path: `/projects/${r.project.slug}?tab=publish`,
+          path: `/projects/${r.project.slug}?tab=app`,
           key: releaseKey(r.releaseId),
         })),
         ...(await openSignals({ db }, accountId)).map((s) => ({
@@ -369,7 +370,7 @@ const inbox: InboxDeps | undefined = db
           since: s.since,
           resumesAt: null,
           held: null,
-          path: `/projects/${s.slug}?tab=publish#signals`,
+          path: `/projects/${s.slug}?tab=app#signals`,
           key: signalKey(s.id, s.since),
         })),
         ...(await openLoops({ db }, accountId)).map((l) => ({
@@ -380,7 +381,7 @@ const inbox: InboxDeps | undefined = db
           since: l.since,
           resumesAt: null,
           held: null,
-          path: `/projects/${l.slug}?tab=improve#loops`,
+          path: `/projects/${l.slug}?tab=goal#loops`,
           key: loopKey(l.id, l.since),
         })),
         ...(await openGoals({ db }, accountId)).map((g) => ({
@@ -391,7 +392,7 @@ const inbox: InboxDeps | undefined = db
           since: g.since,
           resumesAt: null,
           held: null,
-          path: `/projects/${g.slug}?tab=improve#goals`,
+          path: `/projects/${g.slug}?tab=goal#goals`,
           key: goalKey(g.id, g.since),
         })),
         ...(await openArrivals({ db }, accountId)).map((a) => ({
@@ -421,6 +422,7 @@ const inbox: InboxDeps | undefined = db
       board: {
         online: (accountId) => specsOnline({ db }, accountId),
         effects: (accountId) => readEffects({ db }, accountId),
+        measuring: (accountId) => readMeasuring({ db }, accountId),
         datesCut: (accountId) => plansCut(db, accountId),
       },
     }

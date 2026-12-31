@@ -86,7 +86,7 @@ export function ProjectMap({ slug, on }: Readonly<{ slug: string; on: boolean }>
                 <p className="map-e">
                   {place.empty()}{' '}
                   {place.link ? (
-                    <a className="lnk" href={`/projects/${slug}?tab=publish`}>
+                    <a className="lnk" href={`/projects/${slug}?tab=app`}>
                       {place.link()}
                     </a>
                   ) : null}

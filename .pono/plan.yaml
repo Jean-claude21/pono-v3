@@ -318,3 +318,6 @@ phases:
       - id: '070'
         name: 'quality-loop'
         state: in_progress
+      - id: '071'
+        name: 'new-interface'
+        state: in_progress

@@ -3,7 +3,7 @@ import type { SignalsResponse } from '@pono/contracts';
 import { signalsText } from './domain.ts';
 
 type Signal = SignalsResponse['signals'][number];
-const LINK = 'https://pono.test/projects/shop?tab=publish#signals';
+const LINK = 'https://pono.test/projects/shop?tab=app#signals';
 const read = (patch: Partial<SignalsResponse> = {}): SignalsResponse => ({
   live: true,
   lookedAt: null,

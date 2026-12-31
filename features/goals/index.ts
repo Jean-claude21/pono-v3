@@ -8,6 +8,7 @@ export {
   moveLimits,
   openGoals,
   readEffects,
+  readMeasuring,
   readGoals,
   removeGoal,
   runGoals,

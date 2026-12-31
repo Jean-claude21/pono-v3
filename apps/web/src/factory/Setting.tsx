@@ -240,10 +240,10 @@ export function Setting({
 
   const more: Record<string, ReactNode> = {
     sort: link(`${home}?tab=tools&view=wakes`, m.factory_sort_open()),
-    spec: link(`${home}?tab=specs`, m.factory_spec_open()),
-    test: link(`${home}?tab=publish`, m.factory_publish_open()),
-    online: link(`${home}?tab=publish`, m.factory_publish_open()),
-    measure: link(`${home}?tab=improve`, m.factory_measure_open()),
+    spec: link(`${home}?tab=work`, m.factory_spec_open()),
+    test: link(`${home}?tab=app`, m.factory_publish_open()),
+    online: link(`${home}?tab=app`, m.factory_publish_open()),
+    measure: link(`${home}?tab=goal`, m.factory_measure_open()),
   };
   return says(STATIONS[id]!.note(), more[id]);
 }

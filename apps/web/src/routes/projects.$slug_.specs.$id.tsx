@@ -362,7 +362,8 @@ function SpecPage() {
       title={`${spec.number} ${spec.title}`}
       current="/projects"
       viewer={viewer}
-      crumb={{ label: slug, href: `/projects/${slug}` }}
+      crumb={{ label: slug, href: `/projects/${slug}?tab=work` }}
+      slug={slug}
       state={
         <span className={specStateClass(spec.state)}>
           <i aria-hidden="true" />

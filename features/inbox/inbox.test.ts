@@ -306,7 +306,7 @@ describe.skipIf(!adminUrl)('what waits for the person, on a real Postgres (027)'
       since: new Date('2026-12-23T01:00:00Z'),
       resumesAt: null,
       held: null,
-      path: '/projects/atelier?tab=publish',
+      path: '/projects/atelier?tab=app',
       key: releaseKey('r1'),
     };
     const told: string[] = [];
@@ -321,7 +321,7 @@ describe.skipIf(!adminUrl)('what waits for the person, on a real Postgres (027)'
     expect(await notifyWaiting(with025, { accountId: fay.id, releaseId: 'r1' })).toBe('skipped');
     expect(told).toHaveLength(1);
     expect(told[0]).toContain('La publication ne s’est pas terminée');
-    expect(told[0]).toContain('/projects/atelier?tab=publish');
+    expect(told[0]).toContain('/projects/atelier?tab=app');
     // A problem online: told once, and again only when it comes back (028).
     const at = (since: string): InboxDeps => ({
       ...with025,

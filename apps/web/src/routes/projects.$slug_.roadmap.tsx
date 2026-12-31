@@ -1,5 +1,6 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { asView } from '@/roadmap/labels.ts';
+import { placeOf } from '@/shell/places.ts';
 
 /** The roadmap is a tab of the project (spec 038b): its old address, written in chats, leads there. */
 export const Route = createFileRoute('/projects/$slug_/roadmap')({
@@ -9,7 +10,7 @@ export const Route = createFileRoute('/projects/$slug_/roadmap')({
     throw redirect({
       to: '/projects/$slug',
       params: { slug: params.slug },
-      search: { tab: 'plan', ...(search.view ? { view: search.view } : {}) },
+      search: placeOf({ tab: 'plan', ...(search.view ? { view: search.view } : {}) }),
     });
   },
 });

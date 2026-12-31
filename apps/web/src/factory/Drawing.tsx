@@ -118,16 +118,21 @@ export function Drawing({
           {order.length ? null : text('ns', x + 16, y + h - 19, m.factory_agent_none())}
           {order.map((agent, i) => {
             const brand = BRANDS[agent]!;
-            const at = x + 16 + i * 118;
+            // Three agents or more: the first by its name, the others by their logos.
+            const many = order.length > 2;
+            const at = x + 16 + (many && i ? 120 + (i - 1) * 32 : i * 118);
             return (
               <g key={agent}>
+                <title>{brand.name}</title>
                 {symbol(brand.icon, at, y + h - 32)}
-                {text(
-                  'ns',
-                  at + 24,
-                  y + h - 19,
-                  i ? m.factory_agent_then({ name: brand.name }) : brand.name,
-                )}
+                {many && i
+                  ? null
+                  : text(
+                      'ns',
+                      at + 24,
+                      y + h - 19,
+                      i ? m.factory_agent_then({ name: brand.name }) : brand.name,
+                    )}
               </g>
             );
           })}

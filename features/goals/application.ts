@@ -306,6 +306,14 @@ export async function readGoals(
           fr: amountOf(row.target, row.named, 'fr'),
           en: amountOf(row.target, row.named, 'en'),
         },
+        curve: {
+          start: row.start_value,
+          tries: tried
+            .filter((one) => one.measured)
+            .map((one) => ({ number: one.number, value: one.after_value })),
+          now: running ? figures.now : row.now_value,
+          aim: row.named.unit === 'share' ? row.target / 100 : row.target,
+        },
         outcome: row.outcome,
         endedAt: row.ended_at?.toISOString() ?? null,
         unseen: unseen(row),
@@ -387,6 +395,21 @@ export async function openGoals(deps: Pick<GoalsDeps, 'db'>, accountId: string) 
         subject: `${row.named.name[row.lang]} ${valueText(row.named, row.now_value)[row.lang]} / ${amountOf(row.target, row.named, row.lang)} · ${TOLD[row.lang][why]}`,
       };
     });
+  });
+}
+
+/** The tries of running goals whose effect is still to be read, for the board (071). */
+export async function readMeasuring(
+  deps: Pick<GoalsDeps, 'db'>,
+  accountId: string,
+): Promise<string[]> {
+  return withAccount(deps.db, accountId, async (c) => {
+    const found = await c.query<{ spec_id: string }>(
+      `select t.spec_id from goal_attempts t join goals g on g.id = t.goal_id
+       where t.account_id = $1 and t.spec_id is not null and t.after_at is null and g.outcome is null`,
+      [accountId],
+    );
+    return found.rows.map((row) => row.spec_id);
   });
 }
 

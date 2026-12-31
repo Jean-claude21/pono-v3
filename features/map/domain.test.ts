@@ -109,7 +109,7 @@ describe('what a project is made of (044)', () => {
     );
     expect(seen({ tools: [tool('hosting')] }, 'test')).toEqual(['The hosting next']);
     expect(at({ domain: { name: 'a.example', inService: false } }, 'online')).toMatchObject([
-      { state: 'next', url: '?tab=publish' },
+      { state: 'next', url: '?tab=app' },
     ]);
   });
 
@@ -133,9 +133,9 @@ describe('what a project is made of (044)', () => {
       goal: { id: 'g1', measure: 'app:sign_ups', phrase },
     };
     expect(at(facts, 'watch').slice(1)).toMatchObject([
-      { role: 'goal', state: 'used', reads: { en: 'your application' }, url: '?tab=improve#goals' },
+      { role: 'goal', state: 'used', reads: { en: 'your application' }, url: '?tab=goal#goals' },
       { role: 'loop', state: 'paused', reads: { en: 'The audience' } },
-      { role: 'loop', state: 'used', reads: { en: 'Pono' }, url: '?tab=improve#loops' },
+      { role: 'loop', state: 'used', reads: { en: 'Pono' }, url: '?tab=goal#loops' },
     ]);
   });
 });

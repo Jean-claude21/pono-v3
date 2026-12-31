@@ -3,6 +3,7 @@ import { Icon } from '@pono/design';
 import type { LoopsResponse, SignalsResponse } from '@pono/contracts';
 import { getLocale } from '@/paraglide/runtime.js';
 import * as m from '@/paraglide/messages.js';
+import { Fold } from '@/shell/Fold.tsx';
 import { send } from '@/tools/useTools.ts';
 import { loopProblem } from '@/releases/labels.ts';
 import { LoopForm } from './LoopForm.tsx';
@@ -69,6 +70,8 @@ export function Loops({
     <section id="loops" ref={box} className="box" aria-labelledby="loops-h">
       <header className="box-h">
         <h2 id="loops-h">{m.loops_title()}</h2>
+        <span className="sp" />
+        <Fold id="goal.loops" title={m.loops_title()} />
       </header>
       {read ? (
         <>

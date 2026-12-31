@@ -7,6 +7,7 @@ import type { MeResponse, ProjectsResponse } from '@pono/contracts';
 import { requireMember } from '@/account/guards.ts';
 import { sendJson } from '@/account/viewer.ts';
 import * as m from '@/paraglide/messages.js';
+import { DisplayCard } from '@/shell/Preferences.tsx';
 import { Shell } from '@/shell/Shell.tsx';
 
 /** The person's projects, named in what the deletion takes (spec 031); null when unavailable. */
@@ -62,6 +63,7 @@ function Account() {
             </a>
           </div>
         </section>
+        <DisplayCard />
         <DeleteAccount viewer={viewer} projects={projects} />
       </div>
     </Shell>

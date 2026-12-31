@@ -2,11 +2,14 @@
   "name": "@pono/design",
   "private": true,
   "type": "module",
-  "description": "Pono's look (D-010): Nettio's validated stylesheet with Pono's indigo accent, its icons, and the theme rule.",
+  "description": "Pono's look (D-010): Nettio's validated stylesheet in Pono's near black and white, its icons, and the theme rule.",
   "exports": {
     ".": "./index.ts",
     "./pono.css": "./styles/pono.css",
     "./pono-shell.css": "./styles/pono-shell.css",
+    "./pono-frame.css": "./styles/pono-frame.css",
+    "./pono-blocks.css": "./styles/pono-blocks.css",
+    "./pono-work.css": "./styles/pono-work.css",
     "./pono-landing.css": "./styles/pono-landing.css"
   },
   "scripts": {

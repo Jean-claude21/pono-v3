@@ -3,16 +3,27 @@ import * as m from '@/paraglide/messages.js';
 import { getLocale } from '@/paraglide/runtime.js';
 import { dayLabel } from '@/roadmap/labels.ts';
 import { zone } from '@/shell/zone.ts';
+import type { Column } from './columns.ts';
 
-export type Lane = BoardCard['lane'];
-export const LANES: readonly Lane[] = ['todo', 'doing', 'you', 'done', 'effect'];
-export const LANE_LABEL: Record<Lane, () => string> = {
-  todo: m.board_lane_todo,
+export const COLUMN_LABEL: Record<Column, () => string> = {
+  decide: m.board_col_decide,
   doing: m.board_lane_doing,
-  you: m.board_lane_you,
-  done: m.board_lane_done,
-  effect: m.board_lane_effect,
+  yes: m.board_col_yes,
+  measure: m.board_col_measure,
 };
+export const COLUMN_NOTE: Record<Column, () => string> = {
+  decide: m.board_col_decide_note,
+  doing: m.board_col_doing_note,
+  yes: m.board_col_yes_note,
+  measure: m.board_col_measure_note,
+};
+export const COLUMN_TONE: Record<Column, string> = {
+  decide: 'wait',
+  doing: 'run',
+  yes: 'near',
+  measure: 'ok',
+};
+export const UNDER_LABEL = { next: m.board_next, kept: m.board_delivered } as const;
 
 /** A card of the board, or a spec its plan alone knows: written there, not asked of the agent. */
 export type Card = BoardCard & { plan?: RoadmapSpec };
@@ -96,7 +107,7 @@ export function plannedCards(
               title: spec.name,
               specId: null,
               workId: null,
-              path: `/projects/${project.slug}?tab=plan`,
+              path: `/projects/${project.slug}?tab=work&view=phases`,
               at: null,
               by: null,
               agent: null,
@@ -104,6 +115,7 @@ export function plannedCards(
               step: null,
               waiting: null,
               online: false,
+              measuring: false,
               effect: null,
               plan: spec,
             },

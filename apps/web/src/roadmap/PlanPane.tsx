@@ -15,7 +15,7 @@ import {
 
 const PLAN_PATH = '.pono/plan.yaml';
 
-/** The roadmap in its five views (spec 016), as a tab of the project (spec 038b). */
+/** The roadmap in its four views (spec 016), inside « Work » (071). */
 export function PlanPane({
   slug,
   read,
@@ -32,15 +32,13 @@ export function PlanPane({
     return <p className="rm-empty">{m.roadmap_unreadable()}</p>;
   if (read.text === null) return <p className="rm-empty">{m.roadmap_no_plan()}</p>;
   const map = read.roadmap;
-  // The plan's board is the project's (spec 053).
-  const shown = asView(asked);
-  const view = map ? (shown === 'board' ? 'phases' : shown) : 'text';
+  const view = map ? asView(asked) : 'text';
   return (
     <>
       <div className="rm-bar">
         <ViewTabs view={view} onChange={onView} />
         {map ? <StatusLine map={map} /> : null}
-        <p className="rm-src">
+        <p className="rm-src tech">
           {m.roadmap_source({ path: PLAN_PATH, ref: read.ref ?? 'staging' })}
         </p>
       </div>
