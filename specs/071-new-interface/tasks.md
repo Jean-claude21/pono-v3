@@ -9,4 +9,4 @@
 - [x] Blocs repliables
 - [x] Textes français et anglais, liens internes, captures
 - [x] Suite complète
-- [ ] CI, déploiement de test puis production
+- [x] CI, déploiement de test puis production
