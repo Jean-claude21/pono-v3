@@ -45,7 +45,7 @@ describe('what a capture never shows (038c)', () => {
             <script>o.textContent='wide:'+innerWidth+(navigator.maxTouchPoints?' touch':'')</script>`);
         if (url.pathname === '/crash')
           return void response.end(`<title>t</title><p id="o">Form</p><script>
-            console.error('The form crashed', 'at /contact');o.textContent='A problem';Nope.start()</script>`);
+            console.error('%o\\n\\n%s', new TypeError('The form crashed'), 'in Contact');o.textContent='A problem';Nope.start()</script>`);
         if (url.pathname === '/kept')
           return void response.end(`<title>t</title><button onclick="localStorage.n=1;o.textContent='kept'">Keep</button>
             <p id="o"></p><script>o.textContent=localStorage.n?'kept':'nothing kept'</script>`);
@@ -127,7 +127,7 @@ describe('what a capture never shows (038c)', () => {
         const { failed } = await camera.journey([{ goto: `${base}/crash` }, { see: 'Form' }], {
           max: 2,
         });
-        expect(failed!.reason).toContain('« The form crashed at /contact »');
+        expect(failed!.reason).toContain('« TypeError: The form crashed in Contact »');
         expect(failed!.reason).toContain('« Nope is not defined »');
       } finally {
         await camera.close();
