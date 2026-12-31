@@ -125,7 +125,7 @@ critères réussis).
 | 031 data-protection    | sauvegardes, conservation du journal, export et suppression d'un compte        | ✅   |
 | 032 billing            | offres, paiement, accès à Pono                                                 | ⏸    |
 | 033 migrate-v2         | script unique de migration des données de la v2, essayé à blanc                | ✅   |
-| 034 switchover         | bascule de pono.kete.digital sur l'OK de l'auteur, puis arrêt de la v2         | 🔨   |
+| 034 switchover         | bascule de pono.kete.digital sur l'OK de l'auteur, puis arrêt de la v2         | ✅   |
 
 Fin de P2 (J3) : la v3 en production, la v2 arrêtée.
 
@@ -179,32 +179,33 @@ Fin de P4 (J5) : une boucle écrite par la personne produit une spec utile.
 Validée dans son principe le 24 décembre 2026 : une seule usine, trois niveaux de contrôle, une boucle réglable, des
 outils rangés par rôle. Schéma : `pono-strategie/v3/usine-pono.html`. Les écrans attendent la maquette.
 
-| Spec                  | Contenu                                                                                                 | État |
-| --------------------- | ------------------------------------------------------------------------------------------------------- | ---- |
-| 045 tool-roles        | un outil remplit plusieurs rôles ; un seul déroulement ; choix par le chat                              | ✅   |
-| 046 tool-stacks       | « Ma pile » : ses outils par défaut, repris par chaque projet (écran : maquette)                        | ✅   |
-| 047 app-payments      | le paiement de l'application comme un rôle : Moneroo et Stripe                                          | ✅   |
-| 048 any-mcp           | brancher n'importe quel MCP : lire, écrire, supprimer ; par projet                                      | ✅   |
-| 048b mcp-sign-in      | les serveurs MCP qui n'acceptent qu'une page de connexion (OAuth)                                       | ✅   |
-| 049 wake-ups          | sonnette générique, issues et remarques de PR, un seul tri                                              | ✅   |
-| 050 engineering-steps | étapes de contrôle en données : coupée, avertit, bloque ; tests réglables                               | ✅   |
-| 051 load-check        | montée en charge sur la version de test, à la demande                                                   | ✅   |
-| 052 second-reviewer   | relecture du code et de l'architecture par une autre session                                            | ✅   |
-| 053 boards            | tableau de tous les projets et de chaque projet, panneau, date de départ                                | ✅   |
-| 054 improve-tab       | onglet « Améliorer » : buts, boucles, chiffres ; Vue d'ensemble en cinq étapes                          | ✅   |
-| 055 skill-files       | un skill à plusieurs fichiers : arborescence, rendu, modifier, images                                   | ✅   |
-| 057 auto-test         | « Met en test sans demander » : quand tous les contrôles sont bons, avant la 056                        | ✅   |
-| 056 factory-screen    | l'usine dessinée et réglable, quand ses moteurs (049 à 052) existent                                    | ✅   |
-| 058 chat-cards        | dans le chat : tous les projets, la demande de l'agent, le but                                          | ✅   |
-| 059 online-staging    | la version de test en ligne : une image, une base à part, porte fermée                                  | ✅   |
-| 060 true-checks       | le vérificateur clique juste, la carte dit ce qui s’est passé                                           | ✅   |
-| 061 framing-levels    | à quoi sert la version 1 : essai, lancement ou produit complet                                          | ✅   |
-| 062 online-trial      | le parcours complet en ligne avec un vrai agent, et ce qu'il a fait corriger                            | ✅   |
-| 063 claude-sign-in    | se connecter avec Claude dans le projet, sans jeton à copier                                            | ✅   |
-| 064 opencode          | commencer sans abonnement : un agent inclus, dans la limite d’un essai                                  | ✅   |
-| 065 journeys-kept     | un parcours illisible n'efface plus les autres ; usage au clavier montré                                | ✅   |
-| 066 landing           | la page publique, dans les deux langues, avec un contrôle réel comme preuve                             | ✅   |
-| 067 production-trial  | ce que le premier projet en production a montré : critères lisibles au téléphone, consigne des parcours | 🔨   |
+| Spec                     | Contenu                                                                                                 | État |
+| ------------------------ | ------------------------------------------------------------------------------------------------------- | ---- |
+| 045 tool-roles           | un outil remplit plusieurs rôles ; un seul déroulement ; choix par le chat                              | ✅   |
+| 046 tool-stacks          | « Ma pile » : ses outils par défaut, repris par chaque projet (écran : maquette)                        | ✅   |
+| 047 app-payments         | le paiement de l'application comme un rôle : Moneroo et Stripe                                          | ✅   |
+| 048 any-mcp              | brancher n'importe quel MCP : lire, écrire, supprimer ; par projet                                      | ✅   |
+| 048b mcp-sign-in         | les serveurs MCP qui n'acceptent qu'une page de connexion (OAuth)                                       | ✅   |
+| 049 wake-ups             | sonnette générique, issues et remarques de PR, un seul tri                                              | ✅   |
+| 050 engineering-steps    | étapes de contrôle en données : coupée, avertit, bloque ; tests réglables                               | ✅   |
+| 051 load-check           | montée en charge sur la version de test, à la demande                                                   | ✅   |
+| 052 second-reviewer      | relecture du code et de l'architecture par une autre session                                            | ✅   |
+| 053 boards               | tableau de tous les projets et de chaque projet, panneau, date de départ                                | ✅   |
+| 054 improve-tab          | onglet « Améliorer » : buts, boucles, chiffres ; Vue d'ensemble en cinq étapes                          | ✅   |
+| 055 skill-files          | un skill à plusieurs fichiers : arborescence, rendu, modifier, images                                   | ✅   |
+| 057 auto-test            | « Met en test sans demander » : quand tous les contrôles sont bons, avant la 056                        | ✅   |
+| 056 factory-screen       | l'usine dessinée et réglable, quand ses moteurs (049 à 052) existent                                    | ✅   |
+| 058 chat-cards           | dans le chat : tous les projets, la demande de l'agent, le but                                          | ✅   |
+| 059 online-staging       | la version de test en ligne : une image, une base à part, porte fermée                                  | ✅   |
+| 060 true-checks          | le vérificateur clique juste, la carte dit ce qui s’est passé                                           | ✅   |
+| 061 framing-levels       | à quoi sert la version 1 : essai, lancement ou produit complet                                          | ✅   |
+| 062 online-trial         | le parcours complet en ligne avec un vrai agent, et ce qu'il a fait corriger                            | ✅   |
+| 063 claude-sign-in       | se connecter avec Claude dans le projet, sans jeton à copier                                            | ✅   |
+| 064 opencode             | commencer sans abonnement : un agent inclus, dans la limite d’un essai                                  | ✅   |
+| 065 journeys-kept        | un parcours illisible n'efface plus les autres ; usage au clavier montré                                | ✅   |
+| 066 landing              | la page publique, dans les deux langues, avec un contrôle réel comme preuve                             | ✅   |
+| 067 production-trial     | ce que le premier projet en production a montré : critères lisibles au téléphone, consigne des parcours | ✅   |
+| 068 image-library-update | la bibliothèque d'images sans alerte grave                                                              | 🔨   |
 
 Fin de P5 : une usine partie d'un modèle, réglée par la personne, fait progresser une vraie application vers son but.
 
