@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CodingAgent } from '@pono/contracts';
+import { fetchesOutside } from './commands.ts';
 
 /** The sandbox as the person sees it. `none`: not created yet (it comes with the first work). */
 export const SANDBOX_STATES = [
@@ -124,120 +125,13 @@ export function workDir(home: string, slug: string): string {
   return `${home}/work/${slug}`;
 }
 
+/** A file edit writes text and runs nothing: only commands are read for downloads. */
+const isEdit = (toolCall: unknown) => (toolCall as { kind?: unknown } | null)?.kind === 'edit';
+
 /**
  * The written rule (P1.4): edits and commands are allowed, except a short deny list. The tool call
  * is read as text, so a refused command is caught wherever it hides (title, command, arguments).
  */
-const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '0.0.0.0']);
-
-/** Every text of a tool call, as written (not its JSON form, where a `\\n` typed in a command looks like a new line). */
-function textsOf(value: unknown): string[] {
-  if (typeof value === 'string') return [value];
-  if (Array.isArray(value)) return value.flatMap(textsOf);
-  if (value && typeof value === 'object') return Object.values(value).flatMap(textsOf);
-  return [];
-}
-
-/**
- * A command's shell text without the bodies of here-documents (what is written into a file is not
- * run; E8: a server written with `cat > server.js <<'E'` held `http://x`) and with its continued
- * lines joined.
- */
-function shellText(text: string): string {
-  return text
-    .replace(/<<-?\s*(['"]?)(\w+)\1([^\n]*)\n[\s\S]*?\n\s*\2[ \t]*(?=\n|$)/g, '<<$2$3')
-    .replace(/\\\n/g, ' ');
-}
-
-/** Options of curl and wget whose next word is a value (a file, a header, data), not an address. */
-const VALUE_OPTIONS = new Set([
-  '-o',
-  '--output',
-  '-O',
-  '--output-document',
-  '-w',
-  '--write-out',
-  '-d',
-  '--data',
-  '--data-raw',
-  '--data-binary',
-  '-H',
-  '--header',
-  '-A',
-  '--user-agent',
-  '-e',
-  '--referer',
-  '-u',
-  '--user',
-  '-b',
-  '--cookie',
-  '-c',
-  '--cookie-jar',
-  '-F',
-  '--form',
-  '-X',
-  '--request',
-  '-T',
-  '--upload-file',
-  '-m',
-  '--max-time',
-  '--connect-timeout',
-  '-P',
-  '--directory-prefix',
-  '-a',
-  '--append-output',
-]);
-/** Words that name a file, not a host (`out.html`, `style.css`). */
-const FILE_ENDING =
-  /\.(html?|css|m?js|json|svg|png|jpe?g|webp|gif|txt|log|xml|md|ya?ml|sh|tar|gz|zip)$/i;
-
-/** The hosts a download command names: `http(s)://host`, or a bare `host[:port][/path]`. */
-function hostsOf(part: string): string[] {
-  // Words as the shell reads them: a quoted value with spaces stays one word.
-  const words = (part.match(/"[^"]*"|'[^']*'|\S+/g) ?? []).map((w) =>
-    w.replace(/^["']|["']$/g, ''),
-  );
-  const hosts: string[] = [];
-  for (let i = 0; i < words.length; i++) {
-    const word = words[i]!;
-    if (VALUE_OPTIONS.has(word)) {
-      i++;
-      continue;
-    }
-    if (word.startsWith('-')) continue;
-    const url = /^https?:\/\/([^\s"'\\/:?#]+)/i.exec(word);
-    if (url) {
-      hosts.push(url[1]!.toLowerCase());
-      continue;
-    }
-    const bare = /^([a-z0-9-]+(?:\.[a-z0-9-]+)*)(?::\d+)?(?:[/?$].*)?$/i.exec(word);
-    if (!bare) continue;
-    const host = bare[1]!.toLowerCase();
-    if (LOCAL_HOSTS.has(host)) hosts.push(host);
-    else if (host.includes('.') && !FILE_ENDING.test(host)) hosts.push(host);
-  }
-  return hosts;
-}
-
-/**
- * A download command reaches outside unless every address it names is this machine. Each command
- * (split on new lines, `;`, `&&`, `||`, `|`) is read alone, so an address elsewhere in the text does
- * not count. A command that names no address it can read counts as outside: strict on purpose.
- */
-function fetchesOutside(toolCall: unknown): boolean {
-  return textsOf(toolCall)
-    .flatMap((text) => shellText(text).split(/\n|;|&&|\|\||\|/))
-    .map((part) => /\b(curl|wget)\b(.*)$/s.exec(part)?.[2])
-    .filter((args): args is string => args !== undefined)
-    .some((args) => {
-      const hosts = hostsOf(args);
-      return hosts.length === 0 || hosts.some((host) => !LOCAL_HOSTS.has(host));
-    });
-}
-
-/** A file edit writes text and runs nothing: only commands are read for downloads. */
-const isEdit = (toolCall: unknown) => (toolCall as { kind?: unknown } | null)?.kind === 'edit';
-
 export const DENY: readonly { id: string; test: (text: string, toolCall: unknown) => boolean }[] = [
   { id: 'git_push', test: (text) => /\bgit\b[^"\n]*\bpush\b/.test(text) },
   {

@@ -202,7 +202,8 @@ function fakeBridge() {
   const state = {
     hang: false,
     healthy: true,
-    cancelOnReject: false,
+    /** How the agent ends its turn on a refused command, when it does. */
+    cancelOnReject: null as 'cancelled' | 'end_turn' | null,
     mcp: false,
     version: BRIDGE_VERSION,
     silent: false,
@@ -342,7 +343,7 @@ function fakeBridge() {
       });
     } else if (msg.id === 900 && !msg.method) {
       const rejected = JSON.stringify(msg.result).includes('"no"');
-      if (state.cancelOnReject && rejected) return finishPrompt('cancelled');
+      if (state.cancelOnReject && rejected) return finishPrompt(state.cancelOnReject);
       if (state.hang) return;
       update({
         sessionUpdate: 'agent_message_chunk',
@@ -845,20 +846,27 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
     await reaches(ben.cookie, ben.work.id, 'stopped');
   });
 
-  it('goes on when an agent ends its turn on a refused command, never after the person stops it (C9)', async () => {
-    agents.state.cancelOnReject = true;
-    agents.resetPrompts();
-    const lou = await started('lou', false);
-    await reaches(lou.cookie, lou.work.id, 'done');
-    const { work, items } = await workState(lou.cookie, lou.work.id);
-    expect(work.summary).toBe('Done without pushing.');
-    const told = agents.received.filter((m) => m.msg?.method === 'session/prompt').at(-1)!;
-    expect(JSON.stringify(told.msg!.params)).toContain(
-      "Pono's rule refused this command (git_push): git push origin main",
-    );
-    expect(items.filter((i) => i.item.kind === 'policy')).toHaveLength(1);
-    agents.state.cancelOnReject = false;
-  });
+  // Codex cancels its turn; OpenCode says that it is done, with nothing finished (076).
+  it.each([
+    ['cancelled', 'lou'],
+    ['end_turn', 'mia'],
+  ] as const)(
+    'goes on when an agent ends its turn on a refused command (%s, C9)',
+    async (how, who) => {
+      agents.state.cancelOnReject = how;
+      agents.resetPrompts();
+      const lou = await started(who, false);
+      await reaches(lou.cookie, lou.work.id, 'done');
+      const { work, items } = await workState(lou.cookie, lou.work.id);
+      expect(work.summary).toBe('Done without pushing.');
+      const told = agents.received.filter((m) => m.msg?.method === 'session/prompt').at(-1)!;
+      expect(JSON.stringify(told.msg!.params)).toContain(
+        "Pono's rule refused this command (git_push): git push origin main",
+      );
+      expect(items.filter((i) => i.item.kind === 'policy')).toHaveLength(1);
+      agents.state.cancelOnReject = null;
+    },
+  );
 
   it('resumes after Pono restarts, and says why a work was cut (C4)', async () => {
     // Pono restarts while the agent finishes: reattached from the last kept line.

@@ -62,6 +62,12 @@ serve({
       const found = await file(new URL(request.url).pathname);
       if (found) return seal(found);
     }
-    return seal(await app.fetch(request));
+    try {
+      return seal(await app.fetch(request));
+    } catch (error) {
+      // One request that fails is one answer that fails: it never stops the console (076).
+      console.error('request failed', error?.message ?? error);
+      return new globalThis.Response('Pono does not answer right now.', { status: 502 });
+    }
   },
 });

@@ -95,12 +95,14 @@ export function FeedLine({
     );
   if (line.kind === 'thought')
     return (
-      <li className="wf-thought">
+      // The agent's own notes, in its own language: for who chose Technique (076).
+      <li className="wf-thought tech">
         {time}
         <i aria-hidden="true" />
-        <p>
-          <b>{m.work_thought()}</b> {line.text}
-        </p>
+        <div>
+          <b>{m.work_thought()}</b>
+          <Markdown text={line.text} />
+        </div>
       </li>
     );
   if (line.kind === 'tool')

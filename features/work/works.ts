@@ -258,6 +258,8 @@ class Session {
   refusal: ModelRefusal | null = null;
   /** The rule's last refusal, until the agent's turn ends. */
   ruleRefused: { title: string; rule: string } | null = null;
+  /** The agent went on by itself after that refusal. */
+  private wentOn = false;
   /** The person asked to stop: a cancelled turn is not picked up again. */
   personStopped = false;
   continuations = 0;
@@ -406,6 +408,8 @@ class Session {
     if (!this.guard.accept(entry.seq)) return; // replay ignored
     if (!this.wentSilent) this.watch();
     const item = feedItem(entry);
+    if (item?.kind === 'message' || (item?.kind === 'tool' && item.status === 'pending'))
+      this.wentOn = true;
     if (item?.kind === 'message' || item?.kind === 'thought') {
       if (this.words && (this.words.kind !== item.kind || this.words.text.length >= WORDS_MAX))
         await this.keepWords();
@@ -466,7 +470,10 @@ class Session {
         const title = String(
           (msg.params?.toolCall as { title?: string } | undefined)?.title ?? '',
         ).slice(0, 300);
-        if (decision.decision === 'refused') this.ruleRefused = { title, rule: decision.rule };
+        if (decision.decision === 'refused') {
+          this.ruleRefused = { title, rule: decision.rule };
+          this.wentOn = false;
+        }
         await this.keep(entry.seq, {
           kind: 'policy',
           title,
@@ -538,9 +545,12 @@ class Session {
     const silent = this.wentSilent;
     this.wentSilent = false;
     // Some agents end their turn when a command is refused (Codex offers only « no, and tell me
-    // what to do differently »): Pono tells it and the work goes on, at most three times.
+    // what to do differently »): Pono tells it and the work goes on, at most three times. Others say
+    // that they are done, right after the refusal and with nothing finished (OpenCode, 076).
+    const cutShort =
+      stopReason === 'cancelled' || (stopReason === 'end_turn' && !!refused && !this.wentOn);
     if (
-      stopReason === 'cancelled' &&
+      cutShort &&
       (refused || silent) &&
       !this.personStopped &&
       !this.refusal &&
