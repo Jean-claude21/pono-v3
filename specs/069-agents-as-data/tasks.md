@@ -5,4 +5,4 @@
 - [x] Règle de CI contre un nom d'agent dans le moteur
 - [x] Tests : un agent ajouté par sa seule fiche
 - [x] Suite complète
-- [ ] CI, déploiement de test puis production
+- [x] CI, déploiement de test puis production

@@ -146,7 +146,7 @@ export const SandboxResponse = z.object({
   /** Host names the agent can reach; everything else is blocked. */
   network: z.array(z.string()),
   /** What each host of the list is for (spec 009 fix): the relay, a package registry, a branch database. */
-  roles: z.record(z.string(), z.enum(['relay', 'registry', 'database', 'agent'])),
+  roles: z.record(z.string(), z.enum(['relay', 'registry', 'database', 'agent', 'included'])),
   idleMinutes: z.number().int(),
 });
 export type SandboxResponse = z.infer<typeof SandboxResponse>;

@@ -1746,3 +1746,4 @@ Trouvé en construisant la même application.
 4. La console répond même quand l'API se tait : une erreur 502 lisible, jamais un arrêt.
 5. Une capture absente est redemandée une seule fois.
 6. Quand un parcours casse, l'agent renvoyé reçoit l'étape et l'erreur dite par le navigateur : une page peut répondre 200 et casser dès que ses scripts s'exécutent.
+7. Quand l'essai offert se termine en plein travail, l'agent que la personne a relié continue, sans demander : passer de l'essai à son propre agent n'est pas un remplacement.

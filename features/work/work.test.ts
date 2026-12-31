@@ -207,6 +207,7 @@ function fakeBridge() {
     mcp: false,
     version: BRIDGE_VERSION,
     silent: false,
+    signedOut: false,
   };
   let prompts = 0;
   const emit = (entry: Omit<BridgeEntry, 'seq' | 'at'>) => {
@@ -303,6 +304,15 @@ function fakeBridge() {
         },
       });
       finishPrompt('end_turn');
+    } else if (msg.method === 'session/prompt' && state.signedOut) {
+      // The protocol's « sign-in required ».
+      promptId = msg.id ?? null;
+      out({
+        jsonrpc: '2.0',
+        id: msg.id,
+        error: { code: -32000, message: 'Authentication required' },
+      });
+      promptId = null;
     } else if (msg.method === 'session/prompt' && prompts > 0 && state.cancelOnReject) {
       // Told by Pono after a refusal: finishes without the command.
       promptId = msg.id ?? null;
@@ -975,6 +985,21 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
     expect((await call(second)).status).toBe(401);
     await reaches(ida.cookie, ida.work.id, 'failed');
     expect((await workState(ida.cookie, ida.work.id)).work.failure).toBe('agent_token_rejected');
+  });
+
+  it('says that the sign-in is refused when the agent itself says it (076)', async () => {
+    const who = await person('ines');
+    await connectAgent(db, vault, who.account, 'claude', REAL);
+    agents.state.signedOut = true;
+    try {
+      const res = await launch(who.cookie, { prompt: 'Add a README', agent: 'claude' });
+      expect(res.status).toBe(202);
+      const work = (await res.json()) as WorkAnswer;
+      await reaches(who.cookie, work.id, 'failed');
+      expect((await workState(who.cookie, work.id)).work.failure).toBe('agent_token_rejected');
+    } finally {
+      agents.state.signedOut = false;
+    }
   });
 
   it('keeps each account to its own works (C6)', async () => {

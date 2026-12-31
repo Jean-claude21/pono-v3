@@ -1311,7 +1311,10 @@ const allowedAgents = (
   agent: AgentLimit['agent'],
 ): AgentLimit[] =>
   // The included agent's trial never takes over from the person's own agent (spec 064).
-  limits.filter((l) => l.agent === agent || (rules.fallback && !isIncluded(l.agent)));
+  // Leaving the trial for the person's own agent needs no word for a backup: it is theirs (076).
+  limits.filter(
+    (l) => l.agent === agent || ((rules.fallback || isIncluded(agent)) && !isIncluded(l.agent)),
+  );
 
 /**
  * When a stopped spec may go on, from `at`: at once for one the person launched or decided on; in a
@@ -1603,7 +1606,12 @@ export async function workEnded(
   const ended = (await deps.work.works(row.id)).find((w) => w.id === work.id);
   const delivery = ended?.delivery;
   const cut = ended?.failure && CUT.includes(ended.failure) ? ended.failure : null;
-  if (row.state === 'in_progress' && ended?.state === 'waiting_quota') {
+  // The free trial ended before the work did: the person's own agent goes on, if one is linked (076).
+  const trialOver =
+    cut === 'trial_spent' &&
+    row.ask === null &&
+    (await deps.work.agents(row.account_id)).some((agent) => !isIncluded(agent));
+  if (row.state === 'in_progress' && (ended?.state === 'waiting_quota' || (ended && trialOver))) {
     // Cut by the usage limit: what it had done is kept, never shown as finished (spec 037).
     if (delivery?.state === 'pushed' && delivery.prNumber) {
       await setState(deps.db, row.id, {
@@ -1671,6 +1679,7 @@ export async function workEnded(
     after?.state === 'in_progress' &&
     after.ask === null &&
     ended &&
+    !trialOver &&
     !['starting', 'running', 'waiting_quota'].includes(ended.state)
   ) {
     await waiting(deps, after);

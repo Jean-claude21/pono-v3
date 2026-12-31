@@ -441,7 +441,7 @@ class Session {
       method?: string;
       params?: { toolCall?: unknown; options?: { optionId: string; kind: string }[] };
       result?: unknown;
-      error?: { message?: string };
+      error?: { code?: number; message?: string };
     };
     if (msg.id !== undefined && !msg.method) {
       const waiting = this.pending.get(Number(msg.id));
@@ -455,7 +455,9 @@ class Session {
         if (msg.error)
           this.refusal ??= this.runtime.included?.isSpent(msg.error)
             ? { kind: 'trial' }
-            : (this.runtime.signIn?.readRefusal(msg.error) ?? null);
+            : (this.runtime.signIn?.readRefusal(msg.error) ??
+              // The protocol's own « sign-in required », whatever the agent (076).
+              (msg.error.code === AUTH_REQUIRED ? { kind: 'token' } : null));
         await this.promptEnded(msg.error ? null : (msg.result as { stopReason?: string }));
       }
       return;
@@ -636,7 +638,8 @@ class Session {
         this.work.id,
         summary,
         (work) => this.emit({ work }),
-        state === 'waiting_quota',
+        // Cut in the middle by a limit or the end of the trial: its files are saved for who goes on.
+        state === 'waiting_quota' || detail.failure === 'trial_spent',
       ).catch((error) => this.deps.onFailure?.('delivery_failed', error));
     }
     // Before the next session of the spec opens it again (spec 064).
@@ -760,6 +763,9 @@ class Session {
 
 const active = new Map<string, Session>();
 /** States after which the agent's commits are taken back (a failed work keeps them in the sandbox). */
+/** ACP's error for an agent that has no valid sign-in. */
+const AUTH_REQUIRED = -32000;
+
 const DELIVERED_STATES: readonly WorkState[] = ['done', 'stopped', 'waiting_quota'];
 
 /** The project's repository and staging database, as 005 created them. */
