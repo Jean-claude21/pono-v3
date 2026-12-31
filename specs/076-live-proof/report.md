@@ -22,6 +22,7 @@ Essai en cours. Chaque défaut trouvé est corrigé dans Pono, jamais dans l'app
 | Une page cassée dans le navigateur était renvoyée à l'agent sans l'erreur : « la page affichée signale un problème »                                | L'agent reçoit l'étape où le parcours casse et ce que le navigateur a dit ; la personne n'en voit rien                 |
 | Pendant que l'agent repartait sur une demande, la page disait « le dernier travail n'a rien poussé »                                                | Rien n'est demandé tant qu'il démarre                                                                                  |
 | Un travail dont la capture manque n'avait aucune image                                                                                              | Celle de la vérification est montrée                                                                                   |
+| L'essai offert s'est terminé en plein travail et la spec est restée arrêtée, alors qu'un agent de la personne était relié                           | L'agent relié continue sur la même branche ; les fichiers en cours sont gardés                                         |
 
 ## Gestes de la personne pendant l'essai
 
