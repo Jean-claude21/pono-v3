@@ -71,6 +71,7 @@ import {
   type Work,
   type WorkDeps,
 } from '@pono/work';
+import { ideaText, mockupText } from './objective.ts';
 import { hasNoPhase, methodsText, methodText, planProject, UNFRAMED } from './framing.ts';
 import { AppError, type Database } from '@pono/platform';
 import { effectiveMethod, listMethods, readMethod, saveMethod, specGaps } from '@pono/methods';
@@ -789,6 +790,8 @@ export async function callTool(
         };
       }
       case 'frame_project': {
+        if (typeof args.idea === 'string' && args.idea.trim() && args.method === undefined)
+          return text(ideaText(args.idea));
         const methods = await listMethods(deps.db, person.id);
         const known = methods.find((m) => m.method.id === args.method);
         if (!known) return text(methodsText(methods));
@@ -839,6 +842,7 @@ export async function callTool(
                 ...(args.level !== undefined ? { level: args.level } : {}),
                 ...(args.brief !== undefined ? { brief: args.brief } : {}),
                 ...(args.phases !== undefined ? { phases: args.phases } : {}),
+                ...(args.objective !== undefined ? { objective: args.objective } : {}),
                 ...(args.starter !== undefined ? { starter: args.starter } : {}),
                 ...databaseSaid(args.database),
               });
@@ -878,9 +882,12 @@ export async function callTool(
             phases.length
               ? `Plan: phase 1 of ${phases.length}, « ${phases[0]!.title} »; first specs: ${phases[0]!.specs.join('; ') || 'none yet'}.`
               : 'Plan: no phase yet.',
-            phases.length
-              ? "Next: write the first spec of phase 1 (title, criteria, tasks) and show it with propose_spec; it starts on the person's « yes »."
-              : UNFRAMED,
+            ...mockupText(project),
+            project.frame?.objective
+              ? ''
+              : phases.length
+                ? "Next: write the first spec of phase 1 (title, criteria, tasks) and show it with propose_spec; it starts on the person's « yes »."
+                : UNFRAMED,
           ].join('\n'),
         );
       }

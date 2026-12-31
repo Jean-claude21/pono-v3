@@ -10,6 +10,7 @@ import { AppError, type Database } from '@pono/platform';
 import {
   createProject,
   deleteProject,
+  aimOf,
   findProject,
   importableRepositories,
   importProject,
@@ -56,6 +57,8 @@ export function projectsRoutes({ db, deps, publicUrl }: ProjectsRoutesOptions): 
     const done = await resources(db, accountId, project.id);
     return {
       project: summary(project),
+      objective: project.frame?.objective ?? null,
+      aim: aimOf(project),
       steps: stepsOf(project.origin).map((step) => {
         const row = done.find((r) => r.step === step);
         return {

@@ -5,7 +5,10 @@ import { Fold } from '@/shell/Fold.tsx';
 import { STEP_LABEL } from '@/projects/labels.ts';
 
 /** The steps Pono went through to create the project, and the one that failed (spec 005). */
-export function StepsCard({ project, steps }: Readonly<ProjectSheetResponse>) {
+export function StepsCard({
+  project,
+  steps,
+}: Readonly<Pick<ProjectSheetResponse, 'project' | 'steps'>>) {
   return (
     <section className="box" aria-labelledby="steps">
       <header className="box-h">

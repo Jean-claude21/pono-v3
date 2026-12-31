@@ -118,7 +118,7 @@ export const Route = createFileRoute('/projects/$slug')({
 
 function ProjectSheet() {
   const { viewer } = Route.useRouteContext();
-  const { project, steps, sandbox, works, specs } = Route.useLoaderData();
+  const { project, objective, aim, steps, sandbox, works, specs } = Route.useLoaderData();
   const at = usePageSearch(Route.useSearch());
   const router = useRouter();
   const ready = project.state === 'ready';
@@ -224,6 +224,8 @@ function ProjectSheet() {
         {specs ? (
           <GoalPane
             project={project}
+            told={Boolean(objective)}
+            aim={aim}
             list={specs}
             read={read}
             draft={draft}

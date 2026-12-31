@@ -209,6 +209,7 @@ outils rangés par rôle. Schéma : `pono-strategie/v3/usine-pono.html`. Les éc
 | 069 agents-as-data       | les agents déclarés en données ; aucun nom d'agent dans le moteur                                       | 🔨   |
 | 070 quality-loop         | l'agent corrige seul tant qu'il progresse, et Pono dit pourquoi il s'arrête                             | 🔨   |
 | 071 new-interface        | cinq onglets, le but en tête, le travail en quatre colonnes, Simple ou Technique                        | 🔨   |
+| 072 objective-sheets     | on raconte son projet, Pono en déduit le but, ce qui le compte, les outils et la maquette               | 🔨   |
 
 Fin de P5 : une usine partie d'un modèle, réglée par la personne, fait progresser une vraie application vers son but.
 

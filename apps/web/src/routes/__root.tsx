@@ -6,6 +6,7 @@ import shellCss from '@pono/design/pono-shell.css?url';
 import frameCss from '@pono/design/pono-frame.css?url';
 import blocksCss from '@pono/design/pono-blocks.css?url';
 import workCss from '@pono/design/pono-work.css?url';
+import startCss from '@pono/design/pono-start.css?url';
 import * as m from '@/paraglide/messages.js';
 import { getLocale } from '@/paraglide/runtime.js';
 import { Entry } from '@/shell/Entry.tsx';
@@ -40,6 +41,7 @@ export const Route = createRootRoute({
       { rel: 'stylesheet', href: frameCss },
       { rel: 'stylesheet', href: blocksCss },
       { rel: 'stylesheet', href: workCss },
+      { rel: 'stylesheet', href: startCss },
       { rel: 'icon', href: '/icon.svg', type: 'image/svg+xml' },
     ],
   }),

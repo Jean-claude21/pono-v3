@@ -1680,3 +1680,15 @@ demande. La maquette validée les dessine sur un seul écran.
 3. Noir et blanc, police Geist. Une couleur désigne un projet ou un état, et un état a toujours un mot. Cela remplace l'accent indigo et
    les rayons de D-010.
 4. Simple et Technique montrent les mêmes données. Technique ajoute les numéros, les branches et le code.
+
+## D-098 — L'objectif est une fiche, et la maquette vient d'abord (2026-12-31, spec 072)
+
+1. Une personne raconte ce qu'elle veut ; une fiche en déduit le but, les garde-fous, ce qu'il faut compter et les outils. Une fiche est un
+   fichier de données : en ajouter une ne touche pas au moteur.
+2. Pono reconnaît la fiche par les mots de la phrase, sans appeler de modèle. Il montre ce qu'il a compris, tout se corrige, et une phrase
+   non reconnue est dite.
+3. Trois questions au plus, chacune avec un conseil et « choisis pour moi ». Aucun outil n'est demandé avant d'être utile.
+4. La première spec d'un projet raconté est une maquette cliquable. Le logo, les couleurs et les photos se donnent juste avant, et restent
+   facultatifs.
+5. L'objectif vit dans le projet et dans son dépôt (`.pono/objective.yaml`). Un ancien projet, sans objectif, ne change pas.
+6. Un travail arrêté dit pourquoi (abonnement refusé, sandbox injoignable), au lieu de « rien n'a été poussé ».

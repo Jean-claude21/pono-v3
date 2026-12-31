@@ -1,4 +1,4 @@
-import { PROJECT_LEVELS, type ProjectLevel } from '@pono/contracts';
+import { PROJECT_LEVELS, ProjectObjective, type ProjectLevel } from '@pono/contracts';
 import { z } from 'zod';
 
 /** The steps of a creation, in order. A finished step is kept and never redone. */
@@ -61,12 +61,14 @@ const OwnDatabase = z.object({ tool: z.uuid(), place: z.string().max(200).nullis
 
 export const NewProject = z.object({
   name: z.string().trim().min(2).max(60),
-  idea: z.string().trim().max(500).default(''),
+  idea: z.string().trim().max(2000).default(''),
   /** The id of a base method or of one of the person's own (spec 015). */
   method: z.string().trim().max(40).optional(),
   /** What version 1 is for (spec 061). */
   level: z.enum(PROJECT_LEVELS).optional(),
   brief: ProjectBrief.optional(),
+  /** What the person wants to obtain, agreed in the conversation (spec 072). */
+  objective: ProjectObjective.optional(),
   phases: z.array(PhaseInput).max(12).optional(),
   /** What the repository starts from (spec 023): Pono's application starter, or nothing. */
   starter: z.enum(['app', 'none']).default('app'),
@@ -170,6 +172,8 @@ export interface ProjectFrame {
   method: { id: string; label: string; text: string } | null;
   brief: ProjectBrief;
   phases: PhaseInput[];
+  /** What the person wants to obtain (spec 072). */
+  objective?: ProjectObjective | null;
 }
 
 const LEVEL_NAME: Record<ProjectLevel, string> = {
@@ -306,6 +310,8 @@ export function agentsGuide(name: string): string {
     '',
     '- `brief.md`: what the application is for.',
     '- `.pono/plan.yaml`: the roadmap, phases in order, each with its specs.',
+    '- `.pono/objective.yaml`, when it is there: what the person wants to obtain, what must not get worse,',
+    '  and what the application counts. Build for it; never change it.',
     '- `DECISIONS.md`: choices already made. Follow them; change one only with a new entry.',
     '- `LEARNINGS.md`: lessons from earlier specs.',
     '',

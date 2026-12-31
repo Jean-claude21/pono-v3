@@ -1,4 +1,4 @@
-import type { StepLevel } from '@pono/contracts';
+import type { ProjectObjective, StepLevel } from '@pono/contracts';
 import {
   AppError,
   recordJournal,
@@ -7,7 +7,8 @@ import {
   type Scoped,
   type Vault,
 } from '@pono/platform';
-import { findMethod, levelOf } from '@pono/methods';
+import { findMethod, inFrench, levelOf } from '@pono/methods';
+import { MOCKUP_NAME, objectiveSheets, objectiveText, readObjective } from '@pono/objectives';
 import { starterFiles } from '@pono/starters';
 import {
   BRANCHES,
@@ -20,6 +21,8 @@ import {
   nextStep,
   slugFor,
   startingFiles,
+  type PhaseInput,
+  type ProjectBrief,
   type ProjectFrame,
   type ProjectOrigin,
   type ProjectStarter,
@@ -280,6 +283,52 @@ export async function importableRepositories(
   return all.filter((r) => !taken.has(r.fullName.toLowerCase()));
 }
 
+const MOCKUP_PHASE = {
+  fr: {
+    title: 'La maquette',
+    exit: 'La personne a touché les écrans et dit « oui ».',
+    specs: [MOCKUP_NAME.fr],
+  },
+  en: {
+    title: 'The mockup',
+    exit: 'The person touched the screens and said “yes”.',
+    specs: [MOCKUP_NAME.en],
+  },
+} as const satisfies Record<'fr' | 'en', PhaseInput>;
+
+/** The brief's sections, from what was agreed in the conversation (spec 072). */
+function briefOf(
+  objective: ProjectObjective,
+  { sheet, goal }: NonNullable<ReturnType<typeof readObjective>>,
+): ProjectBrief {
+  const { lang } = objective;
+  const at = sheet.questions.findIndex((q) => q.id === 'audience');
+  const audience = at < 0 ? undefined : objective.answers[at]?.answer;
+  return {
+    ...(audience ? { audience } : {}),
+    success: objective.goal ? goal.name[lang] : objective.wish || goal.name[lang],
+  };
+}
+
+/** The goal planned, as the person reads it; null for a project made without the conversation. */
+export function aimOf({ frame }: Pick<Project, 'frame'>): { fr: string; en: string } | null {
+  const objective = frame?.objective;
+  if (!objective) return null;
+  if (!objective.goal) return { fr: objective.wish, en: objective.wish };
+  return readObjective(objectiveSheets(), objective, objective.lang)?.goal.name ?? null;
+}
+
+/** `.pono/objective.yaml`, for a project told in the conversation. */
+const objectiveFile = ({ frame }: Pick<Project, 'frame'>) =>
+  frame?.objective
+    ? [
+        {
+          path: '.pono/objective.yaml',
+          content: objectiveText(objectiveSheets(), frame.objective, frame.objective.lang),
+        },
+      ]
+    : [];
+
 /**
  * The framing to keep (spec 015): a method brings its phases unless the person agreed others. Null
  * when nothing was framed: the project starts with a short brief and an empty plan, as before.
@@ -289,31 +338,41 @@ async function frameOf(
   accountId: string,
   input: NewProject,
 ): Promise<ProjectFrame | null> {
-  if (!input.method && !input.brief && !input.phases && !input.level) return null;
-  const known = input.method ? await findMethod(db, accountId, input.method) : null;
-  if (input.method && !known) throw new AppError('method_not_found', 404);
+  const { objective } = input;
+  if (!input.method && !input.brief && !input.phases && !input.level && !objective) return null;
+  const read = objective ? readObjective(objectiveSheets(), objective, objective.lang) : null;
+  if (objective && !read) throw new AppError('invalid_project', 400);
+  const asked = input.method ?? read?.sheet.method;
+  const known = asked ? await findMethod(db, accountId, asked) : null;
+  if (asked && !known) throw new AppError('method_not_found', 404);
   const method = known?.method;
   const plan = method ? levelOf(method, input.level ?? 'launch') : null;
+  // The base methods are written in English; a project told in French has its plan in French.
+  const say = objective?.lang === 'fr' ? inFrench : (text: string) => text;
   return {
     ...(input.level
       ? {
           level: {
             id: input.level,
-            for: plan?.for ?? null,
-            leavesOut: plan?.leavesOut ?? null,
+            for: plan?.for ? say(plan.for) : null,
+            leavesOut: plan?.leavesOut ? say(plan.leavesOut) : null,
           },
         }
       : {}),
     method: method ? { id: method.id, label: method.label, text: known.text } : null,
-    brief: input.brief ?? {},
-    phases:
-      input.phases ??
-      plan?.phases.map((p) => ({
-        title: p.title,
-        ...(p.exit ? { exit: p.exit } : {}),
-        specs: [...p.specs],
-      })) ??
-      [],
+    brief: { ...(objective && read ? briefOf(objective, read) : {}), ...input.brief },
+    phases: [
+      // Something to touch before any real code (spec 072).
+      ...(objective ? [MOCKUP_PHASE[objective.lang]] : []),
+      ...(input.phases ??
+        plan?.phases.map((p) => ({
+          title: say(p.title),
+          ...(p.exit ? { exit: say(p.exit) } : {}),
+          specs: p.specs.map(say),
+        })) ??
+        []),
+    ],
+    ...(objective ? { objective } : {}),
   };
 }
 
@@ -480,7 +539,7 @@ async function runStep(
       await deps.repositories.seed(
         token,
         await repository(),
-        withStarter(startingFiles(project), starter),
+        withStarter([...startingFiles(project), ...objectiveFile(project)], starter),
       );
       return {};
     }

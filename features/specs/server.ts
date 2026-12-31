@@ -34,6 +34,7 @@ type DeliveryView = NonNullable<SpecResponse['lastWork']>['delivery'];
 const workView = (work: SpecWork) => ({
   id: work.id,
   state: work.state,
+  failure: work.failure ?? null,
   resetsAt: work.resetsAt?.toISOString() ?? null,
   summary: work.summary,
   // The work feature keeps the exact shape the contract describes.

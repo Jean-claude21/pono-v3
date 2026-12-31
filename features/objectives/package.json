@@ -1,0 +1,22 @@
+{
+  "name": "@pono/objectives",
+  "private": true,
+  "type": "module",
+  "description": "Objective sheets as data: what a person wants to obtain, the figure that shows it, what must not get worse, what is counted and with which tool.",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@pono/accounts": "workspace:*",
+    "@pono/contracts": "workspace:*",
+    "@pono/platform": "workspace:*",
+    "hono": "^4.13.12",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@pono/methods": "workspace:*"
+  }
+}

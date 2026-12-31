@@ -30,6 +30,7 @@ import {
 import { loopsRoutes, openLoops, runLoops, type LoopsDeps } from '@pono/loops';
 import { figuresVariables, measuresRoutes, readMeasures, type MeasuresDeps } from '@pono/measures';
 import { effectiveMethod } from '@pono/methods';
+import { objectivesRoutes } from '@pono/objectives';
 import {
   correctionPrompt,
   findingsOf,
@@ -74,7 +75,7 @@ import {
   sharpCodec,
   workersAiGenerator,
 } from '@pono/adapter-images';
-import { imagesRoutes, type ImagesDeps } from '@pono/images';
+import { imagesRoutes, listPhotos, type ImagesDeps } from '@pono/images';
 import { autonomyRoutes, autonomyRules, plansCut, type AutonomyDeps } from '@pono/autonomy';
 import {
   releaseSecrets,
@@ -194,6 +195,7 @@ import {
   stepAnswered,
   verdictGiven,
   decideSpec,
+  listSpecs,
   proposeSpec,
   reviewGiven,
   workEnded,
@@ -1143,6 +1145,23 @@ const app = createApp(
           }),
           keysRoutes({ db, vault, publicUrl: config.PONO_PUBLIC_URL }),
           projectsRoutes({ db, deps: projects, publicUrl: config.PONO_PUBLIC_URL }),
+          objectivesRoutes({
+            db,
+            publicUrl: config.PONO_PUBLIC_URL,
+            ...(specs
+              ? {
+                  mockup: {
+                    project: (person, slug) => findProject(db, person.id, slug),
+                    asked: async (person, slug) =>
+                      (await listSpecs(specs, person, slug)).length > 0,
+                    photos: async (person, slug) =>
+                      images ? (await listPhotos(images, person, slug)).photos.length : 0,
+                    launch: (person, slug, spec) =>
+                      proposeSpec(specs, person, slug, { ...spec, launch: true }, 'console'),
+                  },
+                }
+              : {}),
+          }),
           workRoutes({ db, deps: work, publicUrl: config.PONO_PUBLIC_URL }),
           relayRoutes({ deps: work }),
           codeHostRoutes({ deps: work }),
