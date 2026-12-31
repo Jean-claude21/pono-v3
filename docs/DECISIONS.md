@@ -1653,3 +1653,10 @@ demande. La maquette validée les dessine sur un seul écran.
    les siennes.
 2. La v2 est arrêtée, pas supprimée. `specs/034-switchover/rollback.md` dit comment y revenir.
 3. Rien n'a été copié : ni les projets de la v2, ni ceux de la version de test. Un projet n'est suivi que par un seul Pono.
+
+## D-095 — Un agent est une fiche, pas du code (2026-12-31, spec 069)
+
+1. `packages/contracts/agents.ts` porte une fiche par agent : son nom, comment la personne le relie, s'il est inclus. Le moteur, le
+   connecteur et la console la lisent. Ajouter un agent demande sa fiche et son adaptateur, dans `packages/adapters/`.
+2. Le protocole reste le même pour tous : ACP, dans le sandbox du projet.
+3. La base vérifie la forme du nom, plus la liste. La CI refuse un nom d'agent écrit dans le moteur.

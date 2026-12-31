@@ -31,6 +31,8 @@ import {
 import {
   IMAGE_SOURCES,
   type CaptureSource,
+  INCLUDED_AGENT,
+  isIncluded,
   type CodingAgent,
   type CriterionVerdict,
   type ImageSource,
@@ -41,7 +43,6 @@ import { agentAccess, mayWork, signedInAgents, signInHosts } from './agent-acces
 import { openSandbox, previewSandbox, sandboxOf, type WorkDeps } from './application.ts';
 import { closeAllowance, includes, trialLeft } from './included.ts';
 import {
-  INCLUDED_AGENT,
   afterRefusal,
   afterSilence,
   agentEnvironment,
@@ -2724,8 +2725,8 @@ export async function ableAgent(
   const linked = await agentLimits(deps, accountId);
   const own = linked.find((l) => l.agent === agent);
   // The trial never takes over from the person's own agent (spec 064).
-  const others = linked.filter((l) => l.agent !== INCLUDED_AGENT);
-  const limits = own && own.agent !== INCLUDED_AGENT ? others : linked;
+  const others = linked.filter((l) => !isIncluded(l.agent));
+  const limits = own && !isIncluded(own.agent) ? others : linked;
   // No longer linked (a subscription that ended): one that is (spec 025).
   if (own ? !own.until : !limits.length) return agent;
   return limits.find((l) => l.until === null)?.agent ?? own?.agent ?? limits[0]!.agent;
@@ -2740,11 +2741,11 @@ export async function launchableAgents(
   accountId: string,
 ): Promise<CodingAgent[]> {
   const agents = await agentLimits(deps, accountId);
-  const own = agents.filter((a) => a.agent !== INCLUDED_AGENT);
+  const own = agents.filter((a) => !isIncluded(a.agent));
   return [
     ...own.filter((a) => !a.until),
     ...own.filter((a) => a.until),
-    ...agents.filter((a) => a.agent === INCLUDED_AGENT),
+    ...agents.filter((a) => isIncluded(a.agent)),
   ].map((a) => a.agent);
 }
 

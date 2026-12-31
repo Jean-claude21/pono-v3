@@ -1,4 +1,7 @@
 import { z } from 'zod';
+import { CodingAgent, LinkedAgent } from './agents.ts';
+
+export * from './agents.ts';
 
 /** `GET /health`: the process is up. Never touches the database. */
 export const HealthResponse = z.object({ status: z.literal('ok') });
@@ -48,10 +51,6 @@ export const AdminAccountsResponse = z.object({
 });
 export type AdminAccountsResponse = z.infer<typeof AdminAccountsResponse>;
 
-/** Every agent a work may run with; the last one is included with Pono, for a limited trial (064). */
-export const CodingAgent = z.enum(['claude', 'codex', 'opencode']);
-export type CodingAgent = z.infer<typeof CodingAgent>;
-
 /** `GET /v1/me/included`: what is left of the included agent's trial, in percent; never an amount. */
 export const IncludedResponse = z.object({
   available: z.boolean(),
@@ -63,7 +62,7 @@ export type IncludedResponse = z.infer<typeof IncludedResponse>;
 export const AgentsResponse = z.object({
   agents: z.array(
     z.object({
-      agent: z.enum(['claude', 'codex']),
+      agent: LinkedAgent,
       connectedAt: z.string().nullable(),
       quotas: z.array(
         z.object({

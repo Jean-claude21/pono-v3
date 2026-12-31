@@ -1,5 +1,6 @@
 // Composition root: reads the configuration, wires adapters to ports, starts the server.
 // It is the only file outside packages/adapters/ allowed to name a provider.
+import { CodingAgent } from '@pono/contracts';
 import { serve } from '@hono/node-server';
 import { accountsRoutes, providerAccessToken, type IdentityProvider } from '@pono/accounts';
 import { devIdentity } from '@pono/adapter-dev-identity';
@@ -1049,7 +1050,7 @@ const bench: BenchDeps | undefined =
             specs,
             person,
             slug,
-            { ...input, agent: config.PONO_BENCH_AGENT, launch: true },
+            { ...input, agent: CodingAgent.parse(config.PONO_BENCH_AGENT), launch: true },
             'console',
           ),
         abandonSpec: async (person, specId) =>

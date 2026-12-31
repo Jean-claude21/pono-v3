@@ -206,6 +206,7 @@ outils rangés par rôle. Schéma : `pono-strategie/v3/usine-pono.html`. Les éc
 | 066 landing              | la page publique, dans les deux langues, avec un contrôle réel comme preuve                             | ✅   |
 | 067 production-trial     | ce que le premier projet en production a montré : critères lisibles au téléphone, consigne des parcours | ✅   |
 | 068 image-library-update | la bibliothèque d'images sans alerte grave                                                              | 🔨   |
+| 069 agents-as-data       | les agents déclarés en données ; aucun nom d'agent dans le moteur                                       | 🔨   |
 
 Fin de P5 : une usine partie d'un modèle, réglée par la personne, fait progresser une vraie application vers son but.
 

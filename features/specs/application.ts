@@ -1,4 +1,11 @@
-import type { CodingAgent, CriterionVerdict, SpecStep, StepFinding } from '@pono/contracts';
+import {
+  FIRST_AGENT,
+  isIncluded,
+  type CodingAgent,
+  type CriterionVerdict,
+  type SpecStep,
+  type StepFinding,
+} from '@pono/contracts';
 import { findProject } from '@pono/projects';
 import { AppError, recordJournal, withAccount, withSystem, type Database } from '@pono/platform';
 import {
@@ -485,7 +492,7 @@ export async function proposeSpec(
     throw new AppError('autonomy_signal', 409);
   const agents = await agentsFor(deps, person.id, project.id);
   // A member never learns which agents the owner has: without any, the owner links one to say yes.
-  const agent = spec.agent ?? agents[0] ?? (source === 'member' ? 'claude' : undefined);
+  const agent = spec.agent ?? agents[0] ?? (source === 'member' ? FIRST_AGENT : undefined);
   if (!agent || (source !== 'member' && !agents.includes(agent)))
     throw new AppError('agent_not_connected', 409);
   const taken = await withSystem(deps.db, async (c) => {
@@ -1250,7 +1257,7 @@ const allowedAgents = (
   agent: AgentLimit['agent'],
 ): AgentLimit[] =>
   // The included agent's trial never takes over from the person's own agent (spec 064).
-  limits.filter((l) => l.agent === agent || (rules.fallback && l.agent !== 'opencode'));
+  limits.filter((l) => l.agent === agent || (rules.fallback && !isIncluded(l.agent)));
 
 /**
  * When a stopped spec may go on, from `at`: at once for one the person launched or decided on; in a

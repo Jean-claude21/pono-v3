@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkConnection, isAgent, sealContext } from './domain.ts';
+import { checkConnection, checkSecret, isAgent, sealContext } from './domain.ts';
 
 const CLAUDE = `sk-ant-oat01-${'a'.repeat(40)}`;
 const CODEX = JSON.stringify({
@@ -9,6 +9,31 @@ const CODEX = JSON.stringify({
 });
 
 describe('keys domain', () => {
+  it('checks what is pasted from the card alone, for an agent Pono does not know yet (069, C2)', () => {
+    const token = {
+      kind: 'token',
+      pattern: /^plan-[a-z]{4}$/,
+      refused: /^key-/,
+      problem: 'not_that',
+    } as const;
+    expect(checkSecret(token, ' plan-abcd ')).toEqual({ ok: true, value: 'plan-abcd' });
+    expect(checkSecret(token, 'key-abcd')).toEqual({ ok: false, problem: 'api_key_refused' });
+    expect(checkSecret(token, 'other')).toEqual({ ok: false, problem: 'not_that' });
+    const file = {
+      kind: 'file',
+      refusedField: 'auth.key',
+      required: ['auth.refresh'],
+      problem: 'not_the_file',
+    } as const;
+    expect(checkSecret(file, '{"auth":{"refresh":"r"}}').ok).toBe(true);
+    expect(checkSecret(file, '{"auth":{"refresh":"r","key":"k"}}')).toEqual({
+      ok: false,
+      problem: 'api_key_refused',
+    });
+    for (const wrong of ['{"auth":{}}', 'null', 'nothing'])
+      expect(checkSecret(file, wrong)).toEqual({ ok: false, problem: 'not_the_file' });
+  });
+
   it('accepts a Claude subscription token, trimmed (C2)', () => {
     expect(checkConnection('claude', `  ${CLAUDE}\n`)).toEqual({ ok: true, value: CLAUDE });
   });
