@@ -10,7 +10,7 @@ import type {
   WorkListResponse,
   WorkResponse,
 } from '@pono/contracts';
-import { agentStatuses, recordQuota } from '@pono/keys';
+import { agentStatuses, isUsable, recordQuota } from '@pono/keys';
 import { requireSession, sameOrigin, type AccountEnv } from '@pono/accounts';
 import { AppError, type Database } from '@pono/platform';
 import { signInRoutes } from './sign-in-routes.ts';
@@ -155,7 +155,7 @@ export function workRoutes({ db, deps, publicUrl }: WorkRoutesOptions): Hono<Acc
     const works = await listWorks({ db }, person, c.req.param('slug'));
     const run = new Set((deps?.runtimes ?? []).map((r) => r.agent));
     const agents = (await agentStatuses(db, person.id))
-      .filter((s) => s.connectedAt !== null && run.has(s.agent))
+      .filter((s) => isUsable(s) && run.has(s.agent))
       .map((s) => s.agent);
     return c.json<WorkListResponse>({ works: works.map(workView), agents });
   });

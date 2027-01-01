@@ -363,7 +363,7 @@ export const COPIED: readonly CopiedTable[] = [
     table: 'agent_connections',
     key: 'agents',
     order: 'connected_at',
-    columns: ['agent', 'connected_at'],
+    columns: ['agent', 'connected_at', 'ends_at'],
   },
   {
     table: 'agent_sign_ins',

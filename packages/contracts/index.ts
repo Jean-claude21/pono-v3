@@ -67,6 +67,8 @@ export const AgentsResponse = z.object({
     z.object({
       agent: LinkedAgent,
       connectedAt: z.string().nullable(),
+      /** When the sign-in itself says it ends; null when it does not say. */
+      endsAt: z.string().nullable(),
       quotas: z.array(
         z.object({
           window: z.string(),

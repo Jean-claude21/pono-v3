@@ -57,6 +57,7 @@ const PROBLEM: Record<string, () => string> = {
   not_a_subscription_token: m.agents_error_not_token,
   api_key_refused: m.agents_error_api_key,
   not_a_codex_file: m.agents_error_not_codex,
+  sign_in_ended: m.agents_error_ended,
   vault_unconfigured: m.agents_error_vault,
 };
 
@@ -140,7 +141,8 @@ function AgentCard({ status }: Readonly<{ status: AgentStatus }>) {
   const link = cardOf(status.agent).link!;
   const brand = BRANDS[status.agent]!;
   const connected = status.connectedAt !== null;
-  const [editing, setEditing] = useState(!connected);
+  const ended = connected && status.endsAt !== null && new Date(status.endsAt) <= new Date();
+  const [editing, setEditing] = useState(!connected || ended);
   const [secret, setSecret] = useState('');
   const [shown, setShown] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -191,15 +193,21 @@ function AgentCard({ status }: Readonly<{ status: AgentStatus }>) {
         </span>
         <h2 id={`agent-${status.agent}`}>{brand.name}</h2>
         <span className="sp" />
-        <span className={connected ? 'state ok' : 'state'}>
+        <span className={ended ? 'state bad' : connected ? 'state ok' : 'state'}>
           <i aria-hidden="true" />
-          {connected
-            ? m.agents_connected_since({ date: date.format(new Date(status.connectedAt!)) })
-            : m.agents_not_connected()}
+          {ended
+            ? m.agents_ended({ date: date.format(new Date(status.endsAt!)) })
+            : connected
+              ? m.agents_connected_since({ date: date.format(new Date(status.connectedAt!)) })
+              : m.agents_not_connected()}
         </span>
       </header>
       <div className="box-b agent-b">
-        {connected ? <Quotas status={status} /> : null}
+        {connected && !ended ? <Quotas status={status} /> : null}
+        {ended ? <p className="st-note">{m.agents_ended_note()}</p> : null}
+        {connected && !ended && status.endsAt ? (
+          <p className="st-note">{m.agents_ends({ date: date.format(new Date(status.endsAt)) })}</p>
+        ) : null}
 
         {editing ? (
           <form className="agent-form" onSubmit={connect}>

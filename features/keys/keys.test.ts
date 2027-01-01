@@ -12,7 +12,15 @@ import {
   type Database,
 } from '@pono/platform';
 import { createTestDatabase, type TestDatabase } from '@pono/testing';
-import { KEYS_MIGRATIONS, keysRoutes, openConnection, recordQuota } from './index.ts';
+import {
+  agentStatuses,
+  isUsable,
+  KEYS_MIGRATIONS,
+  keysRoutes,
+  openConnection,
+  recordQuota,
+  sealContext,
+} from './index.ts';
 
 const adminUrl = process.env.PONO_TEST_DATABASE_URL;
 const PUBLIC = 'https://console.test';
@@ -188,6 +196,37 @@ describe.skipIf(!adminUrl)('keys on a real Postgres', () => {
       [ada.account.id],
     );
     expect(left.rows[0].n).toBe(0);
+  });
+
+  it('knows when a sign-in ends, refuses an ended one, and learns the date of an older one (076)', async () => {
+    const file = (exp: number) =>
+      JSON.stringify({
+        tokens: {
+          refresh_token: 'r',
+          access_token: `h.${Buffer.from(JSON.stringify({ exp })).toString('base64url')}.s`,
+        },
+      });
+    const { account, cookie } = await person('ending');
+    const call = (method: string, path: string, body: unknown) => send(cookie, method, path, body);
+    const later = Math.floor(Date.now() / 1000) + 86_400;
+    const past = Math.floor(Date.now() / 1000) - 60;
+    const refused = await call('PUT', '/v1/agents/codex', { secret: file(past) });
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toMatchObject({ error: { code: 'sign_in_ended' } });
+    expect((await call('PUT', '/v1/agents/codex', { secret: file(later) })).status).toBe(204);
+    const codex = async () =>
+      (await agentStatuses(db, account.id)).find((s) => s.agent === 'codex')!;
+    expect((await codex()).endsAt?.getTime()).toBe(later * 1000);
+    expect(isUsable(await codex())).toBe(true);
+
+    // A connection kept before the date was known, and ended since.
+    await db.query(
+      'update agent_connections set ends_at = null, sealed = $2 where account_id = $1',
+      [account.id, vault.seal(file(past), sealContext(account.id, 'codex'))],
+    );
+    expect(isUsable(await codex())).toBe(true);
+    await openConnection(db, vault, account.id, 'codex');
+    expect(isUsable(await codex())).toBe(false);
   });
 
   it('needs a session with accepted terms, and the vault to connect (C7)', async () => {
