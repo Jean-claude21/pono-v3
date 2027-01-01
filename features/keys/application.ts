@@ -8,6 +8,7 @@ import {
 } from '@pono/platform';
 import {
   AGENTS,
+  isDated,
   checkConnection,
   connectionEndsAt,
   isAgent,
@@ -149,6 +150,17 @@ export async function openConnection(
     );
   }
   return value;
+}
+
+/**
+ * Reads the end date of the connections linked before it was kept, so that an ended one is never
+ * chosen for a work (spec 076).
+ */
+export async function learnEnds(db: Database, vault: Vault, accountId: string): Promise<void> {
+  for (const status of await agentStatuses(db, accountId)) {
+    if (status.connectedAt && !status.endsAt && isDated(status.agent))
+      await openConnection(db, vault, accountId, status.agent).catch(() => null);
+  }
 }
 
 /** Keeps the latest quota an agent reported during a work (spec 007 calls it). */

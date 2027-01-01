@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { Hono } from 'hono';
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest';
 import { ACCOUNTS_MIGRATIONS, signIn } from '@pono/accounts';
-import { connectAgent, disconnectAgent, KEYS_MIGRATIONS } from '@pono/keys';
+import { connectAgent, disconnectAgent, KEYS_MIGRATIONS, sealContext } from '@pono/keys';
 import { PROJECTS_MIGRATIONS } from '@pono/projects';
 import {
   createDatabase,
@@ -973,6 +973,22 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
     expect(await able(waiting, [model.runtime])).toBe(waiting);
     // An agent no longer linked gives way to one that is (025).
     expect(await able(waiting, [{ ...model.runtime, agent: other }])).toBe(other);
+    // One that ended, linked before its date was kept, is never tried first (076).
+    const ended = JSON.stringify({
+      tokens: {
+        refresh_token: 'r',
+        access_token: `h.${Buffer.from(JSON.stringify({ exp: 1_700_000_000 })).toString('base64url')}.s`,
+      },
+    });
+    const gil = await person('uma');
+    await connectAgent(db, vault, gil.account, 'claude', REAL);
+    await db.query(
+      "insert into agent_connections (account_id, agent, sealed) values ($1, 'codex', $2)",
+      [gil.account.id, vault.seal(ended, sealContext(gil.account.id, 'codex'))],
+    );
+    expect(await ableAgent({ db: deps.db, vault, runtimes }, gil.account.id, 'codex')).toBe(
+      'claude',
+    );
     await db.query('delete from agent_connections where account_id = $1 and agent = $2', [
       hal.account.id,
       other,

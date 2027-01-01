@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { agentStatuses, isUsable, recordQuota } from '@pono/keys';
+import { agentStatuses, isUsable, learnEnds, recordQuota } from '@pono/keys';
 import {
   AGENT_NOTE,
   PLAN_FILES,
@@ -2848,14 +2848,17 @@ export async function nextSpecBranch(
   return nextBranch([...names, ...used, ...taken], request);
 }
 
+type LimitDeps = Pick<WorkDeps, 'db' | 'runtimes' | 'included'> & Partial<Pick<WorkDeps, 'vault'>>;
+
 /**
  * Agents this person can launch (connected, and run by this server), each with the date its usage
  * limit lifts when its last work waits for one not lifted yet (specs 024e and 037).
  */
 export async function agentLimits(
-  deps: Pick<WorkDeps, 'db' | 'runtimes' | 'included'>,
+  deps: LimitDeps,
   accountId: string,
 ): Promise<{ agent: CodingAgent; until: Date | null }[]> {
+  if (deps.vault) await learnEnds(deps.db, deps.vault, accountId);
   const run = new Set(deps.runtimes.map((r) => r.agent));
   // Linked for the whole account by a pasted secret, or signed in to in a project (spec 063).
   const signedIn = await signedInAgents(deps.db, accountId);
@@ -2885,7 +2888,7 @@ export async function agentLimits(
 
 /** That agent, or another connected one when it is at its limit and the other is not (spec 037). */
 export async function ableAgent(
-  deps: Pick<WorkDeps, 'db' | 'runtimes' | 'included'>,
+  deps: LimitDeps,
   accountId: string,
   agent: CodingAgent,
 ): Promise<CodingAgent> {
@@ -2903,10 +2906,7 @@ export async function ableAgent(
  * The same agents, those at their usage limit last (spec 024e): a spec without a named agent goes
  * to one that can work now; named, a limited one is still allowed.
  */
-export async function launchableAgents(
-  deps: Pick<WorkDeps, 'db' | 'runtimes' | 'included'>,
-  accountId: string,
-): Promise<CodingAgent[]> {
+export async function launchableAgents(deps: LimitDeps, accountId: string): Promise<CodingAgent[]> {
   const agents = await agentLimits(deps, accountId);
   const own = agents.filter((a) => !isIncluded(a.agent));
   return [
