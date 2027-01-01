@@ -100,6 +100,7 @@ import {
   startPreview,
   writeEnvFile,
 } from './previews.ts';
+import { headSaid } from './domain-journeys.ts';
 import {
   isPagePath,
   LOOK_NOTE,
@@ -1779,7 +1780,8 @@ async function launchVerify(
           source: { kind: 'page', path, device, before: true },
         });
       captures.push({
-        label: `${path} on ${device}`,
+        // The same head on a phone: said once.
+        label: `${path} on ${device}${device === 'desktop' ? headSaid(shot.head) : ''}`,
         data: shot.bytes.toString('base64'),
         mimeType: shot.mime,
         source: { kind: 'page', path, device, before: false },

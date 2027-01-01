@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readOnPage, shareShots, type Taken } from './domain-journeys.ts';
+import { headSaid, readOnPage, shareShots, type Taken } from './domain-journeys.ts';
 
 const click: Taken = { failed: false, wanted: false };
 const wanted: Taken = { failed: false, wanted: true };
@@ -20,6 +20,12 @@ describe('the captures the verifier sees (076)', () => {
     expect(shareShots([[click, wanted, click, failed]], 2)).toEqual([[1, 3]]);
     expect(shareShots([[click, click]], 9)).toEqual([[0, 1]]);
     expect(shareShots([[click], [wanted], [wanted]], 2)).toEqual([[0], [0], []]);
+  });
+
+  it('says what no image shows, as quoted data', () => {
+    const head = { lang: 'fr', title: 'A "b"', description: '', robots: 'noindex', alternates: [] };
+    expect(headSaid(head)).toContain(JSON.stringify(head));
+    expect(headSaid(null)).toBe('');
   });
 
   it('says what the browser read since the capture before', () => {

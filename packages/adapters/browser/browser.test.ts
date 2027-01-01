@@ -43,6 +43,9 @@ describe('what a capture never shows (038c)', () => {
         if (url.pathname === '/wide')
           return void response.end(`<meta name="viewport" content="width=device-width"><title>t</title><p id="o"></p>
             <script>o.textContent='wide:'+innerWidth+(navigator.maxTouchPoints?' touch':'')</script>`);
+        if (url.pathname === '/head')
+          return void response.end(`<html lang="fr"><title>Accueil</title><meta name="description" content="Six leçons ${KEY}">
+            <meta name="robots" content="noindex"><link rel="alternate" hreflang="en" href="/head?token=${KEY}&lang=en"><p>x</p>`);
         if (url.pathname === '/long')
           return void response.end(`<title>t</title><p id="o">top</p><p style="margin-top:3000px">Far below</p>
             <script>addEventListener('scroll',()=>o.textContent='moved')</script>`);
@@ -119,6 +122,25 @@ describe('what a capture never shows (038c)', () => {
         expect(phone.failed).toBeNull();
         const desktop = await camera.journey([open, { see: 'wide:1280' }], { max: 2 });
         expect(desktop.failed).toBeNull();
+      } finally {
+        await camera.close();
+      }
+    }, 60_000);
+
+    it('reads what a page says of itself, without its opening key (076)', async () => {
+      const camera = browserCamera({ executablePath: path! });
+      try {
+        const url = `${base}/head?token=${KEY}`;
+        const head = {
+          lang: 'fr',
+          title: 'Accueil',
+          description: 'Six leçons …',
+          robots: 'noindex',
+          alternates: ['en /head?token=…&lang=en'],
+        };
+        expect((await camera.capture(url))?.head).toEqual(head);
+        const played = await camera.journey([{ goto: url }, { shot: 'x' }], { max: 2 });
+        expect(played.shots.at(-1)?.head).toEqual(head);
       } finally {
         await camera.close();
       }
