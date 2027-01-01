@@ -313,12 +313,11 @@ export function countOf(
         'L’application doit dire elle-même les chiffres que le but du projet suit, et ne les compte pas encore\u00a0:',
         ...list,
         'Pars des fonctionnalités prêtes de ~/.pono/features (« figures », et celles nommées ci-dessus) et suis leur README. Garde les clés des chiffres telles que le README et la fiche d’objectif les écrivent.',
-        'Mets à jour la page de confidentialité si elle existe\u00a0: elle dit ce qui est compté et gardé, et rien qui soit devenu faux. Ne change rien d’autre.',
+        'Mets à jour la page de confidentialité si elle existe\u00a0: elle dit ce qui est compté et gardé, et rien qui soit devenu faux. Teste chaque chiffre sur une vraie base. Ne change rien d’autre.',
       ].join('\n'),
       criteria: [
         ...names.map(
-          (name) =>
-            `L’application dit «\u00a0${name}\u00a0», juste sur une vraie base, et un test le montre`,
+          (name) => `L’application dit «\u00a0${name}\u00a0» à Pono, et le total est juste`,
         ),
         'Seuls des totaux sont dits\u00a0: ni nom, ni e-mail, ni ligne',
         'La page de confidentialité dit vrai sur ce qui est compté et gardé',
@@ -330,12 +329,10 @@ export function countOf(
       'The application must tell the figures the goal of the project follows, and does not count them yet:',
       ...list.map((line) => line.replace('\u00a0:', ':')),
       'Start from the ready features in ~/.pono/features (« figures », and those named above) and follow their README. Keep the keys of the figures as the README and the objective sheet write them.',
-      'Update the privacy page if there is one: it says what is counted and kept, and nothing that became false. Change nothing else.',
+      'Update the privacy page if there is one: it says what is counted and kept, and nothing that became false. Test each figure on a real database. Change nothing else.',
     ].join('\n'),
     criteria: [
-      ...names.map(
-        (name) => `The application tells “${name}”, right on a real database, and a test shows it`,
-      ),
+      ...names.map((name) => `The application tells Pono “${name}”, and the total is right`),
       'Only totals are told: no name, no e-mail, no row',
       'The privacy page tells the truth about what is counted and kept',
     ],
