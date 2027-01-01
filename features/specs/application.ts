@@ -2266,7 +2266,8 @@ async function reviewSpec(deps: SpecsDeps, row: SpecRow): Promise<void> {
         open,
         dropped,
         fallback: rules.fallback,
-        propose: rules.level !== 'signal',
+        // A goal's try is measured before the next one, and the goal proposes it itself (076).
+        propose: rules.level !== 'signal' && row.proposed_by !== 'goal',
       },
     )
     .catch((error: unknown) => {
