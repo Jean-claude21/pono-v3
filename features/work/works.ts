@@ -101,6 +101,7 @@ import {
   writeEnvFile,
 } from './previews.ts';
 import { headSaid } from './domain-journeys.ts';
+import { readChecks, readFigures, readTests, type ChecksState } from './evidence.ts';
 import {
   isPagePath,
   LOOK_NOTE,
@@ -1695,6 +1696,7 @@ export async function startVerify(
     criteria: readonly string[];
     asked?: string;
     fallback?: boolean;
+    checks?: () => Promise<{ state: ChecksState }>;
   },
 ): Promise<{ workId: string } | null> {
   if (!input.criteria.length) return null;
@@ -1712,6 +1714,7 @@ async function launchVerify(
     criteria: readonly string[];
     asked?: string;
     fallback?: boolean;
+    checks?: () => Promise<{ state: ChecksState }>;
   },
 ): Promise<{ workId: string } | null> {
   const last = await withAccount(deps.db, person.id, async (c) => {
@@ -1723,7 +1726,10 @@ async function launchVerify(
       id: string;
       sha: string | null;
     }>(
-      `select w.agent, w.branch, w.id, w.delivery ->> 'sha' as sha,
+      `select w.agent, w.branch, w.id,
+         -- A build that had nothing to change shows the version before it (076).
+         (select b.delivery ->> 'sha' from works b where b.spec_id = $2 and b.kind = 'build'
+          and b.delivery ->> 'sha' is not null order by b.created_at desc limit 1) as sha,
          (select coalesce(array_agg(distinct p), '{}') from works b, unnest(b.pages) p
           where b.spec_id = $2 and b.kind = 'build') as pages,
          exists (select 1 from works b where b.project_id = $1 and b.state in ('starting', 'running')) as busy
@@ -1827,6 +1833,12 @@ async function launchVerify(
       }).catch(() => [])),
     );
   }
+  // Read after the journeys: what they did is counted.
+  const told = await readFigures(deps.host, externalId, new Date());
+  const passed = await readChecks(input);
+  const facts = [told, passed, passed && (await readTests(deps.host, externalId, dir))].filter(
+    (fact) => fact !== null,
+  );
   const bridge = await ensureBridge(deps, project, externalId);
   const verifyDir = `${deps.host.base.home}/verify`;
   await deps.host.run(externalId, `rm -rf ${verifyDir} && mkdir -p ${verifyDir}`, 20_000);
@@ -1893,6 +1905,7 @@ async function launchVerify(
           input.criteria,
           captures.map((shot) => shot.label),
           input.asked,
+          facts,
         ),
       },
       ...captures.flatMap((shot, i) => [

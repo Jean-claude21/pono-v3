@@ -7,6 +7,8 @@ import type { Capture } from './works.ts';
 /** The application's secrets (spec 021), and the branch's database, as sh files in the sandbox. */
 export const APP_ENV_FILE = '~/pono/app.env';
 export const BRANCH_ENV_FILE = '~/pono/branch.env';
+/** What opens the preview's own figures, new at each start and of no use elsewhere (spec 076). */
+export const FIGURES_PASS_FILE = '~/pono/figures.pass';
 
 /**
  * Writes one variables file (mode 600), single-quoted, then loads it in the sandbox and checks each
@@ -57,6 +59,10 @@ for i in 1 2 3 4 5 6 7 8 9 10; do [ -z "$(holders)" ] && break; sleep 0.3; done
 # The application's variables (spec 021): the branch's database, then the secrets.
 [ -f ~/pono/branch.env ] && . ~/pono/branch.env
 [ -f ~/pono/app.env ] && . ~/pono/app.env
+# The preview tells its figures to Pono alone.
+PONO_FIGURES_TOKEN=$(node -e "process.stdout.write(require('crypto').randomBytes(24).toString('hex'))")
+export PONO_FIGURES_TOKEN
+(umask 077 && printf %s "$PONO_FIGURES_TOKEN" > ${FIGURES_PASS_FILE})
 cd "$DIR" || exit 1
 if [ -f package.json ] && node -e "process.exit(require('./package.json').scripts && require('./package.json').scripts.start ? 0 : 1)"; then
   [ -d node_modules ] || npm install --no-audit --no-fund > ~/pono/preview-install.log 2>&1

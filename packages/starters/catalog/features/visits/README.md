@@ -32,7 +32,8 @@ export const signupRate = perVisit({
 });
 ```
 
-Without a visit there is no rate (`null`), never a zero.
+Without a visit there is no rate (`null`), never a zero. The value stays a share, from 0 to 1: Pono shows it
+as a percentage (0.03 reads « 3 % »). Never multiply it by 100.
 
 ## Never
 

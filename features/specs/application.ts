@@ -1692,6 +1692,7 @@ type Started = 'running' | 'busy' | 'cannot';
 /** The separate verifier on a delivered spec (spec 018); it never blocks the person. */
 async function verifySpec(deps: SpecsDeps, row: SpecRow, login: string): Promise<Started> {
   if (!deps.work.verify || !row.criteria.length) return 'cannot';
+  const pr = row.pr_number;
   const started = await deps.work
     .verify(
       { id: row.account_id, login },
@@ -1701,6 +1702,7 @@ async function verifySpec(deps: SpecsDeps, row: SpecRow, login: string): Promise
         criteria: row.criteria,
         asked: row.request,
         fallback: (await rulesOf(deps, row.project_id)).fallback,
+        ...(pr ? { checks: () => deps.work.checks(row.project_id, pr) } : {}),
       },
     )
     .catch(() => null);

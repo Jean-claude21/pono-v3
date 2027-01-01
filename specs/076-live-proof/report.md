@@ -83,3 +83,9 @@ Un redémarrage du serveur pendant que Pono photographiait les pages faisait per
 L'application d'essai est en ligne depuis le 1er janvier. Le but prévu a démarré seul à cette première mise en ligne, avec ses garde-fous. Mais l'application ne comptait ni ses visites, ni son taux d'inscription, ni les problèmes signalés : le but attendait un chiffre que personne ne produisait, et l'écran n'offrait rien à faire.
 
 La carte du but nomme maintenant ce qui manque et propose « Les faire compter ». Un clic a créé et lancé la spec 010 de l'essai.
+
+Cette spec a d'abord eu 1 critère réussi et 4 incertains : « aucune capture ne montre le chiffre ». L'agent, renvoyé, n'avait rien à changer. Pono lit maintenant lui-même les chiffres que l'aperçu dit, et le résultat des contrôles du dépôt. Sur le même code, le second passage donne 5 critères réussis sur 5 (2 visites, 1 réservation, donc 0,5 ; 2 problèmes signalés par les parcours).
+
+Le bilan de la spec a ensuite proposé de multiplier le taux par 100, ce qui l'aurait faussé : une part va de 0 à 1 et Pono l'affiche en pourcentage. La proposition a été abandonnée, et la règle est maintenant écrite pour le vérificateur et dans la fonctionnalité prête « visits ».
+
+Un travail qui n'avait rien à changer affichait « Pas de capture pour ce travail » : il montre maintenant l'image prise pendant la vérification.

@@ -1750,6 +1750,7 @@ Trouvé en construisant la même application.
 8. La date de fin d'une connexion collée est lue dans le fichier lui-même. Une connexion expirée n'est plus dite « reliée », ni proposée pour un travail, et un fichier déjà expiré est refusé. Une connexion plus ancienne apprend sa date avant que Pono choisisse l'agent : une connexion finie n'use jamais un travail. Pono ne renouvelle toujours pas la connexion (D-017).
 9. Le vérificateur voit tous les parcours : les images sont partagées entre eux au lieu d'aller aux premiers, et les textes trouvés par le navigateur lui sont dits comme des faits.
 10. Ce qu'aucune image ne montre (langue, titre d'onglet, description, consigne aux moteurs, versions dans d'autres langues) est lu par le navigateur et donné au vérificateur comme des données, sans la clé qui ouvre l'aperçu.
+11. Un chiffre ou un test ne se voit pas non plus : Pono demande lui-même à l'aperçu les totaux qu'il dit, après les parcours et avec une clé neuve à chaque lancement, et lit le résultat des contrôles du dépôt quand un critère parle d'un test. Ce sont des faits, jamais la parole de l'agent.
 
 ## D-104 — Un but dont personne ne compte le chiffre le dit, et propose de le compter (2027-01-01, spec 076)
 
