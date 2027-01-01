@@ -1714,6 +1714,11 @@ export const GoalsResponse = z.object({
       ),
       /** Under this much over the period, nothing is concluded. */
       least: z.object({ name: InBoth, value: z.number(), seen: z.number().nullable() }).nullable(),
+      /** What it needs and the application does not count yet, and the spec that adds it (spec 076). */
+      uncounted: z.array(InBoth),
+      counting: z
+        .object({ id: z.string(), number: z.string(), state: z.string(), online: z.boolean() })
+        .nullable(),
       attempts: z.array(
         z.object({
           number: z.number(),

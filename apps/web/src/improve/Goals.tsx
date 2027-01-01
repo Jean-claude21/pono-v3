@@ -115,6 +115,15 @@ export function Goals({
   );
 }
 
+/** The figure is unknown because the application does not count it: said, with what comes next (076). */
+function countText(goal: Goal, nextReadAt: string): string {
+  const { counting, uncounted } = goal;
+  if (counting?.online) return m.goals_count_online({ date: dateOf(nextReadAt) });
+  if (counting?.state === 'on_staging') return m.goals_count_accepted();
+  if (counting) return m.goals_counting({ number: counting.number });
+  return m.goals_uncounted({ names: uncounted.map((name) => name[getLocale()]).join(', ') });
+}
+
 export function waitText(goal: Goal, nextReadAt: string): string {
   const last = goal.attempts.at(-1);
   switch (goal.waits) {
@@ -127,7 +136,7 @@ export function waitText(goal: Goal, nextReadAt: string): string {
     case 'effect':
       return m.goals_wait_effect({ date: dateOf(goal.waitsUntil!) });
     case 'figure':
-      return m.goals_wait_figure();
+      return goal.uncounted.length ? countText(goal, nextReadAt) : m.goals_wait_figure();
     case 'early':
       return m.goals_wait_early({ date: dateOf(goal.waitsUntil!) });
     case 'failure':
@@ -326,6 +335,20 @@ function GoalView({
               <a className="btn" href={`/projects/${slug}?tab=settings&view=figure`}>
                 {m.goals_open_factory()}
               </a>
+            ) : null}
+            {goal.waits === 'figure' && goal.uncounted.length && !goal.counting
+              ? button(m.goals_count(), () => void act('POST', `/${goal.id}/count`), 'btn pri')
+              : null}
+            {goal.waits === 'figure' && goal.counting && !goal.counting.online ? (
+              goal.counting.state === 'on_staging' ? (
+                <a className="btn" href={`/projects/${slug}?tab=app`}>
+                  {m.goals_go_live()}
+                </a>
+              ) : (
+                <a className="btn" href={`/projects/${slug}/specs/${goal.counting.id}`}>
+                  {m.work_spec_link()}
+                </a>
+              )
             ) : null}
             {goal.waits === 'online' ? (
               <a className="btn" href={`/projects/${slug}?tab=app`}>

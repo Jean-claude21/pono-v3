@@ -77,3 +77,17 @@ La spec 008 de l'essai (moteurs de recherche) a donné quatre critères incertai
 Rejouée, la spec a réussi le critère 3, mais les pages ouvertes avec « ?lang=en » étaient introuvables : Pono mettait la fin de l'adresse dans le nom de la page. Elle est maintenant ajoutée à l'adresse, sans jamais remplacer la clé de l'aperçu.
 
 Un redémarrage du serveur pendant que Pono photographiait les pages faisait perdre la vérification : la spec restait « à relire » sans verdict. La vérification n'est maintenant retirée de la liste qu'une fois lancée ; après un redémarrage, elle est refaite, une seule fois.
+
+## Mise en ligne, et un but sans chiffre
+
+L'application d'essai est en ligne depuis le 1er janvier. Le but prévu a démarré seul à cette première mise en ligne, avec ses garde-fous. Mais l'application ne comptait ni ses visites, ni son taux d'inscription, ni les problèmes signalés : le but attendait un chiffre que personne ne produisait, et l'écran n'offrait rien à faire.
+
+La carte du but nomme maintenant ce qui manque et propose « Les faire compter ». Un clic a créé et lancé la spec 010 de l'essai.
+
+Cette spec a d'abord eu 1 critère réussi et 4 incertains : « aucune capture ne montre le chiffre ». L'agent, renvoyé, n'avait rien à changer. Pono lit maintenant lui-même les chiffres que l'aperçu dit, et le résultat des contrôles du dépôt. Sur le même code, le second passage donne 5 critères réussis sur 5 (2 visites, 1 réservation, donc 0,5 ; 2 problèmes signalés par les parcours).
+
+Le bilan de la spec a ensuite proposé de multiplier le taux par 100, ce qui l'aurait faussé : une part va de 0 à 1 et Pono l'affiche en pourcentage. La proposition a été abandonnée, et la règle est maintenant écrite pour le vérificateur et dans la fonctionnalité prête « visits ».
+
+Un travail qui n'avait rien à changer affichait « Pas de capture pour ce travail » : il montre maintenant l'image prise pendant la vérification.
+
+Au premier tour, la spec proposée disait « 1,4 % (100 % avant, -99 %) » : la semaine d'avant n'avait qu'une visite, qui s'était inscrite. Une période qui n'atteint pas le minimum de visites du but n'est plus comparée. La courbe du but montrait aussi « 1 % » pour 1,4 % : une part garde maintenant une décimale.

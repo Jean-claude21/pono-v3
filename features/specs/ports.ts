@@ -139,6 +139,8 @@ export interface SpecsWork {
       asked?: string;
       /** False: only the builder's agent, even at its limit (spec 035). */
       fallback: boolean;
+      /** What the code host's checks say of this version, for a criterion about a test (spec 076). */
+      checks?: () => Promise<{ state: 'none' | 'pending' | 'success' | 'failure' | 'not_started' }>;
     },
   ): Promise<{ workId: string } | null>;
   /** One check in a session of its own (spec 050); null when it cannot run now. */

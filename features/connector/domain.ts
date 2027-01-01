@@ -1191,12 +1191,15 @@ export const TOOLS = [
   {
     name: 'goals',
     description:
-      'The goal of a project: a figure to reach, one spec at a time, with two ways to stop (a number of tries and a last day). Alone, says where it stands, what it waits for, and each try with the figure before and after. With write, keeps one: measure, target, days, tries, until, ask and level. With limits, moves tries and until of the one of that id; with stop or seen, acts on it. When a change made something worse, it waits for the person: on their word only, keep it, or undo to take it back. The first goal of a told project starts by itself at its first release. One runs at a time in a project. A write is kept, or says what is missing: a tool to link, or that nothing measures it.',
+      'The goal of a project: a figure to reach, one spec at a time, with two ways to stop (a number of tries and a last day). Alone, says where it stands, what it waits for, and each try with the figure before and after. With write, keeps one: measure, target, days, tries, until, ask and level. With limits, moves tries and until of the one of that id; with stop or seen, acts on it. When a change made something worse, it waits for the person: on their word only, keep it, or undo to take it back. When the application does not count what it needs, count starts the spec that adds it, on their word. The first goal of a told project starts by itself at its first release. One runs at a time in a project. A write is kept, or says what is missing: a tool to link, or that nothing measures it.',
     inputSchema: {
       type: 'object',
       properties: {
         project: { type: 'string', description: "The project's name or slug." },
-        action: { type: 'string', enum: ['write', 'limits', 'stop', 'seen', 'keep', 'undo'] },
+        action: {
+          type: 'string',
+          enum: ['write', 'limits', 'stop', 'seen', 'keep', 'undo', 'count'],
+        },
         id: { type: 'string', description: 'The id of a goal, from the list.' },
         measure: {
           type: 'string',
@@ -1806,6 +1809,15 @@ function tryResult(a: Try, lang: 'fr' | 'en'): string {
     .join('; ');
 }
 
+/** What the application does not count yet, and what is done about it (spec 076). */
+function notCounted(goal: GoalsResponse['goals'][number], lang: 'fr' | 'en'): string {
+  if (!goal.uncounted.length) return '';
+  const { counting } = goal;
+  if (counting)
+    return `; spec ${counting.number} adds what the application does not count${counting.online ? ', and is online: it is read at the next reading' : counting.state === 'on_staging' ? ': the person puts it online' : ''}`;
+  return `; the application does not count: ${goal.uncounted.map((name) => name[lang]).join(', ')} (count adds them, on the person's word)`;
+}
+
 /** The goals of a project, for the chat (spec 043). */
 export function goalsText(
   name: string,
@@ -1817,7 +1829,7 @@ export function goalsText(
     `- ${JSON.stringify(goal.phrase[lang])} [id ${goal.id}] ${goal.now[lang]} now, ${goal.start[lang]} at the start, ${goal.aim[lang]} aimed at. ${
       goal.outcome
         ? `${GOAL_END[goal.outcome]!.replace(/^./, (c) => c.toUpperCase())}${goal.unseen ? '; waits for the person to have seen it (seen)' : ''}`
-        : `It waits for ${GOAL_WAIT[goal.waits!]}${goal.waitsUntil ? `, on ${goal.waitsUntil.slice(0, 10)}` : ''}`
+        : `It waits for ${GOAL_WAIT[goal.waits!]}${goal.waitsUntil ? `, on ${goal.waitsUntil.slice(0, 10)}` : ''}${notCounted(goal, lang)}`
     }.`,
     ...goal.attempts.map(
       (a) =>

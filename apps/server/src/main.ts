@@ -803,7 +803,7 @@ const goals: GoalsDeps | undefined =
         onlineSince: (projectId, specIds) => onlineSince(releases, projectId, specIds),
         ...toldGoals(loops.db),
         faulty: (projectId) => faultyNow(loops, projectId),
-        withdraw: async (person, slug, input, source) => {
+        launch: async (person, slug, input, source) => {
           if (!specs) throw new AppError('sandbox_unconfigured', 503);
           return proposeSpec(specs, person, slug, { ...input, launch: true }, source);
         },
