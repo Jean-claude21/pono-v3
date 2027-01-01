@@ -77,3 +77,9 @@ La spec 008 de l'essai (moteurs de recherche) a donné quatre critères incertai
 Rejouée, la spec a réussi le critère 3, mais les pages ouvertes avec « ?lang=en » étaient introuvables : Pono mettait la fin de l'adresse dans le nom de la page. Elle est maintenant ajoutée à l'adresse, sans jamais remplacer la clé de l'aperçu.
 
 Un redémarrage du serveur pendant que Pono photographiait les pages faisait perdre la vérification : la spec restait « à relire » sans verdict. La vérification n'est maintenant retirée de la liste qu'une fois lancée ; après un redémarrage, elle est refaite, une seule fois.
+
+## Mise en ligne, et un but sans chiffre
+
+L'application d'essai est en ligne depuis le 1er janvier. Le but prévu a démarré seul à cette première mise en ligne, avec ses garde-fous. Mais l'application ne comptait ni ses visites, ni son taux d'inscription, ni les problèmes signalés : le but attendait un chiffre que personne ne produisait, et l'écran n'offrait rien à faire.
+
+La carte du but nomme maintenant ce qui manque et propose « Les faire compter ». Un clic a créé et lancé la spec 010 de l'essai.
