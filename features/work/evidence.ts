@@ -85,3 +85,37 @@ export async function readTests(
   const files = read?.stdout.trim().split('\n').filter(Boolean) ?? [];
   return files.length ? `Test files this version adds or changes: ${JSON.stringify(files)}.` : null;
 }
+
+const FILES_MAX = 40;
+const WRITTEN_MAX = 3000;
+
+/** What this version changes: the files, those that count a figure, and what its documents now say. */
+export async function readChanges(
+  host: SandboxHost,
+  externalId: string,
+  dir: string,
+): Promise<string | null> {
+  const read = await host
+    .run(
+      externalId,
+      `cd ${dir} && git diff --name-only origin/staging...HEAD 2>/dev/null | head -200; echo ---; git ls-files | grep -i figures | head -20; echo ---; git diff -U0 origin/staging...HEAD -- '*.md' ':!*tasks.md' 2>/dev/null | grep '^+[^+]' | cut -c2- | head -c ${String(WRITTEN_MAX)} || true`,
+      20_000,
+    )
+    .catch(() => null);
+  const [changed = [], counting = [], written = []] = (read?.stdout ?? '')
+    .split(/^---$/m)
+    .map((part) => part.trim().split('\n').filter(Boolean));
+  if (!changed.length) return null;
+  const more = changed.length > FILES_MAX ? ` and ${String(changed.length - FILES_MAX)} more` : '';
+  return [
+    `Files this version adds or changes: ${JSON.stringify(changed.slice(0, FILES_MAX))}${more}.`,
+    counting.length
+      ? `Files of the application that count or tell a figure: ${JSON.stringify(counting)}; changed among them: ${JSON.stringify(counting.filter((one) => changed.includes(one)))}.`
+      : '',
+    written.length
+      ? `What the project's own documents say that they did not before: ${JSON.stringify(written.join('\n'))}.`
+      : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+}

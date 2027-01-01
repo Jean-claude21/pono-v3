@@ -101,7 +101,7 @@ import {
   writeEnvFile,
 } from './previews.ts';
 import { headSaid } from './domain-journeys.ts';
-import { readChecks, readFigures, readTests, type ChecksState } from './evidence.ts';
+import { readChanges, readChecks, readFigures, readTests, type ChecksState } from './evidence.ts';
 import {
   isPagePath,
   LOOK_NOTE,
@@ -1727,7 +1727,6 @@ async function launchVerify(
       sha: string | null;
     }>(
       `select w.agent, w.branch, w.id,
-         -- A build that had nothing to change shows the version before it (076).
          (select b.delivery ->> 'sha' from works b where b.spec_id = $2 and b.kind = 'build'
           and b.delivery ->> 'sha' is not null order by b.created_at desc limit 1) as sha,
          (select coalesce(array_agg(distinct p), '{}') from works b, unnest(b.pages) p
@@ -1836,9 +1835,12 @@ async function launchVerify(
   // Read after the journeys: what they did is counted.
   const told = await readFigures(deps.host, externalId, new Date());
   const passed = await readChecks(input);
-  const facts = [told, passed, passed && (await readTests(deps.host, externalId, dir))].filter(
-    (fact) => fact !== null,
-  );
+  const facts = [
+    told,
+    await readChanges(deps.host, externalId, dir),
+    passed,
+    passed && (await readTests(deps.host, externalId, dir)),
+  ].filter((fact) => fact !== null);
   const bridge = await ensureBridge(deps, project, externalId);
   const verifyDir = `${deps.host.base.home}/verify`;
   await deps.host.run(externalId, `rm -rf ${verifyDir} && mkdir -p ${verifyDir}`, 20_000);
@@ -2167,6 +2169,8 @@ interface ReviewInput {
   words?: readonly string[];
   /** The project's other specs not on staging yet (spec 038). */
   open?: readonly string[];
+  /** Those the person dropped (spec 076). */
+  dropped?: readonly string[];
   fallback?: boolean;
   /** False: the review only, nothing proposed (spec 035). */
   propose?: boolean;
@@ -2286,6 +2290,7 @@ async function launchReview(
           verdict: input.verdict,
           words: input.words ?? [],
           open: input.open ?? [],
+          dropped: input.dropped ?? [],
           points: method.points,
           next,
           files,

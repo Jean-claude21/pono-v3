@@ -143,6 +143,7 @@ function fakeWork() {
     verdict: string | null;
     words: string[];
     open: string[];
+    propose: boolean;
     workId: string;
   }[] = [];
   const released: string[] = [];
@@ -257,6 +258,7 @@ function fakeWork() {
           verdict: string | null;
           words: string[];
           open: string[];
+          propose: boolean;
         },
       ) => {
         const workId = `00000000-0000-4000-a000-${String(reviews.length + 1).padStart(12, '0')}`;
@@ -265,6 +267,7 @@ function fakeWork() {
           verdict: input.verdict,
           words: input.words,
           open: input.open,
+          propose: input.propose,
           workId,
         });
         return { workId };
@@ -577,7 +580,7 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
     expect(s.tasks).toEqual(['Write the menu', 'Add prices']);
     expect(work.tasks.at(-1)).toEqual(['Write the menu', 'Add prices']);
     const w = work.works.get(s.lastWork!.id)!;
-    const until = new Date('2027-01-02T10:00:00Z');
+    const until = new Date('2099-01-02T10:00:00Z');
     Object.assign(w, { state: 'waiting_quota', endedAt: new Date(), resetsAt: until });
     const detail = (
       await json<{ spec: S & { quota: { until: string } | null } }>(
@@ -1636,6 +1639,12 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
     p.rules.level = 'propose';
     const now = await ask('build');
     expect(await p.read(now.id)).toMatchObject({ state: 'in_progress', gate: null });
+    // Kept, its review writes the lessons and never the next try: the goal measures first (076).
+    await workEnded(deps, work.end((await p.read(now.id)).lastWork!.id, 64));
+    const verify = work.verifies.at(-1)!;
+    await verdictGiven(deps, { workId: verify.workId, specId: now.id, items: [] });
+    await call(p.cookie, `/v1/specs/${now.id}/decide`, { answer: 'yes' });
+    expect(work.reviews.at(-1)).toMatchObject({ specId: now.id, propose: false });
   });
 
   it('« build » inside a window starts at once and stops at « to review », never merged (035: C2)', async () => {

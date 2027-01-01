@@ -223,6 +223,11 @@ export function GoalPane({
     came.current = detailed;
   }, [detailed]);
 
+  // Not online, or online with no goal under way; while it is being read, nothing is announced.
+  const offline =
+    releases.read !== null && (!releases.read.hosting || releases.signals?.live === false);
+  const toCome = offline || (goals.read !== null && goals.read.goals.every((g) => g.outcome));
+
   if (detailed && releases.signals?.live !== false)
     return (
       <FiguresDetail slug={slug} on={on} releases={releases} onBack={() => onView(undefined)} />
@@ -230,7 +235,7 @@ export function GoalPane({
   return (
     <>
       <GoalHead read={goals.read} />
-      {aim && !goals.read?.goals.some((g) => !g.outcome) ? (
+      {aim && toCome ? (
         <p className="msg">
           <b>{m.start_expected({ name: aim[getLocale()] })}</b> {m.start_expected_note()}
         </p>

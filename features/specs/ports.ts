@@ -174,6 +174,8 @@ export interface SpecsWork {
       words: string[];
       /** The project's other specs not on staging yet: none is proposed twice (spec 038). */
       open: string[];
+      /** Those the person dropped: never proposed again (spec 076). */
+      dropped: string[];
       fallback: boolean;
       /** False: the person wants the review only (spec 035); the method may say so too. */
       propose: boolean;
