@@ -1,7 +1,7 @@
 import { envCheckCommand, envFile, envMismatches } from '@pono/secrets';
 import { pageUrl, PREVIEW_PORT, stepText, type Journey } from './domain.ts';
-import { readOnPage, shareShots } from './domain-journeys.ts';
-import type { Camera, CameraStep, SandboxHost } from './ports.ts';
+import { headSaid, readOnPage, shareShots } from './domain-journeys.ts';
+import type { Camera, CameraStep, PageHead, SandboxHost } from './ports.ts';
 import type { Capture } from './works.ts';
 
 /** The application's secrets (spec 021), and the branch's database, as sh files in the sandbox. */
@@ -107,7 +107,7 @@ const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 export async function photograph(
   deps: { host: SandboxHost; camera?: Camera | undefined },
   input: { externalId: string; dir: string; path?: string; width?: number; language?: 'fr' | 'en' },
-): Promise<{ bytes: Buffer; mime: string; status: number } | null> {
+): Promise<{ bytes: Buffer; mime: string; head?: PageHead | null; status: number } | null> {
   if (!deps.camera) return null;
   const preview = await startPreview(deps, input);
   if (!preview) return null;
@@ -167,7 +167,7 @@ export async function playJourneys(
           capture: {
             label: failed
               ? `journey « ${journey.name} »${journey.device === 'phone' ? ' on phone' : ''}, failed at step ${index + 1} (${stepText(step)}): ${failed.reason}`
-              : `journey « ${journey.name} », after step ${index + 1} (${stepText(step)}) on ${journey.device ?? 'desktop'}${read}`,
+              : `journey « ${journey.name} », after step ${index + 1} (${stepText(step)}) on ${journey.device ?? 'desktop'}${read}${headSaid(shot.head)}`,
             data: shot.bytes.toString('base64'),
             mimeType: shot.mime,
             source: {

@@ -65,6 +65,39 @@ async function hideKeys(page: Page, keys: readonly string[]): Promise<void> {
   );
 }
 
+/** What a page says of itself and no image shows: tab title, description, languages, robots (076). */
+export interface PageHead {
+  lang: string;
+  title: string;
+  description: string;
+  robots: string;
+  /** Its versions in other languages: « en /contact?lang=en ». */
+  alternates: string[];
+}
+
+/** Reads it as the browser has it; addresses keep their path, and no opening key (038c). */
+async function headOf(page: Page, keys: readonly string[]): Promise<PageHead | null> {
+  const head = (await page
+    .evaluate(
+      `(() => { const one = (q) => (document.querySelector(q)?.getAttribute('content') || '').trim().slice(0, 300);
+        return { lang: document.documentElement.lang.slice(0, 20), title: document.title.trim().slice(0, 200),
+          description: one('meta[name="description"]'), robots: one('meta[name="robots"]').slice(0, 80),
+          alternates: [...document.querySelectorAll('link[rel="alternate"][hreflang]')].slice(0, 6).map((l) => {
+            const at = new URL(l.href, location.href);
+            return (l.hreflang + ' ' + at.pathname + at.search).slice(0, 160); }) }; })()`,
+    )
+    .catch(() => null)) as PageHead | null;
+  if (!head) return null;
+  const clean = (text: string) => keys.reduce((t, key) => t.split(key).join('…'), text);
+  return {
+    lang: clean(head.lang),
+    title: clean(head.title),
+    description: clean(head.description),
+    robots: clean(head.robots),
+    alternates: head.alternates.map(clean),
+  };
+}
+
 /** A phone's screen, as wide as the captures of the pages on a phone. */
 const PHONE = { width: 390, height: 844 };
 
@@ -204,7 +237,7 @@ export function browserCamera(options: {
     async capture(
       url: string,
       shot: { width?: number; language?: Language } = {},
-    ): Promise<{ bytes: Buffer; mime: string } | null> {
+    ): Promise<{ bytes: Buffer; mime: string; head: PageHead | null } | null> {
       const wide = shot.width ?? width;
       const page = await (
         await open()
@@ -223,7 +256,7 @@ export function browserCamera(options: {
           fullPage: true,
           clip: { x: 0, y: 0, width: wide, height: Math.max(height, Math.min(full, MAX_HEIGHT)) },
         });
-        return { bytes, mime: 'image/jpeg' };
+        return { bytes, mime: 'image/jpeg', head: await headOf(page, keysOf(url)) };
       } catch {
         return null;
       } finally {
@@ -234,10 +267,10 @@ export function browserCamera(options: {
       steps: readonly Step[],
       limits: { max: number; language?: Language; phone?: boolean },
     ): Promise<{
-      shots: { step: number; bytes: Buffer; mime: string }[];
+      shots: { step: number; bytes: Buffer; mime: string; head: PageHead | null }[];
       failed: { step: number; reason: string } | null;
     }> {
-      const shots: { step: number; bytes: Buffer; mime: string }[] = [];
+      const shots: { step: number; bytes: Buffer; mime: string; head: PageHead | null }[] = [];
       const chrome = await open();
       const size = limits.phone ? PHONE : { width, height };
       const page = await chrome.newPage({
@@ -280,7 +313,9 @@ export function browserCamera(options: {
       const take = async (step: number) => {
         if (shots.length >= limits.max) return;
         const bytes = await photograph().catch(() => null);
-        if (bytes) shots.push({ step, bytes, mime: 'image/jpeg' });
+        if (!bytes) return;
+        const head = unopened || onErrorPage(page) ? null : await headOf(page, keys);
+        shots.push({ step, bytes, mime: 'image/jpeg', head });
       };
       try {
         for (const [index, step] of steps.entries()) {

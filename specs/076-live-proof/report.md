@@ -69,3 +69,9 @@ Sur la spec 007 de l'essai (langues), la boucle de qualité s'est arrêtée apr�
 4. Les textes que le navigateur a réellement trouvés sont dits au vérificateur comme des faits.
 
 Rejouée avec la correction, la même spec donne 4 critères réussis sur 4, ses huit parcours joués. L'agent n'avait changé que les noms des parcours.
+
+## Ce qu'aucune image ne montre
+
+La spec 008 de l'essai (moteurs de recherche) a donné quatre critères incertains : un titre d'onglet, une description ou une consigne aux moteurs ne se voient pas sur une image, et l'agent a été relancé pour rien. Le navigateur lit maintenant ces informations dans la page à chaque image (langue, titre, description, consigne aux moteurs, versions dans d'autres langues) et Pono les donne au vérificateur comme des données. L'agent sait aussi qu'il doit ouvrir ces pages dans un parcours, dans chaque langue.
+
+Rejouée, la spec a réussi le critère 3, mais les pages ouvertes avec « ?lang=en » étaient introuvables : Pono mettait la fin de l'adresse dans le nom de la page. Elle est maintenant ajoutée à l'adresse, sans jamais remplacer la clé de l'aperçu.
