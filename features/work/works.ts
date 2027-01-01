@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { agentStatuses, recordQuota } from '@pono/keys';
+import { agentStatuses, isUsable, recordQuota } from '@pono/keys';
 import {
   AGENT_NOTE,
   PLAN_FILES,
@@ -2860,7 +2860,7 @@ export async function agentLimits(
   // Linked for the whole account by a pasted secret, or signed in to in a project (spec 063).
   const signedIn = await signedInAgents(deps.db, accountId);
   const agents: CodingAgent[] = (await agentStatuses(deps.db, accountId))
-    .filter((s) => (s.connectedAt !== null || signedIn.includes(s.agent)) && run.has(s.agent))
+    .filter((s) => (isUsable(s) || signedIn.includes(s.agent)) && run.has(s.agent))
     .map((s) => s.agent);
   // Always last: the person's own agents come first (spec 064).
   if (includes(deps) && (await trialLeft(deps, accountId)) > 0) agents.push(INCLUDED_AGENT);

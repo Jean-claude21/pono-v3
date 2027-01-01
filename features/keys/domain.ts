@@ -48,6 +48,30 @@ export function checkSecret(
     : { ok: false, problem: secret.problem };
 }
 
+/**
+ * When a linked sign-in ends, read in the token it holds (spec 076); null when it does not say. The
+ * date only informs the person: the provider alone decides what it accepts.
+ */
+export function secretEndsAt(secret: AgentSecret, value: string): Date | null {
+  if (secret.kind !== 'file' || !secret.dated) return null;
+  try {
+    const token = at(JSON.parse(value), secret.dated);
+    const claims = JSON.parse(
+      Buffer.from(String(token).split('.')[1] ?? '', 'base64url').toString('utf8'),
+    ) as { exp?: unknown };
+    return typeof claims.exp === 'number' ? new Date(claims.exp * 1000) : null;
+  } catch {
+    return null;
+  }
+}
+
+export const connectionEndsAt = (agent: Agent, value: string) =>
+  secretEndsAt(cardOf(agent).link!.secret, value);
+
+/** Linked, and not past the end its own sign-in gives. */
+export const isUsable = (status: { connectedAt: Date | null; endsAt: Date | null }) =>
+  status.connectedAt !== null && (status.endsAt === null || status.endsAt > new Date());
+
 export const checkConnection = (agent: Agent, pasted: string) =>
   checkSecret(cardOf(agent).link!.secret, pasted);
 

@@ -1747,3 +1747,4 @@ Trouvé en construisant la même application.
 5. Une capture absente est redemandée une seule fois.
 6. Quand un parcours casse, l'agent renvoyé reçoit l'étape et l'erreur dite par le navigateur : une page peut répondre 200 et casser dès que ses scripts s'exécutent.
 7. Quand l'essai offert se termine en plein travail, l'agent que la personne a relié continue, sans demander : passer de l'essai à son propre agent n'est pas un remplacement.
+8. La date de fin d'une connexion collée est lue dans le fichier lui-même. Une connexion expirée n'est plus dite « reliée », ni proposée pour un travail, et un fichier déjà expiré est refusé. Une connexion plus ancienne apprend sa date à sa première utilisation. Pono ne renouvelle toujours pas la connexion (D-017).
