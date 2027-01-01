@@ -52,3 +52,7 @@ La spec 004 montre pourquoi l'erreur du navigateur compte. Au deuxième passage,
 ## Version de test
 
 Publiée en 32 secondes chez l'hébergeur de la personne. Une réservation complète y a été faite avec une adresse inventée, au format téléphone, sans erreur. Garder la spec 004 l'a mise à jour toute seule.
+
+## Connexion de l'agent expirée
+
+Le 1er janvier, la spec 005 a été renvoyée à l'agent relié : refusée, car la connexion collée le 18 décembre avait expiré. La page Connexions affichait pourtant « Relié ». Pono lit maintenant la date de fin dans le fichier collé, affiche « Expirée depuis le… » avec le champ pour la refaire, refuse un fichier déjà expiré et ne propose plus cet agent. Prouvé par un test sur une vraie base ; les captures `sign-in-ended*.png` utilisent une date mise à la main dans la base locale.

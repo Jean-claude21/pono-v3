@@ -29,6 +29,7 @@ export function keysRoutes({ db, vault, publicUrl }: KeysRoutesOptions): Hono<Ac
       agents: statuses.map((s) => ({
         agent: s.agent,
         connectedAt: s.connectedAt?.toISOString() ?? null,
+        endsAt: s.endsAt?.toISOString() ?? null,
         quotas: s.quotas.map((q) => ({
           window: q.window,
           usedPercent: q.usedPercent,

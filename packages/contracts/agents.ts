@@ -16,6 +16,8 @@ export type AgentSecret =
       refusedField: string;
       /** The fields that must hold a text, by path. */
       required: readonly string[];
+      /** The signed token, by path, that says when the sign-in ends; absent: unknown. */
+      dated?: string;
       problem: string;
     };
 
@@ -54,6 +56,7 @@ export const AGENT_CARDS = [
         kind: 'file',
         refusedField: 'OPENAI_API_KEY',
         required: ['tokens.refresh_token', 'tokens.access_token'],
+        dated: 'tokens.access_token',
         problem: 'not_a_codex_file',
       },
     },
