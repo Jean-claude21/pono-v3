@@ -253,12 +253,21 @@ export type CameraStep =
   | { type: string }
   | { shot: string };
 
+/** What a page says of itself and no image shows (spec 076), as the browser read it. */
+export interface PageHead {
+  lang: string;
+  title: string;
+  description: string;
+  robots: string;
+  alternates: string[];
+}
+
 export interface Camera {
   /** A capture of the page, at `width` pixels wide (desktop by default). */
   capture(
     url: string,
     options?: { width?: number; language?: 'fr' | 'en' },
-  ): Promise<{ bytes: Buffer; mime: string } | null>;
+  ): Promise<{ bytes: Buffer; mime: string; head?: PageHead | null } | null>;
   /**
    * Plays the steps in one browser page (spec 024c): a capture after each click, each `shot` and
    * at the end, `max` at most. A step that fails stops the journey with a capture of the page and
@@ -268,7 +277,7 @@ export interface Camera {
     steps: readonly CameraStep[],
     options: { max: number; language?: 'fr' | 'en'; phone?: boolean },
   ): Promise<{
-    shots: { step: number; bytes: Buffer; mime: string }[];
+    shots: { step: number; bytes: Buffer; mime: string; head?: PageHead | null }[];
     failed: { step: number; reason: string } | null;
   }>;
 }

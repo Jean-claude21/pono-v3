@@ -40,3 +40,13 @@ export function readOnPage(steps: readonly object[], after: number, at: number):
     ? `; the browser read on the page: ${texts.map((t) => `« ${t} »`).join(', ')}`
     : '';
 }
+
+/** What a page says of itself, for the verifier: quoted, as it is the application's own text. */
+export function headSaid(
+  head:
+    | { lang: string; title: string; description: string; robots: string; alternates: string[] }
+    | null
+    | undefined,
+): string {
+  return head ? `; the browser read in the page's head: ${JSON.stringify(head)}` : '';
+}

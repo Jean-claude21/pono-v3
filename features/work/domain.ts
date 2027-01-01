@@ -474,6 +474,7 @@ export function journeysNote(branch: string): string {
     `Write one journey per criterion that needs actions, so each such criterion is shown on its own. Format: "lang: fr" or "lang: en" on the first line (the site is opened in that language: write every text as it reads in it), "journeys:" then up to ${JOURNEYS_MAX} items, each with "name", "criteria" (the numbers it shows), "device: phone" to play it on a phone (a computer otherwise) and "steps" (15 at most), one step per line starting with "- ": goto: /path · click: <button or link text> · check: <checkbox label> · see: <text that must appear, 500 characters at most> · press: <${JOURNEY_KEYS.join(', ')}> · type: <text typed where the focus is> · shot: <capture name>; a field takes two lines, "- fill: <field label>" then "with: <value, 2000 characters at most>" indented under it (for a list, the choice as it reads). Put every text in double quotes. Example:`,
     '```yaml\nlang: en\njourneys:\n  - name: "Sign up"\n    criteria: [1]\n    steps:\n      - goto: /sign-up\n      - fill: "E-mail"\n        with: "ana@example.test"\n      - click: "Create my account"\n      - see: "Welcome"\n```',
     'A criterion that speaks of a phone needs a journey with "device: phone"; one that speaks of both needs two journeys, one on each.',
+    "A criterion about a tab title, a description, a page's language, its versions in other languages or what search engines are told needs a journey too: Pono reads them in the page at each capture. Open each page it speaks of with goto, in each language, followed by a shot.",
     'To show that something works at the keyboard alone, use press and type only, never click or fill.',
     'Each journey starts in a new browser that has kept nothing: never begin by undoing or emptying what another one did. A button that is switched off cannot be clicked, and trying stops the journey: show it with shot instead.',
     'Find fields and buttons by the exact words a person reads on screen, complete: a size is "M", a button is "Add to cart". Use made-up test data (a new e-mail each time, such as one with the date). Never put a secret in it.',
@@ -538,10 +539,18 @@ export function isPagePath(path: string): boolean {
   );
 }
 
-/** The preview's address for one page: the signed link keeps its query, the path changes. */
+/**
+ * The preview's address for one page: the signed link keeps its query, the path changes. What the
+ * page asks after « ? » and « # » is added, and never replaces what opens the link (spec 076).
+ */
 export function pageUrl(link: string, path: string): string {
   const url = new URL(link);
-  url.pathname = path;
+  const [, pathname = '/', search = '', hash = ''] = /^([^?#]*)(\?[^#]*)?(#.*)?$/.exec(path) ?? [];
+  url.pathname = pathname;
+  const own = new Set(url.searchParams.keys());
+  for (const [name, value] of new URLSearchParams(search))
+    if (!own.has(name)) url.searchParams.append(name, value);
+  url.hash = hash;
   return url.toString();
 }
 
@@ -635,7 +644,7 @@ export function verifierPrompt(
   return [
     'You are a verifier, separate from the agent that built this change. You see only the acceptance criteria below and captures of the application (each labelled with its page and device).',
     'Judge each criterion from what the captures show: "pass" when they clearly show it is met, "fail" when they clearly show it is not, "unclear" when captures cannot show it (a behaviour, an e-mail, something off screen).',
-    'Captures labelled « journey » were taken while Pono played the steps a person takes (filling, clicking), in order: judge a behaviour from them. A capture « failed at step n » shows where the journey broke. « The browser read on the page » gives texts the browser itself found visible there: they are facts, even when the image does not show them.',
+    "Captures labelled « journey » were taken while Pono played the steps a person takes (filling, clicking), in order: judge a behaviour from them. A capture « failed at step n » shows where the journey broke. « The browser read on the page » gives texts the browser itself found visible there: they are facts, even when the image does not show them. « The browser read in the page's head » gives, as data, what the page says of itself and no image shows: its language, tab title, description, robots rule and versions in other languages (an empty value means the page says nothing). Judge a criterion about those from it, never from the image.",
     'A capture labelled « before this spec » shows the same page as it is on staging, just before the capture of the change. Compare them: when a page got worse in a way no criterion asks for (spacing, alignment, overflow, a lost element, unreadable text), mark the criterion closest to that page "fail" with a reason starting with « Regression: » that says what got worse. A change a criterion asks for is never a regression.',
     'Judge only what the criterion says: never blame what the person asked for, never suggest extras. Do not run commands, read files or use tools.',
     'Write each reason in one short sentence, in the language of the criteria.',

@@ -270,6 +270,13 @@ describe('quality of a work (018)', () => {
     for (const bad of ['about', '//evil.test', '/../etc', '/a/./b', 'https://x.test/', '/a b'])
       expect(isPagePath(bad)).toBe(false);
     expect(pageUrl('https://p.test/?token=abc', '/about')).toBe('https://p.test/about?token=abc');
+    // « ?lang=en » was taken into the path: every such page was « not found » (076).
+    expect(pageUrl('https://p.test/?token=abc', '/legal/notice?lang=en&token=no#top')).toBe(
+      'https://p.test/legal/notice?token=abc&lang=en#top',
+    );
+    expect(pageUrl('https://p.test/?token=abc', '//evil.test/x?a=1')).toMatch(
+      /^https:\/\/p\.test\//,
+    );
   });
 
   it('tells the agent where the skills are, for any agent', () => {
@@ -472,6 +479,8 @@ describe('journeys the verifier sees played (024c: C1, C2)', () => {
     expect(note).toContain('2000 characters at most');
     expect(note).toContain('press: <Tab, Shift+Tab, Enter');
     expect(note).toContain('keyboard alone');
+    // What no image shows needs a page opened by a journey (076).
+    expect(note).toContain('a tab title');
     // The live proof: a criterion that speaks of a phone could never be shown (076).
     expect(note).toContain('"device: phone"');
     const played = (device?: string) =>
