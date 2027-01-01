@@ -17,6 +17,7 @@ import {
   isUsable,
   KEYS_MIGRATIONS,
   keysRoutes,
+  learnEnds,
   openConnection,
   recordQuota,
   sealContext,
@@ -225,7 +226,7 @@ describe.skipIf(!adminUrl)('keys on a real Postgres', () => {
       [account.id, vault.seal(file(past), sealContext(account.id, 'codex'))],
     );
     expect(isUsable(await codex())).toBe(true);
-    await openConnection(db, vault, account.id, 'codex');
+    await learnEnds(db, vault, account.id);
     expect(isUsable(await codex())).toBe(false);
   });
 

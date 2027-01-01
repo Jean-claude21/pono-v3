@@ -5,6 +5,7 @@ export {
   agentStatuses,
   connectAgent,
   disconnectAgent,
+  learnEnds,
   openConnection,
   recordQuota,
   type AgentStatus,

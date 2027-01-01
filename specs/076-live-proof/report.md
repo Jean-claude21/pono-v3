@@ -56,3 +56,5 @@ Publiée en 32 secondes chez l'hébergeur de la personne. Une réservation compl
 ## Connexion de l'agent expirée
 
 Le 1er janvier, la spec 005 a été renvoyée à l'agent relié : refusée, car la connexion collée le 18 décembre avait expiré. La page Connexions affichait pourtant « Relié ». Pono lit maintenant la date de fin dans le fichier collé, affiche « Expirée depuis le… » avec le champ pour la refaire, refuse un fichier déjà expiré et ne propose plus cet agent. Prouvé par un test sur une vraie base ; les captures `sign-in-ended*.png` utilisent une date mise à la main dans la base locale.
+
+À la reprise du même jour, un reste du défaut est apparu : la date d'une ancienne connexion n'était lue qu'au moment de s'en servir. Pono a donc encore choisi l'agent expiré une fois, pour un travail refusé, avant de passer à l'agent connecté dans le projet. La date est maintenant lue avant le choix de l'agent. La relance suivante est partie avec l'agent connecté depuis le projet, sans terminal, et la spec 005 a été construite.
