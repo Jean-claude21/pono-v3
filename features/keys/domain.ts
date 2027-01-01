@@ -65,6 +65,12 @@ export function secretEndsAt(secret: AgentSecret, value: string): Date | null {
   }
 }
 
+/** Whether what the person pastes for this agent says when it ends. */
+export const isDated = (agent: Agent): boolean => {
+  const { secret } = cardOf(agent).link!;
+  return secret.kind === 'file' && secret.dated !== undefined;
+};
+
 export const connectionEndsAt = (agent: Agent, value: string) =>
   secretEndsAt(cardOf(agent).link!.secret, value);
 
