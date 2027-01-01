@@ -340,6 +340,13 @@ export const JOURNEY_KEYS = [
   'ArrowRight',
 ] as const;
 
+/** A name is for reading: a long one is cut, it never takes its journey away (spec 076). */
+const ShortName = z
+  .string()
+  .trim()
+  .min(1)
+  .transform((name) => (name.length > 80 ? `${name.slice(0, 79).trimEnd()}…` : name));
+
 /**
  * A journey the verifier sees played (spec 024c): the steps a person takes, found by what they read
  * (a field's label, a button's text), never by code selectors.
@@ -359,12 +366,12 @@ export const JourneyStep = z.union([
   z.object({ see: z.string().trim().min(1).max(500) }).strict(),
   z.object({ press: z.enum(JOURNEY_KEYS) }).strict(),
   z.object({ type: z.string().min(1).max(2000) }).strict(),
-  z.object({ shot: z.string().trim().min(1).max(80) }).strict(),
+  z.object({ shot: ShortName }).strict(),
 ]);
 export type JourneyStep = z.infer<typeof JourneyStep>;
 
 export const Journey = z.object({
-  name: z.string().trim().min(1).max(80),
+  name: ShortName,
   /** The screen it is played on (spec 076): what a criterion says of a phone is shown on a phone. */
   device: z.enum(['desktop', 'phone']).optional(),
   criteria: z.array(z.number().int().min(1).max(20)).max(8).default([]),
@@ -628,7 +635,7 @@ export function verifierPrompt(
   return [
     'You are a verifier, separate from the agent that built this change. You see only the acceptance criteria below and captures of the application (each labelled with its page and device).',
     'Judge each criterion from what the captures show: "pass" when they clearly show it is met, "fail" when they clearly show it is not, "unclear" when captures cannot show it (a behaviour, an e-mail, something off screen).',
-    'Captures labelled « journey » were taken while Pono played the steps a person takes (filling, clicking), in order: judge a behaviour from them. A capture « failed at step n » shows where the journey broke.',
+    'Captures labelled « journey » were taken while Pono played the steps a person takes (filling, clicking), in order: judge a behaviour from them. A capture « failed at step n » shows where the journey broke. « The browser read on the page » gives texts the browser itself found visible there: they are facts, even when the image does not show them.',
     'A capture labelled « before this spec » shows the same page as it is on staging, just before the capture of the change. Compare them: when a page got worse in a way no criterion asks for (spacing, alignment, overflow, a lost element, unreadable text), mark the criterion closest to that page "fail" with a reason starting with « Regression: » that says what got worse. A change a criterion asks for is never a regression.',
     'Judge only what the criterion says: never blame what the person asked for, never suggest extras. Do not run commands, read files or use tools.',
     'Write each reason in one short sentence, in the language of the criteria.',

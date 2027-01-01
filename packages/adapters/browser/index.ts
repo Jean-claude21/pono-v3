@@ -172,12 +172,14 @@ async function play(page: Page, step: Step): Promise<void> {
     const chosen = page
       .locator('select')
       .filter({ has: page.locator('option:checked', { hasText: step.see }) });
-    await page
+    const seen = page
       .getByText(step.see, { exact: false })
       .filter({ visible: true })
       .or(chosen)
-      .first()
-      .waitFor({ timeout: STEP_MS });
+      .first();
+    await seen.waitFor({ timeout: STEP_MS });
+    // The eye goes there: the next capture shows it (076).
+    await seen.scrollIntoViewIfNeeded({ timeout: STEP_MS }).catch(() => undefined);
   }
 }
 

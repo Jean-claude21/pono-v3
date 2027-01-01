@@ -58,3 +58,14 @@ Publiée en 32 secondes chez l'hébergeur de la personne. Une réservation compl
 Le 1er janvier, la spec 005 a été renvoyée à l'agent relié : refusée, car la connexion collée le 18 décembre avait expiré. La page Connexions affichait pourtant « Relié ». Pono lit maintenant la date de fin dans le fichier collé, affiche « Expirée depuis le… » avec le champ pour la refaire, refuse un fichier déjà expiré et ne propose plus cet agent. Prouvé par un test sur une vraie base ; les captures `sign-in-ended*.png` utilisent une date mise à la main dans la base locale.
 
 À la reprise du même jour, un reste du défaut est apparu : la date d'une ancienne connexion n'était lue qu'au moment de s'en servir. Pono a donc encore choisi l'agent expiré une fois, pour un travail refusé, avant de passer à l'agent connecté dans le projet. La date est maintenant lue avant le choix de l'agent. La relance suivante est partie avec l'agent connecté depuis le projet, sans terminal, et la spec 005 a été construite.
+
+## Des critères « incertains » sans fin
+
+Sur la spec 007 de l'essai (langues), la boucle de qualité s'est arrêtée après trois passages : 1 critère réussi, 3 incertains, « aucune capture ne montre la confirmation du contact ». L'agent avait pourtant écrit les bons parcours. La cause était dans Pono :
+
+1. Les 24 images données au vérificateur étaient prises dans l'ordre des parcours : les derniers n'en avaient plus. Elles sont maintenant partagées entre tous les parcours, en gardant d'abord l'endroit où un parcours casse, puis les images demandées.
+2. Un nom de parcours de plus de 80 lettres faisait perdre le parcours entier. Il est maintenant raccourci.
+3. Un texte vérifié en bas de page n'était pas sur l'image. La page défile maintenant jusqu'à lui.
+4. Les textes que le navigateur a réellement trouvés sont dits au vérificateur comme des faits.
+
+Rejouée avec la correction, la même spec donne 4 critères réussis sur 4, ses huit parcours joués. L'agent n'avait changé que les noms des parcours.

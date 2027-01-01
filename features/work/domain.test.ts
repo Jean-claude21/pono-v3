@@ -481,6 +481,13 @@ describe('journeys the verifier sees played (024c: C1, C2)', () => {
       });
     expect(played('phone').journeys[0]?.device).toBe('phone');
     expect(played().journeys[0]?.device).toBeUndefined();
+    // A long name is cut: two journeys were lost for theirs, and their criteria with them (076).
+    const long = checkJourneys({
+      ok: true,
+      value: { journeys: [{ name: 'n'.repeat(200), steps: [{ shot: 's'.repeat(200) }] }] },
+    });
+    expect(long.problems).toEqual([]);
+    expect(long.journeys[0]!.name).toHaveLength(80);
     expect(played('watch').problems[0]).toMatch(/^journeys\.0\.device/);
     // The first project in production: journeys began by undoing what was never there (067: C4).
     expect(note).toContain('a new browser that has kept nothing');

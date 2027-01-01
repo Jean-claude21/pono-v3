@@ -1,5 +1,6 @@
 import { envCheckCommand, envFile, envMismatches } from '@pono/secrets';
 import { pageUrl, PREVIEW_PORT, stepText, type Journey } from './domain.ts';
+import { readOnPage, shareShots } from './domain-journeys.ts';
 import type { Camera, CameraStep, SandboxHost } from './ports.ts';
 import type { Capture } from './works.ts';
 
@@ -138,10 +139,9 @@ export async function playJourneys(
   if (!camera?.journey || !input.journeys.length) return [];
   const preview = await startPreview(deps, input);
   if (!preview) return [];
-  const captures: Capture[] = [];
+  // All are played, then the captures are shared: the last journeys count as much as the first.
+  const all: { capture: Capture; failed: boolean; wanted: boolean }[][] = [];
   for (const journey of input.journeys) {
-    const left = input.max - captures.length;
-    if (left <= 0) break;
     const steps: CameraStep[] = journey.steps.map((step) =>
       'goto' in step ? { goto: pageUrl(preview.url, step.goto) } : step,
     );
@@ -149,30 +149,39 @@ export async function playJourneys(
     if (!('goto' in journey.steps[0]!)) steps.unshift({ goto: preview.url });
     const offset = steps.length - journey.steps.length;
     const played = await camera.journey(steps, {
-      max: left,
+      max: steps.length,
       phone: journey.device === 'phone',
       ...(input.language ? { language: input.language } : {}),
     });
-    for (const shot of played.shots) {
-      const index = shot.step - offset;
-      const step = journey.steps[Math.max(0, index)]!;
-      const failed = played.failed?.step === shot.step ? played.failed : null;
-      captures.push({
-        label: failed
-          ? `journey « ${journey.name} »${journey.device === 'phone' ? ' on phone' : ''}, failed at step ${index + 1} (${stepText(step)}): ${failed.reason}`
-          : `journey « ${journey.name} », after step ${index + 1} (${stepText(step)}) on ${journey.device ?? 'desktop'}`,
-        data: shot.bytes.toString('base64'),
-        mimeType: shot.mime,
-        source: {
-          kind: 'journey',
-          name: journey.name,
-          step: Math.max(0, index) + 1,
+    let before = -1;
+    all.push(
+      played.shots.map((shot, n) => {
+        const index = shot.step - offset;
+        const step = journey.steps[Math.max(0, index)]!;
+        const failed = played.failed?.step === shot.step ? played.failed : null;
+        const read = failed ? '' : readOnPage(journey.steps, before, index);
+        before = index;
+        return {
           failed: Boolean(failed),
-        },
-      });
-    }
+          wanted: 'shot' in step || n === played.shots.length - 1,
+          capture: {
+            label: failed
+              ? `journey « ${journey.name} »${journey.device === 'phone' ? ' on phone' : ''}, failed at step ${index + 1} (${stepText(step)}): ${failed.reason}`
+              : `journey « ${journey.name} », after step ${index + 1} (${stepText(step)}) on ${journey.device ?? 'desktop'}${read}`,
+            data: shot.bytes.toString('base64'),
+            mimeType: shot.mime,
+            source: {
+              kind: 'journey',
+              name: journey.name,
+              step: Math.max(0, index) + 1,
+              failed: Boolean(failed),
+            },
+          },
+        };
+      }),
+    );
   }
-  return captures;
+  return shareShots(all, input.max).flatMap((kept, j) => kept.map((i) => all[j]![i]!.capture));
 }
 
 /** Starts the application again from the work folder; its link, or null when it does not answer. */
