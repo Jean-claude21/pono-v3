@@ -191,11 +191,14 @@ export const harmed = (
 /** What the goal does with these figures, read as the loops read them. */
 export function look(goal: GoalRow, reads: Reads, attempts: readonly Tried[], at: Date) {
   const read = reads.get(goal.days)!;
-  const figures = figuresOf(read, goal.measure);
+  const figures = { ...figuresOf(read, goal.measure) };
   const longRead = reads.get(LONG);
   const long = longRead ? figuresOf(longRead, goal.measure) : figures;
   const { least } = goal;
-  const seen = least ? figuresOf(read, least.measure).now : null;
+  const volumes = least ? figuresOf(read, least.measure) : null;
+  const seen = volumes?.now ?? null;
+  // One visit that signed up is not « 100 % before »: too few to compare with (076).
+  if (least && (volumes?.before ?? 0) < least.value) figures.before = null;
   const volume: Volume = volumeOf(
     goal,
     seen,

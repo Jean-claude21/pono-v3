@@ -89,3 +89,5 @@ Cette spec a d'abord eu 1 critère réussi et 4 incertains : « aucune capture n
 Le bilan de la spec a ensuite proposé de multiplier le taux par 100, ce qui l'aurait faussé : une part va de 0 à 1 et Pono l'affiche en pourcentage. La proposition a été abandonnée, et la règle est maintenant écrite pour le vérificateur et dans la fonctionnalité prête « visits ».
 
 Un travail qui n'avait rien à changer affichait « Pas de capture pour ce travail » : il montre maintenant l'image prise pendant la vérification.
+
+Au premier tour, la spec proposée disait « 1,4 % (100 % avant, -99 %) » : la semaine d'avant n'avait qu'une visite, qui s'était inscrite. Une période qui n'atteint pas le minimum de visites du but n'est plus comparée. La courbe du but montrait aussi « 1 % » pour 1,4 % : une part garde maintenant une décimale.
