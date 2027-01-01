@@ -91,3 +91,11 @@ Le bilan de la spec a ensuite proposé de multiplier le taux par 100, ce qui l'a
 Un travail qui n'avait rien à changer affichait « Pas de capture pour ce travail » : il montre maintenant l'image prise pendant la vérification.
 
 Au premier tour, la spec proposée disait « 1,4 % (100 % avant, -99 %) » : la semaine d'avant n'avait qu'une visite, qui s'était inscrite. Une période qui n'atteint pas le minimum de visites du but n'est plus comparée. La courbe du but montrait aussi « 1 % » pour 1,4 % : une part garde maintenant une décimale.
+
+**Premier tour, 1er janvier.** L'agent s'est arrêté à la limite d'usage de l'abonnement ; Pono l'a dit, puis l'a relancé seul à l'heure annoncée. Trois défauts de Pono trouvés et corrigés :
+
+- deux critères écrits par Pono (« la raison est écrite », « la façon de compter n'a pas changé ») ne se voyaient sur aucune image : 1 réussi sur 3. Pono lit maintenant lui-même les fichiers changés, ceux qui comptent, et ce que disent les documents du projet. Sur le même code : 3 sur 3 ;
+- un travail qui n'avait rien à changer affichait encore « Pas de capture pour ce travail » : la page montre maintenant les images de la version d'avant ;
+- le bilan reproposait « Mise en ligne », déjà faite et déjà abandonnée par la personne : il sait maintenant que publier est un bouton de Pono, et ce que la personne a écarté.
+
+**« Donner mon avis » (C8).** Un avis laissé sur le site public, au format téléphone, arrive mot pour mot dans la colonne « À décider ». La version de test garde les siens sans prévenir Pono : un essai ne se mélange pas aux vrais visiteurs.

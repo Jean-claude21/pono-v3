@@ -577,7 +577,7 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
     expect(s.tasks).toEqual(['Write the menu', 'Add prices']);
     expect(work.tasks.at(-1)).toEqual(['Write the menu', 'Add prices']);
     const w = work.works.get(s.lastWork!.id)!;
-    const until = new Date('2027-01-02T10:00:00Z');
+    const until = new Date('2099-01-02T10:00:00Z');
     Object.assign(w, { state: 'waiting_quota', endedAt: new Date(), resetsAt: until });
     const detail = (
       await json<{ spec: S & { quota: { until: string } | null } }>(

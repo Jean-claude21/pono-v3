@@ -1751,6 +1751,8 @@ Trouvé en construisant la même application.
 9. Le vérificateur voit tous les parcours : les images sont partagées entre eux au lieu d'aller aux premiers, et les textes trouvés par le navigateur lui sont dits comme des faits.
 10. Ce qu'aucune image ne montre (langue, titre d'onglet, description, consigne aux moteurs, versions dans d'autres langues) est lu par le navigateur et donné au vérificateur comme des données, sans la clé qui ouvre l'aperçu.
 11. Un chiffre ou un test ne se voit pas non plus : Pono demande lui-même à l'aperçu les totaux qu'il dit, après les parcours et avec une clé neuve à chaque lancement, et lit le résultat des contrôles du dépôt quand un critère parle d'un test. Ce sont des faits, jamais la parole de l'agent.
+12. Le vérificateur reçoit aussi la liste des fichiers changés, ceux qui comptent un chiffre, et ce que les documents du projet disent de nouveau : un critère écrit par Pono doit toujours pouvoir être jugé.
+13. Publier est un bouton de Pono, jamais une spec ; le bilan ne repropose ni cela, ni ce que la personne a abandonné.
 
 ## D-104 — Un but dont personne ne compte le chiffre le dit, et propose de le compter (2027-01-01, spec 076)
 

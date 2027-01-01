@@ -63,13 +63,17 @@ function Curve({ goal, unit }: Readonly<{ goal: Goal; unit: GoalsResponse['measu
         const end = i === points.length - 1;
         // The last value under its point when the goal's line passes just above it.
         const under = Math.abs(y(p.value) - y(aim)) < 26;
+        // The first value starts at its point: lifted over a line that climbs across its words.
+        const next = points[1]!.value;
+        const lift =
+          i === 0 ? Math.min(Math.max(((y(p.value) - y(next)) / (x(1) - x(0))) * 40, 0), 40) : 0;
         return (
           <g key={p.label}>
             <circle cx={x(i)} cy={y(p.value)} r={4} className={end ? 'last' : undefined} />
             <text
               className="n"
               x={x(i)}
-              y={y(p.value) + (under ? 20 : -10)}
+              y={y(p.value) + (under ? 20 : -10 - lift)}
               textAnchor={i === 0 ? 'start' : 'middle'}
             >
               {said(p.value)}
