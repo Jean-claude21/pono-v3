@@ -1748,3 +1748,4 @@ Trouvé en construisant la même application.
 6. Quand un parcours casse, l'agent renvoyé reçoit l'étape et l'erreur dite par le navigateur : une page peut répondre 200 et casser dès que ses scripts s'exécutent.
 7. Quand l'essai offert se termine en plein travail, l'agent que la personne a relié continue, sans demander : passer de l'essai à son propre agent n'est pas un remplacement.
 8. La date de fin d'une connexion collée est lue dans le fichier lui-même. Une connexion expirée n'est plus dite « reliée », ni proposée pour un travail, et un fichier déjà expiré est refusé. Une connexion plus ancienne apprend sa date avant que Pono choisisse l'agent : une connexion finie n'use jamais un travail. Pono ne renouvelle toujours pas la connexion (D-017).
+9. Le vérificateur voit tous les parcours : les images sont partagées entre eux au lieu d'aller aux premiers, et les textes trouvés par le navigateur lui sont dits comme des faits.

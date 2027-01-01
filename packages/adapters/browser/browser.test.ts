@@ -43,6 +43,9 @@ describe('what a capture never shows (038c)', () => {
         if (url.pathname === '/wide')
           return void response.end(`<meta name="viewport" content="width=device-width"><title>t</title><p id="o"></p>
             <script>o.textContent='wide:'+innerWidth+(navigator.maxTouchPoints?' touch':'')</script>`);
+        if (url.pathname === '/long')
+          return void response.end(`<title>t</title><p id="o">top</p><p style="margin-top:3000px">Far below</p>
+            <script>addEventListener('scroll',()=>o.textContent='moved')</script>`);
         if (url.pathname === '/crash')
           return void response.end(`<title>t</title><p id="o">Form</p><script>
             console.error('%o\\n\\n%s', new TypeError('The form crashed'), 'in Contact');o.textContent='A problem';Nope.start()</script>`);
@@ -116,6 +119,16 @@ describe('what a capture never shows (038c)', () => {
         expect(phone.failed).toBeNull();
         const desktop = await camera.journey([open, { see: 'wide:1280' }], { max: 2 });
         expect(desktop.failed).toBeNull();
+      } finally {
+        await camera.close();
+      }
+    }, 60_000);
+
+    it('brings to the eye the text it looks for (076)', async () => {
+      const camera = browserCamera({ executablePath: path! });
+      try {
+        const steps = [{ goto: `${base}/long` }, { see: 'Far below' }, { see: 'moved' }];
+        expect((await camera.journey(steps, { max: 2 })).failed).toBeNull();
       } finally {
         await camera.close();
       }
