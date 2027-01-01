@@ -13,6 +13,7 @@ import { figuresOf, nextReading, readable } from '@pono/loops';
 import { AppError, recordJournal, withAccount, withSystem, type Database } from '@pono/platform';
 import { findProject } from '@pono/projects';
 import { dayFits, periodOf, type Named, type Step } from './domain.ts';
+import { counting, uncounted } from './count.ts';
 import type { GoalsDeps, Person } from './ports.ts';
 import { attemptRows, COLUMNS, guardsOf, look, nowOf, triedOf, type GoalRow } from './rows.ts';
 
@@ -168,6 +169,10 @@ export async function readGoals(
     return { rows: found.rows, tries: await attemptRows(c, ids) };
   });
   const attempts = await triedOf(deps, project.id, rows, tries);
+  const countedBy = rows.flatMap((row) => (counting(row) ? [row.count_spec_id!] : []));
+  const counted = countedBy.length
+    ? await deps.onlineSince(project.id, countedBy)
+    : new Map<string, Date>();
   const broken = rows[0]?.outcome === null && ((await deps.faulty?.(project.id)) ?? false);
   const first = reads.get(MEASURE_PERIODS[0])!;
   return {
@@ -233,6 +238,15 @@ export async function readGoals(
           state: guard.state,
         })),
         least: row.least && { name: row.least.name, value: row.least.value, seen },
+        uncounted: running ? uncounted(deps, row, reads.get(row.days)!).map((one) => one.name) : [],
+        counting: counting(row)
+          ? {
+              id: row.count_spec_id!,
+              number: row.count_number!,
+              state: row.count_state!,
+              online: counted.has(row.count_spec_id!),
+            }
+          : null,
         attempts: tried.map((one) => ({
           number: one.number,
           title: one.title,

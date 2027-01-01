@@ -15,6 +15,7 @@ export {
   writeGoal,
 } from './application.ts';
 export { chooseTry } from './choice.ts';
+export { countForGoal } from './count.ts';
 export { runGoals } from './run.ts';
 export { startGoal } from './start.ts';
 export type { GoalsDeps, Guard, Planned, Watch } from './ports.ts';
