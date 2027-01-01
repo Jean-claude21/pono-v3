@@ -6,7 +6,7 @@ const plain = (text: string | null) => text?.replace(/\s/g, ' ');
 describe('the figures shown (041)', () => {
   it('writes each unit, and nothing for what is unknown', () => {
     expect(plain(figure(1200, { unit: 'count' }, 'fr'))).toBe('1 200');
-    expect(plain(figure(0.254, { unit: 'share' }, 'fr'))).toBe('25 %');
+    expect(plain(figure(0.254, { unit: 'share' }, 'fr'))).toBe('25,4 %');
     expect(figure(75.4, { unit: 'seconds' }, 'en')).toBe('1 min 15 sec');
     expect(plain(figure(5000, { unit: 'money', currency: 'XOF' }, 'fr'))).toBe('5 000 F CFA');
     expect(figure(12.5, { unit: 'money', currency: 'EUR' }, 'en')).toBe('€12.50');

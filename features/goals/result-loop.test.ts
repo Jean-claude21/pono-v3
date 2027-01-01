@@ -205,6 +205,13 @@ describe.skipIf(!adminUrl)('the result loop, on Postgres (074)', () => {
     expect((await readGoals(deps, ana, 'shop')).goals).toEqual([]);
   });
 
+  it('does not compare with a period that had too few visits (076)', async () => {
+    week = { signup_rate: [0.014, 1], problems: [0, 0], visits: [420, 1] };
+    await startGoal(deps, { accountId: ana.id, projectId: project });
+    await days(1);
+    expect(made[0]!.request).toContain('Read today over 7 days: 1.4% (unknown before).');
+  });
+
   it('says what the application does not count, and has it counted on one word (076)', async () => {
     const event = { accountId: ana.id, projectId: project };
     await startGoal(deps, event);

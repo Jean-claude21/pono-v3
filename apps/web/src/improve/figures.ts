@@ -24,7 +24,7 @@ export function figure(
       .map((part) => (part.type === 'literal' ? ' ' : part.value))
       .join('');
   if (unit === 'share')
-    return number(lang, { style: 'percent', maximumFractionDigits: 0 }).format(value);
+    return number(lang, { style: 'percent', maximumFractionDigits: 1 }).format(value);
   if (unit === 'count') return number(lang, { maximumFractionDigits: 0 }).format(value);
   const seconds = Math.round(value);
   const part = (n: number, of: 'minute' | 'second') =>
