@@ -166,6 +166,7 @@ const GOAL_REFUSALS: Record<string, string> = {
   goal_choice: 'no change of this goal waits for a word: it was said already, or nothing got worse',
   agent_not_connected:
     'the spec that takes the change out needs a coding agent, linked in Connections; nothing was changed',
+  goal_counted: 'the application counts all this goal needs, or its spec is being asked',
   goal_running: 'a goal runs already in this project: stop it first, or let it end',
   not_found: 'no such goal in that state; take its id from the list',
 };
@@ -261,6 +262,7 @@ import {
 import { readMap, type MapDeps } from '@pono/map';
 import {
   chooseTry,
+  countForGoal,
   goalSeen,
   moveLimits,
   readGoals,
@@ -1940,6 +1942,11 @@ export async function callTool(
                 args.action === 'keep'
                   ? 'Kept: the goal goes on.'
                   : 'Taken back: the version before is served again when it can be, and a spec takes the change out of the code.',
+              );
+            case 'count':
+              await countForGoal(goals, person, project.slug, id, 'assistant');
+              return await said(
+                'A spec started: the application will count what the goal needs. Once the person accepts it and puts it online, the figure is read.',
               );
             case 'seen':
               await goalSeen(goals, person, project.slug, id);

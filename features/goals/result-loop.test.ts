@@ -15,6 +15,7 @@ import { createTestDatabase, type TestDatabase } from '@pono/testing';
 import { WORK_MIGRATIONS } from '@pono/work';
 import {
   chooseTry,
+  countForGoal,
   GOALS_MIGRATIONS,
   openGoals,
   readGoals,
@@ -170,7 +171,7 @@ describe.skipIf(!adminUrl)('the result loop, on Postgres (074)', () => {
       planned: async () => plan,
       watch: async () => ({ guards: plan.guards, least: plan.least }),
       faulty: async () => faulty,
-      withdraw: async (_who, _slug, input) => {
+      launch: async (_who, _slug, input) => {
         if (refuse) throw new AppError('agent_not_connected', 409);
         return spec('person', input);
       },
@@ -202,6 +203,55 @@ describe.skipIf(!adminUrl)('the result loop, on Postgres (074)', () => {
     await removeGoal(deps, ana, 'shop', first.id);
     expect(await startGoal(deps, event)).toBe(false);
     expect((await readGoals(deps, ana, 'shop')).goals).toEqual([]);
+  });
+
+  it('says what the application does not count, and has it counted on one word (076)', async () => {
+    const event = { accountId: ana.id, projectId: project };
+    await startGoal(deps, event);
+    const read = deps.figures;
+    let readAt: string | null = null;
+    let all = false;
+    deps.figures = async (...asked) => {
+      const found = await read(...asked);
+      return {
+        ...found,
+        measures: all ? found.measures : [],
+        app: { ...found.app, readAt },
+      };
+    };
+    deps.counts = (measure) => ({ name: both(measure), how: both(`how ${measure}`) });
+    // Never read yet: silence is not « it does not count ».
+    expect(await goal()).toMatchObject({ waits: 'figure', uncounted: [], counting: null });
+    const { id } = await goal();
+    const count = () => countForGoal(deps, ana, 'shop', id, 'console');
+    await expect(count()).rejects.toMatchObject({ code: 'goal_counted' });
+    readAt = '2026-12-31T06:00:00Z';
+    expect((await goal()).uncounted).toEqual(
+      ['app:visits', 'app:signup_rate', 'app:problems'].map(both),
+    );
+    // Nothing kept when the agent is away; then one spec, however often it is asked.
+    refuse = true;
+    await expect(count()).rejects.toMatchObject({ code: 'agent_not_connected' });
+    refuse = false;
+    const { spec: counted } = await count();
+    expect(await count()).toEqual({ spec: counted });
+    expect(made).toHaveLength(1);
+    expect(made[0]!.request).toContain('how app:signup_rate');
+    expect((await goal()).counting).toMatchObject({ id: counted, online: false });
+    online.set(counted, new Date(clock));
+    expect((await goal()).counting).toMatchObject({ online: true });
+    all = true;
+    expect((await goal()).uncounted).toEqual([]);
+    // Dropped, it can be asked again.
+    all = false;
+    await move(counted, 'abandoned');
+    expect((await goal()).counting).toBeNull();
+    await count();
+    expect(made).toHaveLength(2);
+    // A stranger reaches nothing.
+    await expect(
+      countForGoal(deps, { id: crypto.randomUUID(), login: 'x' }, 'shop', id, 'console'),
+    ).rejects.toMatchObject({ code: 'not_found' });
   });
 
   it('leaves alone the goal a person wrote, which gets the same guards (C1)', async () => {

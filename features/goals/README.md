@@ -17,3 +17,4 @@ A figure to reach, one try at a time, with an end chosen before it starts (spec 
 - **Read once a day** with the loops, at a full hour. Without a running goal, no alarm.
 - It never says « yes » and puts nothing online. It tells once when it ends; an end starts nothing.
 - What the person does while a reading is under way goes first.
+- **What nobody counts is said** (spec 076): the sheet knows how, and one word of the person starts the spec that adds it.

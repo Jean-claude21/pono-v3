@@ -16,6 +16,11 @@ export interface Watch {
   guards: Guard[];
   least: (Least & { name: Both }) | null;
 }
+/** How an application counts a figure: what an objective sheet says of it. */
+export interface Counted {
+  name: Both;
+  how: Both;
+}
 /** The goal a person told before anything was built (spec 072). */
 export interface Planned extends Watch {
   slug: string;
@@ -42,8 +47,10 @@ export interface GoalsDeps extends Pick<
   planned?(accountId: string, projectId: string): Promise<Planned | null>;
   /** Something is broken online now. */
   faulty?(projectId: string): Promise<boolean>;
-  /** The person's « take it back »: a spec that starts at once. */
-  withdraw?(
+  /** How the application counts this figure itself; null when no sheet says it. */
+  counts?(measure: string): Counted | null;
+  /** The person's own word (« take it back », « count it »): a spec that starts at once. */
+  launch?(
     person: Person,
     slug: string,
     spec: { title: string; request: string; criteria: string[] },

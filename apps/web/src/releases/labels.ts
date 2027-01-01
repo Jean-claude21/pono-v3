@@ -124,6 +124,7 @@ const GOAL_PROBLEM: Record<string, () => string> = {
   goal_reached: m.goals_problem_reached,
   goal_running: m.goals_problem_running,
   goal_choice: m.goals_problem_choice,
+  goal_counted: m.goals_problem_counted,
   agent_not_connected: m.goals_problem_agent,
   not_found: m.goals_problem_gone,
 };

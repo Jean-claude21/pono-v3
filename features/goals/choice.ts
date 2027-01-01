@@ -54,8 +54,8 @@ export async function chooseTry(
   let wentBack = false;
   if (undo) {
     try {
-      if (!deps.withdraw || !last.spec_id) throw new AppError('goal_choice', 409);
-      const spec = await deps.withdraw(
+      if (!deps.launch || !last.spec_id) throw new AppError('goal_choice', 409);
+      const spec = await deps.launch(
         person,
         slug,
         undoOf({ title: last.title, number: last.spec_number }, goal.lang),

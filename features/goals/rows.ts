@@ -42,6 +42,9 @@ export interface GoalRow extends GoalSentence {
   created_at: Date;
   guards: Guard[];
   least: (Least & { name: Both }) | null;
+  count_spec_id: string | null;
+  count_number: string | null;
+  count_state: string | null;
 }
 
 export interface Broken {
@@ -79,7 +82,9 @@ export type Tried = AttemptRow & Attempt & { asks: boolean };
 
 export const COLUMNS = `g.id, g.project_id, g.account_id, g.measure, g.named, g.target, g.days, g.tries,
   to_char(g.until, 'YYYY-MM-DD') as until, g.ask, g.level, g.lang, g.written_in, g.start_value, g.read_at,
-  g.now_value, g.failure, g.failed_at, g.outcome, g.ended_at, g.seen_at, g.created_at, g.guards, g.least`;
+  g.now_value, g.failure, g.failed_at, g.outcome, g.ended_at, g.seen_at, g.created_at, g.guards, g.least,
+  g.count_spec_id, (select s.number from specs s where s.id = g.count_spec_id) as count_number,
+  (select s.state from specs s where s.id = g.count_spec_id) as count_state`;
 
 export const nowOf = (deps: Pick<GoalsDeps, 'now'>) => deps.now?.() ?? new Date();
 

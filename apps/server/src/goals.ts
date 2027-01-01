@@ -4,7 +4,7 @@ import type { Database } from '@pono/platform';
 import { frameOfProject } from '@pono/projects';
 
 /** What the person told of their goal (specs 072, 074), as the result loop keeps it. */
-export function toldGoals(db: Database): Required<Pick<GoalsDeps, 'watch' | 'planned'>> {
+export function toldGoals(db: Database): Required<Pick<GoalsDeps, 'watch' | 'planned' | 'counts'>> {
   const told = async (accountId: string, projectId: string) => {
     const project = await frameOfProject(db, accountId, projectId);
     const objective = project?.frame?.objective;
@@ -20,6 +20,21 @@ export function toldGoals(db: Database): Required<Pick<GoalsDeps, 'watch' | 'pla
     return { slug: project.slug, objective, read, least, guards };
   };
   return {
+    counts(measure) {
+      const counted = objectiveSheets()
+        .flatMap((sheet) => sheet.counts)
+        .find((c) => `app:${c.key}` === measure);
+      // The key is what ties the figure told to the goal: the agent reads it with the rest.
+      return counted
+        ? {
+            name: counted.name,
+            how: {
+              fr: `${counted.how.fr} Clé\u00a0: ${counted.key}.`,
+              en: `${counted.how.en} Key: ${counted.key}.`,
+            },
+          }
+        : null;
+    },
     async watch(accountId, projectId, measure) {
       const found = await told(accountId, projectId);
       if (!found) return null;
