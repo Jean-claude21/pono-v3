@@ -1766,6 +1766,12 @@ async function runStep(
 
 const LOOK = 'look';
 
+/**
+ * The specs whose look is being prepared: its photographs take a minute. It is taken from the list
+ * only once started, so that a server that restarts meanwhile does it again (spec 076).
+ */
+const looking = new Set<string>();
+
 /** A spec was just delivered: every check that is not off, one after the other. */
 async function startChecks(deps: SpecsDeps, row: SpecRow): Promise<void> {
   const levels = await deps.steps?.levels(row.project_id);
@@ -1801,6 +1807,28 @@ async function nextCheck(deps: SpecsDeps, id: string): Promise<void> {
     if (await checking(deps, id)) return;
     const next = row.steps_left[0];
     if (!next) return settleChecks(deps, row);
+    if (next === LOOK) {
+      if (looking.has(id)) return;
+      looking.add(id);
+      try {
+        const started = await verifySpec(
+          deps,
+          row,
+          (await loginOf(deps.db, row.account_id)) ?? 'pono',
+        );
+        if (started === 'busy') return await setDue(deps.db, id, 'verify');
+        await withSystem(deps.db, (c) =>
+          c.query(
+            'update specs set steps_left = steps_left[2:] where id = $1 and steps_left = $2',
+            [id, row.steps_left],
+          ),
+        );
+        if (started === 'running') return;
+      } finally {
+        looking.delete(id);
+      }
+      continue;
+    }
     // Taken before it runs: two calls of the queue never run the same one.
     const taken = await withSystem(deps.db, (c) =>
       c.query('update specs set steps_left = steps_left[2:] where id = $1 and steps_left = $2', [
@@ -1811,12 +1839,7 @@ async function nextCheck(deps: SpecsDeps, id: string): Promise<void> {
     if (!taken.rowCount) return;
     const login = (await loginOf(deps.db, row.account_id)) ?? 'pono';
     const step = deps.steps?.sessions.find((s) => s.id === next);
-    const started =
-      next === LOOK
-        ? await verifySpec(deps, row, login)
-        : step
-          ? await runStep(deps, row, login, step)
-          : 'cannot';
+    const started = step ? await runStep(deps, row, login, step) : 'cannot';
     if (started === 'running') return;
     if (started === 'busy') {
       // Another work began first: this check goes after it.

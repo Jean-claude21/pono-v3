@@ -2107,6 +2107,31 @@ describe.skipIf(!adminUrl)('specs on a real Postgres', () => {
     expect(work.reviews.at(-1)!.open).toEqual(['002 Beta page', '003 Gamma page']);
   });
 
+  it('a look cut by a restart while it is prepared is done again, and only once (076)', async () => {
+    const p = await person('cut', 'cut');
+    const a = await launch(p.cookie, 'cut', 'Alpha page', { criteria: ['It shows'] });
+    const { verify } = work.port;
+    const verifies = work.verifies.length;
+    let left: string[] = [];
+    work.port.verify = async (who, input) => {
+      // Asked again while it is prepared: nothing starts twice.
+      await resumeQueues(deps);
+      left = await withSystem(db, async (c) => {
+        const found = await c.query<{ steps_left: string[] }>(
+          'select steps_left from specs where id = $1',
+          [a.id],
+        );
+        return found.rows[0]!.steps_left;
+      });
+      return verify!(who, input);
+    };
+    await workEnded(deps, work.end(a.lastWork!.id, 1));
+    work.port.verify = verify;
+    // What a restart reads in the database: the look is still to do.
+    expect(left[0]).toBe('look');
+    expect(work.verifies.slice(verifies).map((v) => v.specId)).toEqual([a.id]);
+  });
+
   it('a conflict with staging goes to the agent, then back to review for a new « yes » (038: C5)', async () => {
     const p = await person('con', 'cross');
     const a = await launch(p.cookie, 'cross', 'Alpha page');
