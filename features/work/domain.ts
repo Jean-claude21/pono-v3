@@ -739,6 +739,8 @@ export function reviewerPrompt(input: {
   words?: readonly string[];
   /** The project's other specs not on staging yet, as « number title » (spec 038). */
   open?: readonly string[];
+  /** Those the person dropped, as « number title » (spec 076). */
+  dropped?: readonly string[];
   points: readonly string[];
   next: 'propose' | 'signal';
   files: Record<string, string | null>;
@@ -773,6 +775,13 @@ export function reviewerPrompt(input: {
           ...input.open.map((o) => `- ${o}`),
         ]
       : []),
+    ...(input.dropped?.length
+      ? [
+          'Specs the person dropped: never propose one of them again, even when the plan still lists it.',
+          ...input.dropped.map((o) => `- ${o}`),
+        ]
+      : []),
+    'Putting the application online is a button of Pono that the person presses, never a spec: skip a step of the plan that only does this, and propose what comes after it, or null.',
     '',
     'Points of the method:',
     ...input.points.map((p, i) => `${i + 1}. ${p}`),

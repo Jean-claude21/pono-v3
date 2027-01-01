@@ -22,6 +22,7 @@ import { usePreview } from '@/specs/usePreview.ts';
 import { FeedLine, linesOf } from '@/works/Feed.tsx';
 import { Shots } from '@/works/Shots.tsx';
 import { spoken } from '@/works/spoken.ts';
+import { shownWork } from '@/works/shown.ts';
 import { shotsOf, useWork } from '@/works/useWork.ts';
 import {
   dateTime,
@@ -84,7 +85,9 @@ function SpecPage() {
   const at = usePageSearch(Route.useSearch());
   const slug = spec.projectSlug;
   const path = `/projects/${slug}/specs/${spec.id}`;
-  const delivered = spec.lastWork?.delivery?.state === 'pushed' ? spec.lastWork.delivery : null;
+  const shown = shownWork(works);
+  const sent = works.find((work) => work.id === shown)?.delivery;
+  const delivered = sent?.state === 'pushed' ? sent : null;
   const router = useRouter();
   const preview = usePreview(slug);
   const word = useDecision(spec.id, () => router.invalidate());
@@ -97,7 +100,7 @@ function SpecPage() {
   const [confirmAbandon, setConfirmAbandon] = useState(false);
   const [answered, setAnswered] = useState<Answer | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
-  const detail = useWork(spec.lastWork?.id ?? null);
+  const detail = useWork(shown);
   const live = detail ? isLive(detail.work.state) : false;
   const shots = useMemo(() => shotsOf(detail), [detail]);
   const ready = useMemo(() => new Set(detail?.captures ?? []), [detail?.captures]);

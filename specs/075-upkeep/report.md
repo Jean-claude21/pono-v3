@@ -20,5 +20,5 @@
 ## À savoir
 
 - Les phases des captures sont des données d'essai, et la faille montrée à l'écran a été ajoutée dans la base locale. La ligne « 180 paquets » vient de la vraie lecture.
-- La correction faite par un agent sur une vraie application est vue dans la spec 076.
+- L'application de la spec 076, en ligne, a été lue le 1er janvier à 09:00 UTC : 182 paquets, aucune faille grave. Aucun agent n'a donc encore eu à corriger une vraie faille sur une vraie application : cette partie n'est prouvée que par les tests.
 - Corrigé au passage : au téléphone, l'état d'une spec était coupé dans la feuille de route.

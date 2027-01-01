@@ -177,7 +177,7 @@ describe.skipIf(!adminUrl)('the summary on a real Postgres', () => {
     await cam.work(review, 'PNG of 002');
     await cam.work(await cam.spec('001', 'on_staging'), 'PNG of 001');
     const planned = await cam.spec('003', 'proposed');
-    await db.query("update specs set starts_at = '2027-01-04T20:00:00Z' where id = $1", [planned]);
+    await db.query("update specs set starts_at = '2099-01-05T20:00:00Z' where id = $1", [planned]);
     await eve.work(await eve.spec('009', 'to_review'), 'PNG of eve');
     await cam.due();
     const [next] = await Promise.all([sendSummaries(deps), sendSummaries(deps)]);

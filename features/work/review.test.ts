@@ -58,6 +58,18 @@ describe('the review of a spec (019: C2, C3)', () => {
     expect(busy).toContain('never propose one of them again');
     expect(busy).toContain('- 020 CSV export');
     expect(told).not.toContain('never propose one of them again');
+    // Dropped once, or already online: the plan may still list it (076, seen on the live trial).
+    const dropped = reviewerPrompt({
+      spec,
+      verdict: null,
+      dropped: ['009 Put online'],
+      points: [],
+      next: 'propose',
+      files: {},
+    });
+    expect(dropped).toContain('even when the plan still lists it');
+    expect(dropped).toContain('- 009 Put online');
+    expect(told).toContain('a button of Pono that the person presses, never a spec');
     const signal = reviewerPrompt({ spec, verdict: null, points: [], next: 'signal', files: {} });
     expect(signal).toContain('"next" is null');
     expect(signal).toContain('Verifier: no verdict');

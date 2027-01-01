@@ -335,4 +335,4 @@ phases:
         state: done
       - id: '076'
         name: 'live-proof'
-        state: in_progress
+        state: done

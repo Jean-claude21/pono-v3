@@ -109,7 +109,7 @@ function fakeHost() {
     async previewLink(id, port) {
       return {
         url: `https://${id}.preview.test:${port}/?sig=x`,
-        expiresAt: new Date('2027-01-01'),
+        expiresAt: new Date('2099-01-01'),
       };
     },
   };
@@ -143,7 +143,7 @@ function fakeRuntime() {
       status === 401
         ? { kind: 'token' }
         : status === 429 && headers.get('x-quota') === 'rejected'
-          ? { kind: 'quota', resetsAt: new Date('2027-01-01T10:00:00Z') }
+          ? { kind: 'quota', resetsAt: new Date('2099-01-01T10:00:00Z') }
           : null,
     async forward(input) {
       forwarded.push({
@@ -946,7 +946,7 @@ describe.skipIf(!adminUrl)('sandbox and model relay on a real Postgres', () => {
     expect((await call(pass)).status).toBe(429);
     await reaches(hal.cookie, hal.work.id, 'waiting_quota');
     expect((await workState(hal.cookie, hal.work.id)).work.resetsAt).toBe(
-      '2027-01-01T10:00:00.000Z',
+      '2099-01-01T10:00:00.000Z',
     );
     // A spec without a named agent goes to one that can work now (024e, C5): the agent waiting
     // for its limit comes last; it stays launchable when named.

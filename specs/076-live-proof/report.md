@@ -1,6 +1,19 @@
 # 076 — Rapport
 
-Essai en cours. Chaque défaut trouvé est corrigé dans Pono, jamais dans l'application.
+Essai terminé le 1er janvier 2027. Chaque défaut trouvé a été corrigé dans Pono, jamais dans l'application.
+
+| N°  | Résultat | Preuve                                                                                                                                        |
+| --- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| C1  | réussi   | Une phrase sur un cours de couture a donné le but « inscriptions pour 100 visites », l'indicateur et l'outil, sans question technique         |
+| C2  | réussi   | Spec 001 : maquette cliquable, gardée par la personne avant la spec 002                                                                       |
+| C3  | réussi   | Specs 001, 004, 007 et 012 renvoyées seules à l'agent ; arrêt expliqué quand il n'y avait plus de progrès                                     |
+| C4  | réussi   | Rien en ligne avant le « oui » ; l'adresse publique répond 200 après                                                                          |
+| C5  | réussi   | Le but a démarré à la première mise en ligne, avec trois garde-fous                                                                           |
+| C6  | réussi   | Essai 1 : un seul changement, construit, en ligne, 1,4 % puis 2,4 %, « mieux »                                                                |
+| C7  | réussi   | Essai 2 : 2,4 % puis 1 %, « moins bien » ; un clic remet la version d'avant, et la spec 016 retire le changement (2 critères sur 2, en ligne) |
+| C8  | réussi   | Un avis laissé sur le site public est arrivé mot pour mot dans « À décider »                                                                  |
+| C9  | réussi   | Aucun fichier de l'application modifié à la main                                                                                              |
+| C10 | réussi   | Gestes, passages et simulation décrits ici                                                                                                    |
 
 ## Trouvé et corrigé
 
@@ -91,3 +104,37 @@ Le bilan de la spec a ensuite proposé de multiplier le taux par 100, ce qui l'a
 Un travail qui n'avait rien à changer affichait « Pas de capture pour ce travail » : il montre maintenant l'image prise pendant la vérification.
 
 Au premier tour, la spec proposée disait « 1,4 % (100 % avant, -99 %) » : la semaine d'avant n'avait qu'une visite, qui s'était inscrite. Une période qui n'atteint pas le minimum de visites du but n'est plus comparée. La courbe du but montrait aussi « 1 % » pour 1,4 % : une part garde maintenant une décimale.
+
+**Premier tour, 1er janvier.** L'agent s'est arrêté à la limite d'usage de l'abonnement ; Pono l'a dit, puis l'a relancé seul à l'heure annoncée. Trois défauts de Pono trouvés et corrigés :
+
+- deux critères écrits par Pono (« la raison est écrite », « la façon de compter n'a pas changé ») ne se voyaient sur aucune image : 1 réussi sur 3. Pono lit maintenant lui-même les fichiers changés, ceux qui comptent, et ce que disent les documents du projet. Sur le même code : 3 sur 3 ;
+- un travail qui n'avait rien à changer affichait encore « Pas de capture pour ce travail » : la page montre maintenant les images de la version d'avant ;
+- le bilan reproposait « Mise en ligne », déjà faite et déjà abandonnée par la personne : il sait maintenant que publier est un bouton de Pono, et ce que la personne a écarté.
+
+**« Donner mon avis » (C8).** Un avis laissé sur le site public, au format téléphone, arrive mot pour mot dans la colonne « À décider ». La version de test garde les siens sans prévenir Pono : un essai ne se mélange pas aux vrais visiteurs.
+
+Verdict du premier tour : **mieux**, de 1,4 % à 2,4 %. Pono a aussitôt proposé l'essai 2, avec ce que le premier avait donné (`proofs/first-round-better.png`).
+
+**Deuxième tour, 1er janvier.** L'agent a retiré un écran entre l'adresse saisie et la réservation, et a dit pourquoi. 3 critères sur 3 dès le premier passage. Après le « oui » et la mise en ligne, une semaine simulée avec moins d'inscriptions : 2,4 % puis 1 %. Verdict : **moins bien**. Pono demande « Garder ou retirer ? » et rappelle que ce n'est pas la preuve que le changement en est la cause (`proofs/second-round-worse.png`).
+
+Un clic sur « Retirer ce changement » a remis la version d'avant en ligne et lancé la spec 016, qui retire le changement du code. Gardée, puis mise en ligne.
+
+Trois défauts trouvés pendant ce tour :
+
+- le bilan de la spec proposait l'essai 3 avant que l'essai 2 soit mesuré : après un essai, seul le but propose le suivant ;
+- pendant la lecture, la page annonçait « But prévu » alors que le but était en cours : rien n'est annoncé tant que ce n'est pas lu ;
+- la ligne de la courbe traversait certains chiffres.
+
+## Ce qui est simulé
+
+- Les visites et les inscriptions des deux semaines : des lignes écrites dans la base de l'application d'essai, et les dates de l'essai reculées de sept jours à chaque fois.
+- Une fois, l'étape de vérification de la spec 012 a été redemandée dans la base locale de Pono, pour rejouer le même code après une correction du vérificateur.
+- La personne : un compte d'essai, dont les gestes sont listés plus haut.
+
+Le reste est réel : l'agent, son code, les contrôles du dépôt, l'hébergeur, l'adresse publique, la lecture des chiffres, les verdicts et le retour en arrière.
+
+Deux semaines simulées prouvent que la boucle tourne, pas que les changements proposés font vraiment monter les inscriptions. Seuls de vrais visiteurs le diront.
+
+## Vu dans l'application d'essai, laissé tel quel
+
+- Le badge de l'hébergeur gratuit couvre une partie de la page au téléphone.

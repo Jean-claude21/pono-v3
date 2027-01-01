@@ -275,8 +275,8 @@ export function tryOf(
         ...(goal.ask
           ? [`Ce que la personne souhaite ou interdit est respecté\u00a0: ${goal.ask}`]
           : []),
-        'Une seule amélioration, visible par un visiteur, et la raison de ce choix est écrite',
-        `La façon de compter «\u00a0${name}\u00a0» n’a pas changé`,
+        'Une seule amélioration, visible par un visiteur, et la raison de ce choix est écrite dans les documents du projet',
+        `La façon de compter «\u00a0${name}\u00a0» n’a pas changé\u00a0: aucun fichier qui le compte n’est modifié`,
         'Le reste de l’application marche comme avant',
       ],
     };
@@ -292,8 +292,8 @@ export function tryOf(
     ].join('\n'),
     criteria: [
       ...(goal.ask ? [`What the person wishes or forbids is respected: ${goal.ask}`] : []),
-      'One single improvement, visible to a visitor, and the reason for this choice is written',
-      `The way “${name}” is counted has not changed`,
+      'One single improvement, visible to a visitor, and the reason for this choice is written in the project’s documents',
+      `The way “${name}” is counted has not changed: no file that counts it is modified`,
       'The rest of the application works as before',
     ],
   };
